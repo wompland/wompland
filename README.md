@@ -4,8 +4,8 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 
 ## Layout
 
-- `packages/`: core building blocks, published as `@wompland/*`.
-- `apps/`: womps such as `blog-womp`. Apps depend on packages through `workspace:*`.
+- `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
+- `apps/`: womps such as `blog-womp`. A womp depends only on the packages it uses, through `workspace:*`.
 
 ## Requirements
 

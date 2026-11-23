@@ -176,13 +176,7 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  apps/blog-womp:
-    dependencies:
-      '@wompland/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-
-  packages/core: {}
+  apps/blog-womp: {}
 
 packages:
 
