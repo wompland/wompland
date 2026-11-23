@@ -8,6 +8,7 @@
  * A scope is optional. A commit that names one must use one of these:
  *
  * - `blogwomp` apps/blogwomp
+ * - `domain`   packages/domain
  * - `deps`     dependency updates
  * - `ci`       GitHub Actions and git hooks
  * - `docs`     README and other documentation
@@ -18,6 +19,6 @@
 export default {
   extends: ['@commitlint/config-conventional'],
   rules: {
-    'scope-enum': [2, 'always', ['blogwomp', 'deps', 'ci', 'docs', 'release']],
+    'scope-enum': [2, 'always', ['blogwomp', 'domain', 'deps', 'ci', 'docs', 'release']],
   },
 };

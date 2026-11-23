@@ -1,3 +1,4 @@
 {
-  "apps/blogwomp": "0.0.0"
+  "apps/blogwomp": "0.0.0",
+  "packages/domain": "0.0.0"
 }

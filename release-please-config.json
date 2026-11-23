@@ -10,6 +10,10 @@
     "apps/blogwomp": {
       "component": "blogwomp",
       "changelog-path": "CHANGELOG.md"
+    },
+    "packages/domain": {
+      "component": "domain",
+      "changelog-path": "CHANGELOG.md"
     }
   }
 }
