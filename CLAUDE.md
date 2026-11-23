@@ -1,0 +1,55 @@
+# Wompland
+
+Wompland is a pnpm monorepo. `packages/` holds TypeScript building blocks,
+published as `@wompland/*`. `apps/` holds the products built from them, called
+womps, such as `blogwomp`.
+
+## Philosophy
+
+Write code to the standards of Robert C. Martin's _Clean Code_. Prefer simple
+over complex.
+
+When code starts to get complex, stop and ask: **What can we remove or change
+to keep this simple?** Look for something to remove or change before you add a
+layer, an option or a special case.
+
+In practice:
+
+- **Names reveal intent.** A name says what a thing is or does, so it needs no
+  comment to explain it. Use one word for each concept across the codebase.
+- **Functions are small and do one thing.** Each function works at one level of
+  abstraction. If a function needs section comments, split it.
+- **Functions take few arguments.** Zero to two is best. More than three usually
+  means a type is missing.
+- **Functions have no hidden side effects.** A function does what its name says
+  and nothing more. It either changes state or returns information, not both.
+- **Each piece of knowledge lives in one place.** Remove duplicated knowledge.
+  Code that only looks alike is not duplication.
+- **Comments explain why, not what.** If code needs a comment to say what it
+  does, rename or restructure it instead. Delete commented-out code.
+- **Errors are explicit.** Throw an error that says what went wrong. Don't
+  return `null` or an error code that the caller has to remember to check.
+- **Each module has one reason to change.** If a module changes for two
+  different reasons, split it.
+- **Tests are clean code too.** Each test is fast, independent and repeatable,
+  and checks one concept.
+- **Leave code cleaner than you found it.**
+
+## Packages
+
+- `@wompland/domain`: the types and interfaces womps use to communicate with
+  each other. It contains types only, with no runtime code and no dependencies.
+  Anything may depend on it, and it depends on nothing.
+
+## Adding a package or app
+
+1. Copy the layout of an existing one: `package.json`, a `tsconfig.json` that
+   extends `../../tsconfig.base.json`, and `src/`. A package's `exports` points
+   at `./src/index.ts`. Node runs TypeScript directly, so there is no build step.
+2. Add its scope to `commitlint.config.js`.
+3. Add it to `release-please-config.json` and `.release-please-manifest.json`.
+
+## Commits
+
+Use Conventional Commits. The hooks check the message, lint and format staged
+files, and run the typecheck and tests before a push.
