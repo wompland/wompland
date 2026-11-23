@@ -5,7 +5,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 ## Layout
 
 - `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
-- `apps/`: womps such as `blog-womp`. A womp depends only on the packages it uses, through `workspace:*`.
+- `apps/`: womps such as `blogwomp`. A womp depends only on the packages it uses, through `workspace:*`.
 
 ## Requirements
 
@@ -18,7 +18,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 pnpm install
 pnpm typecheck
 pnpm test
-pnpm --filter blog-womp start
+pnpm --filter blogwomp start
 ```
 
 ## Registry
