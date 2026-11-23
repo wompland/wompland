@@ -18,8 +18,20 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 pnpm install
 pnpm typecheck
 pnpm test
+pnpm lint
+pnpm format
 pnpm --filter blogwomp start
 ```
+
+## Commits and releases
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
+The `commit-msg` hook checks them, and `commitlint.config.js` lists the allowed
+scopes. The `pre-commit` hook lints and formats staged files, and the
+`pre-push` hook runs the typecheck and tests.
+
+release-please reads the commits on `main` and keeps a release pull request
+open. Merging it tags each release, for example `blogwomp-v0.1.0`.
 
 ## Registry
 

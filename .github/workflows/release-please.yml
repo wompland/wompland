@@ -1,0 +1,37 @@
+# Keeps one release pull request open for every app or package with releasable
+# changes. Versions and CHANGELOG.md come from the Conventional Commits merged
+# since the last release. Merging the pull request tags each release, for
+# example `blogwomp-v0.1.0`, and creates its GitHub release.
+#
+# Nothing is published yet. Add a publish job when the first @wompland package
+# goes to npm.wompland.com.
+name: release-please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: release-please
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: googleapis/release-please-action@v5
+        with:
+          # GITHUB_TOKEN cannot trigger other workflows, so a release pull
+          # request opened with it gets no CI. Add a RELEASE_PLEASE_TOKEN secret
+          # (a fine-grained PAT with contents and pull-requests write) to fix that.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

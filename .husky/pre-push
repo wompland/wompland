@@ -1,0 +1,2 @@
+# Typecheck and test before code leaves the machine. CI runs the same checks.
+pnpm typecheck && pnpm test

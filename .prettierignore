@@ -1,0 +1,10 @@
+# Build output and derived state.
+node_modules/
+dist/
+.turbo/
+*.tsbuildinfo
+
+# Written by tools, not by hand.
+pnpm-lock.yaml
+CHANGELOG.md
+.release-please-manifest.json

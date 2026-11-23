@@ -1,1 +1,1 @@
-console.log("blogwomp is running");
+console.log('blogwomp is running');
