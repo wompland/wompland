@@ -1,0 +1,11 @@
+# WompLand
+
+> WompLand is a family of small, self-hosted publishing apps, the Womps, each doing one publishing job. The site is a coming-soon page for now.
+
+## Pages
+
+- [WompLand](https://wompland.com/index.md): the landing page.
+
+## Related
+
+- [WompLand brand guide](https://brand.wompland.com/llms.txt): logos, colors, DaisyUI themes and usage rules for WompLand and every Womp.
