@@ -206,7 +206,7 @@ importers:
         specifier: ^8.73.0
         version: 8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@6.0.3)
 
-  apps/blogwomp:
+  apps/tubewomp:
     devDependencies:
       '@types/node':
         specifier: ^26.6.6

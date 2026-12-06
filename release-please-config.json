@@ -7,8 +7,8 @@
   "separate-pull-requests": false,
   "group-pull-request-title-pattern": "chore(release): release ${branch}",
   "packages": {
-    "apps/blogwomp": {
-      "component": "blogwomp",
+    "apps/tubewomp": {
+      "component": "tubewomp",
       "changelog-path": "CHANGELOG.md"
     },
     "packages/domain": {

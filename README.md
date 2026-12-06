@@ -5,7 +5,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 ## Layout
 
 - `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
-- `apps/`: womps such as `blogwomp`. A womp depends only on the packages it uses, through `workspace:*`.
+- `apps/`: womps such as `tubewomp`. A womp depends only on the packages it uses, through `workspace:*`.
 
 ## Requirements
 
@@ -20,7 +20,7 @@ pnpm typecheck
 pnpm test
 pnpm lint
 pnpm format
-pnpm --filter blogwomp start
+pnpm --filter tubewomp start
 ```
 
 ## Commits and releases
@@ -31,7 +31,7 @@ scopes. The `pre-commit` hook lints and formats staged files, and the
 `pre-push` hook runs the typecheck and tests.
 
 release-please reads the commits on `main` and keeps a release pull request
-open. Merging it tags each release, for example `blogwomp-v0.1.0`.
+open. Merging it tags each release, for example `tubewomp-v0.1.0`.
 
 ## Registry
 
