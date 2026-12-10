@@ -6,8 +6,14 @@ import {
   useNodesState,
   useReactFlow,
 } from '@xyflow/react';
-import type { Connection, DefaultEdgeOptions, Edge as FlowEdge, NodeTypes } from '@xyflow/react';
-import { useMemo, useState } from 'react';
+import type {
+  Connection,
+  DefaultEdgeOptions,
+  Edge as FlowEdge,
+  FitViewOptions,
+  NodeTypes,
+} from '@xyflow/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Block, Pipe, Trigger } from '../../core/pipe.ts';
 import { canConnect } from '../../core/ports.ts';
 import type { Ports } from '../../core/ports.ts';
@@ -26,6 +32,7 @@ import { PipeSidebar } from './PipeSidebar.tsx';
 import { useAnalysis } from './useAnalysis.ts';
 
 const NODE_TYPES: NodeTypes = { block: BlockNodeView };
+const FIT_OPTIONS: FitViewOptions = { maxZoom: 1 };
 const EDGE_OPTIONS: DefaultEdgeOptions = { type: 'smoothstep', style: { strokeWidth: 2 } };
 
 interface EditorProps {
@@ -69,10 +76,24 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
   );
   const selected = nodes.find((node) => node.selected);
   const { fitView } = useReactFlow();
+  const fittedToPorts = useRef(false);
+  const portsArrived = Object.keys(analysis.ports).length > 0;
+
+  function fitAfterRender() {
+    // Two frames: one for the blocks to render, one for React Flow to measure them.
+    requestAnimationFrame(() => requestAnimationFrame(() => void fitView(FIT_OPTIONS)));
+  }
+
+  // Blocks grow when their ports arrive from the server, which makes the first fit stale.
+  useEffect(() => {
+    if (!portsArrived || fittedToPorts.current) return;
+    fittedToPorts.current = true;
+    fitAfterRender();
+  });
 
   function tidy() {
     setNodes((current) => tidyLayout(current, edges));
-    requestAnimationFrame(() => void fitView({ maxZoom: 1 }));
+    fitAfterRender();
   }
 
   function isValidConnection(connection: FlowEdge | Connection): boolean {
@@ -194,10 +215,10 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
             onConnect={connect}
             isValidConnection={isValidConnection}
             fitView
-            fitViewOptions={{ maxZoom: 1 }}
+            fitViewOptions={FIT_OPTIONS}
           >
             <Background />
-            <Controls />
+            <Controls fitViewOptions={FIT_OPTIONS} />
           </ReactFlow>
         </div>
         {selected && (
