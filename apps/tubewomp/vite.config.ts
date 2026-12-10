@@ -10,8 +10,9 @@ export default defineConfig({
   build: { outDir: '../../dist/admin', emptyOutDir: true },
   server: {
     proxy: {
-      '/api': server,
-      // A regular expression, so that admin modules such as /pages/... are not proxied.
+      // Regular expressions that end in a slash, so admin modules such as
+      // /api.ts and /pages/... are not proxied.
+      '^/api/': server,
       '^/p/': server,
     },
   },
