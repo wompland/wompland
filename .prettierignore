@@ -8,3 +8,6 @@ dist/
 pnpm-lock.yaml
 CHANGELOG.md
 .release-please-manifest.json
+
+# Test fixtures keep their real-world mess on purpose.
+apps/tubewomp/src/core/fixtures/

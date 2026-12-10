@@ -10,7 +10,15 @@
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.6",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@wompland/domain": "workspace:*",
+    "fast-xml-parser": "^5.12.1",
+    "jsdom": "^31.0.1",
+    "xpath": "^0.1.0",
+    "zod": "^4.6.7"
   }
 }
