@@ -88,7 +88,7 @@ function RunTable({ runs }: { runs: Run[] }) {
                     {result.status === 'failed' && (
                       <span className="text-error">{result.error}</span>
                     )}
-                    {result.status === 'succeeded' && result.warnings && (
+                    {'warnings' in result && result.warnings && (
                       <span className="text-warning">{result.warnings.length} items dropped</span>
                     )}
                   </li>

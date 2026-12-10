@@ -1,31 +1,31 @@
 /* TubeWomp DaisyUI themes, generated from brands/tubewomp.json. Import this file (or paste all of it) after @plugin "daisyui". */
 
 @plugin "daisyui/theme" {
-  name: "wompland-tubewomp-light";
+  name: 'wompland-tubewomp-light';
   default: true;
   prefersdark: false;
   color-scheme: light;
-  --color-base-100: #FFFFFF;
-  --color-base-200: #F3F2EE;
-  --color-base-300: #E4E2DB;
+  --color-base-100: #ffffff;
+  --color-base-200: #f3f2ee;
+  --color-base-300: #e4e2db;
   --color-base-content: #141414;
   --color-primary: #007973;
-  --color-primary-content: #FFFFFF;
+  --color-primary-content: #ffffff;
   --color-secondary: #141414;
-  --color-secondary-content: #FFFFFF;
-  --color-accent: #8F6400;
-  --color-accent-content: #FFFFFF;
+  --color-secondary-content: #ffffff;
+  --color-accent: #8f6400;
+  --color-accent-content: #ffffff;
   --color-neutral: #141414;
-  --color-neutral-content: #FFFFFF;
-  --color-info: #3E4A52;
-  --color-info-content: #FFFFFF;
-  --color-success: #1D6B3A;
-  --color-success-content: #FFFFFF;
-  --color-warning: #8F6400;
-  --color-warning-content: #FFFFFF;
-  --color-error: #B3261E;
-  --color-error-content: #FFFFFF;
-  --muted: #57554F;
+  --color-neutral-content: #ffffff;
+  --color-info: #3e4a52;
+  --color-info-content: #ffffff;
+  --color-success: #1d6b3a;
+  --color-success-content: #ffffff;
+  --color-warning: #8f6400;
+  --color-warning-content: #ffffff;
+  --color-error: #b3261e;
+  --color-error-content: #ffffff;
+  --muted: #57554f;
   --radius-selector: 0rem;
   --radius-field: 0rem;
   --radius-box: 0rem;
@@ -34,36 +34,36 @@
   --border: 2px;
   --depth: 0;
   --noise: 0;
-  --field: #00948C;
-  --field-glyph: #D5F7F3;
+  --field: #00948c;
+  --field-glyph: #d5f7f3;
 }
 
 @plugin "daisyui/theme" {
-  name: "wompland-tubewomp-dark";
+  name: 'wompland-tubewomp-dark';
   default: false;
   prefersdark: true;
   color-scheme: dark;
-  --color-base-100: #1D1E20;
-  --color-base-200: #25272A;
+  --color-base-100: #1d1e20;
+  --color-base-200: #25272a;
   --color-base-300: #303236;
-  --color-base-content: #EEECE6;
-  --color-primary: #1E9F97;
+  --color-base-content: #eeece6;
+  --color-primary: #1e9f97;
   --color-primary-content: #141414;
-  --color-secondary: #EEECE6;
+  --color-secondary: #eeece6;
   --color-secondary-content: #141414;
-  --color-accent: #F2B53A;
+  --color-accent: #f2b53a;
   --color-accent-content: #141414;
-  --color-neutral: #EEECE6;
+  --color-neutral: #eeece6;
   --color-neutral-content: #141414;
-  --color-info: #B8C3CA;
+  --color-info: #b8c3ca;
   --color-info-content: #141414;
-  --color-success: #6CC38A;
+  --color-success: #6cc38a;
   --color-success-content: #141414;
-  --color-warning: #F2B53A;
+  --color-warning: #f2b53a;
   --color-warning-content: #141414;
-  --color-error: #FF7B6B;
+  --color-error: #ff7b6b;
   --color-error-content: #141414;
-  --muted: #A9A69E;
+  --muted: #a9a69e;
   --radius-selector: 0rem;
   --radius-field: 0rem;
   --radius-box: 0rem;
@@ -72,9 +72,19 @@
   --border: 2px;
   --depth: 0;
   --noise: 0;
-  --field: #00948C;
-  --field-glyph: #D5F7F3;
+  --field: #00948c;
+  --field-glyph: #d5f7f3;
 }
 
 /* Inactive tabs use the theme's muted color so they pass 4.5:1. */
-.tabs > .tab:not(:hover, .tab-active, [aria-selected="true"], [aria-current]:not([aria-current="false"], [aria-current=""]), .tab-disabled, [disabled]) { color: var(--muted); }
+.tabs
+  > .tab:not(
+    :hover,
+    .tab-active,
+    [aria-selected='true'],
+    [aria-current]:not([aria-current='false'], [aria-current='']),
+    .tab-disabled,
+    [disabled]
+  ) {
+  color: var(--muted);
+}

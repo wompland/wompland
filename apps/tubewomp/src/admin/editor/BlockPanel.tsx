@@ -122,6 +122,21 @@ function StepSettings({
           onChange={(config) => onChange({ ...block, step: { ...block.step, config } })}
         />
       )}
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="checkbox checkbox-sm mt-0.5"
+          checked={block.stopWhenUnchanged}
+          onChange={(event) => onChange({ ...block, stopWhenUnchanged: event.target.checked })}
+        />
+        <span className="flex flex-col gap-1">
+          <span className="text-small">Stop the pipe when this block's output hasn't changed</span>
+          <span className="text-label text-[var(--muted)]">
+            Scheduled and requested runs skip the blocks after it. Manual runs always run
+            everything.
+          </span>
+        </span>
+      </label>
     </>
   );
 }

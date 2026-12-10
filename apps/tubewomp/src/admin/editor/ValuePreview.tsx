@@ -15,7 +15,18 @@ export function ResultPreview({ result }: { result: BlockResult | undefined }) {
       {result.status === 'skipped' && (
         <p className="text-[var(--muted)]">Skipped because a block before it did not succeed.</p>
       )}
-      {result.status === 'succeeded' && (
+      {result.status === 'halted' && (
+        <p className="text-[var(--muted)]">
+          Halted because a block before it had not changed since the last run. Its last result still
+          stands.
+        </p>
+      )}
+      {result.status === 'unchanged' && (
+        <p className="text-[var(--muted)]">
+          Same output as the last run, so the blocks after it were halted.
+        </p>
+      )}
+      {(result.status === 'succeeded' || result.status === 'unchanged') && (
         <>
           {result.warnings && <Warnings warnings={result.warnings} />}
           {Object.entries(result.outputs).map(([port, value]) => (
