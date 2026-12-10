@@ -21,4 +21,13 @@ describe('fetch transformer', () => {
   it('throws on an error status', async () => {
     await assert.rejects(fetchTransformer.run({ in: url }, {}, stubContext({})), /returned 404/);
   });
+
+  it('names the network error behind a failed request', async () => {
+    const refused = new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED') });
+    const context = { ...stubContext({}), fetch: () => Promise.reject(refused) };
+    await assert.rejects(
+      fetchTransformer.run({ in: url }, {}, context),
+      /GET https:\/\/a.example\/ failed: connect ECONNREFUSED/,
+    );
+  });
 });
