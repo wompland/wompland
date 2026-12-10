@@ -3,7 +3,13 @@ import type { Pipe, PipeDraft, PipeId, Slug } from '../core/pipe.ts';
 import { publishSlugs } from '../core/pipe.ts';
 import type { Run, RunId } from '../core/run.ts';
 import { ConflictError, NotFoundError } from './errors.ts';
-import { pipeRowSchema, publishedRowSchema, runRowSchema } from './schemas.ts';
+import type { CachedResponse } from './http-cache.ts';
+import {
+  cachedResponseRowSchema,
+  pipeRowSchema,
+  publishedRowSchema,
+  runRowSchema,
+} from './schemas.ts';
 
 /** The body a publish block last served, with the run that made it. */
 export interface Published {
@@ -42,9 +48,18 @@ const SCHEMA = `
     run_id TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS http_cache (
+    url TEXT PRIMARY KEY,
+    final_url TEXT NOT NULL,
+    etag TEXT,
+    last_modified TEXT,
+    content_type TEXT,
+    body TEXT NOT NULL,
+    stored_at TEXT NOT NULL
+  );
 `;
 
-/** Pipes, runs and published bodies in SQLite. Every row is parsed on the way out. */
+/** Pipes, runs, published bodies and cached pages in SQLite. Every row is parsed on the way out. */
 export class Store {
   readonly #db: DatabaseSync;
 
@@ -149,6 +164,31 @@ export class Store {
   findPublished(slug: Slug): Published | undefined {
     const row = this.#db.prepare('SELECT * FROM published WHERE slug = ?').get(slug);
     return row === undefined ? undefined : publishedRowSchema.parse(row);
+  }
+
+  findCachedResponse(url: string): CachedResponse | undefined {
+    const row = this.#db.prepare('SELECT * FROM http_cache WHERE url = ?').get(url);
+    return row === undefined ? undefined : cachedResponseRowSchema.parse(row);
+  }
+
+  cacheResponse(cached: CachedResponse): void {
+    this.#db
+      .prepare(
+        `INSERT INTO http_cache (url, final_url, etag, last_modified, content_type, body, stored_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (url) DO UPDATE SET final_url = excluded.final_url, etag = excluded.etag,
+           last_modified = excluded.last_modified, content_type = excluded.content_type,
+           body = excluded.body, stored_at = excluded.stored_at`,
+      )
+      .run(
+        cached.url,
+        cached.finalUrl,
+        cached.etag ?? null,
+        cached.lastModified ?? null,
+        cached.contentType ?? null,
+        cached.body,
+        cached.storedAt,
+      );
   }
 
   #assertSlugsFree(pipe: Pipe): void {

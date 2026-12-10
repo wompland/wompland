@@ -3,6 +3,7 @@ import { valueSchema } from '../core/formats/index.ts';
 import { blockSchema, edgeSchema, triggerSchema } from '../core/pipe.ts';
 import type { Pipe } from '../core/pipe.ts';
 import type { BlockResult, Run } from '../core/run.ts';
+import type { CachedResponse } from './http-cache.ts';
 import type { Published } from './store.ts';
 
 /** A TEXT column holding JSON that must match `schema`. */
@@ -78,3 +79,26 @@ export const publishedRowSchema: z.ZodType<Published, unknown> = z
     runId: row.run_id,
     updatedAt: row.updated_at,
   }));
+
+export const cachedResponseRowSchema: z.ZodType<CachedResponse, unknown> = z
+  .object({
+    url: z.string(),
+    final_url: z.string(),
+    etag: optionalText,
+    last_modified: optionalText,
+    content_type: optionalText,
+    body: z.string(),
+    stored_at: z.string(),
+  })
+  .transform((row) => {
+    const cached: CachedResponse = {
+      url: row.url,
+      finalUrl: row.final_url,
+      body: row.body,
+      storedAt: row.stored_at,
+    };
+    if (row.etag !== undefined) cached.etag = row.etag;
+    if (row.last_modified !== undefined) cached.lastModified = row.last_modified;
+    if (row.content_type !== undefined) cached.contentType = row.content_type;
+    return cached;
+  });

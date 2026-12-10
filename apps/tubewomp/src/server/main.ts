@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
+import { cachingFetch } from './http-cache.ts';
 import { Runner } from './runner.ts';
 import { startScheduler } from './scheduler.ts';
 import { Store } from './store.ts';
@@ -14,7 +15,7 @@ const adminDir = resolve(import.meta.dirname, '../../dist/admin');
 
 mkdirSync(dirname(databasePath), { recursive: true });
 const store = new Store(databasePath);
-const runner = new Runner({ store, fetch });
+const runner = new Runner({ store, fetch: cachingFetch(store, fetch) });
 const app = createApp({
   store,
   runner,
