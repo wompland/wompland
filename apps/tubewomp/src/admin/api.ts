@@ -59,7 +59,8 @@ export const api = {
   createPipe: (draft: PipeDraft) => request<Pipe>('/pipes', json('POST', draft)),
   updatePipe: (id: string, draft: PipeDraft) => request<Pipe>(`/pipes/${id}`, json('PUT', draft)),
   deletePipe: (id: string) => request<undefined>(`/pipes/${id}`, { method: 'DELETE' }),
-  runPipe: (id: string) => request<Run>(`/pipes/${id}/runs`, { method: 'POST' }),
+  runPipe: (id: string, all: boolean) =>
+    request<Run>(`/pipes/${id}/runs${all ? '?all=true' : ''}`, { method: 'POST' }),
   listRuns: (id: string, limit = 50) => request<Run[]>(`/pipes/${id}/runs?limit=${limit}`),
   listTransformers: () => request<TransformerInfo[]>('/transformers'),
   analyze: (draft: PipeDraft) => request<PipeAnalysis>('/analyze', json('POST', draft)),

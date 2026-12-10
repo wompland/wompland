@@ -132,8 +132,8 @@ function StepSettings({
         <span className="flex flex-col gap-1">
           <span className="text-small">Stop the pipe when this block's output hasn't changed</span>
           <span className="text-label text-[var(--muted)]">
-            Scheduled and requested runs skip the blocks after it. Manual runs always run
-            everything.
+            Runs skip the blocks after it, and the published result stays as it was. Run all ignores
+            this.
           </span>
         </span>
       </label>

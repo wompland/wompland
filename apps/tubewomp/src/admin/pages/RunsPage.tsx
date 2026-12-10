@@ -15,7 +15,7 @@ export function RunsPage({ pipeId }: { pipeId: string }) {
 
   async function runNow() {
     setRunning(true);
-    await api.runPipe(pipeId).finally(() => setRunning(false));
+    await api.runPipe(pipeId, false).finally(() => setRunning(false));
     page.reload();
   }
 

@@ -5,7 +5,8 @@ import type { BlockId, Pipe, PipeId, Trigger } from './pipe.ts';
 import type { PortName } from './ports.ts';
 
 export type RunId = string;
-export type RunCause = 'manual' | Trigger['type'];
+/** `run-all` is a manual run that ignores stopWhenUnchanged, so every block runs. */
+export type RunCause = 'manual' | 'run-all' | Trigger['type'];
 export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
 /**

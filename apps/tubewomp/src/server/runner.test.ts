@@ -61,12 +61,20 @@ describe('Runner', () => {
     assert.equal(store.findPublished('blogroll.opml')?.runId, first.id);
   });
 
-  it('runs every block of a manual run', async () => {
+  it('halts a manual run when nothing changed', async () => {
+    const pipe = store.createPipe(stoppingPipe());
+    await runner.request(pipe.id, 'manual');
+    const manual = await runner.request(pipe.id, 'manual');
+    assert.equal(manual.blocks.fetch?.status, 'unchanged');
+    assert.equal(manual.blocks.pub?.status, 'halted');
+  });
+
+  it('runs every block of a run-all run', async () => {
     const pipe = store.createPipe(stoppingPipe());
     await runner.request(pipe.id, 'schedule');
-    const manual = await runner.request(pipe.id, 'manual');
-    assert.equal(manual.blocks.fetch?.status, 'succeeded');
-    assert.equal(manual.blocks.pub?.status, 'succeeded');
+    const all = await runner.request(pipe.id, 'run-all');
+    assert.equal(all.blocks.fetch?.status, 'succeeded');
+    assert.equal(all.blocks.pub?.status, 'succeeded');
   });
 
   it('does not halt on a run of the pipe from before it was edited', async () => {

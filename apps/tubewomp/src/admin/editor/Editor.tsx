@@ -137,16 +137,13 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
     }
   }
 
-  async function run() {
+  async function run(all: boolean) {
     if (dirty && !(await save())) return;
     setBusy('running');
     try {
-      const finished = await api.runPipe(pipe.id);
+      const finished = await api.runPipe(pipe.id, all);
       setLastRun(finished);
-      setMessage({
-        text: `Run ${finished.status}${finished.error ? `: ${finished.error}` : '.'}`,
-        error: finished.status === 'failed',
-      });
+      setMessage({ text: runSummary(finished), error: finished.status === 'failed' });
     } catch (error) {
       setMessage({ text: `Could not run: ${String(error)}`, error: true });
     } finally {
@@ -175,9 +172,18 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
           type="button"
           className="btn btn-sm btn-primary"
           disabled={busy !== undefined}
-          onClick={() => void run()}
+          onClick={() => void run(false)}
         >
           {busy === 'running' ? 'Running…' : 'Run'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline border-base-content"
+          title="Run every block, even after a block set to stop when unchanged"
+          disabled={busy !== undefined}
+          onClick={() => void run(true)}
+        >
+          Run all
         </button>
         <button
           type="button"
@@ -235,6 +241,15 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
       </div>
     </EditorContext.Provider>
   );
+}
+
+function runSummary(run: Run): string {
+  if (run.error) return `Run ${run.status}: ${run.error}`;
+  const unchanged = Object.entries(run.blocks).flatMap(([id, result]) =>
+    result.status === 'unchanged' ? [id] : [],
+  );
+  if (unchanged.length === 0) return `Run ${run.status}.`;
+  return `Run ${run.status}. Stopped after ${unchanged.join(', ')}: unchanged since the last run.`;
 }
 
 /** The editor's half of the edge rule: typed ports that fit, and one edge per input. */

@@ -58,13 +58,12 @@ export class Runner {
   }
 
   /**
-   * Manual runs get none, so every block runs: the editor's Run button is for
-   * previews. Only a run of the same pipe definition is comparable, so an
+   * A run-all run gets none, so every block runs. Only a run of the same pipe definition is comparable, so an
    * edited pipe never halts on state from before the edit. A failed run is
    * not comparable either, since what it failed to publish would stay stale.
    */
   #previousFingerprints(run: Run): PreviousFingerprints {
-    if (run.cause === 'manual' || run.pipeFingerprint === undefined) return {};
+    if (run.cause === 'run-all' || run.pipeFingerprint === undefined) return {};
     const previous = this.#options.store.findLastSucceededRun(run.pipeId, run.pipeFingerprint);
     return previous === undefined ? {} : blockFingerprints(previous);
   }

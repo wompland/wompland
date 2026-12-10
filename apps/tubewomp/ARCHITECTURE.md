@@ -218,7 +218,7 @@ type Trigger =
   | { type: 'request'; maxAgeSeconds: number }; // GET /p/:slug reruns when the last run is older
 // Later: { type: 'rsscloud'; feedUrl: Url }, run when the feed's cloud pings us.
 
-type RunCause = 'manual' | Trigger['type'];
+type RunCause = 'manual' | 'run-all' | Trigger['type']; // run-all: the editor's Run all button
 
 type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 interface Run {
@@ -264,8 +264,8 @@ block downstream of it is `halted`; blocks on other branches still run. A
 halted publish block keeps its last body. Editing a block or an edge changes
 the pipe fingerprint, so an edit never halts on state from before it; moving a
 block does not. A failed run is not comparable, so a body it failed to publish
-is retried. Manual runs ignore the option and run every block, because the
-editor's Run button is for previews. The engine stays pure: the runner looks
+is retried. The editor's Run button obeys the option like any trigger; its Run
+all button starts a `run-all` run, which ignores it and runs every block. The engine stays pure: the runner looks
 up the previous fingerprints and passes them in.
 
 **Freshness.** A request trigger compares `maxAgeSeconds` with the pipe's last

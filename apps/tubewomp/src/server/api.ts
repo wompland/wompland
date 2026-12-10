@@ -7,6 +7,7 @@ import { transformerById, transformerIds } from '../core/transformers/index.ts';
 import type { Runner } from './runner.ts';
 import type { Store } from './store.ts';
 
+const runQuerySchema = z.object({ all: z.stringbool().default(false) });
 const runsQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });
 
 export function apiRoutes(store: Store, runner: Runner): Hono {
@@ -32,7 +33,8 @@ export function apiRoutes(store: Store, runner: Runner): Hono {
     .post('/pipes/:id/runs', async (c) => {
       const id = c.req.param('id');
       store.getPipe(id);
-      return c.json(await runner.request(id, 'manual'));
+      const { all } = runQuerySchema.parse(c.req.query());
+      return c.json(await runner.request(id, all ? 'run-all' : 'manual'));
     })
     .get('/pipes/:id/runs', (c) => {
       const id = c.req.param('id');
