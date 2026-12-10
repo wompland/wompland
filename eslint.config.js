@@ -1,5 +1,6 @@
 import js from '@eslint/js';
 import prettierConfig from 'eslint-config-prettier/flat';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -31,7 +32,7 @@ export default tseslint.config(
 
   {
     name: 'wompland/typescript',
-    files: ['**/*.ts'],
+    files: ['**/*.ts', '**/*.tsx'],
     extends: [js.configs.recommended, tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       parserOptions: {
@@ -63,6 +64,30 @@ export default tseslint.config(
               from: 'package',
               package: 'node:test',
               name: ['after', 'afterEach', 'before', 'beforeEach', 'describe', 'it', 'test'],
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  {
+    name: 'tubewomp/admin',
+    files: ['apps/tubewomp/src/admin/**/*.{ts,tsx}'],
+    extends: [reactHooks.configs.flat.recommended],
+    languageOptions: { globals: globals.browser },
+    rules: {
+      // The admin runs in the browser, so it may load only the core modules that
+      // run there. The rest import jsdom and other Node-only code.
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: String.raw`/core/(?!ports\.ts$|formats/index\.ts$)`,
+              allowTypeImports: true,
+              message:
+                'The admin may load only core/ports.ts and core/formats/index.ts at runtime.',
             },
           ],
         },

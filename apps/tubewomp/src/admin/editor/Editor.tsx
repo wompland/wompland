@@ -1,0 +1,213 @@
+import { Background, Controls, ReactFlow, useEdgesState, useNodesState } from '@xyflow/react';
+import type { Connection, Edge as FlowEdge, NodeTypes } from '@xyflow/react';
+import { useMemo, useState } from 'react';
+import type { Block, Pipe, Trigger } from '../../core/pipe.ts';
+import { canConnect } from '../../core/ports.ts';
+import type { Ports } from '../../core/ports.ts';
+import type { Run } from '../../core/run.ts';
+import { api } from '../api.ts';
+import type { TransformerInfo } from '../api.ts';
+import { href } from '../router.ts';
+import { BlockNodeView } from './BlockNodeView.tsx';
+import { BlockPanel } from './BlockPanel.tsx';
+import { EditorContext } from './EditorContext.ts';
+import type { EditorState } from './EditorContext.ts';
+import { newBlockNode, toDraft, toFlowEdges, toNodes } from './graph.ts';
+import type { BlockNode, NewBlock } from './graph.ts';
+import { PipeSidebar } from './PipeSidebar.tsx';
+import { useAnalysis } from './useAnalysis.ts';
+
+const NODE_TYPES: NodeTypes = { block: BlockNodeView };
+
+interface EditorProps {
+  pipe: Pipe;
+  lastRun: Run | undefined;
+  transformers: TransformerInfo[];
+}
+
+export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps) {
+  const [name, setName] = useState(pipe.name);
+  const [triggers, setTriggers] = useState<Trigger[]>(pipe.triggers);
+  const [nodes, setNodes, onNodesChange] = useNodesState<BlockNode>(toNodes(pipe));
+  const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(toFlowEdges(pipe));
+  const [lastRun, setLastRun] = useState(initialRun);
+  const [saved, setSaved] = useState(() =>
+    JSON.stringify(toDraft({ name, nodes, edges, triggers })),
+  );
+  const [busy, setBusy] = useState<'saving' | 'running'>();
+  const [message, setMessage] = useState<{ text: string; error: boolean }>();
+
+  const draft = useMemo(
+    () => toDraft({ name, nodes, edges, triggers }),
+    [name, nodes, edges, triggers],
+  );
+  const dirty = JSON.stringify(draft) !== saved;
+  const analysis = useAnalysis(draft);
+  const editorState: EditorState = useMemo(
+    () => ({
+      ports: analysis.ports,
+      results: lastRun?.blocks ?? {},
+      issues: analysis.issues,
+      transformers: Object.fromEntries(
+        transformers.map((transformer) => [transformer.id, transformer]),
+      ),
+    }),
+    [analysis, lastRun, transformers],
+  );
+  const badEdges = new Set(analysis.issues.flatMap((issue) => (issue.edge ? [issue.edge] : [])));
+  const shownEdges = edges.map((edge) =>
+    badEdges.has(edge.id) ? { ...edge, style: { stroke: 'var(--color-error)' } } : edge,
+  );
+  const selected = nodes.find((node) => node.selected);
+
+  function isValidConnection(connection: FlowEdge | Connection): boolean {
+    return isAllowedEdge(connection, analysis.ports, edges);
+  }
+
+  function connect(connection: Connection) {
+    setEdges((current) => [...current, { ...connection, id: crypto.randomUUID() }]);
+  }
+
+  function addBlock(kind: NewBlock) {
+    setNodes((current) => [
+      ...current.map((node) => ({ ...node, selected: false })),
+      { ...newBlockNode(kind, current), selected: true },
+    ]);
+  }
+
+  function changeBlock(id: string, block: Block) {
+    setNodes((current) =>
+      current.map((node) => (node.id === id ? { ...node, data: { block } } : node)),
+    );
+  }
+
+  function deleteBlock(id: string) {
+    setNodes((current) => current.filter((node) => node.id !== id));
+    setEdges((current) => current.filter((edge) => edge.source !== id && edge.target !== id));
+  }
+
+  async function save(): Promise<boolean> {
+    setBusy('saving');
+    try {
+      await api.updatePipe(pipe.id, draft);
+      setSaved(JSON.stringify(draft));
+      setMessage({ text: 'Saved.', error: false });
+      return true;
+    } catch (error) {
+      setMessage({ text: `Could not save: ${String(error)}`, error: true });
+      return false;
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  async function run() {
+    if (dirty && !(await save())) return;
+    setBusy('running');
+    try {
+      const finished = await api.runPipe(pipe.id);
+      setLastRun(finished);
+      setMessage({
+        text: `Run ${finished.status}${finished.error ? `: ${finished.error}` : '.'}`,
+        error: finished.status === 'failed',
+      });
+    } catch (error) {
+      setMessage({ text: `Could not run: ${String(error)}`, error: true });
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  return (
+    <EditorContext.Provider value={editorState}>
+      <div className="flex items-center gap-3 border-b-2 border-base-content px-4 py-2">
+        <input
+          aria-label="Pipe name"
+          className="input input-sm w-72 font-semibold"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <button
+          type="button"
+          className="btn btn-sm btn-outline border-base-content"
+          disabled={!dirty || busy !== undefined}
+          onClick={() => void save()}
+        >
+          {busy === 'saving' ? 'Saving…' : dirty ? 'Save' : 'Saved'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          disabled={busy !== undefined}
+          onClick={() => void run()}
+        >
+          {busy === 'running' ? 'Running…' : 'Run'}
+        </button>
+        <a className="link link-primary text-small" href={href({ page: 'runs', pipeId: pipe.id })}>
+          Run history
+        </a>
+        {message && (
+          <span className={`text-small ${message.error ? 'text-error' : 'text-success'}`}>
+            {message.text}
+          </span>
+        )}
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <PipeSidebar
+          transformers={transformers}
+          triggers={triggers}
+          issues={analysis.issues}
+          onAdd={addBlock}
+          onTriggersChange={setTriggers}
+        />
+        <div className="min-h-[600px] flex-1" data-testid="canvas">
+          <ReactFlow
+            nodes={nodes}
+            edges={shownEdges}
+            nodeTypes={NODE_TYPES}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={connect}
+            isValidConnection={isValidConnection}
+            fitView
+            fitViewOptions={{ maxZoom: 1 }}
+          >
+            <Background />
+            <Controls />
+          </ReactFlow>
+        </div>
+        {selected && (
+          <aside className="w-96 overflow-y-auto border-l-2 border-base-content p-4">
+            <BlockPanel
+              key={selected.id}
+              block={selected.data.block}
+              result={lastRun?.blocks[selected.id]}
+              onChange={(block) => changeBlock(selected.id, block)}
+              onDelete={() => deleteBlock(selected.id)}
+            />
+          </aside>
+        )}
+      </div>
+    </EditorContext.Provider>
+  );
+}
+
+/** The editor's half of the edge rule: typed ports that fit, and one edge per input. */
+function isAllowedEdge(
+  connection: FlowEdge | Connection,
+  ports: Record<string, Ports>,
+  edges: FlowEdge[],
+): boolean {
+  const output = ports[connection.source]?.outputs[connection.sourceHandle ?? ''];
+  const input = ports[connection.target]?.inputs[connection.targetHandle ?? ''];
+  const inputTaken = edges.some(
+    (edge) => edge.target === connection.target && edge.targetHandle === connection.targetHandle,
+  );
+  return (
+    output !== undefined &&
+    input !== undefined &&
+    !inputTaken &&
+    connection.source !== connection.target &&
+    canConnect(output, input)
+  );
+}
