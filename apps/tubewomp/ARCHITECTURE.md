@@ -164,10 +164,18 @@ config is code.
 ## Pipes
 
 ```ts
+/** A step block that stops when unchanged can halt the blocks after it. */
+interface StepBlock {
+  id: BlockId;
+  step: Step;
+  stopWhenUnchanged: boolean; // false when a saved pipe lacks it
+  position: XY;
+}
+
 type Block =
   | { id: BlockId; type: 'source'; value: Value; position: XY }
-  | { id: BlockId; type: 'transform'; step: Step; position: XY }
-  | { id: BlockId; type: 'map'; step: Step; position: XY }
+  | ({ type: 'transform' } & StepBlock)
+  | ({ type: 'map' } & StepBlock)
   | { id: BlockId; type: 'publish'; slug: Slug; position: XY };
 
 interface Edge {
@@ -207,7 +215,7 @@ admin, so manual runs need no trigger entry.
 ```ts
 type Trigger =
   | { type: 'schedule'; everyMinutes: number }
-  | { type: 'request'; maxAgeSeconds: number }; // GET /p/:slug reruns when the result is older
+  | { type: 'request'; maxAgeSeconds: number }; // GET /p/:slug reruns when the last run is older
 // Later: { type: 'rsscloud'; feedUrl: Url }, run when the feed's cloud pings us.
 
 type RunCause = 'manual' | Trigger['type'];
@@ -218,27 +226,54 @@ interface Run {
   pipeId: PipeId;
   cause: RunCause;
   status: RunStatus;
+  pipeFingerprint?: Fingerprint; // of the pipe's blocks without positions, and its edges; absent on old runs
   startedAt?: string;
   finishedAt?: string;
   error?: string; // why the run failed before any block ran, e.g. an invalid pipe
   blocks: Record<BlockId, BlockResult>; // per-block output or error, for preview in the editor
 }
+/** A stable hash of a JSON value, whatever its key order. */
+type Fingerprint = string;
+
+interface BlockOutputs {
+  outputs: Record<PortName, Value>;
+  fingerprint: Fingerprint; // of outputs
+  warnings?: string[];
+}
 type BlockResult =
-  | {
-      status: 'succeeded';
-      outputs: Record<PortName, Value>;
-      warnings?: string[];
-    }
+  | ({ status: 'succeeded' } & BlockOutputs)
+  | ({ status: 'unchanged' } & BlockOutputs) // a stopping block gave the outputs it gave before
   | { status: 'failed'; error: string }
-  | { status: 'skipped' };
+  | { status: 'skipped' } // an upstream block failed
+  | { status: 'halted' }; // an upstream block was unchanged
 ```
 
 Each trigger type has one dispatcher that turns its events into run requests.
 The runner runs one pipe at a time per pipe: a request that arrives while the
 pipe is running joins that run instead of starting another. The engine runs
 blocks in topological order and records each block's result; a block whose
-upstream did not succeed is skipped. A run succeeds when every block did. Each
-publish block that succeeded stores its body, even when another branch failed.
+upstream failed or was skipped is skipped. A run succeeds when every block
+succeeded, was unchanged or was halted. Each publish block that succeeded
+stores its body, even when another branch failed.
+
+**Stopping when unchanged.** A transform or map block with
+`stopWhenUnchanged` compares the fingerprint of its outputs with the one it
+gave in the previous comparable run: the pipe's newest succeeded run with the
+same `pipeFingerprint`. When they match, the block is `unchanged` and every
+block downstream of it is `halted`; blocks on other branches still run. A
+halted publish block keeps its last body. Editing a block or an edge changes
+the pipe fingerprint, so an edit never halts on state from before it; moving a
+block does not. A failed run is not comparable, so a body it failed to publish
+is retried. Manual runs ignore the option and run every block, because the
+editor's Run button is for previews. The engine stays pure: the runner looks
+up the previous fingerprints and passes them in.
+
+**Freshness.** A request trigger compares `maxAgeSeconds` with the pipe's last
+finished run, not with the published body's updated time, since a halted run
+leaves the body as it was. A slug that has never been published always runs.
+`GET /p/:slug` sends an `ETag` (a hash of the body) and `Last-Modified` (when
+the body last changed), and answers `If-None-Match` and `If-Modified-Since`
+with 304.
 
 ## Modules
 
@@ -262,8 +297,20 @@ pipe's issues, and applies the edge rule itself.
 ## Storage
 
 SQLite through `node:sqlite`: tables `pipes` (blocks, edges and triggers as
-JSON), `runs`, and `published` (slug, pipe, content type, body,
-run, updated time).
+JSON), `runs` (with the pipe fingerprint), `published` (slug, pipe, content
+type, body, run, updated time), and `http_cache`. The store creates missing
+tables and adds missing columns when it opens a database, and parses runs
+stored before fingerprints existed by computing them from their outputs.
+
+## HTTP caching
+
+The server wraps the `fetch` it hands to the runner, so `core` never sees the
+cache. A GET for a URL in `http_cache` sends `If-None-Match` and
+`If-Modified-Since`. A 304 comes back to the transformer as a 200 with the
+cached body, and its `url` is where the page ended up after redirects, so
+relative links still resolve. A 200 that carries an `ETag` or `Last-Modified`
+is stored (requested URL, final URL, validators, content type, body). Fetch
+and discover-feed both read pages and feeds this way.
 
 ## Admin access
 
