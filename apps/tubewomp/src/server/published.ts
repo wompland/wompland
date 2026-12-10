@@ -1,33 +1,79 @@
 import { Hono } from 'hono';
+import { fingerprintOf } from '../core/fingerprint.ts';
 import type { Pipe } from '../core/pipe.ts';
 import type { Published, Store } from './store.ts';
 import type { Runner } from './runner.ts';
 
 /**
- * Serves published bodies at /p/:slug. It is also the request trigger
- * dispatcher: a stale body is rerun before it is served.
+ * Serves published bodies at /p/:slug and answers conditional requests. It is
+ * also the request trigger dispatcher: a stale body is rerun before it is
+ * served.
  */
 export function publishedRoutes(store: Store, runner: Runner): Hono {
   return new Hono().get('/:slug', async (c) => {
     const slug = c.req.param('slug');
     const pipe = store.findPipeBySlug(slug);
     if (pipe === undefined) return c.text(`Nothing is published at ${slug}`, 404);
-    if (isStale(pipe, store.findPublished(slug), new Date())) {
+    if (isStale(pipe, lastRunAt(store, pipe, slug), new Date())) {
       await runner.request(pipe.id, 'request');
     }
     const published = store.findPublished(slug);
     if (published === undefined) return c.text(`${slug} has not been published yet`, 404);
-    return c.body(published.body, 200, {
-      'content-type': published.contentType,
-      'last-modified': new Date(published.updatedAt).toUTCString(),
-    });
+    const validators = validatorsOf(published);
+    const conditions = {
+      ifNoneMatch: c.req.header('if-none-match'),
+      ifModifiedSince: c.req.header('if-modified-since'),
+    };
+    if (isNotModified(conditions, published)) return c.body(null, 304, validators);
+    return c.body(published.body, 200, { 'content-type': published.contentType, ...validators });
   });
 }
 
-export function isStale(pipe: Pipe, published: Published | undefined, now: Date): boolean {
-  const ageMs =
-    published === undefined ? Infinity : now.getTime() - Date.parse(published.updatedAt);
+/**
+ * A halted run leaves the published body as it was, so freshness counts from
+ * the pipe's last finished run. A slug that was never published counts as
+ * never run, so the first request runs the pipe.
+ */
+function lastRunAt(store: Store, pipe: Pipe, slug: string): string | undefined {
+  if (store.findPublished(slug) === undefined) return undefined;
+  return store.findLastFinishedAt(pipe.id);
+}
+
+export function isStale(pipe: Pipe, lastRunAt: string | undefined, now: Date): boolean {
+  const ageMs = lastRunAt === undefined ? Infinity : now.getTime() - Date.parse(lastRunAt);
   return pipe.triggers.some(
     (trigger) => trigger.type === 'request' && ageMs >= trigger.maxAgeSeconds * 1000,
   );
+}
+
+function etagOf(published: Published): string {
+  return `"${fingerprintOf(published.body)}"`;
+}
+
+function validatorsOf(published: Published): Record<string, string> {
+  return {
+    etag: etagOf(published),
+    'last-modified': new Date(published.updatedAt).toUTCString(),
+  };
+}
+
+interface Conditions {
+  ifNoneMatch: string | undefined;
+  ifModifiedSince: string | undefined;
+}
+
+/** If-None-Match wins over If-Modified-Since, as RFC 9110 says. */
+function isNotModified(conditions: Conditions, published: Published): boolean {
+  if (conditions.ifNoneMatch !== undefined) {
+    const etag = etagOf(published);
+    return conditions.ifNoneMatch
+      .split(',')
+      .map((tag) => tag.trim().replace(/^W\//, ''))
+      .some((tag) => tag === '*' || tag === etag);
+  }
+  if (conditions.ifModifiedSince === undefined) return false;
+  const since = Date.parse(conditions.ifModifiedSince);
+  // HTTP dates have whole seconds, so compare the body's time at that precision.
+  const modified = Math.floor(Date.parse(published.updatedAt) / 1000) * 1000;
+  return !Number.isNaN(since) && modified <= since;
 }
