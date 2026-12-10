@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import type { Fingerprint } from '../core/fingerprint.ts';
 import type { Pipe, PipeDraft, PipeId, Slug } from '../core/pipe.ts';
 import { publishSlugs } from '../core/pipe.ts';
 import type { Run, RunId } from '../core/run.ts';
@@ -37,6 +38,7 @@ const SCHEMA = `
     started_at TEXT,
     finished_at TEXT,
     error TEXT,
+    pipe_fingerprint TEXT,
     blocks TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS runs_by_pipe ON runs (pipe_id, started_at);
@@ -66,6 +68,7 @@ export class Store {
   constructor(path: string) {
     this.#db = new DatabaseSync(path);
     this.#db.exec(SCHEMA);
+    this.#addMissingColumns();
   }
 
   close(): void {
@@ -118,8 +121,9 @@ export class Store {
   saveRun(run: Run): void {
     this.#db
       .prepare(
-        `INSERT INTO runs (id, pipe_id, cause, status, started_at, finished_at, error, blocks)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO runs (id, pipe_id, cause, status, started_at, finished_at, error,
+           pipe_fingerprint, blocks)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET status = excluded.status, started_at = excluded.started_at,
            finished_at = excluded.finished_at, error = excluded.error, blocks = excluded.blocks`,
       )
@@ -131,6 +135,7 @@ export class Store {
         run.startedAt ?? null,
         run.finishedAt ?? null,
         run.error ?? null,
+        run.pipeFingerprint ?? null,
         JSON.stringify(run.blocks),
       );
   }
@@ -141,6 +146,25 @@ export class Store {
       .prepare('SELECT * FROM runs WHERE pipe_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?')
       .all(pipeId, limit)
       .map((row) => runRowSchema.parse(row));
+  }
+
+  /** The pipe's newest succeeded run made from a pipe with this fingerprint. */
+  findLastSucceededRun(pipeId: PipeId, pipeFingerprint: Fingerprint): Run | undefined {
+    const row = this.#db
+      .prepare(
+        `SELECT * FROM runs WHERE pipe_id = ? AND pipe_fingerprint = ? AND status = 'succeeded'
+         ORDER BY finished_at DESC, rowid DESC LIMIT 1`,
+      )
+      .get(pipeId, pipeFingerprint);
+    return row === undefined ? undefined : runRowSchema.parse(row);
+  }
+
+  /** When the pipe's newest finished run finished, whether it succeeded or not. */
+  findLastFinishedAt(pipeId: PipeId): string | undefined {
+    const row = this.#db
+      .prepare('SELECT MAX(finished_at) AS finished_at FROM runs WHERE pipe_id = ?')
+      .get(pipeId) as { finished_at: string | null };
+    return row.finished_at ?? undefined;
   }
 
   publish(published: Published): void {
@@ -189,6 +213,14 @@ export class Store {
         cached.body,
         cached.storedAt,
       );
+  }
+
+  /** Brings a database made by an older TubeWomp up to the current columns. */
+  #addMissingColumns(): void {
+    const columns = this.#db.prepare('PRAGMA table_info(runs)').all() as { name: string }[];
+    if (!columns.some((column) => column.name === 'pipe_fingerprint')) {
+      this.#db.exec('ALTER TABLE runs ADD COLUMN pipe_fingerprint TEXT');
+    }
   }
 
   #assertSlugsFree(pipe: Pipe): void {

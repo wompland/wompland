@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fingerprintOf } from '../core/fingerprint.ts';
 import { valueSchema } from '../core/formats/index.ts';
 import { blockSchema, edgeSchema, triggerSchema } from '../core/pipe.ts';
 import type { Pipe } from '../core/pipe.ts';
@@ -22,14 +23,27 @@ export const pipeRowSchema: z.ZodType<Pipe, unknown> = z.object({
   triggers: jsonColumn(z.array(triggerSchema)),
 });
 
-const blockResultSchema: z.ZodType<BlockResult, unknown> = z.discriminatedUnion('status', [
-  z.object({
-    status: z.literal('succeeded'),
-    outputs: z.record(z.string(), valueSchema),
-    warnings: z.array(z.string()).exactOptional(),
-  }),
+/** Runs stored before fingerprints were recorded get the fingerprint of their outputs. */
+function blockOutputsSchema<S extends 'succeeded' | 'unchanged'>(status: S) {
+  return z
+    .object({
+      status: z.literal(status),
+      outputs: z.record(z.string(), valueSchema),
+      fingerprint: z.string().optional(),
+      warnings: z.array(z.string()).exactOptional(),
+    })
+    .transform((result) => ({
+      ...result,
+      fingerprint: result.fingerprint ?? fingerprintOf(result.outputs),
+    }));
+}
+
+const blockResultSchema: z.ZodType<BlockResult, unknown> = z.union([
+  blockOutputsSchema('succeeded'),
+  blockOutputsSchema('unchanged'),
   z.object({ status: z.literal('failed'), error: z.string() }),
   z.object({ status: z.literal('skipped') }),
+  z.object({ status: z.literal('halted') }),
 ]);
 
 const optionalText = z
@@ -46,6 +60,7 @@ export const runRowSchema: z.ZodType<Run, unknown> = z
     started_at: optionalText,
     finished_at: optionalText,
     error: optionalText,
+    pipe_fingerprint: optionalText,
     blocks: jsonColumn(z.record(z.string(), blockResultSchema)),
   })
   .transform((row) => {
@@ -59,6 +74,7 @@ export const runRowSchema: z.ZodType<Run, unknown> = z
     if (row.started_at !== undefined) run.startedAt = row.started_at;
     if (row.finished_at !== undefined) run.finishedAt = row.finished_at;
     if (row.error !== undefined) run.error = row.error;
+    if (row.pipe_fingerprint !== undefined) run.pipeFingerprint = row.pipe_fingerprint;
     return run;
   });
 

@@ -11,7 +11,7 @@ const pipe: Pipe = {
   edges: [],
   triggers: [{ type: 'schedule', everyMinutes: 10 }],
 };
-const ranAt = (iso: string) => startedRun(queuedRun('r', 'p', 'schedule'), iso);
+const ranAt = (iso: string) => startedRun(queuedRun('r', pipe, 'schedule'), iso);
 
 describe('isScheduleDue', () => {
   it('is due when the pipe never ran', () => {

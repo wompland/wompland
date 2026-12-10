@@ -22,10 +22,18 @@ export interface Step {
   config: unknown; // parsed by the transformer's schema when the pipe is analyzed
 }
 
+/** A step block whose output is unchanged since the last comparable run can stop the pipe. */
+interface StepBlock {
+  id: BlockId;
+  step: Step;
+  stopWhenUnchanged: boolean;
+  position: XY;
+}
+
 export type Block =
   | { id: BlockId; type: 'source'; value: Value; position: XY }
-  | { id: BlockId; type: 'transform'; step: Step; position: XY }
-  | { id: BlockId; type: 'map'; step: Step; position: XY }
+  | ({ type: 'transform' } & StepBlock)
+  | ({ type: 'map' } & StepBlock)
   | { id: BlockId; type: 'publish'; slug: Slug; position: XY };
 
 export type BlockType = Block['type'];
@@ -64,9 +72,16 @@ export const blockSchema: z.ZodType<Block, unknown> = z.discriminatedUnion('type
     id: idSchema,
     type: z.literal('transform'),
     step: stepSchema,
+    stopWhenUnchanged: z.boolean().default(false),
     position: positionSchema,
   }),
-  z.object({ id: idSchema, type: z.literal('map'), step: stepSchema, position: positionSchema }),
+  z.object({
+    id: idSchema,
+    type: z.literal('map'),
+    step: stepSchema,
+    stopWhenUnchanged: z.boolean().default(false),
+    position: positionSchema,
+  }),
   z.object({
     id: idSchema,
     type: z.literal('publish'),

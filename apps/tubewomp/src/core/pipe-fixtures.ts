@@ -17,7 +17,13 @@ export function transform(
   transformer: 'fetch' | 'links' | 'opml' | 'xpath-links',
   config: unknown = {},
 ): Block {
-  return { id, type: 'transform', step: { transformer, config }, position: at };
+  return {
+    id,
+    type: 'transform',
+    step: { transformer, config },
+    stopWhenUnchanged: false,
+    position: at,
+  };
 }
 
 export function map(
@@ -25,7 +31,7 @@ export function map(
   transformer: 'discover-feed' | 'fetch' | 'links',
   config: unknown = {},
 ): Block {
-  return { id, type: 'map', step: { transformer, config }, position: at };
+  return { id, type: 'map', step: { transformer, config }, stopWhenUnchanged: false, position: at };
 }
 
 export function publish(id: string, slug: string): Block {

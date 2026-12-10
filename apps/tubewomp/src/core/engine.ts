@@ -1,26 +1,38 @@
 import { planPipe } from './analyze.ts';
 import { runBlock } from './blocks.ts';
 import { errorMessage } from './errors.ts';
+import { fingerprintOf } from './fingerprint.ts';
+import type { Fingerprint } from './fingerprint.ts';
 import { convertItem } from './formats/index.ts';
 import type { FormatId, Value } from './formats/index.ts';
 import type { Block, BlockId, PipeDraft } from './pipe.ts';
 import type { InputPortType, PortName, Ports } from './ports.ts';
-import type { BlockResult } from './run.ts';
+import type { BlockResult, BlockStatus } from './run.ts';
 import type { RunContext } from './transformers/index.ts';
 
 export type BlockResults = Record<BlockId, BlockResult>;
 
+/** The fingerprint each block gave in the previous comparable run. */
+export type PreviousFingerprints = Record<BlockId, Fingerprint>;
+
 /**
  * Runs every block in topological order and records each block's result. A
- * block whose upstream did not succeed is skipped. Throws PipeInvalidError
- * before running anything if the pipe is invalid.
+ * block whose upstream failed is skipped. A block that stops when unchanged
+ * and gives the outputs it gave before, per `previous`, is unchanged, and
+ * every block downstream of it is halted. Throws PipeInvalidError before
+ * running anything if the pipe is invalid.
  */
-export async function runPipe(pipe: PipeDraft, context: RunContext): Promise<BlockResults> {
+export async function runPipe(
+  pipe: PipeDraft,
+  context: RunContext,
+  previous: PreviousFingerprints,
+): Promise<BlockResults> {
   const plan = planPipe(pipe);
   const results: BlockResults = {};
   for (const id of plan.order) {
     const block = pipe.blocks.find((candidate) => candidate.id === id)!;
-    results[id] = await runInPipe(block, { pipe, ports: plan.ports[id]!, results, context });
+    const state = { pipe, ports: plan.ports[id]!, results, context };
+    results[id] = withStop(block, await runInPipe(block, state), previous[id]);
   }
   return results;
 }
@@ -32,11 +44,39 @@ interface PipeState {
   context: RunContext;
 }
 
+/** What an upstream block's status means for the blocks after it. */
+const DOWNSTREAM: Record<BlockStatus, 'run' | 'skipped' | 'halted'> = {
+  succeeded: 'run',
+  unchanged: 'halted',
+  halted: 'halted',
+  failed: 'skipped',
+  skipped: 'skipped',
+};
+
+/** A failed upstream outweighs an unchanged one: the block is skipped, not halted. */
+function downstreamOf(statuses: BlockStatus[]): 'run' | 'skipped' | 'halted' {
+  const outcomes = statuses.map((status) => DOWNSTREAM[status]);
+  if (outcomes.includes('skipped')) return 'skipped';
+  if (outcomes.includes('halted')) return 'halted';
+  return 'run';
+}
+
+function withStop(
+  block: Block,
+  result: BlockResult,
+  previous: Fingerprint | undefined,
+): BlockResult {
+  const stops = 'stopWhenUnchanged' in block && block.stopWhenUnchanged;
+  if (!stops || result.status !== 'succeeded' || result.fingerprint !== previous) return result;
+  return { ...result, status: 'unchanged' };
+}
+
 async function runInPipe(block: Block, state: PipeState): Promise<BlockResult> {
   const incoming = state.pipe.edges.filter((edge) => edge.to.block === block.id);
-  if (incoming.some((edge) => state.results[edge.from.block]?.status !== 'succeeded')) {
-    return { status: 'skipped' };
-  }
+  const upstream = downstreamOf(
+    incoming.map((edge) => state.results[edge.from.block]?.status ?? 'skipped'),
+  );
+  if (upstream !== 'run') return { status: upstream };
   try {
     const inputs = Object.fromEntries(
       incoming.map((edge) => {
@@ -51,9 +91,10 @@ async function runInPipe(block: Block, state: PipeState): Promise<BlockResult> {
       }),
     ) as Record<PortName, Value>;
     const { outputs, warnings } = await runBlock(block, inputs, state.context);
+    const fingerprint = fingerprintOf(outputs);
     return warnings.length > 0
-      ? { status: 'succeeded', outputs, warnings }
-      : { status: 'succeeded', outputs };
+      ? { status: 'succeeded', outputs, fingerprint, warnings }
+      : { status: 'succeeded', outputs, fingerprint };
   } catch (error) {
     return { status: 'failed', error: errorMessage(error) };
   }

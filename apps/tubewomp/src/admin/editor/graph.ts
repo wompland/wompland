@@ -86,7 +86,13 @@ function defaultBlock(id: string, kind: NewBlock, position: Block['position']): 
     case 'publish':
       return { id, type: 'publish', slug: id, position };
     default:
-      return { id, type: kind.type, step: stepFor(kind.transformer), position };
+      return {
+        id,
+        type: kind.type,
+        step: stepFor(kind.transformer),
+        stopWhenUnchanged: false,
+        position,
+      };
   }
 }
 

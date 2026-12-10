@@ -1,9 +1,10 @@
 import { runPipe } from '../core/engine.ts';
+import type { PreviousFingerprints } from '../core/engine.ts';
 import { errorMessage } from '../core/errors.ts';
 import { formats } from '../core/formats/index.ts';
 import type { FormatId, FormatSpec } from '../core/formats/index.ts';
 import type { Pipe, PipeId } from '../core/pipe.ts';
-import { abortedRun, finishedRun, queuedRun, startedRun } from '../core/run.ts';
+import { abortedRun, blockFingerprints, finishedRun, queuedRun, startedRun } from '../core/run.ts';
 import type { Run, RunCause } from '../core/run.ts';
 import type { Store } from './store.ts';
 
@@ -37,7 +38,7 @@ export class Runner {
   async #run(pipeId: PipeId, cause: RunCause): Promise<Run> {
     const { store } = this.#options;
     const pipe = store.getPipe(pipeId);
-    const queued = queuedRun(crypto.randomUUID(), pipeId, cause);
+    const queued = queuedRun(crypto.randomUUID(), pipe, cause);
     store.saveRun(queued);
     const started = startedRun(queued, now());
     store.saveRun(started);
@@ -50,13 +51,25 @@ export class Runner {
   async #execute(pipe: Pipe, run: Run): Promise<Run> {
     const context = { fetch: this.#options.fetch, signal: AbortSignal.timeout(RUN_TIMEOUT_MS) };
     try {
-      return finishedRun(run, await runPipe(pipe, context), now());
+      return finishedRun(run, await runPipe(pipe, context, this.#previousFingerprints(run)), now());
     } catch (error) {
       return abortedRun(run, errorMessage(error), now());
     }
   }
 
-  /** Stores the body of every publish block that succeeded. */
+  /**
+   * Manual runs get none, so every block runs: the editor's Run button is for
+   * previews. Only a run of the same pipe definition is comparable, so an
+   * edited pipe never halts on state from before the edit. A failed run is
+   * not comparable either, since what it failed to publish would stay stale.
+   */
+  #previousFingerprints(run: Run): PreviousFingerprints {
+    if (run.cause === 'manual' || run.pipeFingerprint === undefined) return {};
+    const previous = this.#options.store.findLastSucceededRun(run.pipeId, run.pipeFingerprint);
+    return previous === undefined ? {} : blockFingerprints(previous);
+  }
+
+  /** Stores the body of every publish block that succeeded. A halted one keeps its last body. */
   #publish(pipe: Pipe, run: Run): void {
     for (const block of pipe.blocks) {
       const result = run.blocks[block.id];

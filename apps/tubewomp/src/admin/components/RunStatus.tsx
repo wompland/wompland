@@ -4,8 +4,10 @@ const BADGES: Record<RunStatus | BlockResult['status'], string> = {
   queued: 'badge-ghost',
   running: 'badge-info',
   succeeded: 'badge-success',
+  unchanged: 'badge-success badge-outline',
   failed: 'badge-error',
   skipped: 'badge-ghost',
+  halted: 'badge-outline',
 };
 
 export function StatusBadge({ status }: { status: keyof typeof BADGES }) {
