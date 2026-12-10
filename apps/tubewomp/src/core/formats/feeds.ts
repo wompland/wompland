@@ -106,3 +106,17 @@ function alternateLink(node: XmlNode): string | undefined {
   const alternate = links.find((link) => (attribute(link, 'rel') ?? 'alternate') === 'alternate');
   return alternate === undefined ? undefined : attribute(alternate, 'href');
 }
+
+/** The title of an RSS 2.0 channel or an Atom feed. */
+export function feedTitle(xml: string): string {
+  const document = parseXml(xml);
+  const title = isElement(document.rss)
+    ? childText(childElement(childElement(document, 'rss'), 'channel'), 'title')
+    : childText(childElement(document, 'feed'), 'title');
+  if (title === undefined || title.trim() === '') throw new Error('The feed has no title');
+  return title.trim();
+}
+
+function isElement(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
+}

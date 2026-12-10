@@ -11,6 +11,7 @@ import { fixture, stubContext } from './testing.ts';
 const blogrollPages = {
   'https://blogroll.example/': fixture('blogroll.html'),
   'https://alice.example/': fixture('site-rss.html'),
+  'https://alice.example/feed.xml': fixture('alice-feed.xml'),
   'https://bob.example/blog/': fixture('site-atom.html'),
   'https://blogroll.example/people/carol/': fixture('site-without-feed.html'),
 };
@@ -27,7 +28,7 @@ describe('runPipe', () => {
       title: 'Blogroll',
       subscriptions: [
         {
-          title: "Alice's Blog",
+          title: 'Alice Writes',
           feedUrl: 'https://alice.example/feed.xml',
           siteUrl: 'https://alice.example/',
         },

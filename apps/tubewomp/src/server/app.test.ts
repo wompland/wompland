@@ -11,6 +11,7 @@ import { Store } from './store.ts';
 const pages = {
   'https://blogroll.example/': fixture('blogroll.html'),
   'https://alice.example/': fixture('site-rss.html'),
+  'https://alice.example/feed.xml': fixture('alice-feed.xml'),
   'https://bob.example/blog/': fixture('site-atom.html'),
 };
 
@@ -48,7 +49,7 @@ describe('the TubeWomp server', () => {
     const body = await response.text();
     assert.match(
       body,
-      /<outline type="rss" text="Alice&apos;s Blog" title="Alice&apos;s Blog" xmlUrl="https:\/\/alice.example\/feed.xml"/,
+      /<outline type="rss" text="Alice Writes" title="Alice Writes" xmlUrl="https:\/\/alice.example\/feed.xml"/,
     );
   });
 
