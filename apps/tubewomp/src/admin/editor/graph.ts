@@ -54,15 +54,24 @@ export type NewBlock =
   | { type: 'publish' }
   | { type: 'transform' | 'map'; transformer: TransformerInfo };
 
-/** A block of the chosen kind with default settings, placed right of the rightmost block. */
+/** A block of the chosen kind with default settings, placed below the lowest block. */
 export function newBlockNode(kind: NewBlock, existing: BlockNode[]): BlockNode {
   const id = uniqueId(
     kind.type === 'transform' || kind.type === 'map' ? kind.transformer.id : kind.type,
     existing,
   );
-  const x = Math.max(-260, ...existing.map((node) => node.position.x)) + 280;
-  const position = { x, y: 120 };
+  const position = belowLowest(existing);
   return { id, type: 'block', position, data: { block: defaultBlock(id, kind, position) } };
+}
+
+function belowLowest(existing: BlockNode[]): Block['position'] {
+  const lowest = existing.reduce<BlockNode | undefined>(
+    (low, node) => (low && low.position.y >= node.position.y ? low : node),
+    undefined,
+  );
+  if (!lowest) return { x: 0, y: 0 };
+  const height = lowest.measured?.height ?? 140;
+  return { x: lowest.position.x, y: lowest.position.y + height + 64 };
 }
 
 function defaultBlock(id: string, kind: NewBlock, position: Block['position']): Block {

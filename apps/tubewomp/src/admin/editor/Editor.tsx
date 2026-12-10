@@ -1,5 +1,12 @@
-import { Background, Controls, ReactFlow, useEdgesState, useNodesState } from '@xyflow/react';
-import type { Connection, Edge as FlowEdge, NodeTypes } from '@xyflow/react';
+import {
+  Background,
+  Controls,
+  ReactFlow,
+  useEdgesState,
+  useNodesState,
+  useReactFlow,
+} from '@xyflow/react';
+import type { Connection, DefaultEdgeOptions, Edge as FlowEdge, NodeTypes } from '@xyflow/react';
 import { useMemo, useState } from 'react';
 import type { Block, Pipe, Trigger } from '../../core/pipe.ts';
 import { canConnect } from '../../core/ports.ts';
@@ -14,10 +21,12 @@ import { EditorContext } from './EditorContext.ts';
 import type { EditorState } from './EditorContext.ts';
 import { newBlockNode, toDraft, toFlowEdges, toNodes } from './graph.ts';
 import type { BlockNode, NewBlock } from './graph.ts';
+import { tidyLayout } from './layout.ts';
 import { PipeSidebar } from './PipeSidebar.tsx';
 import { useAnalysis } from './useAnalysis.ts';
 
 const NODE_TYPES: NodeTypes = { block: BlockNodeView };
+const EDGE_OPTIONS: DefaultEdgeOptions = { type: 'smoothstep', style: { strokeWidth: 2 } };
 
 interface EditorProps {
   pipe: Pipe;
@@ -59,6 +68,12 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
     badEdges.has(edge.id) ? { ...edge, style: { stroke: 'var(--color-error)' } } : edge,
   );
   const selected = nodes.find((node) => node.selected);
+  const { fitView } = useReactFlow();
+
+  function tidy() {
+    setNodes((current) => tidyLayout(current, edges));
+    requestAnimationFrame(() => void fitView({ maxZoom: 1 }));
+  }
 
   function isValidConnection(connection: FlowEdge | Connection): boolean {
     return isAllowedEdge(connection, analysis.ports, edges);
@@ -143,6 +158,14 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
         >
           {busy === 'running' ? 'Running…' : 'Run'}
         </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline border-base-content"
+          disabled={nodes.length === 0}
+          onClick={tidy}
+        >
+          Tidy
+        </button>
         <a className="link link-primary text-small" href={href({ page: 'runs', pipeId: pipe.id })}>
           Run history
         </a>
@@ -165,6 +188,7 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
             nodes={nodes}
             edges={shownEdges}
             nodeTypes={NODE_TYPES}
+            defaultEdgeOptions={EDGE_OPTIONS}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={connect}

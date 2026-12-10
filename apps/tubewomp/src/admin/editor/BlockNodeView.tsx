@@ -23,6 +23,7 @@ export function BlockNodeView({ id, data, selected }: NodeProps<BlockNode>) {
     <div
       className={`w-56 border-2 bg-base-100 ${selected ? 'border-primary outline-2 outline-primary' : 'border-base-content'}`}
     >
+      <PortRow ports={ports?.inputs ?? {}} side="input" />
       <div className="flex items-center justify-between gap-2 border-b-2 border-base-content bg-base-200 px-2 py-1">
         <span className="caps-label">{BLOCK_LABELS[data.block.type]}</span>
         {result && <StatusBadge status={result.status} />}
@@ -34,29 +35,31 @@ export function BlockNodeView({ id, data, selected }: NodeProps<BlockNode>) {
           {issueCount} issue{issueCount > 1 ? 's' : ''}
         </div>
       )}
-      <div className="flex justify-between gap-2 border-t-2 border-base-content py-1">
-        <PortColumn ports={ports?.inputs ?? {}} side="input" />
-        <PortColumn ports={ports?.outputs ?? {}} side="output" />
-      </div>
+      <PortRow ports={ports?.outputs ?? {}} side="output" />
     </div>
   );
 }
 
-function PortColumn({
+/** Inputs sit on the top edge and outputs on the bottom edge, so values flow down. */
+function PortRow({
   ports,
   side,
 }: {
   ports: Record<string, InputPortType | PortType>;
   side: 'input' | 'output';
 }) {
+  const entries = Object.entries(ports);
+  if (entries.length === 0) return null;
+  const edge = side === 'input' ? 'border-b-2' : 'border-t-2';
   return (
-    <div className={`flex flex-col gap-1 ${side === 'output' ? 'items-end' : ''}`}>
-      {Object.entries(ports).map(([name, port]) => (
-        <div key={name} className="relative px-3 font-mono text-label">
+    <div className={`flex justify-around gap-2 ${edge} border-base-content py-1`}>
+      {entries.map(([name, port]) => (
+        <div key={name} className="relative px-2 text-center font-mono text-label">
           <Handle
             id={name}
             type={side === 'input' ? 'target' : 'source'}
-            position={side === 'input' ? Position.Left : Position.Right}
+            position={side === 'input' ? Position.Top : Position.Bottom}
+            style={side === 'input' ? { top: -6 } : { bottom: -6 }}
             aria-label={`${side} ${name}: ${describePort(port)}`}
           />
           {name}: {describePort(port)}
