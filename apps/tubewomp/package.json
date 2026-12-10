@@ -15,8 +15,10 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "@wompland/domain": "workspace:*",
     "fast-xml-parser": "^5.12.1",
+    "hono": "^5.0.0",
     "jsdom": "^31.0.1",
     "xpath": "^0.1.0",
     "zod": "^4.6.7"

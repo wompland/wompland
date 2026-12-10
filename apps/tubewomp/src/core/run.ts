@@ -23,3 +23,39 @@ export interface Run {
   error?: string;
   blocks: Record<BlockId, BlockResult>;
 }
+
+/** The moves a run can make: queued → running → succeeded | failed. */
+const NEXT_STATUSES: Record<RunStatus, RunStatus[]> = {
+  queued: ['running'],
+  running: ['succeeded', 'failed'],
+  succeeded: [],
+  failed: [],
+};
+
+function moveTo(run: Run, status: RunStatus): void {
+  if (!NEXT_STATUSES[run.status].includes(status)) {
+    throw new Error(`Run ${run.id} cannot go from ${run.status} to ${status}`);
+  }
+}
+
+export function queuedRun(id: RunId, pipeId: PipeId, cause: RunCause): Run {
+  return { id, pipeId, cause, status: 'queued', blocks: {} };
+}
+
+export function startedRun(run: Run, at: string): Run {
+  moveTo(run, 'running');
+  return { ...run, status: 'running', startedAt: at };
+}
+
+/** A run succeeds only when every block did. */
+export function finishedRun(run: Run, blocks: Record<BlockId, BlockResult>, at: string): Run {
+  const allSucceeded = Object.values(blocks).every((result) => result.status === 'succeeded');
+  const status = allSucceeded ? 'succeeded' : 'failed';
+  moveTo(run, status);
+  return { ...run, status, blocks, finishedAt: at };
+}
+
+export function abortedRun(run: Run, error: string, at: string): Run {
+  moveTo(run, 'failed');
+  return { ...run, status: 'failed', error, finishedAt: at };
+}

@@ -1,1 +1,1 @@
-console.log('tubewomp is running');
+import './server/main.ts';
