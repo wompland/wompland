@@ -7,7 +7,7 @@
     "brands": "node scripts/build-brands.mjs && node scripts/build-llms.mjs",
     "themes": "node scripts/build-themes.mjs",
     "dev": "npm run brands && npm run themes && vite",
-    "build": "npm run brands && npm run themes && vite build",
+    "build": "export WOMPLAND_PUBLISH=1 && npm run brands && npm run themes && vite build",
     "preview": "vite preview"
   },
   "devDependencies": {

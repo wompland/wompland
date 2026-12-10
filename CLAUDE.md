@@ -10,19 +10,20 @@ This repo is the source of truth for the WompLand brand family and the local too
 
 - `npm run dev`: regenerates brands and themes, then serves the toolkit at http://localhost:5173/ (home, editor at `/toolkit/edit.html?brand=<slug>`, brand guides at `/brands/<slug>/`, system guide at `/system/`, how to apply at `/usage/`).
 - `npm run build`: same generation, then a static, read-only `dist/`.
-- `npm run brands`: regenerate `public/brands/` from `brands/*.json`, then the markdown pages and `llms.txt` (`scripts/build-llms.mjs`; absolute links use `SITE_URL`, default https://brand.wompland.com).
+- `npm run brands`: regenerate `public/brands/` from `brands/*.json` (drafts included unless `WOMPLAND_PUBLISH=1`), then the markdown pages and `llms.txt` (`scripts/build-llms.mjs`; absolute links use `SITE_URL`, default https://brand.wompland.com).
 - `npm run themes`: rebuild `src/themes/wompland.css` and run the contrast gate (fails the build on any miss).
 - `npm run palette`: print the palette with its ratios and fail on any gate miss.
 
 ## Deploying the public brand guide
 
-`npm run build` produces the read-only guide: no editor page (`toolkit/edit.html` is left out of the build), no save API, and no markup between `<!-- dev-only -->` and `<!-- /dev-only -->` (the New Womp form and editing copy; stripped in `vite.config.js`). Wrap any new editing-only markup in those markers.
+`npm run build` produces the read-only guide: no draft brands, no editor page (`toolkit/edit.html` is left out of the build), no save API, and no markup between `<!-- dev-only -->` and `<!-- /dev-only -->` (the New Womp form and editing copy; stripped in `vite.config.js`). Wrap any new editing-only markup in those markers.
 
 It is served as static files: the server's clone at `/srv/brand.wompland.com` runs `git pull && npm ci && npm run build`, and Caddy serves `dist/` with the block in `deploy/Caddyfile`. `SITE_URL` (default https://brand.wompland.com, defined in `scripts/lib/site.mjs`) sets the absolute links in the markdown, sitemap and robots.txt, and replaces `%SITE_URL%` in HTML pages (the home page's JSON-LD). Redeploy after brand changes: commit, push, then run that line on the server (`ssh wompland01web`).
 
 ## How it fits together
 
-- `brands/<slug>.json` is the only hand-edited brand data: `{ slug, name, role, color, glyph, note, shapes }`, nothing else. `note` says what the brand is for ("" when not written yet), edited in the editor's Brand note box. Exactly one `role: "master"` (`wompland`). Sub-brand names are `<Job>Womp` (TubeWomp), slug lowercase.
+- Everything `npm run brands` and `npm run themes` write (`public/brands/`, `public/fonts/`, the markdown, `llms*.txt`, `sitemap.xml`, `robots.txt`, `src/themes/wompland.*`) is gitignored: dev and the build generate different sets, and the server's clone must stay clean for `git pull`.
+- `brands/<slug>.json` is the only hand-edited brand data: `{ slug, name, role, color, glyph, note, draft, shapes }`, nothing else. `note` says what the brand is for ("" when not written yet), edited in the editor's Brand note box. `draft: true` (the editor's Draft box) keeps a Womp out of the published guide: `npm run build` sets `WOMPLAND_PUBLISH=1`, and `loadBrands()` in `scripts/lib/brand-store.mjs` then leaves drafts out of every generated file. New Womps start as drafts; the master never is one. Exactly one `role: "master"` (`wompland`). Sub-brand names are `<Job>Womp` (TubeWomp), slug lowercase.
 - `brands/palette.json` is generated: edit `SPEC` in `scripts/palette.mjs`, then run `node scripts/palette.mjs --write`.
 - `src/brand/` is the isomorphic core (schema, palette gates, geometry, text outlining, lockups, theme tokens). The browser pages and the Node generator import the same code; keep it free of Node APIs.
 - `scripts/build-brands.mjs` writes `public/brands/<slug>/` (SVG, PNG, ICO, `daisyui-theme.css`, `brand.json`) and `public/brands/index.json`. Generated: never edit by hand.

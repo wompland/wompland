@@ -10,7 +10,7 @@ Folder: `~/code/wompland/branding` (this file's directory). Paths below are rela
 |---|---|
 | Every brand, one list | `public/brands/index.json` |
 | One brand's resolved data (colors, theme names, tokens, asset paths) | `public/brands/<slug>/brand.json` |
-| The editable source (shapes, palette color, glyph tone, brand note) | `brands/<slug>.json` |
+| The editable source (shapes, palette color, glyph tone, brand note, draft flag) | `brands/<slug>.json` |
 | The color collection | `brands/palette.json` |
 
 `<slug>` is the brand name in lowercase: `wompland`, or `<job>womp` for an app. A project uses the brand of the app it is (an app's codebase uses its own slug); use `wompland` only for the family itself (the umbrella site, shared docs). `<name>` is the brand's `name`, exactly as written (`WompLand`, `<Job>Womp`). The examples below use both placeholders.

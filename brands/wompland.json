@@ -5,6 +5,7 @@
   "color": "rose",
   "glyph": "pale",
   "note": "The parent brand. Use it for the umbrella site, the shared docs and anything that covers every Womp. The icon is a Womp, a made-up little guy.",
+  "draft": false,
   "shapes": [
     { "type": "cell", "x": 2, "y": 0 },
     { "type": "cell", "x": 3, "y": 0 },

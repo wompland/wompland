@@ -59,7 +59,7 @@ const S = {
 
 // ---------- state helpers ----------
 
-const snap = () => structuredClone({ color: S.draft.color, glyph: S.draft.glyph, note: S.draft.note, shapes: S.draft.shapes });
+const snap = () => structuredClone({ color: S.draft.color, glyph: S.draft.glyph, note: S.draft.note, draft: S.draft.draft, shapes: S.draft.shapes });
 const restore = (s) => Object.assign(S.draft, structuredClone(s));
 const sameSnap = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const canonical = (b) => JSON.stringify(normalizeBrand(b));
@@ -242,6 +242,9 @@ function paint() {
   const note = $('note');
   note.disabled = !S.live;
   if (document.activeElement !== note) note.value = d.note;
+  $('draft-plate').hidden = d.role !== 'sub';
+  $('draft').checked = d.draft;
+  $('draft').disabled = !S.live;
 
   // Tools
   for (const input of document.querySelectorAll('#tools input')) {
@@ -418,6 +421,7 @@ function revert() {
     d.color = S.saved.color;
     d.glyph = S.saved.glyph;
     d.note = S.saved.note;
+    d.draft = S.saved.draft;
     d.shapes = structuredClone(S.saved.shapes);
   }, `Reverted ${S.draft.name} to the saved version`);
 }
@@ -626,6 +630,7 @@ function buildControls() {
   });
 
   wireNote();
+  $('draft').onchange = (e) => edit((d) => (d.draft = e.target.checked), e.target.checked ? 'Marked as a draft' : 'Marked as published');
   wireCanvas();
   wireKeys();
 }

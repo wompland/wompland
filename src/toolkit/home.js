@@ -14,7 +14,7 @@ function actions(b) {
 }
 
 function meta(b) {
-  return `<p class="meta small"><span class="dot" style="background:${b.colors.field}" aria-hidden="true"></span>${esc(b.colors.name)} field<span aria-hidden="true"> · </span><span class="sr-only">, </span>${toneLabel(b.glyph)}</p>`;
+  return `<p class="meta small"><span class="dot" style="background:${b.colors.field}" aria-hidden="true"></span>${esc(b.colors.name)} field<span aria-hidden="true"> · </span><span class="sr-only">, </span>${toneLabel(b.glyph)}${b.draft ? '<span aria-hidden="true"> · </span><span class="sr-only">, </span><strong>Draft</strong>' : ''}</p>`;
 }
 
 async function renderBrands() {

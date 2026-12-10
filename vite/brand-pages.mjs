@@ -3,9 +3,10 @@
 // note, favicon and markdown alternate in the head. The old /toolkit/brand.html?brand=<slug> address
 // redirects: in src/toolkit/guide.js in dev, and with a 301 in deploy/Caddyfile, so the built template
 // itself is removed from dist/.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { SITE } from '../scripts/lib/site.mjs';
+import { loadBrands } from '../scripts/lib/brand-store.mjs';
 
 const TEMPLATE = 'toolkit/brand.html';
 const GUIDE = /^\/brands\/([a-z]+)\/(?:index\.html)?(?:[?#].*)?$/;
@@ -82,11 +83,13 @@ export default function brandPages() {
         if (!build) return;
         const built = resolve(outDir, TEMPLATE);
         const html = readFileSync(built, 'utf8');
-        const slugs = readdirSync(resolve(root, 'brands')).filter((f) => f.endsWith('.json') && f !== 'palette.json').map((f) => f.slice(0, -5));
-        for (const slug of slugs) {
-          const dir = resolve(outDir, 'brands', slug);
+        // Drafts reach dist/ only if public/ was generated for dev; `npm run build` regenerates it without them.
+        const leaked = loadBrands({ drafts: true }).filter((b) => b.draft && existsSync(resolve(outDir, 'brands', b.slug)));
+        if (leaked.length) throw new Error(`draft brands in dist/ (${leaked.map((b) => b.slug).join(', ')}): build with npm run build, not vite build`);
+        for (const b of loadBrands({ drafts: false })) {
+          const dir = resolve(outDir, 'brands', b.slug);
           mkdirSync(dir, { recursive: true });
-          writeFileSync(resolve(dir, 'index.html'), forBrand(html, readBrand(root, slug)));
+          writeFileSync(resolve(dir, 'index.html'), forBrand(html, b));
         }
         rmSync(built);
       },

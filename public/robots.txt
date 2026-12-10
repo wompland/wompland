@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://brand.wompland.com/sitemap.xml

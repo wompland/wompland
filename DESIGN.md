@@ -177,14 +177,14 @@ The toolkit UI speaks the same language as the marks: ink on white or paper on g
 
 ### Brand data
 
-**The Schema Rule.** A brand file is `{ slug, name, role, color, glyph, note, shapes }` and nothing else. `note` is one plain-text paragraph of at most 400 characters saying what the brand is for, or "". `role` is `master` (exactly one, named `WompLand`) or `sub` (name is a capitalized job word + `Womp`, as in `TubeWomp`); `slug` is the lowercase name; `color` is a palette id; `glyph` is `pale` or `deep`. Shapes sit on the 7 by 7 field (x, y 0 to 6, origin top-left, y down):
+**The Schema Rule.** A brand file is `{ slug, name, role, color, glyph, note, draft, shapes }` and nothing else. `note` is one plain-text paragraph of at most 400 characters saying what the brand is for, or "". `draft` is `true` for a Womp still being worked out: the toolkit shows it under `npm run dev`, and `npm run build` leaves it out of every published file. The master is never a draft. `role` is `master` (exactly one, named `WompLand`) or `sub` (name is a capitalized job word + `Womp`, as in `TubeWomp`); `slug` is the lowercase name; `color` is a palette id; `glyph` is `pale` or `deep`. Shapes sit on the 7 by 7 field (x, y 0 to 6, origin top-left, y down):
 - `cell` at (x, y): a 1 by 1 square.
 - `ring` at (x, y), size 2 to 4, rot: a quarter band one module thick in a size by size box.
 - `pie` at (x, y), size 1 to 4, rot: a filled quarter disc in a size by size box.
 
 `rot` names the box corner holding the circle's centre, clockwise from top-left: 0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left (equivalently, the rot-0 shape turned rot quarter turns clockwise). No shape may leave the field. Shapes union into one fill; order does not matter, and saved files are normalised (deduplicated, sorted by type, y, x). Stems and half circles are not modules of their own; they are cells and quarters placed side by side.
 
-New sub-brands start with the first palette color no brand uses yet, a pale glyph and an empty field.
+New sub-brands start as drafts, with the first palette color no brand uses yet, a pale glyph and an empty field.
 
 ### Geometry and lockups
 

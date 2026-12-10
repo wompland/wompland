@@ -5,6 +5,7 @@
   "color": "olive",
   "glyph": "pale",
   "note": "A content management system for static IndieWeb sites.",
+  "draft": true,
   "shapes": [
     { "type": "cell", "x": 0, "y": 0 },
     { "type": "cell", "x": 1, "y": 0 },

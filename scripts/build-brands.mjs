@@ -126,7 +126,7 @@ export function buildBrands({ only } = {}) {
       if (d.isDirectory() && !keep.has(d.name)) rmSync(resolve(PUBLIC_BRANDS, d.name), { recursive: true, force: true });
     }
   }
-  const index = brands.map((b) => ({ slug: b.slug, name: b.name, role: b.role, color: b.color, glyph: b.glyph, colors: brandColors(b, palette), assets: assetPaths(b.slug) }));
+  const index = brands.map((b) => ({ slug: b.slug, name: b.name, role: b.role, color: b.color, glyph: b.glyph, draft: b.draft, colors: brandColors(b, palette), assets: assetPaths(b.slug) }));
   writeFileAtomic(resolve(PUBLIC_BRANDS, 'index.json'), JSON.stringify({ brands: index }, null, 2) + '\n');
   return { brands: written };
 }

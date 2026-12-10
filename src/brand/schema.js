@@ -1,8 +1,9 @@
 // Brand source schema. Isomorphic: no Node APIs.
 //
 // A brand file (brands/<slug>.json):
-//   { slug, name, role: "master"|"sub", color: <palette id>, glyph: "pale"|"deep", note: string, shapes: Shape[] }
+//   { slug, name, role: "master"|"sub", color: <palette id>, glyph: "pale"|"deep", note: string, draft: boolean, shapes: Shape[] }
 // note: what the brand is for, one plain-text paragraph; "" when not written yet.
+// draft: true keeps a sub-brand out of the published guide (npm run build); npm run dev still shows it. The master is never a draft.
 // Shapes live on the 7 x 7 glyph field (x, y in 0..6, origin top-left, y down):
 //   { type: "cell", x, y }                 1 x 1 square
 //   { type: "ring", x, y, size: 2..4, rot } quarter band, 1 module thick, in a size x size box
@@ -26,7 +27,7 @@ export const JOB_WORD = /^[a-z]+$/i;
 export const subName = (job) => `${job[0].toUpperCase()}${job.slice(1).toLowerCase()}Womp`;
 export const NOTE_MAX = 400;
 
-export const BRAND_KEYS = ['slug', 'name', 'role', 'color', 'glyph', 'note', 'shapes'];
+export const BRAND_KEYS = ['slug', 'name', 'role', 'color', 'glyph', 'note', 'draft', 'shapes'];
 const isInt = (n) => Number.isInteger(n);
 
 /** Errors for one shape; `at` prefixes messages. */
@@ -71,6 +72,8 @@ export function validateBrand(obj, palette, { brands } = {}) {
   if (typeof obj.note === 'string') {
     if (cleanNote(obj.note).length > NOTE_MAX) errors.push(`note: at most ${NOTE_MAX} characters`);
   } else if ('note' in obj) errors.push('note: must be a string ("" for none)');
+  if ('draft' in obj && typeof obj.draft !== 'boolean') errors.push('draft: must be true or false');
+  else if (obj.draft === true && obj.role === 'master') errors.push('draft: the master brand is always published');
 
   if (!Array.isArray(obj.shapes)) errors.push('shapes: must be an array');
   else obj.shapes.forEach((s, i) => errors.push(...shapeErrors(s, `shapes[${i}]`)));
@@ -110,7 +113,7 @@ export function normalizeBrand(b) {
     shapes.set(shapeKey(n), n);
   }
   const sorted = [...shapes.entries()].sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true })).map(([, s]) => s);
-  return { slug: b.slug, name: b.name, role: b.role, color: b.color, glyph: b.glyph, note: cleanNote(b.note), shapes: sorted };
+  return { slug: b.slug, name: b.name, role: b.role, color: b.color, glyph: b.glyph, note: cleanNote(b.note), draft: b.draft, shapes: sorted };
 }
 
 /** Pretty, stable JSON for a brand file: one shape per line. */
@@ -122,9 +125,9 @@ export function formatBrand(b) {
   return `{\n${head.join('\n')}\n  "shapes": ${body}\n}\n`;
 }
 
-/** A fresh sub-brand from a name: the first palette color no brand uses yet, a pale glyph, an empty field. */
+/** A fresh sub-brand from a name: the first palette color no brand uses yet, a pale glyph, an empty field, a draft. */
 export function newSubBrand(name, palette, brands = []) {
   const used = new Set(brands.map((b) => b.color));
   const color = (palette.find((e) => !used.has(e.id)) ?? palette[0]).id;
-  return { slug: String(name).toLowerCase(), name, role: 'sub', color, glyph: 'pale', note: '', shapes: [] };
+  return { slug: String(name).toLowerCase(), name, role: 'sub', color, glyph: 'pale', note: '', draft: true, shapes: [] };
 }

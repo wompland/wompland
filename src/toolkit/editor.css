@@ -25,6 +25,8 @@
     line-height: 1.3;
   }
   .plate-h { margin-bottom: 12px; }
+  .draft-check { display: flex; gap: 10px; align-items: center; font-weight: 600; cursor: pointer; }
+  .draft-check input { width: 20px; height: 20px; accent-color: var(--color-base-content); }
   .hint { font-size: var(--t-label); color: var(--muted); margin-top: 6px; }
   .hint strong { color: var(--color-base-content); font-weight: 600; }
   .field-error { font-size: var(--t-label); color: var(--color-error); font-weight: 600; margin-top: 6px; }

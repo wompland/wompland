@@ -14,11 +14,15 @@ export function loadPalette() {
   return JSON.parse(readFileSync(PALETTE_FILE, 'utf8'));
 }
 
-/** Every brand source, master first, then by slug. */
-export function loadBrands() {
+/** True when generating the public guide: `npm run build` sets WOMPLAND_PUBLISH=1 for every step. */
+const PUBLISHING = process.env.WOMPLAND_PUBLISH === '1';
+
+/** Brand sources, master first, then by slug. Drafts are left out when publishing unless `drafts` says otherwise. */
+export function loadBrands({ drafts = !PUBLISHING } = {}) {
   return readdirSync(BRANDS_DIR)
     .filter((f) => f.endsWith('.json') && f !== 'palette.json')
     .map((f) => JSON.parse(readFileSync(resolve(BRANDS_DIR, f), 'utf8')))
+    .filter((b) => drafts || !b.draft)
     .sort((a, b) => (a.role === 'master' ? -1 : b.role === 'master' ? 1 : a.slug.localeCompare(b.slug)));
 }
 
