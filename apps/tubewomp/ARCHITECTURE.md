@@ -84,6 +84,7 @@ interface FormatSpec<F extends FormatId> {
   /** A format that this one can stand in for, e.g. rss2 → xml. */
   parent?: FormatId;
   contentType: string;
+  schema: z.ZodType<FormatValues[F]>; // parses values in request bodies and stored runs
   serialize(value: FormatValues[F]): string; // body served by a publish block
   parse(body: string, url?: Url): FormatValues[F];
 }
@@ -106,7 +107,9 @@ type Value = {
 `O.format` is `I.format` or a descendant of it (rss2, atom and opml descend
 from xml), and `O.list` equals `I.list`. The editor uses this rule to refuse bad
 edges; the engine re-checks it before a run. Lists are processed by iteration
-blocks (below), never implicitly.
+blocks (below), never implicitly. When an edge joins a format to its ancestor,
+the engine converts the value by serializing it and parsing the body as the
+ancestor, so an rss2 feed arrives at an xml port as an XML document.
 
 ## Transformers
 
@@ -116,11 +119,12 @@ admin's Transformers page lists them. A pipe block picks a transformer and
 holds its own config for it.
 
 ```ts
+/** Registered in a Record keyed by TransformerId. */
 interface Transformer<C> {
-  id: TransformerId;
   label: string;
   description: string;
   configSchema: z.ZodType<C>; // also rendered as the block's config form
+  defaultConfig: C; // a new block's config, and the one the catalog shows ports for
   ports(config: C): {
     inputs: Record<PortName, PortType>;
     outputs: Record<PortName, PortType>;
@@ -150,7 +154,7 @@ First transformers:
 | --------------- | ------------------------ | ------------------------------------- |
 | `fetch`         | url → html               | none                                  |
 | `links`         | html → url list          | optional CSS scope                    |
-| `xpath-links`   | html or xml → url list   | XPath expression                      |
+| `xpath-links`   | html or xml → url list   | XPath expression, input format        |
 | `discover-feed` | url → subscription       | none (reads `<link rel="alternate">`) |
 | `opml`          | subscription list → opml | list title                            |
 
@@ -181,12 +185,14 @@ interface Pipe {
 }
 ```
 
-A source has no inputs; a publish block has one input, `in`, of any format,
-and no outputs.
+A source has no inputs; a publish block has one input, `in`, that takes one
+value (not a list) of any format, and no outputs. Its block result records the
+value it received under `in`.
 
 **Iteration blocks** run a step over a list. A `map` block takes a step with
 one input and one output, `X → Y`, and has ports `in: X list → out: Y list`.
-The example pipe maps `discover-feed` over the scraped URL list. `filter` and
+The example pipe maps `discover-feed` over the scraped URL list. An item whose
+step fails is dropped, and the block's result lists it in `warnings`. `filter` and
 `reduce` blocks join the union later; `filter` needs predicate transformers
 first.
 
@@ -214,10 +220,15 @@ interface Run {
   status: RunStatus;
   startedAt?: string;
   finishedAt?: string;
+  error?: string; // why the run failed before any block ran, e.g. an invalid pipe
   blocks: Record<BlockId, BlockResult>; // per-block output or error, for preview in the editor
 }
 type BlockResult =
-  | { status: 'succeeded'; outputs: Record<PortName, Value> }
+  | {
+      status: 'succeeded';
+      outputs: Record<PortName, Value>;
+      warnings?: string[];
+    }
   | { status: 'failed'; error: string }
   | { status: 'skipped' };
 ```
@@ -225,7 +236,9 @@ type BlockResult =
 Each trigger type has one dispatcher that turns its events into run requests.
 The runner runs one pipe at a time per pipe: a request that arrives while the
 pipe is running joins that run instead of starting another. The engine runs
-blocks in topological order and records each block's result.
+blocks in topological order and records each block's result; a block whose
+upstream did not succeed is skipped. A run succeeds when every block did. Each
+publish block that succeeded stores its body, even when another branch failed.
 
 ## Modules
 
@@ -240,6 +253,11 @@ apps/tubewomp/src/
 `core` has no I/O except the `fetch` passed in its `RunContext`. `server`
 parses every database row and request body at the boundary with zod and hands
 `core` typed values.
+
+Transformers parse HTML with jsdom, which runs only in Node, so the admin
+loads only `core/ports.ts` and `core/formats/index.ts` at runtime (an ESLint
+rule enforces this). It asks `POST /api/analyze` for each block's ports and the
+pipe's issues, and applies the edge rule itself.
 
 ## Storage
 

@@ -20,8 +20,14 @@ pnpm typecheck
 pnpm test
 pnpm lint
 pnpm format
-pnpm --filter tubewomp start
+pnpm --filter tubewomp dev     # server on :8787 and the Vite admin, which proxies /api and /p
+pnpm --filter tubewomp build   # build the admin into apps/tubewomp/dist/admin
+pnpm --filter tubewomp start   # server, serving the built admin
 ```
+
+TubeWomp reads `PORT` (default 8787), `TUBEWOMP_DB` (default `data/tubewomp.db`)
+and `TUBEWOMP_ADMIN_PASSWORD`, which turns on HTTP Basic auth as `admin` for the
+admin and `/api`.
 
 ## Commits and releases
 
