@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>Shared list</title></head>
+  <body>
+    <outline text="Tech">
+      <outline type="rss" text="Alice" xmlUrl="https://alice.example/feed.xml" htmlUrl="https://alice.example/"/>
+      <outline type="rss" text="Bob &amp; Co" xmlUrl="https://bob.example/atom.xml"/>
+    </outline>
+    <outline type="rss" title="Carol" text="carol" xmlUrl="https://carol.example/rss"/>
+  </body>
+</opml>

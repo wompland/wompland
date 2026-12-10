@@ -5,7 +5,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 ## Layout
 
 - `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
-- `apps/`: womps such as `blogwomp`. A womp depends only on the packages it uses, through `workspace:*`.
+- `apps/`: womps such as `tubewomp`. A womp depends only on the packages it uses, through `workspace:*`.
 
 ## Requirements
 
@@ -18,8 +18,26 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 pnpm install
 pnpm typecheck
 pnpm test
-pnpm --filter blogwomp start
+pnpm lint
+pnpm format
+pnpm --filter tubewomp dev     # server on :8787 and the Vite admin, which proxies /api and /p
+pnpm --filter tubewomp build   # build the admin into apps/tubewomp/dist/admin
+pnpm --filter tubewomp start   # server, serving the built admin
 ```
+
+TubeWomp reads `PORT` (default 8787), `TUBEWOMP_DB` (default `data/tubewomp.db`)
+and `TUBEWOMP_ADMIN_PASSWORD`, which turns on HTTP Basic auth as `admin` for the
+admin and `/api`.
+
+## Commits and releases
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
+The `commit-msg` hook checks them, and `commitlint.config.js` lists the allowed
+scopes. The `pre-commit` hook lints and formats staged files, and the
+`pre-push` hook runs the typecheck and tests.
+
+release-please reads the commits on `main` and keeps a release pull request
+open. Merging it tags each release, for example `tubewomp-v0.1.0`.
 
 ## Registry
 

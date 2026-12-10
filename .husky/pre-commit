@@ -1,0 +1,2 @@
+# Format and lint only the staged files.
+pnpm exec lint-staged

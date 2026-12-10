@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { blogrollPipe, chain, publish, source, transform } from '../core/pipe-fixtures.ts';
+import type { PipeDraft } from '../core/pipe.ts';
+import type { Run } from '../core/run.ts';
+import { fixture, stubContext } from '../core/testing.ts';
+import { createApp } from './app.ts';
+import { Runner } from './runner.ts';
+import { Store } from './store.ts';
+
+const pages = {
+  'https://blogroll.example/': fixture('blogroll.html'),
+  'https://alice.example/': fixture('site-rss.html'),
+  'https://alice.example/feed.xml': fixture('alice-feed.xml'),
+  'https://bob.example/blog/': fixture('site-atom.html'),
+};
+
+let store: Store;
+let context: ReturnType<typeof stubContext>;
+let app: ReturnType<typeof createApp>;
+
+beforeEach(() => {
+  store = new Store(':memory:');
+  context = stubContext(pages);
+  app = createApp({ store, runner: new Runner({ store, fetch: context.fetch }) });
+});
+
+afterEach(() => store.close());
+
+async function createPipe(draft: PipeDraft): Promise<{ id: string }> {
+  const response = await app.request('/api/pipes', { method: 'POST', body: JSON.stringify(draft) });
+  assert.equal(response.status, 201);
+  return (await response.json()) as { id: string };
+}
+
+async function runPipe(id: string): Promise<Run> {
+  return (await (await app.request(`/api/pipes/${id}/runs`, { method: 'POST' })).json()) as Run;
+}
+
+describe('the TubeWomp server', () => {
+  it('runs a pipe and serves its published OPML', async () => {
+    const pipe = await createPipe(blogrollPipe());
+    const run = await runPipe(pipe.id);
+    assert.equal(run.status, 'succeeded');
+
+    const response = await app.request('/p/blogroll.opml');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'text/x-opml; charset=utf-8');
+    const body = await response.text();
+    assert.match(
+      body,
+      /<outline type="rss" text="Alice Writes" title="Alice Writes" xmlUrl="https:\/\/alice.example\/feed.xml"/,
+    );
+  });
+
+  it('lists the runs of a pipe, newest first', async () => {
+    const pipe = await createPipe(blogrollPipe());
+    const first = await runPipe(pipe.id);
+    const second = await runPipe(pipe.id);
+    const runs = (await (await app.request(`/api/pipes/${pipe.id}/runs`)).json()) as Run[];
+    assert.deepEqual(
+      runs.map((run) => run.id),
+      [second.id, first.id],
+    );
+  });
+
+  it('joins a run that is already in progress', async () => {
+    const pipe = await createPipe(blogrollPipe());
+    const [a, b] = await Promise.all([runPipe(pipe.id), runPipe(pipe.id)]);
+    assert.equal(a.id, b.id);
+  });
+
+  it('reruns a stale result for a request trigger before serving it', async () => {
+    const pipe = await createPipe({
+      ...blogrollPipe(),
+      triggers: [{ type: 'request', maxAgeSeconds: 0 }],
+    });
+    assert.equal((await app.request('/p/blogroll.opml')).status, 200);
+    assert.equal((await app.request('/p/blogroll.opml')).status, 200);
+    const runs = (await (await app.request(`/api/pipes/${pipe.id}/runs`)).json()) as Run[];
+    assert.deepEqual(
+      runs.map((run) => run.cause),
+      ['request', 'request'],
+    );
+  });
+
+  it("counts a request trigger's max age from the last run, not the last published body", async () => {
+    const pipe = await createPipe({
+      ...blogrollPipe(),
+      triggers: [{ type: 'request', maxAgeSeconds: 3600 }],
+    });
+    await app.request('/p/blogroll.opml');
+    const published = store.findPublished('blogroll.opml')!;
+    store.publish({ ...published, updatedAt: '2020-01-01T00:00:00.000Z' });
+    await app.request('/p/blogroll.opml');
+    const runs = (await (await app.request(`/api/pipes/${pipe.id}/runs`)).json()) as Run[];
+    assert.equal(runs.length, 1);
+  });
+
+  it('answers a request for a published body the client already has with 304', async () => {
+    const pipe = await createPipe(blogrollPipe());
+    await runPipe(pipe.id);
+    const first = await app.request('/p/blogroll.opml');
+    const etag = first.headers.get('etag')!;
+    const lastModified = first.headers.get('last-modified')!;
+
+    const byEtag = await app.request('/p/blogroll.opml', { headers: { 'if-none-match': etag } });
+    assert.equal(byEtag.status, 304);
+    assert.equal(await byEtag.text(), '');
+    const byDate = await app.request('/p/blogroll.opml', {
+      headers: { 'if-modified-since': lastModified },
+    });
+    assert.equal(byDate.status, 304);
+    const stale = await app.request('/p/blogroll.opml', { headers: { 'if-none-match': '"old"' } });
+    assert.equal(stale.status, 200);
+  });
+
+  it('serves nothing for a slug before the first run', async () => {
+    await createPipe(blogrollPipe());
+    assert.equal((await app.request('/p/blogroll.opml')).status, 404);
+  });
+
+  it('refuses a slug another pipe already publishes', async () => {
+    await createPipe(blogrollPipe());
+    const response = await app.request('/api/pipes', {
+      method: 'POST',
+      body: JSON.stringify(blogrollPipe()),
+    });
+    assert.equal(response.status, 409);
+  });
+
+  it('rejects a body that is not a pipe', async () => {
+    const response = await app.request('/api/pipes', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'x' }),
+    });
+    assert.equal(response.status, 400);
+  });
+
+  it('records why an invalid pipe could not run', async () => {
+    const pipe = await createPipe(
+      chain(source('s', 'https://a.example/'), transform('l', 'links'), publish('p', 'x')),
+    );
+    const run = await runPipe(pipe.id);
+    assert.equal(run.status, 'failed');
+    assert.match(run.error ?? '', /Cannot connect url to html/);
+  });
+
+  it('describes each transformer with a JSON Schema config form', async () => {
+    const catalog = (await (await app.request('/api/transformers')).json()) as {
+      id: string;
+      configSchema: unknown;
+    }[];
+    const xpath = catalog.find((transformer) => transformer.id === 'xpath-links');
+    assert.deepEqual((xpath?.configSchema as { required: string[] }).required, ['expression']);
+  });
+
+  it('asks for a password when one is set, except on published URLs', async () => {
+    const locked = createApp({
+      store,
+      runner: new Runner({ store, fetch: context.fetch }),
+      adminPassword: 'pw',
+    });
+    assert.equal((await locked.request('/api/pipes')).status, 401);
+    const authorization = `Basic ${btoa('admin:pw')}`;
+    assert.equal((await locked.request('/api/pipes', { headers: { authorization } })).status, 200);
+    assert.equal((await locked.request('/p/missing')).status, 404);
+  });
+});

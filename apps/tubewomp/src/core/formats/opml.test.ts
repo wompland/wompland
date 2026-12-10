@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { OpmlSubscriptionList, Url } from '@wompland/domain';
+import { fixture } from '../testing.ts';
+import { parseOpml, serializeOpml } from './opml.ts';
+
+const list: OpmlSubscriptionList = {
+  title: 'Friends & <family>',
+  subscriptions: [
+    {
+      title: 'Tom & "Jerry"',
+      feedUrl: 'https://t.example/feed?a=1&b=2' as Url,
+      siteUrl: 'https://t.example/' as Url,
+    },
+    { title: 'Plain', feedUrl: 'https://p.example/rss' as Url },
+  ],
+};
+
+describe('OPML serialization', () => {
+  it('writes an OPML 2.0 document with one rss outline per subscription', () => {
+    assert.equal(
+      serializeOpml(list),
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<opml version="2.0">',
+        '  <head>',
+        '    <title>Friends &amp; &lt;family&gt;</title>',
+        '  </head>',
+        '  <body>',
+        '    <outline type="rss" text="Tom &amp; &quot;Jerry&quot;" title="Tom &amp; &quot;Jerry&quot;" xmlUrl="https://t.example/feed?a=1&amp;b=2" htmlUrl="https://t.example/"/>',
+        '    <outline type="rss" text="Plain" title="Plain" xmlUrl="https://p.example/rss"/>',
+        '  </body>',
+        '</opml>',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('reads back what it writes', () => {
+    assert.deepEqual(parseOpml(serializeOpml(list)), list);
+  });
+
+  it('reads nested outlines as one flat list', () => {
+    assert.deepEqual(parseOpml(fixture('subscriptions.opml')), {
+      title: 'Shared list',
+      subscriptions: [
+        {
+          title: 'Alice',
+          feedUrl: 'https://alice.example/feed.xml',
+          siteUrl: 'https://alice.example/',
+        },
+        { title: 'Bob & Co', feedUrl: 'https://bob.example/atom.xml' },
+        { title: 'Carol', feedUrl: 'https://carol.example/rss' },
+      ],
+    });
+  });
+});

@@ -1,0 +1,92 @@
+import { runPipe } from '../core/engine.ts';
+import type { PreviousFingerprints } from '../core/engine.ts';
+import { errorMessage } from '../core/errors.ts';
+import { formats } from '../core/formats/index.ts';
+import type { FormatId, FormatSpec } from '../core/formats/index.ts';
+import type { Pipe, PipeId } from '../core/pipe.ts';
+import { abortedRun, blockFingerprints, finishedRun, queuedRun, startedRun } from '../core/run.ts';
+import type { Run, RunCause } from '../core/run.ts';
+import type { Store } from './store.ts';
+
+const RUN_TIMEOUT_MS = 5 * 60_000;
+
+export interface RunnerOptions {
+  store: Store;
+  fetch: typeof fetch;
+}
+
+/**
+ * Runs pipes, one run per pipe at a time. A request that arrives while its
+ * pipe is running joins that run instead of starting another.
+ */
+export class Runner {
+  readonly #options: RunnerOptions;
+  readonly #running = new Map<PipeId, Promise<Run>>();
+
+  constructor(options: RunnerOptions) {
+    this.#options = options;
+  }
+
+  request(pipeId: PipeId, cause: RunCause): Promise<Run> {
+    const running = this.#running.get(pipeId);
+    if (running !== undefined) return running;
+    const run = this.#run(pipeId, cause).finally(() => this.#running.delete(pipeId));
+    this.#running.set(pipeId, run);
+    return run;
+  }
+
+  async #run(pipeId: PipeId, cause: RunCause): Promise<Run> {
+    const { store } = this.#options;
+    const pipe = store.getPipe(pipeId);
+    const queued = queuedRun(crypto.randomUUID(), pipe, cause);
+    store.saveRun(queued);
+    const started = startedRun(queued, now());
+    store.saveRun(started);
+    const finished = await this.#execute(pipe, started);
+    store.saveRun(finished);
+    this.#publish(pipe, finished);
+    return finished;
+  }
+
+  async #execute(pipe: Pipe, run: Run): Promise<Run> {
+    const context = { fetch: this.#options.fetch, signal: AbortSignal.timeout(RUN_TIMEOUT_MS) };
+    try {
+      return finishedRun(run, await runPipe(pipe, context, this.#previousFingerprints(run)), now());
+    } catch (error) {
+      return abortedRun(run, errorMessage(error), now());
+    }
+  }
+
+  /**
+   * A run-all run gets none, so every block runs. Only a run of the same pipe definition is comparable, so an
+   * edited pipe never halts on state from before the edit. A failed run is
+   * not comparable either, since what it failed to publish would stay stale.
+   */
+  #previousFingerprints(run: Run): PreviousFingerprints {
+    if (run.cause === 'run-all' || run.pipeFingerprint === undefined) return {};
+    const previous = this.#options.store.findLastSucceededRun(run.pipeId, run.pipeFingerprint);
+    return previous === undefined ? {} : blockFingerprints(previous);
+  }
+
+  /** Stores the body of every publish block that succeeded. A halted one keeps its last body. */
+  #publish(pipe: Pipe, run: Run): void {
+    for (const block of pipe.blocks) {
+      const result = run.blocks[block.id];
+      const value = result?.status === 'succeeded' ? result.outputs.in : undefined;
+      if (block.type !== 'publish' || value === undefined || value.list) continue;
+      const spec = formats[value.format] as FormatSpec<FormatId>;
+      this.#options.store.publish({
+        slug: block.slug,
+        pipeId: pipe.id,
+        contentType: spec.contentType,
+        body: spec.serialize(value.data),
+        runId: run.id,
+        updatedAt: run.finishedAt ?? now(),
+      });
+    }
+  }
+}
+
+function now(): string {
+  return new Date().toISOString();
+}

@@ -1,0 +1,16 @@
+# Build output and derived state.
+node_modules/
+dist/
+.turbo/
+*.tsbuildinfo
+
+# Written by tools, not by hand.
+pnpm-lock.yaml
+CHANGELOG.md
+.release-please-manifest.json
+
+# Test fixtures keep their real-world mess on purpose.
+apps/tubewomp/src/core/fixtures/
+
+# Copied from the WompLand branding toolkit; re-copy it, never edit it.
+apps/tubewomp/src/admin/daisyui-theme.css
