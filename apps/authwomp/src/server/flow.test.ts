@@ -204,6 +204,12 @@ describe('the authorization code flow', () => {
     assert.equal(await tokenError(response), 'invalid_client');
   });
 
+  it('refuses Basic credentials that are not form-encoded', async () => {
+    const response = await redeem(await codeFor(), {}, basic('%zz', CLIENT_SECRET));
+    assert.equal(response.status, 401);
+    assert.equal(await tokenError(response), 'invalid_client');
+  });
+
   it('refuses a confidential client that sends no secret', async () => {
     const response = await redeem(await codeFor(), { client_id: client.id }, null);
     assert.equal(await tokenError(response), 'invalid_client');

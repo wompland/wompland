@@ -207,12 +207,19 @@ function basicCredentials(
   const decoded = Buffer.from(match[1], 'base64').toString('utf8');
   const colon = decoded.indexOf(':');
   if (colon < 0) throw new OAuthError('invalid_client', 'Malformed Basic credentials.');
-  // RFC 6749 2.3.1: both parts are form-urlencoded before they are joined.
-  const formDecode = (part: string) => decodeURIComponent(part.replaceAll('+', ' '));
   return {
     clientId: formDecode(decoded.slice(0, colon)),
     secret: formDecode(decoded.slice(colon + 1)),
   };
+}
+
+/** RFC 6749 2.3.1: both parts of Basic credentials are form-urlencoded before they are joined. */
+function formDecode(part: string): string {
+  try {
+    return decodeURIComponent(part.replaceAll('+', ' '));
+  } catch {
+    throw new OAuthError('invalid_client', 'Malformed Basic credentials.');
+  }
 }
 
 async function withOAuthErrors(c: Context, handle: () => Promise<Response>): Promise<Response> {
