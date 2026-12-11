@@ -1,5 +1,5 @@
 {
-  "apps/tubewomp": "0.0.0",
+  "apps/tubewomp": "1.0.0",
   "packages/domain": "0.0.0",
   "sites/homepage": "0.0.0"
 }

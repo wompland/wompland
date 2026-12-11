@@ -1,0 +1,25 @@
+# Changelog
+
+## 1.0.0 (2026-12-11)
+
+
+### Features
+
+* **tubewomp:** add the admin: pipe editor, runs and transformer catalog ([e3bd988](https://github.com/wompland/wompland/commit/e3bd988c8b254da3209552ac2033a516e0aab3f8))
+* **tubewomp:** add the pipe core: formats, transformers, validation and engine ([26f8923](https://github.com/wompland/wompland/commit/26f8923a33d4ae9d5bcf21c142706051383a00ec))
+* **tubewomp:** add the server: API, SQLite store, runner and triggers ([7f6e499](https://github.com/wompland/wompland/commit/7f6e4992cdedd0776b567171ed5ca9fc54ff88c4))
+* **tubewomp:** judge published freshness by the last run and answer conditional GETs ([07fde86](https://github.com/wompland/wompland/commit/07fde8626f84530dcc23a3bae7e336fa5df213ec))
+* **tubewomp:** lay pipes out top to bottom with a Tidy button ([49aed24](https://github.com/wompland/wompland/commit/49aed24eff1f864f2d777121a9347786e55d8f6c))
+* **tubewomp:** let the editor set a block to stop when unchanged ([2468666](https://github.com/wompland/wompland/commit/2468666f2ce00466ceacc018ee1a2a4bc587e7fd))
+* **tubewomp:** make Run obey stop-when-unchanged and add Run all ([d4465a6](https://github.com/wompland/wompland/commit/d4465a69588c1f5addd5dc15803aa37ce101f0aa))
+* **tubewomp:** pipes, transformers and the admin editor ([a166773](https://github.com/wompland/wompland/commit/a166773749a48a7cffea85f4896c97e97c261dcf))
+* **tubewomp:** revalidate fetched pages with conditional GET ([1bf9b0f](https://github.com/wompland/wompland/commit/1bf9b0f20f110fa779621a2b2041ac025ea16b09))
+* **tubewomp:** stop a pipe when a block's output has not changed ([87f6014](https://github.com/wompland/wompland/commit/87f601411049b8455220c5c4f96a9eb29bceddad))
+* **tubewomp:** title discovered subscriptions with the feed's own title ([a169004](https://github.com/wompland/wompland/commit/a169004bacd78905f6b4941c25b045c1c3e7d3ef))
+
+
+### Bug Fixes
+
+* **tubewomp:** fit the editor view after block ports load ([744635b](https://github.com/wompland/wompland/commit/744635b57442e614e723fee565eb6351a32e1fe4))
+* **tubewomp:** name the network error when a fetch fails ([d23c32a](https://github.com/wompland/wompland/commit/d23c32afa6068a2d8d593bc52439f8d33e004587))
+* **tubewomp:** stop the dev proxy from swallowing the admin's api.ts module ([f885c43](https://github.com/wompland/wompland/commit/f885c435c485149f0fa61d17cd4b110abcfc976c))
