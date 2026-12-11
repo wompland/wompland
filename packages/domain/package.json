@@ -1,6 +1,6 @@
 {
   "name": "@wompland/domain",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Types and interfaces that womps use to communicate with each other.",
