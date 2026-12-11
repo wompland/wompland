@@ -195,9 +195,18 @@ treated like any new sign-in.
   valid for one hour.
 - **Userinfo** (`GET` or `POST /userinfo`) accepts the access token as a
   Bearer token and returns the same scoped claims.
-- **Claims**: `sub` is the user id. `profile` adds `name`, `preferred_username`,
-  `picture`, `profile`. `email` adds `email` and `email_verified: true` from
-  the most recently used verified email.
+- **Claims**: `sub` is the user id, and the only claim apps should key on.
+  `profile` adds `name`, `picture` and `profile`. `email` adds `email` and
+  `email_verified: true` from the most recently used verified email. There is
+  no `preferred_username`: AuthWomp has no usernames of its own, and borrowing
+  a GitHub or WordPress.com login would give apps a different field depending
+  on how each person signs in. If a Womp needs unique handles, AuthWomp should
+  own them then.
+- **Display name**: `name` is set from the first sign-in (the service's name,
+  then its username, then the part of a verified email before the @) and the
+  person can change it on `/account`. `parseDisplayName` trims it, makes each
+  run of whitespace one space, and allows 1 to 80 characters with no control
+  characters. Apps see a new name at the person's next sign-in.
 - **Keys**: one RS256 key pair, created on first start and stored in SQLite.
   Rotation can come later; `kid` is set so it can.
 

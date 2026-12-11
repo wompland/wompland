@@ -96,3 +96,17 @@ export interface SignInMethods {
 export function canRemoveSignIn(methods: SignInMethods): boolean {
   return methods.identities + methods.passkeys > 1;
 }
+
+export const DISPLAY_NAME_MAX = 80;
+
+/**
+ * A display name as people typed it or a sign-in service sent it: trimmed,
+ * with each run of whitespace made one space. Undefined when nothing is left,
+ * it runs past DISPLAY_NAME_MAX characters, or it holds control characters.
+ */
+export function parseDisplayName(raw: string): string | undefined {
+  const name = raw.replace(/\s+/gu, ' ').trim();
+  const length = [...name].length;
+  if (length === 0 || length > DISPLAY_NAME_MAX || /\p{Cc}/u.test(name)) return undefined;
+  return name;
+}

@@ -54,7 +54,6 @@ function discovery(issuer: string) {
       'auth_time',
       'nonce',
       'name',
-      'preferred_username',
       'picture',
       'profile',
       'email',

@@ -216,6 +216,11 @@ export class Store {
       .map((row) => userRowSchema.parse(row));
   }
 
+  renameUser(id: UserId, name: string): void {
+    this.getUser(id);
+    this.#db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, id);
+  }
+
   setAdmin(id: UserId, isAdmin: boolean): void {
     this.getUser(id);
     this.#db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(isAdmin ? 1 : 0, id);

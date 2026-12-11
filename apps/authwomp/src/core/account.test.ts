@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { AccountFacts } from './account.ts';
-import { canRemoveSignIn, resolveAccount } from './account.ts';
+import { canRemoveSignIn, parseDisplayName, resolveAccount } from './account.ts';
 import type { UserId } from './ids.ts';
 
 const ada = 'ada' as UserId;
@@ -94,5 +94,29 @@ describe('canRemoveSignIn', () => {
   it('removes one of several ways to sign in', () => {
     assert.equal(canRemoveSignIn({ identities: 2, passkeys: 0 }), true);
     assert.equal(canRemoveSignIn({ identities: 1, passkeys: 1 }), true);
+  });
+});
+
+describe('parseDisplayName', () => {
+  it('trims the name and collapses runs of spaces', () => {
+    assert.equal(parseDisplayName('  Ada   Lovelace '), 'Ada Lovelace');
+  });
+
+  it('refuses an empty name', () => {
+    assert.equal(parseDisplayName('   '), undefined);
+  });
+
+  it('refuses a name longer than 80 characters', () => {
+    assert.equal(parseDisplayName('a'.repeat(80)), 'a'.repeat(80));
+    assert.equal(parseDisplayName('a'.repeat(81)), undefined);
+  });
+
+  it('counts characters, not UTF-16 units', () => {
+    assert.equal(parseDisplayName('🙂'.repeat(80)), '🙂'.repeat(80));
+  });
+
+  it('refuses control characters', () => {
+    assert.equal(parseDisplayName('Ada\u0000Lovelace'), undefined);
+    assert.equal(parseDisplayName('Ada\nLovelace'), 'Ada Lovelace');
   });
 });

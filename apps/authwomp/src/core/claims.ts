@@ -7,7 +7,6 @@ export type Scope = (typeof SCOPES)[number];
 export interface Claims {
   sub: UserId;
   name?: string;
-  preferred_username?: string;
   picture?: string;
   profile?: string;
   email?: string;
@@ -15,8 +14,11 @@ export interface Claims {
 }
 
 /**
- * The claims `scopes` allow about `user`. Username, profile URL and email come
- * from the most recently used identity that has one.
+ * The claims `scopes` allow about `user`. The profile URL and email come from
+ * the most recently used identity that has one. There is no
+ * `preferred_username`: AuthWomp has no usernames of its own, and borrowing a
+ * GitHub or WordPress.com login would give apps a different field for each
+ * way people sign in.
  */
 export function claimsFor(user: User, identities: Identity[], scopes: Scope[]): Claims {
   const claims: Claims = { sub: user.id };
@@ -24,8 +26,6 @@ export function claimsFor(user: User, identities: Identity[], scopes: Scope[]): 
   if (scopes.includes('profile')) {
     claims.name = user.name;
     if (user.picture !== undefined) claims.picture = user.picture;
-    const username = recentFirst.find((identity) => identity.username !== undefined)?.username;
-    if (username !== undefined) claims.preferred_username = username;
     const profile = recentFirst.find((identity) => identity.profileUrl !== undefined)?.profileUrl;
     if (profile !== undefined) claims.profile = profile;
   }

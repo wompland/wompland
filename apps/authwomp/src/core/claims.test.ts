@@ -47,7 +47,6 @@ describe('claimsFor', () => {
       sub: 'ada',
       name: 'Ada Lovelace',
       picture: 'https://img.example/ada.png',
-      preferred_username: 'ada',
       profile: 'https://github.com/ada',
     });
   });

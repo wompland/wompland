@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import type { ProviderId, SignInMethods } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
-import { canRemoveSignIn, PROVIDER_IDS } from '../core/account.ts';
+import { canRemoveSignIn, parseDisplayName, PROVIDER_IDS } from '../core/account.ts';
 import type { Notice } from '../ui/account.ts';
 import { accountPage } from '../ui/account.ts';
 import type { AppDeps } from './app.ts';
@@ -22,6 +22,11 @@ import type { CurrentSession, Sessions } from './session.ts';
 const NOTICES: Record<string, Notice> = {
   linked: { tone: 'success', text: 'Sign-in added. You can now use it to sign in to WompLand.' },
   'identity-removed': { tone: 'success', text: 'Sign-in removed.' },
+  renamed: { tone: 'success', text: 'Name saved. Womps see it the next time you sign in to them.' },
+  'bad-name': {
+    tone: 'warning',
+    text: 'Names need 1 to 80 characters, with no control characters. Your name is unchanged.',
+  },
   'passkey-added': { tone: 'success', text: 'Passkey added. You can now sign in with it.' },
   'passkey-removed': { tone: 'success', text: 'Passkey removed.' },
   'email-sent': {
@@ -68,6 +73,13 @@ export function accountRoutes(
         notice: NOTICES[c.req.query('notice') ?? ''],
       }),
     );
+  });
+
+  routes.post('/name', async (c) => {
+    const name = parseDisplayName(stringField(await c.req.parseBody(), 'name') ?? '');
+    if (name === undefined) return c.redirect('/account?notice=bad-name');
+    deps.store.renameUser(c.var.session.user.id, name);
+    return c.redirect('/account?notice=renamed');
   });
 
   routes.post('/passkeys/options', async (c) =>

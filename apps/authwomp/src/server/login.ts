@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import { z } from 'zod';
 import type { UpstreamProfile } from '../core/account.ts';
-import { resolveAccount } from '../core/account.ts';
+import { parseDisplayName, resolveAccount } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
 import { randomToken } from '../core/ids.ts';
 import { pkceChallenge } from '../core/pkce.ts';
@@ -343,8 +343,14 @@ export function completeSignIn(
   return c.redirect(target.returnTo);
 }
 
+/** The first usable name the sign-in service offers. People can change it from /account. */
 function displayName(profile: UpstreamProfile): string {
-  return profile.name ?? profile.username ?? profile.verifiedEmails[0]?.split('@')[0] ?? 'Womper';
+  const candidates = [profile.name, profile.username, profile.verifiedEmails[0]?.split('@')[0]];
+  for (const candidate of candidates) {
+    const name = candidate === undefined ? undefined : parseDisplayName(candidate);
+    if (name !== undefined) return name;
+  }
+  return 'Womper';
 }
 
 export function signInFailed(c: Context, message: string, status: 400 | 403 | 502 = 400) {

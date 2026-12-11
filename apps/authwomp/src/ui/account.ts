@@ -1,5 +1,6 @@
 import { html } from 'hono/html';
 import type { Identity, Passkey, ProviderId, User } from '../core/account.ts';
+import { DISPLAY_NAME_MAX } from '../core/account.ts';
 import type { Html } from './layout.ts';
 import { layout } from './layout.ts';
 import type { SignInOption } from './login.ts';
@@ -55,8 +56,32 @@ export function accountPage(props: AccountPageProps): Html {
           </p>
         </div>
       </section>
-      ${signInsCard(props)} ${passkeysCard(props.passkeys, props.canRemove)}`,
+      ${nameCard(user)} ${signInsCard(props)} ${passkeysCard(props.passkeys, props.canRemove)}`,
   );
+}
+
+function nameCard(user: User): Html {
+  return html`<section class="card bg-base-100 border-base-300 border-2">
+    <form class="card-body gap-4" method="post" action="/account/name">
+      <h2 class="text-h3 font-bold">Your name</h2>
+      <p class="text-base-content/70">Every Womp you sign in to shows this name.</p>
+      <div class="flex flex-wrap items-end gap-2">
+        <label class="floating-label grow">
+          <span>Name</span>
+          <input
+            class="input input-bordered input-sm w-full"
+            type="text"
+            name="name"
+            value="${user.name}"
+            maxlength="${DISPLAY_NAME_MAX}"
+            autocomplete="name"
+            required
+          />
+        </label>
+        <button class="btn btn-sm btn-outline" type="submit">Save name</button>
+      </div>
+    </form>
+  </section>`;
 }
 
 function signInsCard(props: AccountPageProps): Html {
