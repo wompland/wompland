@@ -3,7 +3,8 @@
 # Commits merged since the last release. Merging the pull request tags each release, for
 # example `tubewomp-v0.1.0`, and creates its GitHub release.
 #
-# Nothing is published yet. Add a publish job when the first @wompland package
+# An app release also builds the app's Docker image (app-image.yml). Nothing
+# else is published yet. Add a publish job when the first @wompland package
 # goes to npm.wompland.com.
 name: release-please
 
@@ -26,8 +27,12 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+    outputs:
+      authwomp: ${{ steps.release.outputs['apps/authwomp--release_created'] }}
+      authwomp-tag: ${{ steps.release.outputs['apps/authwomp--tag_name'] }}
     steps:
       - uses: googleapis/release-please-action@v5
+        id: release
         with:
           # GITHUB_TOKEN cannot trigger other workflows, so a release pull
           # request opened with it gets no CI. Add a RELEASE_PLEASE_TOKEN secret
@@ -35,3 +40,16 @@ jobs:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # A tag that GITHUB_TOKEN creates starts no other workflow, so the image
+  # build runs from here rather than on a tag push.
+  authwomp-image:
+    needs: release-please
+    if: needs.release-please.outputs.authwomp == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/app-image.yml
+    with:
+      app: authwomp
+      tag: ${{ needs.release-please.outputs.authwomp-tag }}

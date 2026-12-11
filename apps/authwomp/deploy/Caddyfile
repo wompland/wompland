@@ -1,0 +1,6 @@
+# Site block for /etc/caddy/Caddyfile. Caddy sets X-Forwarded-For, which
+# AuthWomp reads because the stack sets AUTHWOMP_TRUST_PROXY=1.
+auth.wompland.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8788
+}
