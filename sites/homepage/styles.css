@@ -1,0 +1,93 @@
+/* WompLand tokens, from https://brand.wompland.com/brands/wompland/daisyui-theme.css */
+
+@font-face {
+  font-family: "Archivo";
+  font-weight: 800;
+  font-display: swap;
+  src: url("/assets/fonts/archivo-latin-800.woff2") format("woff2");
+}
+
+:root {
+  --base-100: #FFFFFF;
+  --content: #141414;
+  --field: #C5547C;
+  --field-glyph: #FFE7EE;
+  --border: 2px;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --base-100: #1D1E20;
+    --content: #EEECE6;
+  }
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { color-scheme: light dark; }
+
+::selection {
+  background: var(--field);
+  color: var(--field-glyph);
+}
+
+body {
+  margin: 0;
+  background: var(--base-100);
+  color: var(--content);
+  font-family: "Archivo", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.plate {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* The headline sizes to its own column, so "WompLand is" always fits on one line. */
+.copy {
+  container-type: inline-size;
+  align-self: center;
+  padding: var(--gutter);
+}
+
+h1 {
+  margin: 0;
+  max-width: 12ch;
+  font-weight: 800;
+  font-size: clamp(2.75rem, 14cqi, 6rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  background: var(--field);
+  border-left: var(--border) solid var(--content);
+  padding: var(--gutter);
+}
+
+.field img {
+  width: min(70%, 22rem);
+  height: auto;
+}
+
+@media (max-width: 720px) {
+  .plate {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .copy { padding-block: calc(var(--gutter) * 2); }
+  .field {
+    border-left: 0;
+    border-top: var(--border) solid var(--content);
+  }
+}

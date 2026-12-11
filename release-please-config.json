@@ -4,8 +4,8 @@
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": false,
   "include-component-in-tag": true,
-  "separate-pull-requests": false,
-  "group-pull-request-title-pattern": "chore(release): release ${branch}",
+  "separate-pull-requests": true,
+  "pull-request-title-pattern": "chore(release): release${component} ${version}",
   "packages": {
     "apps/tubewomp": {
       "component": "tubewomp",
@@ -13,6 +13,10 @@
     },
     "packages/domain": {
       "component": "domain",
+      "changelog-path": "CHANGELOG.md"
+    },
+    "sites/homepage": {
+      "component": "homepage",
       "changelog-path": "CHANGELOG.md"
     }
   }

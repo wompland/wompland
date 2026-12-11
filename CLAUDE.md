@@ -2,7 +2,8 @@
 
 Wompland is a pnpm monorepo. `packages/` holds TypeScript building blocks,
 published as `@wompland/*`. `apps/` holds the products built from them, called
-womps, such as `tubewomp`.
+womps, such as `tubewomp`. `sites/` holds the static websites, such as
+`homepage` (wompland.com). Sites are not womps.
 
 ## Philosophy
 
@@ -41,11 +42,13 @@ In practice:
   each other. It contains types only, with no runtime code and no dependencies.
   Anything may depend on it, and it depends on nothing.
 
-## Adding a package or app
+## Adding a package, app or site
 
-1. Copy the layout of an existing one: `package.json`, a `tsconfig.json` that
-   extends `../../tsconfig.base.json`, and `src/`. A package's `exports` points
-   at `./src/index.ts`. Node runs TypeScript directly, so there is no build step.
+1. Copy the layout of an existing one. A package or app has a `package.json`,
+   a `tsconfig.json` that extends `../../tsconfig.base.json`, and `src/`. A
+   package's `exports` points at `./src/index.ts`. Node runs TypeScript
+   directly, so there is no build step. A site needs only a private
+   `package.json` with a `version`, so pnpm and release-please see it.
 2. Add its scope to `commitlint.config.js`.
 3. Add it to `release-please-config.json` and `.release-please-manifest.json`.
 
@@ -53,3 +56,13 @@ In practice:
 
 Use Conventional Commits. The hooks check the message, lint and format staged
 files, and run the typecheck and tests before a push.
+
+## Releases
+
+Each package, app and site is released on its own. release-please keeps a
+separate release pull request for each one that has releasable changes, and
+merging it tags only that one, for example `homepage-v0.1.0`. A commit counts
+toward a component when it changes files under that component's folder, so
+keep each commit to one component and name it in the scope. Only `feat` and
+`fix` commits, or a `BREAKING CHANGE`, open a release. Sites are deployed from
+these tags, never from `main`.
