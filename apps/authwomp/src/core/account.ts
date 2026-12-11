@@ -48,3 +48,40 @@ export interface Passkey {
   name: string;
   createdAt: string;
 }
+
+export type AccountDecision =
+  /** The identity is already known. */
+  | { kind: 'signIn'; userId: UserId }
+  /** Attach the identity to this user. */
+  | { kind: 'link'; userId: UserId }
+  /** A new user; the first one is an admin. */
+  | { kind: 'create'; isAdmin: boolean }
+  /** Someone is linking an identity that another user owns. */
+  | { kind: 'conflict'; ownerId: UserId };
+
+export interface AccountFacts {
+  profile: UpstreamProfile;
+  /** Who owns (provider, subject), if anyone. */
+  identityOwner: UserId | undefined;
+  /** Set when a signed-in user adds a sign-in from /account. */
+  linkingUser: UserId | undefined;
+  /** Users with any identity verified for the profile's emails. */
+  verifiedEmailOwners: UserId[];
+  userCount: number;
+}
+
+/** Decides which account an upstream sign-in belongs to. ARCHITECTURE.md lists the rules. */
+export function resolveAccount(facts: AccountFacts): AccountDecision {
+  const { identityOwner, linkingUser } = facts;
+  if (identityOwner !== undefined) {
+    if (linkingUser !== undefined && linkingUser !== identityOwner) {
+      return { kind: 'conflict', ownerId: identityOwner };
+    }
+    return { kind: 'signIn', userId: identityOwner };
+  }
+  if (linkingUser !== undefined) return { kind: 'link', userId: linkingUser };
+  const owners = new Set(facts.verifiedEmailOwners);
+  const [onlyOwner] = owners;
+  if (owners.size === 1 && onlyOwner !== undefined) return { kind: 'link', userId: onlyOwner };
+  return { kind: 'create', isAdmin: facts.userCount === 0 };
+}

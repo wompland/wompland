@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { Identity, User } from './account.ts';
+import { claimsFor } from './claims.ts';
+import type { UserId } from './ids.ts';
+
+const user: User = {
+  id: 'ada' as UserId,
+  name: 'Ada Lovelace',
+  picture: 'https://img.example/ada.png',
+  isAdmin: false,
+  createdAt: '2026-01-01T00:00:00.000Z',
+};
+
+function identity(overrides: Partial<Identity>): Identity {
+  return {
+    userId: user.id,
+    provider: 'github',
+    subject: '1',
+    verifiedEmails: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    lastUsedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+const github = identity({
+  username: 'ada',
+  profileUrl: 'https://github.com/ada',
+  verifiedEmails: ['ada@github.example'],
+  lastUsedAt: '2026-01-02T00:00:00.000Z',
+});
+const email = identity({
+  provider: 'email',
+  subject: 'ada@mail.example',
+  verifiedEmails: ['ada@mail.example'],
+  lastUsedAt: '2026-01-03T00:00:00.000Z',
+});
+
+describe('claimsFor', () => {
+  it('gives only sub for the openid scope', () => {
+    assert.deepEqual(claimsFor(user, [github, email], ['openid']), { sub: 'ada' });
+  });
+
+  it('adds the profile claims for the profile scope', () => {
+    assert.deepEqual(claimsFor(user, [github, email], ['openid', 'profile']), {
+      sub: 'ada',
+      name: 'Ada Lovelace',
+      picture: 'https://img.example/ada.png',
+      preferred_username: 'ada',
+      profile: 'https://github.com/ada',
+    });
+  });
+
+  it('gives the verified email of the most recently used identity for the email scope', () => {
+    assert.deepEqual(claimsFor(user, [github, email], ['openid', 'email']), {
+      sub: 'ada',
+      email: 'ada@mail.example',
+      email_verified: true,
+    });
+  });
+
+  it('skips identities without a verified email', () => {
+    const unverified = identity({ lastUsedAt: '2026-02-01T00:00:00.000Z' });
+    assert.equal(
+      claimsFor(user, [github, unverified], ['openid', 'email']).email,
+      'ada@github.example',
+    );
+  });
+
+  it('leaves out email when no identity has a verified one', () => {
+    assert.deepEqual(claimsFor(user, [identity({})], ['openid', 'email']), { sub: 'ada' });
+  });
+});
