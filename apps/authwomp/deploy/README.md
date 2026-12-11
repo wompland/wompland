@@ -29,7 +29,11 @@ Do this once, before the first deploy.
 1. **Make the image public.** ghcr.io makes a new package private. After the
    first image is pushed, open the `authwomp` package under the wompland
    organization's packages, choose **Package settings**, and change its
-   visibility to public. web01 can then pull it without logging in.
+   visibility to public. web01 can then pull it without logging in. Public is
+   available only while the organization allows it: under
+   https://github.com/organizations/wompland/settings/packages, **Package
+   creation** must include **Public**. It does now, so a new app needs only
+   the package step.
 
 2. **Create the OAuth apps and mail sender.**
    - A GitHub OAuth app with the callback
