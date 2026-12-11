@@ -51,11 +51,12 @@ describe('Store', () => {
 
   it('accepts an access token until it expires', () => {
     const user = store.createUser({ name: 'Ada', isAdmin: false });
-    const token = store.createAccessToken({
-      clientId: 'c' as ClientId,
-      userId: user.id,
-      scopes: ['openid'],
-    });
+    const code = store.createCode(grant(user.id));
+    store.takeCode(code);
+    const token = store.createAccessToken(
+      { clientId: 'c' as ClientId, userId: user.id, scopes: ['openid'] },
+      code,
+    );
     assert.equal(store.findAccessToken(token)?.userId, user.id);
     clock.advance(ACCESS_TOKEN_LIFETIME_MS);
     assert.equal(store.findAccessToken(token), undefined);

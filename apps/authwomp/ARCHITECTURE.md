@@ -178,7 +178,9 @@ used.
   redirects to `/login?return_to=<this /authorize URL>`. With one it issues a
   code. Registered clients are first-party, so there is no consent screen.
 - **Codes** are random, stored as a SHA-256 hash, single use, and expire after
-  60 seconds. A second use of a code is refused.
+  60 seconds. A second use of a code is refused and revokes the access token
+  its first use issued, since a reused code means it leaked. Redeemed code
+  hashes are kept until that token would have expired.
 - **Token** (`POST /token`) checks client authentication (Basic, POST, or none
   for a public client), the code, `redirect_uri` and PKCE. It returns an
   RS256 `id_token` (`iss`, `sub`, `aud`, `exp`, `iat`, `auth_time`, `nonce`

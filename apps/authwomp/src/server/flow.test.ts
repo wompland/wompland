@@ -246,6 +246,16 @@ describe('the authorization code flow', () => {
     assert.equal(await tokenError(again), 'invalid_grant');
   });
 
+  it('revokes the access token a code issued when the code is used again', async () => {
+    const code = await codeFor();
+    const first = (await (await redeem(code)).json()) as { access_token: string };
+    assert.equal(await tokenError(await redeem(code)), 'invalid_grant');
+    const response = await t.app.request('/userinfo', {
+      headers: { authorization: `Bearer ${first.access_token}` },
+    });
+    assert.equal(response.status, 401);
+  });
+
   it('refuses a code after 60 seconds', async () => {
     const code = await codeFor();
     t.clock.advance(CODE_LIFETIME_MS);

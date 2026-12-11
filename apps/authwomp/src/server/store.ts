@@ -122,6 +122,11 @@ const SCHEMA = `
     auth_time INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS redeemed_codes (
+    code_hash TEXT PRIMARY KEY,
+    access_token_hash TEXT,
+    expires_at INTEGER NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS access_tokens (
     token_hash TEXT PRIMARY KEY,
     client_id TEXT NOT NULL,
@@ -137,7 +142,13 @@ const SCHEMA = `
   );
 `;
 
-const EXPIRING_TABLES = ['sessions', 'codes', 'access_tokens', 'tickets'] as const;
+const EXPIRING_TABLES = [
+  'sessions',
+  'codes',
+  'redeemed_codes',
+  'access_tokens',
+  'tickets',
+] as const;
 
 /**
  * Every persisted row in SQLite: accounts, clients, the signing key, and the
@@ -421,20 +432,42 @@ export class Store {
     return code;
   }
 
-  /** Redeems a code: it is deleted whether or not it is still valid, so it works at most once. */
+  /**
+   * Redeems a code: it is deleted whether or not it is still valid, so it
+   * works at most once. A code presented again means it leaked (RFC 6749
+   * 4.1.2), so the access token its first use issued is revoked. Redeemed
+   * codes are remembered until that token would have expired anyway.
+   */
   takeCode(code: string): CodeGrant | undefined {
-    const row = this.#db
-      .prepare('DELETE FROM codes WHERE code_hash = ? RETURNING *')
-      .get(hashToken(code));
-    if (row === undefined || Number(row['expires_at']) <= this.#now()) return undefined;
+    const codeHash = hashToken(code);
+    const redeemed = this.#db
+      .prepare('SELECT access_token_hash FROM redeemed_codes WHERE code_hash = ?')
+      .get(codeHash);
+    if (redeemed !== undefined) {
+      this.#db
+        .prepare('DELETE FROM access_tokens WHERE token_hash = ?')
+        .run(redeemed['access_token_hash'] ?? null);
+      return undefined;
+    }
+    const row = this.#db.prepare('DELETE FROM codes WHERE code_hash = ? RETURNING *').get(codeHash);
+    if (row === undefined) return undefined;
+    const expiresAt = Number(row['expires_at']);
+    this.#db
+      .prepare('INSERT INTO redeemed_codes (code_hash, expires_at) VALUES (?, ?)')
+      .run(codeHash, expiresAt + ACCESS_TOKEN_LIFETIME_MS);
+    if (expiresAt <= this.#now()) return undefined;
     return codeRowSchema.parse(row);
   }
 
   // Access tokens
 
-  createAccessToken(grant: TokenGrant): string {
+  /** Issues an access token for a redeemed `code`, which a reuse of the code revokes. */
+  createAccessToken(grant: TokenGrant, code: string): string {
     this.#deleteExpired();
     const token = randomToken();
+    this.#db
+      .prepare('UPDATE redeemed_codes SET access_token_hash = ? WHERE code_hash = ?')
+      .run(hashToken(token), hashToken(code));
     this.#db
       .prepare(
         `INSERT INTO access_tokens (token_hash, client_id, user_id, scopes, expires_at)

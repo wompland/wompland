@@ -163,11 +163,10 @@ async function token(c: Context, deps: AppDeps): Promise<Response> {
     auth_time: grant.authTime,
     ...(grant.nonce === undefined ? {} : { nonce: grant.nonce }),
   });
-  const accessToken = deps.store.createAccessToken({
-    clientId: client.id,
-    userId: grant.userId,
-    scopes: grant.scopes,
-  });
+  const accessToken = deps.store.createAccessToken(
+    { clientId: client.id, userId: grant.userId, scopes: grant.scopes },
+    form.code,
+  );
   c.header('Cache-Control', 'no-store');
   c.header('Pragma', 'no-cache');
   return c.json({
