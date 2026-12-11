@@ -1,7 +1,7 @@
-# Keeps a separate release pull request open for each app, package or site with
+# Keeps one release pull request open for every app, package or site with
 # releasable changes. Versions and CHANGELOG.md come from the Conventional
-# Commits merged since the last release. Merging a pull request tags only that
-# release, for example `tubewomp-v0.1.0`, and creates its GitHub release.
+# Commits merged since the last release. Merging the pull request tags each release, for
+# example `tubewomp-v0.1.0`, and creates its GitHub release.
 #
 # Nothing is published yet. Add a publish job when the first @wompland package
 # goes to npm.wompland.com.
