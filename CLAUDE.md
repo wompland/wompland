@@ -65,4 +65,4 @@ them, and merging it tags each one with releasable changes. A commit counts
 toward a component when it changes files under that component's folder, so
 keep each commit to one component and name it in the scope. Only `feat` and
 `fix` commits, or a `BREAKING CHANGE`, open a release. Sites are deployed from
-these tags, never from `main`.
+these tags, never from `main`, with `scripts/deploy-site <site> <tag>`.

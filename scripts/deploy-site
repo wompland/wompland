@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Paths in ssh commands expand here on purpose; the tag check below keeps them safe.
+# shellcheck disable=SC2029
+# Deploys one site from a release tag: builds it on this Mac in a temporary
+# worktree, uploads the output to web01 and switches the site's `current`
+# symlink to it. Run it again with an older tag to roll back.
+#
+#   scripts/deploy-site <site> <tag>
+#   scripts/deploy-site homepage homepage-v0.1.0
+#
+# DEPLOY_HOST and DEPLOY_ROOT override the server and the folder that holds
+# the sites, for a test deploy that Caddy does not serve.
+set -euo pipefail
+
+host=${DEPLOY_HOST:-wompland01web}
+root=${DEPLOY_ROOT:-/srv}
+keep=5
+
+die() {
+  echo "deploy-site: $*" >&2
+  exit 1
+}
+
+[ $# -eq 2 ] || die "usage: deploy-site <branding|homepage> <tag>"
+site=$1
+tag=$2
+
+case $site in
+  branding) domain=brand.wompland.com output=sites/branding/dist build=yes ;;
+  homepage) domain=wompland.com output=sites/homepage build=no ;;
+  *) die "unknown site '$site': use branding or homepage" ;;
+esac
+
+[[ $tag =~ ^$site-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$tag' is not a $site release tag, such as $site-v0.1.0"
+
+site_dir=$root/$domain
+release=$site_dir/releases/$tag
+
+cd "$(dirname "$0")/.."
+
+upload() {
+  git fetch --quiet --tags origin
+  git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null || die "no tag $tag"
+
+  local worktree
+  worktree=$(mktemp -d "${TMPDIR:-/tmp}/deploy-site.XXXXXX")
+  # shellcheck disable=SC2064 # expand $worktree now, while it is in scope
+  trap "git worktree remove --force '$worktree'" EXIT
+  git worktree add --quiet --detach "$worktree" "$tag"
+
+  if [ $build = yes ]; then
+    (cd "$worktree" && pnpm install --frozen-lockfile && pnpm --filter "$site" build)
+  fi
+
+  # Upload beside the release and rename it when complete, so a failed
+  # upload never looks like a finished release. Files are compared by content
+  # and their times are not kept: a fresh worktree gives every file a new
+  # time, and with -a's times --link-dest would never hard-link a file that
+  # did not change. On a site's first deploy rsync warns that there is no
+  # `current` yet; that is harmless.
+  ssh "$host" "mkdir -p '$site_dir/releases' && rm -rf '$release.partial'"
+  rsync -rlp --checksum \
+    --exclude=/package.json --exclude=/CHANGELOG.md --exclude=node_modules \
+    --link-dest="$site_dir/current/" \
+    "$worktree/$output/" "$host:$release.partial/"
+  ssh "$host" "mv '$release.partial' '$release'"
+}
+
+if ssh "$host" "test -d '$release'"; then
+  echo "$tag is already on the server; switching to it."
+else
+  upload
+fi
+
+# Rename the new link over the old one, so the site switches in one step.
+# Then delete all but the newest releases, never the live one.
+ssh "$host" bash -s -- "$site_dir" "$tag" "$keep" <<'REMOTE'
+set -euo pipefail
+cd "$1"
+ln -sfn "releases/$2" current.new
+mv -T current.new current
+cd releases
+ls -1t | { grep -v -x -e "$2" -e '.*\.partial' || true; } | tail -n +"$3" | xargs -r rm -rf
+REMOTE
+
+echo "https://$domain now serves $tag."
