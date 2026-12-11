@@ -180,6 +180,13 @@ describe('signing in with a sign-in service', () => {
     assert.equal(t.store.findIdentityOwner('github', '1'), undefined);
   });
 
+  it('keeps the binding when a callback it did not start arrives', async () => {
+    const started = await start('/login/github');
+    const forged = await callback('forged', ada, started.binding);
+    assert.doesNotMatch(forged.headers.get('set-cookie') ?? '', /authwomp_oauth=;/);
+    assert.equal((await finish(started, ada)).status, 302);
+  });
+
   it('refuses a binding cookie from another sign-in', async () => {
     const mallory = await start('/login/github');
     const victim = await start('/login/github');

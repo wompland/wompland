@@ -98,7 +98,7 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
     );
     if (!ticket.success) return emailLinkExpired(c);
     new BrowserBinding(deps.issuer).release(c, 'email');
-    const { email, browser: _browser, ...target } = ticket.data;
+    const { email, ...target } = ticket.data;
     const profile: UpstreamProfile = { provider: 'email', subject: email, verifiedEmails: [email] };
     return completeSignIn(c, { deps, sessions }, profile, target);
   });
@@ -135,7 +135,8 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
     );
     const binding = new BrowserBinding(deps.issuer);
     const startedHere = ticket.success && binding.holds(c, 'oauth', ticket.data.browser);
-    binding.release(c, 'oauth');
+    // Only this sign-in's own callback clears the cookie, so a forged one cannot cancel it.
+    if (startedHere) binding.release(c, 'oauth');
     if (!ticket.success || ticket.data.provider !== provider.id) {
       return signInFailed(c, 'This sign-in has expired or was already used. Please start again.');
     }
