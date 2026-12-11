@@ -47,6 +47,12 @@ describe('loadConfig', () => {
     );
   });
 
+  it('trusts X-Forwarded-For only when AUTHWOMP_TRUST_PROXY is 1', () => {
+    assert.equal(loadConfig(issuer).trustProxy, false);
+    assert.equal(loadConfig({ ...issuer, AUTHWOMP_TRUST_PROXY: '1' }).trustProxy, true);
+    assert.throws(() => loadConfig({ ...issuer, AUTHWOMP_TRUST_PROXY: 'yes' }), /TRUST_PROXY/);
+  });
+
   it('requires the settings the chosen mailer needs', () => {
     assert.throws(() => loadConfig({ ...issuer, AUTHWOMP_MAIL: 'brevo' }), /BREVO_API_KEY/);
     assert.deepEqual(

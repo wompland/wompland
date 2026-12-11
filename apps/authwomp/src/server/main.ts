@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './app.ts';
+import { clientIpResolver } from './client-ip.ts';
 import type { Config, MailConfig } from './config.ts';
 import { loadConfig } from './config.ts';
 import { SigningKey } from './keys.ts';
@@ -24,6 +25,7 @@ const app = createApp({
   store,
   signingKey: await SigningKey.loadOrCreate(store),
   now: Date.now,
+  clientIp: clientIpResolver(config.trustProxy),
   providers: providersOf(config),
   mailer: config.mail === undefined ? undefined : mailerOf(config.mail),
   assetsDir: existsSync(assetsDir) ? assetsDir : undefined,

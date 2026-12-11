@@ -20,6 +20,8 @@ export interface Config {
   wordpress: OAuthCredentials | undefined;
   /** Email links are off when this is undefined. */
   mail: MailConfig | undefined;
+  /** Whether a reverse proxy in front sets X-Forwarded-For, so the client address is read from it. */
+  trustProxy: boolean;
 }
 
 const optional = z
@@ -39,6 +41,7 @@ const environmentSchema = z.object({
   SMTP_URL: optional,
   BREVO_API_KEY: optional,
   AUTHWOMP_MAIL_FROM: optional,
+  AUTHWOMP_TRUST_PROXY: z.enum(['0', '1']).default('0'),
 });
 type Environment = z.infer<typeof environmentSchema>;
 
@@ -54,6 +57,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     github: credentials(vars.GITHUB_CLIENT_ID, vars.GITHUB_CLIENT_SECRET),
     wordpress: credentials(vars.WORDPRESS_CLIENT_ID, vars.WORDPRESS_CLIENT_SECRET),
     mail: mailConfig(vars),
+    trustProxy: vars.AUTHWOMP_TRUST_PROXY === '1',
   };
 }
 

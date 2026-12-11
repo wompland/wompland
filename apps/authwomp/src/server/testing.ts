@@ -29,6 +29,8 @@ export interface TestApp {
   store: Store;
   clock: TestClock;
   signingKey: SigningKey;
+  /** The address every request comes from; a test may change it. */
+  client: { ip: string };
 }
 
 export interface TestAppOptions {
@@ -40,15 +42,17 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const clock = new TestClock();
   const store = new Store(':memory:', clock.now);
   const signingKey = await SigningKey.loadOrCreate(store);
+  const client = { ip: '192.0.2.1' };
   const app = createApp({
     issuer: ISSUER,
     store,
     signingKey,
     now: clock.now,
+    clientIp: () => client.ip,
     providers: options.providers ?? [],
     mailer: options.mailer,
   });
-  return { app, store, clock, signingKey };
+  return { app, store, clock, signingKey, client };
 }
 
 /**

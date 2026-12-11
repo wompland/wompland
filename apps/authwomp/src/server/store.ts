@@ -20,6 +20,8 @@ const MINUTE = 60 * SECOND;
 export const SESSION_LIFETIME_MS = 30 * 24 * 60 * MINUTE;
 export const CODE_LIFETIME_MS = 60 * SECOND;
 export const ACCESS_TOKEN_LIFETIME_MS = 60 * MINUTE;
+/** How far back email sends are counted. */
+export const EMAIL_SEND_MEMORY_MS = 60 * MINUTE;
 
 export type TicketKind = 'oauth' | 'email' | 'passkey-register' | 'passkey-signin';
 export const TICKET_LIFETIME_MS: Record<TicketKind, number> = {
@@ -135,6 +137,14 @@ const SCHEMA = `
     scopes TEXT NOT NULL,
     expires_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS email_sends (
+    email TEXT NOT NULL,
+    ip TEXT NOT NULL,
+    sent_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS email_sends_by_email ON email_sends (email);
+  CREATE INDEX IF NOT EXISTS email_sends_by_ip ON email_sends (ip);
   CREATE TABLE IF NOT EXISTS tickets (
     id_hash TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
@@ -148,6 +158,7 @@ const EXPIRING_TABLES = [
   'codes',
   'redeemed_codes',
   'access_tokens',
+  'email_sends',
   'tickets',
 ] as const;
 
@@ -489,6 +500,26 @@ export class Store {
       .prepare('SELECT * FROM access_tokens WHERE token_hash = ? AND expires_at > ?')
       .get(hashToken(token), this.#now());
     return row === undefined ? undefined : tokenRowSchema.parse(row);
+  }
+
+  // Email sends
+
+  /** Remembers that an email link was sent to `email` at the request of `ip`. */
+  recordEmailSend(send: { email: string; ip: string }): void {
+    this.#deleteExpired();
+    const now = this.#now();
+    this.#db
+      .prepare('INSERT INTO email_sends (email, ip, sent_at, expires_at) VALUES (?, ?, ?, ?)')
+      .run(send.email, send.ip, now, now + EMAIL_SEND_MEMORY_MS);
+  }
+
+  /** How many email links went to this address, or were asked for from this IP, in the last `withinMs`. */
+  countEmailSends(by: { email: string } | { ip: string }, withinMs: number): number {
+    const [column, value] = 'email' in by ? ['email', by.email] : ['ip', by.ip];
+    const row = this.#db
+      .prepare(`SELECT COUNT(*) AS count FROM email_sends WHERE ${column} = ? AND sent_at > ?`)
+      .get(value, this.#now() - withinMs);
+    return Number(row?.['count']);
   }
 
   // Tickets

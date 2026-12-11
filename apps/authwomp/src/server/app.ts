@@ -1,4 +1,5 @@
 import { serveStatic } from '@hono/node-server/serve-static';
+import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
@@ -23,6 +24,8 @@ export interface AppDeps {
   signingKey: SigningKey;
   /** Milliseconds since the epoch; the same clock the store uses. */
   now: () => number;
+  /** The address a request came from, for limits on email links. */
+  clientIp: (c: Context) => string;
   /** The upstream sign-in services that are configured. */
   providers: OAuthProvider[];
   /** Sends email links; they are off when this is undefined. */

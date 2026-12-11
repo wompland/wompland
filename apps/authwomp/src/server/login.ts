@@ -19,6 +19,7 @@ import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { UpstreamError } from './providers/provider.ts';
 import type { Sessions } from './session.ts';
+import { EMAIL_SEND_MEMORY_MS } from './store.ts';
 
 /** Where a sign-in goes once the person has proved who they are. */
 export interface SignInTarget {
@@ -208,16 +209,39 @@ export interface EmailSignIn extends SignInTarget {
   email: string;
 }
 
+const MINUTE = 60_000;
+
+/** Limits on email links, so AuthWomp cannot be used to flood an inbox or burn the mail quota. */
+const EMAIL_SEND_LIMITS: { per: 'email' | 'ip'; max: number; withinMs: number }[] = [
+  { per: 'email', max: 1, withinMs: MINUTE },
+  { per: 'email', max: 5, withinMs: EMAIL_SEND_MEMORY_MS },
+  { per: 'ip', max: 20, withinMs: EMAIL_SEND_MEMORY_MS },
+];
+
 /**
  * Emails a one-time link that proves the person controls `email`, then
- * continues to the target. The link is bound to this browser.
+ * continues to the target. The link is bound to this browser. Past a limit
+ * nothing is sent; callers answer as if it was, so the page does not reveal
+ * which addresses are being sent to.
  */
 export async function sendEmailLink(
   c: Context,
   deps: AppDeps,
   { email, ...target }: EmailSignIn,
-): Promise<'sent' | 'failed'> {
+): Promise<'sent' | 'limited' | 'failed'> {
   if (deps.mailer === undefined) throw new Error('Email links are not configured');
+  const ip = deps.clientIp(c);
+  const limit = EMAIL_SEND_LIMITS.find(
+    ({ per, max, withinMs }) =>
+      deps.store.countEmailSends(per === 'email' ? { email } : { ip }, withinMs) >= max,
+  );
+  if (limit !== undefined) {
+    console.warn(
+      `Email link to ${email} from ${ip} not sent: over ${limit.max} per ${limit.per} in ${limit.withinMs / MINUTE} min`,
+    );
+    return 'limited';
+  }
+  deps.store.recordEmailSend({ email, ip });
   const token = deps.store.createTicket('email', {
     ...target,
     email,
@@ -239,7 +263,7 @@ function emailLinkExpired(c: Context) {
   return signInFailed(c, 'This link has expired or was already used. Please ask for a new one.');
 }
 
-function emailLinkSent(c: Context, result: 'sent' | 'failed') {
+function emailLinkSent(c: Context, result: 'sent' | 'limited' | 'failed') {
   if (result === 'failed') {
     return signInFailed(c, 'We could not send the email. Please try again in a moment.', 502);
   }

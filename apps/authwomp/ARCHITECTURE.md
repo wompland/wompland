@@ -225,6 +225,11 @@ used.
   address, and when this browser does not hold the cookie it says the link
   was requested from another browser or device and to continue only if the
   person asked for it. Continuing clears the cookie.
+- Email links are limited to 1 per address a minute, 5 per address an hour
+  and 20 per client address an hour, counted in the store's `email_sends`
+  table. Past a limit nothing is sent, the reason is logged, and the page
+  says the same as when a link was sent, so it does not reveal limits per
+  address.
 - Upstream sign-ins send a PKCE (S256) challenge and keep the verifier in the
   ticket. GitHub checks it. WordPress.com's OAuth2 endpoints do not support
   PKCE, so its provider leaves it out.
@@ -235,17 +240,18 @@ used.
 
 ## Configuration
 
-| Variable                                         | Meaning                                                                                                                                                        |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AUTHWOMP_ISSUER`                                | Public base URL, such as `https://auth.wompland.com`. Required.                                                                                                |
-| `PORT`                                           | Default 8788.                                                                                                                                                  |
-| `AUTHWOMP_DB`                                    | Default `data/authwomp.db`.                                                                                                                                    |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`       | Turns on GitHub sign-in.                                                                                                                                       |
-| `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | Turns on WordPress.com sign-in.                                                                                                                                |
-| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev, and refuses to start unless the issuer's host is `localhost` or `127.0.0.1`. |
-| `SMTP_URL`                                       | With `smtp`: `smtps://user:pass@host:465`.                                                                                                                     |
-| `BREVO_API_KEY`                                  | With `brevo`.                                                                                                                                                  |
-| `AUTHWOMP_MAIL_FROM`                             | Sender address, with `smtp` or `brevo`.                                                                                                                        |
+| Variable                                         | Meaning                                                                                                                                                                                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AUTHWOMP_ISSUER`                                | Public base URL, such as `https://auth.wompland.com`. Required.                                                                                                                                                          |
+| `PORT`                                           | Default 8788.                                                                                                                                                                                                            |
+| `AUTHWOMP_DB`                                    | Default `data/authwomp.db`.                                                                                                                                                                                              |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`       | Turns on GitHub sign-in.                                                                                                                                                                                                 |
+| `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | Turns on WordPress.com sign-in.                                                                                                                                                                                          |
+| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev, and refuses to start unless the issuer's host is `localhost` or `127.0.0.1`.                                                           |
+| `SMTP_URL`                                       | With `smtp`: `smtps://user:pass@host:465`.                                                                                                                                                                               |
+| `BREVO_API_KEY`                                  | With `brevo`.                                                                                                                                                                                                            |
+| `AUTHWOMP_MAIL_FROM`                             | Sender address, with `smtp` or `brevo`.                                                                                                                                                                                  |
+| `AUTHWOMP_TRUST_PROXY`                           | `1` when AuthWomp runs behind a reverse proxy such as Caddy: the client address for email link limits is then the last `X-Forwarded-For` entry, the one the proxy added. Default `0`, which uses the connection address. |
 
 Passkeys are always on. A sign-in method whose settings are missing is left
 off the login page.
@@ -255,4 +261,4 @@ off the login page.
 A `Dockerfile` builds a release tag into an image that runs `node
 src/main.ts` with the built client assets, and keeps the database in a volume
 at `/data`. On web01 it will run as a Dockge stack behind Caddy at
-auth.wompland.com. Deploying is a separate step.
+auth.wompland.com, with `AUTHWOMP_TRUST_PROXY=1`. Deploying is a separate step.
