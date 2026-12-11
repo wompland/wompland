@@ -81,7 +81,8 @@ export function accountRoutes(
     if (deps.mailer === undefined) return c.notFound();
     const email = parseEmail(stringField(await c.req.parseBody(), 'email'));
     if (email === undefined) return signInFailed(c, 'Enter a valid email address.');
-    const result = await sendEmailLink(deps, email, {
+    const result = await sendEmailLink(c, deps, {
+      email,
       returnTo: '/account?notice=linked',
       linkingUserId: c.var.session.user.id,
     });

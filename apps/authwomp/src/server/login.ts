@@ -40,7 +40,11 @@ const oauthTicketSchema = signInTargetSchema.extend({
   browser: z.string(),
   codeVerifier: z.string(),
 });
-const emailTicketSchema = signInTargetSchema.extend({ email: z.string() });
+const emailTicketSchema = signInTargetSchema.extend({
+  email: z.string(),
+  /** The hash of the browser binding cookie of the browser that asked for the link. */
+  browser: z.string(),
+});
 
 export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkeys): Hono {
   const routes = new Hono();
@@ -68,25 +72,32 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
     const returnTo = safeReturnTo(stringField(form, 'return_to'));
     const email = parseEmail(stringField(form, 'email'));
     if (email === undefined) return signInFailed(c, 'Enter a valid email address.');
-    return emailLinkSent(c, await sendEmailLink(deps, email, { returnTo }));
+    return emailLinkSent(c, await sendEmailLink(c, deps, { email, returnTo }));
   });
 
-  routes.get('/login/email/verify', (c) =>
-    c.html(emailConfirmPage({ token: c.req.query('token') ?? '' })),
-  );
+  // Email links must work on another device, so the binding only changes what the page says.
+  routes.get('/login/email/verify', (c) => {
+    const token = c.req.query('token') ?? '';
+    const ticket = emailTicketSchema.safeParse(deps.store.findTicket('email', token));
+    if (!ticket.success) return emailLinkExpired(c);
+    return c.html(
+      emailConfirmPage({
+        token,
+        email: ticket.data.email,
+        linking: ticket.data.linkingUserId !== undefined,
+        fromThisBrowser: new BrowserBinding(deps.issuer).holds(c, 'email', ticket.data.browser),
+      }),
+    );
+  });
 
   routes.post('/login/email/verify', async (c) => {
     const form = await c.req.parseBody();
     const ticket = emailTicketSchema.safeParse(
       deps.store.takeTicket('email', stringField(form, 'token') ?? ''),
     );
-    if (!ticket.success) {
-      return signInFailed(
-        c,
-        'This link has expired or was already used. Please ask for a new one.',
-      );
-    }
-    const { email, ...target } = ticket.data;
+    if (!ticket.success) return emailLinkExpired(c);
+    new BrowserBinding(deps.issuer).release(c, 'email');
+    const { email, browser: _browser, ...target } = ticket.data;
     const profile: UpstreamProfile = { provider: 'email', subject: email, verifiedEmails: [email] };
     return completeSignIn(c, { deps, sessions }, profile, target);
   });
@@ -192,14 +203,26 @@ export function startUpstreamSignIn(
   );
 }
 
-/** Emails a one-time link that proves the person controls `email`, then continues to `target`. */
+/** A sign-in by email link, on its way to `target`. */
+export interface EmailSignIn extends SignInTarget {
+  email: string;
+}
+
+/**
+ * Emails a one-time link that proves the person controls `email`, then
+ * continues to the target. The link is bound to this browser.
+ */
 export async function sendEmailLink(
+  c: Context,
   deps: AppDeps,
-  email: string,
-  target: SignInTarget,
+  { email, ...target }: EmailSignIn,
 ): Promise<'sent' | 'failed'> {
   if (deps.mailer === undefined) throw new Error('Email links are not configured');
-  const token = deps.store.createTicket('email', { ...target, email });
+  const token = deps.store.createTicket('email', {
+    ...target,
+    email,
+    browser: new BrowserBinding(deps.issuer).bind(c, 'email'),
+  });
   const link = `${deps.issuer}/login/email/verify?token=${encodeURIComponent(token)}`;
   const purpose = target.linkingUserId === undefined ? 'sign-in' : 'link';
   try {
@@ -210,6 +233,10 @@ export async function sendEmailLink(
     console.error(error);
     return 'failed';
   }
+}
+
+function emailLinkExpired(c: Context) {
+  return signInFailed(c, 'This link has expired or was already used. Please ask for a new one.');
 }
 
 function emailLinkSent(c: Context, result: 'sent' | 'failed') {

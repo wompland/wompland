@@ -219,6 +219,12 @@ used.
   cookie this browser does not hold, before it redeems the code, and clears
   the cookie. Without this, someone could start a sign-in as themselves and
   have another browser finish it (login CSRF).
+- An email link must still work when it is opened on another device, so it
+  is bound more loosely. Asking for a link sets an `authwomp_email` cookie
+  the same way, for 15 minutes. The page the link opens always names the
+  address, and when this browser does not hold the cookie it says the link
+  was requested from another browser or device and to continue only if the
+  person asked for it. Continuing clears the cookie.
 - Upstream sign-ins send a PKCE (S256) challenge and keep the verifier in the
   ticket. GitHub checks it. WordPress.com's OAuth2 endpoints do not support
   PKCE, so its provider leaves it out.

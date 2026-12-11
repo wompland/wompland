@@ -19,14 +19,28 @@ async function post(path: string, form: Record<string, string>, cookie?: string)
   });
 }
 
+/** Asks for a sign-in link to `email` and returns the browser's binding cookie. */
+async function requestLink(email: string): Promise<string> {
+  const response = await post('/login/email', { email });
+  assert.equal(response.status, 200);
+  return /authwomp_email=[^;]+/.exec(response.headers.get('set-cookie') ?? '')?.[0] ?? '';
+}
+
+/** Opens the emailed link in a browser holding `cookie`. */
+async function openLink(cookie?: string): Promise<Response> {
+  return t.app.request(mailer.lastLink(), { headers: cookie === undefined ? {} : { cookie } });
+}
+
 /** Opens the emailed link and presses Continue, as a person would. */
 async function followLink(cookie?: string): Promise<Response> {
-  const page = await t.app.request(mailer.lastLink());
+  const page = await openLink(cookie);
   assert.equal(page.status, 200);
   const token = /name="token" value="([^"]+)"/.exec(await page.text())?.[1];
   assert.ok(token);
   return post('/login/email/verify', { token }, cookie);
 }
+
+const OTHER_BROWSER = /requested from another browser or device/;
 
 describe('signing in with an email link', () => {
   it('offers the email form only when a mailer is configured', async () => {
@@ -78,7 +92,7 @@ describe('signing in with an email link', () => {
   it('expires after 15 minutes', async () => {
     await post('/login/email', { email: 'ada@example.com' });
     t.clock.advance(15 * 60_000);
-    assert.equal((await followLink()).status, 400);
+    assert.equal((await openLink()).status, 400);
     assert.equal(t.store.countUsers(), 0);
   });
 
@@ -87,6 +101,38 @@ describe('signing in with an email link', () => {
     await t.app.request(mailer.lastLink());
     assert.equal(t.store.countUsers(), 0);
     assert.equal((await followLink()).status, 302);
+  });
+
+  it('shows the address on the page the link opens', async () => {
+    await requestLink('ada@example.com');
+    assert.match(await (await openLink()).text(), /ada@example\.com/);
+  });
+
+  it('says plainly when the link was requested from another browser', async () => {
+    const binding = await requestLink('mallory@example.com');
+    assert.doesNotMatch(await (await openLink(binding)).text(), OTHER_BROWSER);
+    assert.match(await (await openLink()).text(), OTHER_BROWSER);
+  });
+
+  it('still signs in from another device after the person continues', async () => {
+    await requestLink('ada@example.com');
+    const response = await followLink();
+    assert.equal(response.status, 302);
+    sessionCookieOf(response);
+  });
+
+  it('clears the binding cookie once the link is used', async () => {
+    const binding = await requestLink('ada@example.com');
+    const response = await followLink(binding);
+    assert.match(response.headers.get('set-cookie') ?? '', /authwomp_email=; Max-Age=0/);
+  });
+
+  it('says a used link has expired as soon as it is opened', async () => {
+    await requestLink('ada@example.com');
+    await followLink();
+    const page = await openLink();
+    assert.equal(page.status, 400);
+    assert.match(await page.text(), /expired or was already used/);
   });
 
   it('refuses an address that is not an email', async () => {

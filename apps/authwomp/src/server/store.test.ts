@@ -70,6 +70,14 @@ describe('Store', () => {
     assert.equal(store.takeTicket('email', other), undefined);
   });
 
+  it('reads a ticket without redeeming it', () => {
+    const ticket = store.createTicket('email', { email: 'a@example.com' });
+    assert.deepEqual(store.findTicket('email', ticket), { email: 'a@example.com' });
+    assert.equal(store.findTicket('oauth', ticket), undefined);
+    assert.deepEqual(store.takeTicket('email', ticket), { email: 'a@example.com' });
+    assert.equal(store.findTicket('email', ticket), undefined);
+  });
+
   it('expires email tickets after 15 minutes and the others after 10', () => {
     const email = store.createTicket('email', {});
     const oauth = store.createTicket('oauth', {});

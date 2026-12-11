@@ -69,17 +69,43 @@ function emailForm(returnTo: string): Html {
   </form>`;
 }
 
+export interface EmailConfirmPageProps {
+  token: string;
+  /** The address the link was sent to. */
+  email: string;
+  /** Set when the link adds the address to a signed-in account. */
+  linking: boolean;
+  /** Whether this browser asked for the link. */
+  fromThisBrowser: boolean;
+}
+
 /**
  * The page an email link opens. Signing in takes a click, because mail
- * scanners open links on their own and would use up a one-time link.
+ * scanners open links on their own and would use up a one-time link. Links
+ * still work on another device, so the page names the address and warns when
+ * this browser did not ask for the link: someone could send their own link to
+ * sign a victim in to the sender's account.
  */
-export function emailConfirmPage(props: { token: string }): Html {
+export function emailConfirmPage(props: EmailConfirmPageProps): Html {
   return layout(
     { title: 'Confirm your email' },
     html`<section class="card bg-base-100 border-base-300 border-2">
       <div class="card-body gap-4">
         <h1 class="text-h2 font-bold">Confirm your email</h1>
-        <p>Continue to finish signing in with the link we sent you.</p>
+        <p>
+          ${props.linking ? 'You are adding' : 'You are signing in as'}
+          <strong class="break-all">${props.email}</strong>${
+            props.linking ? ' to your WompLand account.' : '.'
+          }
+        </p>
+        ${
+          props.fromThisBrowser
+            ? ''
+            : html`<p class="alert alert-warning" role="alert">
+                This link was requested from another browser or device. Continue only if you asked
+                for it.
+              </p>`
+        }
         <form method="post" action="/login/email/verify">
           <input type="hidden" name="token" value="${props.token}" />
           <button class="btn btn-primary" type="submit">Continue</button>

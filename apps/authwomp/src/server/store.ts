@@ -1,3 +1,4 @@
+import type { SQLOutputValue } from 'node:sqlite';
 import { DatabaseSync } from 'node:sqlite';
 import type { Identity, Passkey, ProviderId, UpstreamProfile, User } from '../core/account.ts';
 import type { Scope } from '../core/claims.ts';
@@ -502,11 +503,27 @@ export class Store {
     return id;
   }
 
+  /** Reads a ticket without redeeming it. Undefined when it is unknown, expired, used, or of another kind. */
+  findTicket(kind: TicketKind, id: string): unknown {
+    return this.#ticketData(
+      kind,
+      this.#db
+        .prepare('SELECT kind, data, expires_at FROM tickets WHERE id_hash = ?')
+        .get(hashToken(id)),
+    );
+  }
+
   /** Redeems a ticket once. Undefined when it is unknown, expired, used, or of another kind. */
   takeTicket(kind: TicketKind, id: string): unknown {
-    const row = this.#db
-      .prepare('DELETE FROM tickets WHERE id_hash = ? RETURNING kind, data, expires_at')
-      .get(hashToken(id));
+    return this.#ticketData(
+      kind,
+      this.#db
+        .prepare('DELETE FROM tickets WHERE id_hash = ? RETURNING kind, data, expires_at')
+        .get(hashToken(id)),
+    );
+  }
+
+  #ticketData(kind: TicketKind, row: Record<string, SQLOutputValue> | undefined): unknown {
     if (row === undefined) return undefined;
     if (row['kind'] !== kind || Number(row['expires_at']) <= this.#now()) return undefined;
     return JSON.parse(String(row['data']));
