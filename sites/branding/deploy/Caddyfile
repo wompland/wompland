@@ -1,0 +1,28 @@
+# Site block for /etc/caddy/Caddyfile. Serves only the built dist/, never the clone.
+brand.wompland.com {
+	root * /srv/brand.wompland.com/dist
+	encode zstd gzip
+
+	# Old addresses. Brand guides moved from /toolkit/brand.html?brand=<slug> to /brands/<slug>/;
+	# the system and usage pages and every page's markdown moved to <page>/ and <page>/index.md.
+	@oldguide expression {query.brand}.matches('^[a-z]+$')
+	route /toolkit/brand.html {
+		redir @oldguide /brands/{query.brand}/ permanent
+		redir * /brands/wompland/ permanent
+	}
+	redir /toolkit/system.html /system/ permanent
+	redir /toolkit/system.md /system/index.md permanent
+	redir /toolkit/usage.html /usage/ permanent
+	redir /usage.md /usage/index.md permanent
+	@oldguidemd path_regexp oldguidemd ^/brands/([a-z]+)/guide\.md$
+	redir @oldguidemd /brands/{re.oldguidemd.1}/index.md permanent
+	file_server
+
+	# Markdown pages display as text instead of downloading
+	@md path *.md
+	header @md Content-Type "text/markdown; charset=utf-8"
+
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+	@shared path /brands/* *.md
+	header @shared Access-Control-Allow-Origin *
+}

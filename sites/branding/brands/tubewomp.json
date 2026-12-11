@@ -1,0 +1,22 @@
+{
+  "slug": "tubewomp",
+  "name": "TubeWomp",
+  "role": "sub",
+  "color": "teal",
+  "glyph": "pale",
+  "note": "Routes and transforms feeds. It pulls feeds in, filters, merges and reshapes them, and publishes the results as new feeds. The name comes from Yahoo Pipes and the old line about the internet being a series of tubes.",
+  "draft": false,
+  "shapes": [
+    { "type": "cell", "x": 0, "y": 0 },
+    { "type": "cell", "x": 1, "y": 0 },
+    { "type": "cell", "x": 2, "y": 0 },
+    { "type": "cell", "x": 1, "y": 1 },
+    { "type": "cell", "x": 3, "y": 3 },
+    { "type": "cell", "x": 5, "y": 5 },
+    { "type": "cell", "x": 4, "y": 6 },
+    { "type": "cell", "x": 5, "y": 6 },
+    { "type": "cell", "x": 6, "y": 6 },
+    { "type": "ring", "x": 1, "y": 2, "size": 2, "rot": 1 },
+    { "type": "ring", "x": 4, "y": 3, "size": 2, "rot": 3 }
+  ]
+}
