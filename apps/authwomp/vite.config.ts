@@ -1,0 +1,24 @@
+import tailwindcss from '@tailwindcss/vite';
+import { defineConfig } from 'vite';
+
+/**
+ * Builds the browser assets the server-rendered pages link to: one style
+ * sheet and the passkey script, under stable names in dist/assets, plus the
+ * brand files from src/public at the root of dist.
+ */
+export default defineConfig({
+  root: 'src/client',
+  publicDir: '../public',
+  plugins: [tailwindcss()],
+  build: {
+    outDir: '../../dist',
+    emptyOutDir: true,
+    rollupOptions: {
+      input: { styles: 'src/client/styles.css', passkeys: 'src/client/passkeys.ts' },
+      output: {
+        entryFileNames: 'assets/[name].js',
+        assetFileNames: 'assets/[name][extname]',
+      },
+    },
+  },
+});

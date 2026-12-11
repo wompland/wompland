@@ -1,8 +1,10 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { z } from 'zod';
 import { messagePage } from '../ui/layout.ts';
 import { accountRoutes } from './account.ts';
+import { adminRoutes } from './admin.ts';
 import { NotFoundError } from './errors.ts';
 import type { SigningKey } from './keys.ts';
 import { loginRoutes } from './login.ts';
@@ -34,6 +36,9 @@ export function createApp(deps: AppDeps): Hono {
   const passkeys = new Passkeys(deps.store, deps.issuer);
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
+    if (error instanceof z.ZodError) {
+      return c.html(messagePage({ title: 'Bad request', message: z.prettifyError(error) }), 400);
+    }
     if (error instanceof NotFoundError) {
       return c.html(messagePage({ title: 'Not found', message: error.message }), 404);
     }
@@ -47,6 +52,7 @@ export function createApp(deps: AppDeps): Hono {
   app.route('/', oidcRoutes(deps, sessions));
   app.route('/', loginRoutes(deps, sessions, passkeys));
   app.route('/account', accountRoutes(deps, sessions, passkeys));
+  app.route('/admin', adminRoutes(deps, sessions));
   if (deps.assetsDir !== undefined) app.use('*', serveStatic({ root: deps.assetsDir }));
   return app;
 }

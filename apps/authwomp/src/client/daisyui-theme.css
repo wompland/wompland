@@ -1,0 +1,80 @@
+/* AuthWomp DaisyUI themes, generated from brands/authwomp.json. Import this file (or paste all of it) after @plugin "daisyui". */
+
+@plugin "daisyui/theme" {
+  name: "wompland-authwomp-light";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: #FFFFFF;
+  --color-base-200: #F3F2EE;
+  --color-base-300: #E4E2DB;
+  --color-base-content: #141414;
+  --color-primary: #6E5DC1;
+  --color-primary-content: #FFFFFF;
+  --color-secondary: #141414;
+  --color-secondary-content: #FFFFFF;
+  --color-accent: #8F6400;
+  --color-accent-content: #FFFFFF;
+  --color-neutral: #141414;
+  --color-neutral-content: #FFFFFF;
+  --color-info: #3E4A52;
+  --color-info-content: #FFFFFF;
+  --color-success: #1D6B3A;
+  --color-success-content: #FFFFFF;
+  --color-warning: #8F6400;
+  --color-warning-content: #FFFFFF;
+  --color-error: #B3261E;
+  --color-error-content: #FFFFFF;
+  --muted: #57554F;
+  --radius-selector: 0rem;
+  --radius-field: 0rem;
+  --radius-box: 0rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 2px;
+  --depth: 0;
+  --noise: 0;
+  --field: #7E6ED3;
+  --field-glyph: #EDECFF;
+}
+
+@plugin "daisyui/theme" {
+  name: "wompland-authwomp-dark";
+  default: false;
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #1D1E20;
+  --color-base-200: #25272A;
+  --color-base-300: #303236;
+  --color-base-content: #EEECE6;
+  --color-primary: #9182E9;
+  --color-primary-content: #141414;
+  --color-secondary: #EEECE6;
+  --color-secondary-content: #141414;
+  --color-accent: #F2B53A;
+  --color-accent-content: #141414;
+  --color-neutral: #EEECE6;
+  --color-neutral-content: #141414;
+  --color-info: #B8C3CA;
+  --color-info-content: #141414;
+  --color-success: #6CC38A;
+  --color-success-content: #141414;
+  --color-warning: #F2B53A;
+  --color-warning-content: #141414;
+  --color-error: #FF7B6B;
+  --color-error-content: #141414;
+  --muted: #A9A69E;
+  --radius-selector: 0rem;
+  --radius-field: 0rem;
+  --radius-box: 0rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 2px;
+  --depth: 0;
+  --noise: 0;
+  --field: #7E6ED3;
+  --field-glyph: #EDECFF;
+}
+
+/* Inactive tabs use the theme's muted color so they pass 4.5:1. */
+.tabs > .tab:not(:hover, .tab-active, [aria-selected="true"], [aria-current]:not([aria-current="false"], [aria-current=""]), .tab-disabled, [disabled]) { color: var(--muted); }

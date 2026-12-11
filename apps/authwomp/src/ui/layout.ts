@@ -21,6 +21,7 @@ export function layout(props: LayoutProps, body: Html): Html {
         <link rel="icon" href="/favicon.ico" sizes="32x32" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="manifest" href="/site.webmanifest" />
         <link rel="stylesheet" href="/assets/styles.css" />
         ${
           props.passkeys === true
