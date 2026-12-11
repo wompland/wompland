@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-identity="wompland" data-default-mode="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WompLand branding toolkit</title>
+  <link rel="alternate" type="text/markdown" href="/index.md" title="WompLand brands (markdown)">
+  <link rel="describedby" href="/llms.txt" title="WompLand brand guides for LLMs">
+  <link rel="icon" href="/brands/wompland/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/toolkit/home.css">
+  <script type="module" src="/src/shared/mode.js"></script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "WompLand branding toolkit", "url": "%SITE_URL%/", "publisher": {"@id": "https://wompland.com/#organization"}}</script>
+</head>
+<body data-brand="wompland">
+<div class="sheet">
+
+  <!-- partial:masthead current="/" -->
+
+  <main>
+    <section class="opener cols" aria-labelledby="page-title">
+      <div class="lede">
+        <h1 id="page-title" class="h-display">Brands</h1>
+        <p>WompLand is the master brand; every Womp is a sub-brand drawn from the same module kit and palette. <!-- dev-only -->Open a brand to edit its glyph and color, or read its guide for logo files, colors and theme.<!-- /dev-only --><span data-prod-only>Each brand's guide has its logo files, colors and theme.</span></p>
+        <p class="small">Putting a brand in an app? Read <a href="/usage/">how to apply a brand</a>.</p>
+        <!-- dev-only --><p class="mt-6" data-dev-only><a class="btn btn-outline" href="#new-womp" id="jump-new">New Womp</a></p><!-- /dev-only -->
+      </div>
+    </section>
+
+    <section class="plate cols" aria-labelledby="brands-title">
+      <div class="plate-head">
+        <h2 id="brands-title">The family</h2>
+        <p><!-- dev-only -->Lockups are drawn live from each brand's saved data. Saving in the editor regenerates the files and updates this list.<!-- /dev-only --><span data-prod-only>Each lockup comes from the same brand data as that brand's logo files.</span></p>
+      </div>
+      <div class="plate-body">
+        <div id="master" class="master subgrid" aria-live="polite" aria-busy="true"><p class="muted small">Loading brands… Agents and scripts can read <a href="%SITE_URL%/index.md">this page as markdown</a> or <a href="%SITE_URL%/llms.txt">llms.txt</a>.</p></div>
+        <h3 class="mt-12">Womps</h3>
+        <ul id="subs" class="subs subgrid mt-4" aria-busy="true"></ul>
+
+        <!-- dev-only -->
+        <form id="new-womp" class="newwomp subgrid mt-12" data-dev-only novalidate>
+          <h3 id="new-title">New Womp</h3>
+          <p class="small muted mt-2 measure">Name it after its job. The editor opens it as a draft, with an empty glyph on the first palette color no brand uses yet.</p>
+          <div class="newwomp-row subgrid mt-5">
+            <div class="newwomp-field half">
+              <label class="field-label" for="job">Job word</label>
+              <div class="job-input">
+                <input id="job" class="input" name="job" type="text" inputmode="latin" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="list" maxlength="24" aria-describedby="job-hint job-error" required>
+                <span class="job-suffix" aria-hidden="true">Womp</span>
+              </div>
+              <p id="job-hint" class="small muted mt-2">Letters only, for example <i>list</i>, <i>pod</i> or <i>photo</i>. The name gets a capital: <i>list</i> makes ListWomp.</p>
+              <p id="job-error" class="small job-error mt-2" role="alert"></p>
+            </div>
+            <div class="newwomp-preview half" aria-live="polite">
+              <p class="field-label" id="preview-label">Preview</p>
+              <div id="new-preview" class="preview-box" aria-labelledby="preview-label"></div>
+            </div>
+          </div>
+          <button class="btn btn-primary mt-5" type="submit" id="create-btn">Create and open in editor</button>
+        </form>
+        <!-- /dev-only -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- partial:footer -->
+</div>
+<script type="module" src="/src/toolkit/home.js"></script>
+</body>
+</html>
