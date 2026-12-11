@@ -14,6 +14,10 @@
     "packages/domain": {
       "component": "domain",
       "changelog-path": "CHANGELOG.md"
+    },
+    "sites/homepage": {
+      "component": "homepage",
+      "changelog-path": "CHANGELOG.md"
     }
   }
 }

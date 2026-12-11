@@ -9,6 +9,7 @@
  *
  * - `tubewomp` apps/tubewomp
  * - `domain`   packages/domain
+ * - `homepage` sites/homepage
  * - `deps`     dependency updates
  * - `ci`       GitHub Actions and git hooks
  * - `docs`     README and other documentation
@@ -19,6 +20,10 @@
 export default {
   extends: ['@commitlint/config-conventional'],
   rules: {
-    'scope-enum': [2, 'always', ['tubewomp', 'domain', 'deps', 'ci', 'docs', 'release']],
+    'scope-enum': [
+      2,
+      'always',
+      ['tubewomp', 'domain', 'homepage', 'deps', 'ci', 'docs', 'release'],
+    ],
   },
 };
