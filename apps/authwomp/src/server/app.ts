@@ -1,6 +1,7 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import { messagePage } from '../ui/layout.ts';
 import { accountRoutes } from './account.ts';
@@ -34,6 +35,25 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const sessions = new Sessions(deps.store, deps.issuer.startsWith('https:'));
   const passkeys = new Passkeys(deps.store, deps.issuer);
+  app.use(
+    secureHeaders({
+      xFrameOptions: 'DENY',
+      // Not no-referrer: browsers then send `Origin: null` on form posts, which the CSRF check refuses.
+      referrerPolicy: 'same-origin',
+      contentSecurityPolicy: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        // Vite inlines small fonts and icons as data: URLs; profile pictures come from GitHub and Gravatar.
+        fontSrc: ["'self'", 'data:'],
+        imgSrc: ["'self'", 'https:', 'data:'],
+        objectSrc: ["'none'"],
+        baseUri: ["'none'"],
+        frameAncestors: ["'none'"],
+        // No form-action: sign-in forms redirect on to GitHub, WordPress.com and client apps.
+      },
+    }),
+  );
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     if (error instanceof z.ZodError) {

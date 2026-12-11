@@ -200,6 +200,14 @@ used.
   and an expiry (30 days). It is `HttpOnly`, `SameSite=Lax`, and `Secure`
   when the issuer is HTTPS.
 - Forms are protected by Hono's `csrf` middleware (Origin check).
+- Hono's `secureHeaders` sets `X-Frame-Options: DENY`, `nosniff`,
+  `Referrer-Policy: same-origin` and a Content Security Policy: scripts,
+  styles and fonts only from AuthWomp itself (fonts also as `data:` URLs),
+  images also from any HTTPS origin for profile pictures, and
+  `frame-ancestors 'none'`. The referrer policy is not `no-referrer`, because
+  browsers then send `Origin: null` on form posts and the CSRF check refuses
+  them. There is no `form-action`, because sign-in forms redirect on to
+  GitHub, WordPress.com and client apps.
 - `return_to` is only ever a path on AuthWomp, never another origin.
 - Upstream OAuth `state`, email link tokens and passkey challenges are
   one-time **tickets** in one store table: a hashed id, a kind, JSON data and
