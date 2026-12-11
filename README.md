@@ -92,6 +92,19 @@ symlink that Caddy serves. The script keeps the five newest releases. To roll
 back, run it with an older tag. A failed build or upload stops before the
 switch, so the live site stays as it was.
 
+## Deploying an app
+
+An app release builds the app's Docker image in GitHub Actions and pushes it
+to `ghcr.io/wompland/<app>:<version>`. `scripts/deploy-app` then runs that
+image on web01:
+
+```sh
+scripts/deploy-app authwomp authwomp-v1.0.0
+```
+
+If the new version does not answer, the script goes back to the one that ran
+before. `apps/authwomp/deploy/README.md` covers the one-time server setup.
+
 ## Registry
 
 `@wompland/*` packages publish to the private registry at https://npm.wompland.com. To install or publish from it, log in first:
