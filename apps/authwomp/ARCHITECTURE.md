@@ -207,17 +207,17 @@ owner.
 
 ## Configuration
 
-| Variable                                         | Meaning                                                                           |
-| ------------------------------------------------ | --------------------------------------------------------------------------------- |
-| `AUTHWOMP_ISSUER`                                | Public base URL, such as `https://auth.wompland.com`. Required.                   |
-| `PORT`                                           | Default 8788.                                                                     |
-| `AUTHWOMP_DB`                                    | Default `data/authwomp.db`.                                                       |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`       | Turns on GitHub sign-in.                                                          |
-| `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | Turns on WordPress.com sign-in.                                                   |
-| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev. |
-| `SMTP_URL`                                       | With `smtp`: `smtps://user:pass@host:465`.                                        |
-| `BREVO_API_KEY`                                  | With `brevo`.                                                                     |
-| `AUTHWOMP_MAIL_FROM`                             | Sender address, with `smtp` or `brevo`.                                           |
+| Variable                                         | Meaning                                                                                                                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTHWOMP_ISSUER`                                | Public base URL, such as `https://auth.wompland.com`. Required.                                                                                                |
+| `PORT`                                           | Default 8788.                                                                                                                                                  |
+| `AUTHWOMP_DB`                                    | Default `data/authwomp.db`.                                                                                                                                    |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`       | Turns on GitHub sign-in.                                                                                                                                       |
+| `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | Turns on WordPress.com sign-in.                                                                                                                                |
+| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev, and refuses to start unless the issuer's host is `localhost` or `127.0.0.1`. |
+| `SMTP_URL`                                       | With `smtp`: `smtps://user:pass@host:465`.                                                                                                                     |
+| `BREVO_API_KEY`                                  | With `brevo`.                                                                                                                                                  |
+| `AUTHWOMP_MAIL_FROM`                             | Sender address, with `smtp` or `brevo`.                                                                                                                        |
 
 Passkeys are always on. A sign-in method whose settings are missing is left
 off the login page.

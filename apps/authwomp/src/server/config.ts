@@ -70,7 +70,7 @@ function mailConfig(vars: Environment): MailConfig | undefined {
     case undefined:
       return undefined;
     case 'console':
-      return { kind: 'console' };
+      return consoleMailConfig(vars.AUTHWOMP_ISSUER);
     case 'smtp':
       return {
         kind: 'smtp',
@@ -84,6 +84,19 @@ function mailConfig(vars: Environment): MailConfig | undefined {
         from: required(vars, 'AUTHWOMP_MAIL_FROM'),
       };
   }
+}
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+/** The console mailer prints sign-in links to the log, where anyone who reads it could use them. */
+function consoleMailConfig(issuer: string): MailConfig {
+  const host = new URL(issuer).hostname;
+  if (!LOCAL_HOSTS.has(host)) {
+    throw new Error(
+      `Invalid configuration: AUTHWOMP_MAIL=console logs sign-in links, so it only runs with a localhost or 127.0.0.1 issuer, not ${host}. Use smtp or brevo.`,
+    );
+  }
+  return { kind: 'console' };
 }
 
 function required(vars: Environment, name: 'SMTP_URL' | 'BREVO_API_KEY' | 'AUTHWOMP_MAIL_FROM') {

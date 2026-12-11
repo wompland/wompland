@@ -29,9 +29,22 @@ describe('loadConfig', () => {
 
   it('leaves email links off unless AUTHWOMP_MAIL is set', () => {
     assert.equal(loadConfig(issuer).mail, undefined);
-    assert.deepEqual(loadConfig({ ...issuer, AUTHWOMP_MAIL: 'console' }).mail, {
-      kind: 'console',
-    });
+    const local = { AUTHWOMP_ISSUER: 'http://localhost:8788', AUTHWOMP_MAIL: 'console' };
+    assert.deepEqual(loadConfig(local).mail, { kind: 'console' });
+  });
+
+  it('allows the console mailer only for a localhost issuer', () => {
+    const consoleMail = { AUTHWOMP_MAIL: 'console' };
+    assert.throws(
+      () => loadConfig({ ...issuer, ...consoleMail }),
+      /AUTHWOMP_MAIL=console .*localhost/,
+    );
+    assert.deepEqual(
+      loadConfig({ AUTHWOMP_ISSUER: 'http://127.0.0.1:8788', ...consoleMail }).mail,
+      {
+        kind: 'console',
+      },
+    );
   });
 
   it('requires the settings the chosen mailer needs', () => {
