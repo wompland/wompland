@@ -49,17 +49,18 @@ AUTHWOMP_ISSUER=http://localhost:8788 AUTHWOMP_MAIL=console pnpm --filter authwo
 Open http://localhost:8788/login, ask for a link, and open the link the server
 logs.
 
-| Variable                                         | Meaning                                                                                 |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `AUTHWOMP_ISSUER`                                | Public base URL, such as `https://auth.wompland.com`. Required.                         |
-| `PORT`                                           | Default 8788.                                                                           |
-| `AUTHWOMP_DB`                                    | Default `data/authwomp.db`.                                                             |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`       | Turn on GitHub sign-in. The callback URL is `<issuer>/login/github/callback`.           |
-| `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | Turn on WordPress.com sign-in. The callback URL is `<issuer>/login/wordpress/callback`. |
-| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev.       |
-| `SMTP_URL`                                       | With `smtp`: `smtps://user:pass@host:465`.                                              |
-| `BREVO_API_KEY`                                  | With `brevo`.                                                                           |
-| `AUTHWOMP_MAIL_FROM`                             | Sender address, such as `AuthWomp <auth@wompland.com>`, with `smtp` or `brevo`.         |
+| Variable                                         | Meaning                                                                                                                                   |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTHWOMP_ISSUER`                                | Public base URL, such as `https://auth.wompland.com`. Required.                                                                           |
+| `PORT`                                           | Default 8788.                                                                                                                             |
+| `AUTHWOMP_DB`                                    | Default `data/authwomp.db`.                                                                                                               |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`       | Turn on GitHub sign-in. The callback URL is `<issuer>/login/github/callback`.                                                             |
+| `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | Turn on WordPress.com sign-in. The callback URL is `<issuer>/login/wordpress/callback`.                                                   |
+| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev, and runs only with a `localhost` or `127.0.0.1` issuer. |
+| `SMTP_URL`                                       | With `smtp`: `smtps://user:pass@host:465`.                                                                                                |
+| `BREVO_API_KEY`                                  | With `brevo`.                                                                                                                             |
+| `AUTHWOMP_MAIL_FROM`                             | Sender address, such as `AuthWomp <auth@wompland.com>`, with `smtp` or `brevo`.                                                           |
+| `AUTHWOMP_TRUST_PROXY`                           | `1` behind a reverse proxy such as Caddy, to read the client address from the last `X-Forwarded-For` entry. Default `0`.                  |
 
 Passkeys work only on the issuer's own origin, so open AuthWomp at the issuer
 URL. `apps/authwomp/Dockerfile` builds an image from the repository root; it
