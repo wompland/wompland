@@ -164,6 +164,13 @@ owner. Because a passkey is the whole sign-in, AuthWomp requires user
 verification (a PIN or biometric check) when one is added and each time it is
 used.
 
+A signed-in user can remove any of their identities and passkeys from
+`/account`, except the last one: `canRemoveSignIn` keeps at least one way to
+sign in. Linking can happen automatically through a verified email, so
+removing is how a person detaches a sign-in they did not add or no longer
+control. A removed identity is forgotten, so signing in with it again is
+treated like any new sign-in.
+
 ## Protocol
 
 - **Discovery** lists only what is implemented: `response_types_supported:

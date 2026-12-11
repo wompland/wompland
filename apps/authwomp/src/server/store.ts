@@ -267,6 +267,13 @@ export class Store {
       );
   }
 
+  /** Detaches the identity from its user. Someone else's identity is left alone. */
+  deleteIdentity(userId: UserId, provider: ProviderId, subject: string): void {
+    this.#db
+      .prepare('DELETE FROM identities WHERE user_id = ? AND provider = ? AND subject = ?')
+      .run(userId, provider, subject);
+  }
+
   listIdentities(userId: UserId): Identity[] {
     return this.#db
       .prepare('SELECT * FROM identities WHERE user_id = ? ORDER BY created_at, rowid')

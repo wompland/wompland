@@ -85,3 +85,14 @@ export function resolveAccount(facts: AccountFacts): AccountDecision {
   if (owners.size === 1 && onlyOwner !== undefined) return { kind: 'link', userId: onlyOwner };
   return { kind: 'create', isAdmin: facts.userCount === 0 };
 }
+
+/** How many ways a user has to sign in. A passkey counts, as does each linked identity. */
+export interface SignInMethods {
+  identities: number;
+  passkeys: number;
+}
+
+/** A user keeps at least one way to sign in, so removing one never locks them out. */
+export function canRemoveSignIn(methods: SignInMethods): boolean {
+  return methods.identities + methods.passkeys > 1;
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { AccountFacts } from './account.ts';
-import { resolveAccount } from './account.ts';
+import { canRemoveSignIn, resolveAccount } from './account.ts';
 import type { UserId } from './ids.ts';
 
 const ada = 'ada' as UserId;
@@ -82,5 +82,17 @@ describe('resolveAccount', () => {
     it('makes the first user an admin', () => {
       assert.deepEqual(resolveAccount(facts({ userCount: 0 })), { kind: 'create', isAdmin: true });
     });
+  });
+});
+
+describe('canRemoveSignIn', () => {
+  it('keeps the last way to sign in', () => {
+    assert.equal(canRemoveSignIn({ identities: 1, passkeys: 0 }), false);
+    assert.equal(canRemoveSignIn({ identities: 0, passkeys: 1 }), false);
+  });
+
+  it('removes one of several ways to sign in', () => {
+    assert.equal(canRemoveSignIn({ identities: 2, passkeys: 0 }), true);
+    assert.equal(canRemoveSignIn({ identities: 1, passkeys: 1 }), true);
   });
 });

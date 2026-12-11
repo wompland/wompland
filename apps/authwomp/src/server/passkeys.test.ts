@@ -90,7 +90,8 @@ describe('adding a passkey from /account', () => {
     assert.equal(result.status, 400);
   });
 
-  it('removes a passkey', async () => {
+  it('removes a passkey when another way to sign in remains', async () => {
+    t.store.recordIdentity(ada.user.id, { provider: 'github', subject: '42', verifiedEmails: [] });
     await addPasskey();
     await t.app.request(`/account/passkeys/${authenticator.credentialId}/delete`, {
       method: 'POST',

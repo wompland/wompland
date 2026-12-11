@@ -1,5 +1,10 @@
+import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
+import type { ProviderId, SignInMethods } from '../core/account.ts';
+import type { UserId } from '../core/ids.ts';
+import { canRemoveSignIn, PROVIDER_IDS } from '../core/account.ts';
+import type { Notice } from '../ui/account.ts';
 import { accountPage } from '../ui/account.ts';
 import type { AppDeps } from './app.ts';
 import {
@@ -13,12 +18,20 @@ import type { Passkeys } from './passkeys.ts';
 import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
 import type { CurrentSession, Sessions } from './session.ts';
 
-/** Confirmations that a redirect asks /account to show, by name, so a link cannot inject text. */
-const NOTICES: Record<string, string> = {
-  linked: 'Sign-in added. You can now use it to sign in to WompLand.',
-  'passkey-added': 'Passkey added. You can now sign in with it.',
-  'passkey-removed': 'Passkey removed.',
-  'email-sent': 'We sent a link to that address. Open it in this browser to add it.',
+/** Messages that a redirect asks /account to show, by name, so a link cannot inject text. */
+const NOTICES: Record<string, Notice> = {
+  linked: { tone: 'success', text: 'Sign-in added. You can now use it to sign in to WompLand.' },
+  'identity-removed': { tone: 'success', text: 'Sign-in removed.' },
+  'passkey-added': { tone: 'success', text: 'Passkey added. You can now sign in with it.' },
+  'passkey-removed': { tone: 'success', text: 'Passkey removed.' },
+  'email-sent': {
+    tone: 'success',
+    text: 'We sent a link to that address. Open it in this browser to add it.',
+  },
+  'last-sign-in': {
+    tone: 'warning',
+    text: 'That is your only way to sign in, so it stays. Add another one first.',
+  },
 };
 
 type AccountEnv = { Variables: { session: CurrentSession } };
@@ -49,6 +62,7 @@ export function accountRoutes(
         user,
         identities: deps.store.listIdentities(user.id),
         passkeys: deps.store.listPasskeys(user.id),
+        canRemove: canRemoveSignIn(signInMethods(deps, user.id)),
         providers: deps.providers.map(({ id, label }) => ({ id, label })),
         emailEnabled: deps.mailer !== undefined,
         notice: NOTICES[c.req.query('notice') ?? ''],
@@ -72,9 +86,20 @@ export function accountRoutes(
     return c.json({ redirect: '/account?notice=passkey-added' });
   });
 
-  routes.post('/passkeys/:id/delete', (c) => {
-    deps.store.deletePasskey(c.var.session.user.id, c.req.param('id'));
-    return c.redirect('/account?notice=passkey-removed');
+  routes.post('/passkeys/:id/delete', (c) =>
+    removeSignIn(c, deps, 'passkey-removed', (userId) =>
+      deps.store.deletePasskey(userId, c.req.param('id')),
+    ),
+  );
+
+  routes.post('/identities/delete', async (c) => {
+    const body = await c.req.parseBody();
+    const provider = parseProviderId(stringField(body, 'provider'));
+    const subject = stringField(body, 'subject');
+    if (provider === undefined || subject === undefined) return c.text('Bad request', 400);
+    return removeSignIn(c, deps, 'identity-removed', (userId) =>
+      deps.store.deleteIdentity(userId, provider, subject),
+    );
   });
 
   routes.post('/link/email', async (c) => {
@@ -103,4 +128,30 @@ export function accountRoutes(
   });
 
   return routes;
+}
+
+function signInMethods(deps: AppDeps, userId: UserId): SignInMethods {
+  return {
+    identities: deps.store.listIdentities(userId).length,
+    passkeys: deps.store.listPasskeys(userId).length,
+  };
+}
+
+/** Removes one way to sign in, unless it is the user's last. */
+function removeSignIn(
+  c: Context<AccountEnv>,
+  deps: AppDeps,
+  notice: string,
+  remove: (userId: UserId) => void,
+): Response {
+  const userId = c.var.session.user.id;
+  if (!canRemoveSignIn(signInMethods(deps, userId))) {
+    return c.redirect('/account?notice=last-sign-in');
+  }
+  remove(userId);
+  return c.redirect(`/account?notice=${notice}`);
+}
+
+function parseProviderId(value: string | undefined): ProviderId | undefined {
+  return PROVIDER_IDS.find((id) => id === value);
 }

@@ -10,8 +10,15 @@ export interface AccountPageProps {
   passkeys: Passkey[];
   providers: SignInOption[];
   emailEnabled: boolean;
-  /** A one-line confirmation of what just happened, such as a sent link. */
-  notice?: string | undefined;
+  /** False when the user has one way to sign in left, so it cannot be removed. */
+  canRemove: boolean;
+  /** A one-line message about what just happened, such as a sent link. */
+  notice?: Notice | undefined;
+}
+
+export interface Notice {
+  tone: 'success' | 'warning';
+  text: string;
 }
 
 const PROVIDER_LABELS: Record<ProviderId, string> = {
@@ -27,7 +34,12 @@ export function accountPage(props: AccountPageProps): Html {
     html`${
         props.notice === undefined
           ? ''
-          : html`<div class="alert alert-success" role="status">${props.notice}</div>`
+          : html`<div
+              class="alert ${props.notice.tone === 'success' ? 'alert-success' : 'alert-warning'}"
+              role="status"
+            >
+              ${props.notice.text}
+            </div>`
       }
       <section class="flex items-center gap-4">
         ${
@@ -43,7 +55,7 @@ export function accountPage(props: AccountPageProps): Html {
           </p>
         </div>
       </section>
-      ${signInsCard(props)} ${passkeysCard(props.passkeys)}`,
+      ${signInsCard(props)} ${passkeysCard(props.passkeys, props.canRemove)}`,
   );
 }
 
@@ -54,9 +66,12 @@ function signInsCard(props: AccountPageProps): Html {
       <ul class="divide-base-300 divide-y-2">
         ${props.identities.map(
           (identity) =>
-            html`<li class="flex flex-wrap items-baseline justify-between gap-2 py-3">
-              <span class="font-semibold">${PROVIDER_LABELS[identity.provider]}</span>
-              <span class="text-small text-base-content/70">${identityLabel(identity)}</span>
+            html`<li class="flex flex-wrap items-center justify-between gap-2 py-3">
+              <span>
+                <span class="font-semibold">${PROVIDER_LABELS[identity.provider]}</span>
+                <span class="text-small text-base-content/70">${identityLabel(identity)}</span>
+              </span>
+              ${props.canRemove ? removeIdentityForm(identity) : ''}
             </li>`,
         )}
       </ul>
@@ -93,12 +108,20 @@ function signInsCard(props: AccountPageProps): Html {
   </section>`;
 }
 
+function removeIdentityForm(identity: Identity): Html {
+  return html`<form method="post" action="/account/identities/delete">
+    <input type="hidden" name="provider" value="${identity.provider}" />
+    <input type="hidden" name="subject" value="${identity.subject}" />
+    <button class="btn btn-sm btn-ghost text-error" type="submit">Remove</button>
+  </form>`;
+}
+
 function identityLabel(identity: Identity): string {
   if (identity.provider === 'email') return identity.subject;
   return identity.username ?? identity.verifiedEmails[0] ?? identity.subject;
 }
 
-function passkeysCard(passkeys: Passkey[]): Html {
+function passkeysCard(passkeys: Passkey[], canRemove: boolean): Html {
   return html`<section class="card bg-base-100 border-base-300 border-2">
     <div class="card-body gap-4">
       <h2 class="text-h3 font-bold">Passkeys</h2>
@@ -117,9 +140,18 @@ function passkeysCard(passkeys: Passkey[]): Html {
                         added ${passkey.createdAt.slice(0, 10)}</span
                       >
                     </span>
-                    <form method="post" action="/account/passkeys/${passkey.credentialId}/delete">
-                      <button class="btn btn-sm btn-ghost text-error" type="submit">Remove</button>
-                    </form>
+                    ${
+                      canRemove
+                        ? html`<form
+                            method="post"
+                            action="/account/passkeys/${passkey.credentialId}/delete"
+                          >
+                            <button class="btn btn-sm btn-ghost text-error" type="submit">
+                              Remove
+                            </button>
+                          </form>`
+                        : ''
+                    }
                   </li>`,
               )}
             </ul>`
