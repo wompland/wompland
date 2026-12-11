@@ -4,7 +4,7 @@
 // Contrast policy: see contrastChecks() in src/brand/theme.js (PRODUCT.md: WCAG 2.2 AA + AAA body text).
 //   tokens.checks / brands.<b>.checks add identity-specific pairs, each with its own minimum.
 // The default theme is tokens.defaultBrand (the master, "wompland") in tokens.defaultMode; that brand's dark theme is prefersdark.
-import { readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse, formatHex } from 'culori';
@@ -13,6 +13,9 @@ import { contrastChecks, themeBlock, COMPONENT_CSS } from '../src/brand/theme.js
 const root = resolve(import.meta.dirname, '..');
 const tokenDir = resolve(root, 'src/tokens');
 const outDir = resolve(root, 'src/themes');
+
+// The generated themes are gitignored, so a fresh checkout has no src/themes/.
+mkdirSync(outDir, { recursive: true });
 
 let failures = 0;
 const only = process.argv[2];
