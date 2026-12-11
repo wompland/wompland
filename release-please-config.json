@@ -4,8 +4,8 @@
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": false,
   "include-component-in-tag": true,
-  "separate-pull-requests": true,
-  "pull-request-title-pattern": "chore(release): release${component} ${version}",
+  "separate-pull-requests": false,
+  "group-pull-request-title-pattern": "chore(release): release ${branch}",
   "packages": {
     "apps/tubewomp": {
       "component": "tubewomp",

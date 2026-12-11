@@ -59,9 +59,9 @@ files, and run the typecheck and tests before a push.
 
 ## Releases
 
-Each package, app and site is released on its own. release-please keeps a
-separate release pull request for each one that has releasable changes, and
-merging it tags only that one, for example `homepage-v0.1.0`. A commit counts
+Each package, app and site has its own version, changelog and tag, for example
+`homepage-v0.1.0`. release-please keeps one release pull request for all of
+them, and merging it tags each one with releasable changes. A commit counts
 toward a component when it changes files under that component's folder, so
 keep each commit to one component and name it in the scope. Only `feat` and
 `fix` commits, or a `BREAKING CHANGE`, open a release. Sites are deployed from
