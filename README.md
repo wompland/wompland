@@ -5,7 +5,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 ## Layout
 
 - `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
-- `apps/`: womps such as `tubewomp`. A womp depends only on the packages it uses, through `workspace:*`.
+- `apps/`: womps such as `tubewomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
 
 ## Requirements
 
@@ -23,11 +23,47 @@ pnpm format
 pnpm --filter tubewomp dev     # server on :8787 and the Vite admin, which proxies /api and /p
 pnpm --filter tubewomp build   # build the admin into apps/tubewomp/dist/admin
 pnpm --filter tubewomp start   # server, serving the built admin
+pnpm --filter authwomp dev     # server on :8788, rebuilding its styles and passkey script
+pnpm --filter authwomp build   # build the styles and passkey script into apps/authwomp/dist
+pnpm --filter authwomp start   # server, serving the built assets
 ```
 
 TubeWomp reads `PORT` (default 8787), `TUBEWOMP_DB` (default `data/tubewomp.db`)
 and `TUBEWOMP_ADMIN_PASSWORD`, which turns on HTTP Basic auth as `admin` for the
 admin and `/api`.
+
+## AuthWomp
+
+AuthWomp is the OpenID Connect provider for WompLand: one account signs in to
+every womp. People sign in with GitHub, WordPress.com, an emailed link, or a
+passkey. The first account is an admin, and admins register apps at `/admin`.
+`apps/authwomp/ARCHITECTURE.md` describes the design.
+
+To try it locally with email links printed to the console:
+
+```sh
+pnpm --filter authwomp build
+AUTHWOMP_ISSUER=http://localhost:8788 AUTHWOMP_MAIL=console pnpm --filter authwomp start
+```
+
+Open http://localhost:8788/login, ask for a link, and open the link the server
+logs.
+
+| Variable                                         | Meaning                                                                                 |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `AUTHWOMP_ISSUER`                                | Public base URL, such as `https://auth.wompland.com`. Required.                         |
+| `PORT`                                           | Default 8788.                                                                           |
+| `AUTHWOMP_DB`                                    | Default `data/authwomp.db`.                                                             |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`       | Turn on GitHub sign-in. The callback URL is `<issuer>/login/github/callback`.           |
+| `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | Turn on WordPress.com sign-in. The callback URL is `<issuer>/login/wordpress/callback`. |
+| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev.       |
+| `SMTP_URL`                                       | With `smtp`: `smtps://user:pass@host:465`.                                              |
+| `BREVO_API_KEY`                                  | With `brevo`.                                                                           |
+| `AUTHWOMP_MAIL_FROM`                             | Sender address, such as `AuthWomp <auth@wompland.com>`, with `smtp` or `brevo`.         |
+
+Passkeys work only on the issuer's own origin, so open AuthWomp at the issuer
+URL. `apps/authwomp/Dockerfile` builds an image from the repository root; it
+keeps the database in a volume at `/data`.
 
 ## Commits and releases
 

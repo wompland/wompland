@@ -51,7 +51,7 @@ src/
     admin.ts              /admin: clients and users
     providers/            github.ts, wordpress.ts: OAuthProvider
     mail/                 mailer.ts, smtp.ts, brevo.ts, console.ts
-  ui/                     hono/jsx pages and the Layout
+  ui/                     hono/html pages and the Layout
   client/                 browser code built by Vite: styles.css (Tailwind,
                           DaisyUI, the AuthWomp theme) and passkeys.ts
   public/                 brand files copied from sites/branding
@@ -200,8 +200,10 @@ owner.
 - Upstream OAuth `state`, email link tokens and passkey challenges are
   one-time **tickets** in one store table: a hashed id, a kind, JSON data and
   an expiry. Email links expire after 15 minutes, the others after 10.
-- Pages are server-rendered with `hono/jsx` and work without JavaScript,
-  except passkeys, which need the WebAuthn browser API.
+- Pages are server-rendered with `hono/html` templates, which escape what
+  they interpolate, and work without JavaScript,
+  except passkeys, which need the WebAuthn browser API. Node strips types but
+  does not compile JSX, so `hono/jsx` would need a build step for the server.
 
 ## Configuration
 
