@@ -15,6 +15,7 @@ const app = createApp({
   issuer: config.issuer,
   store,
   signingKey: await SigningKey.loadOrCreate(store),
+  now: Date.now,
   assetsDir: existsSync(assetsDir) ? assetsDir : undefined,
 });
 serve({ fetch: app.fetch, port: config.port }, (info) => {

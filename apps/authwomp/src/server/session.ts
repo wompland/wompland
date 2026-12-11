@@ -1,0 +1,52 @@
+import type { Context } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import type { User } from '../core/account.ts';
+import type { UserId } from '../core/ids.ts';
+import type { Store } from './store.ts';
+import { SESSION_LIFETIME_MS } from './store.ts';
+
+export const SESSION_COOKIE = 'authwomp_session';
+
+export interface CurrentSession {
+  user: User;
+  /** Seconds since the epoch. */
+  authTime: number;
+}
+
+/** The browser session for AuthWomp itself: a random id in a cookie, its hash in the store. */
+export class Sessions {
+  readonly #store: Store;
+  readonly #secure: boolean;
+
+  /** `secure` marks the cookie Secure, which a browser needs HTTPS to send. */
+  constructor(store: Store, secure: boolean) {
+    this.#store = store;
+    this.#secure = secure;
+  }
+
+  current(c: Context): CurrentSession | undefined {
+    const id = getCookie(c, SESSION_COOKIE);
+    const session = id === undefined ? undefined : this.#store.findSession(id);
+    if (session === undefined) return undefined;
+    return { user: this.#store.getUser(session.userId), authTime: session.authTime };
+  }
+
+  /** Signs the browser in as `userId`, replacing any session it had. */
+  start(c: Context, userId: UserId): void {
+    this.end(c);
+    setCookie(c, SESSION_COOKIE, this.#store.createSession(userId), {
+      httpOnly: true,
+      sameSite: 'Lax',
+      secure: this.#secure,
+      path: '/',
+      maxAge: SESSION_LIFETIME_MS / 1000,
+    });
+  }
+
+  end(c: Context): void {
+    const id = getCookie(c, SESSION_COOKIE);
+    if (id === undefined) return;
+    this.#store.deleteSession(id);
+    deleteCookie(c, SESSION_COOKIE, { path: '/', secure: this.#secure });
+  }
+}
