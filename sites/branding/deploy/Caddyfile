@@ -1,6 +1,7 @@
-# Site block for /etc/caddy/Caddyfile. Serves only the built dist/, never the clone.
+# Site block for /etc/caddy/Caddyfile. Serves the release that `current` points to;
+# scripts/deploy-site in the monorepo uploads each release and switches the link.
 brand.wompland.com {
-	root * /srv/brand.wompland.com/dist
+	root * /srv/brand.wompland.com/current
 	encode zstd gzip
 
 	# Old addresses. Brand guides moved from /toolkit/brand.html?brand=<slug> to /brands/<slug>/;

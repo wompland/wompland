@@ -41,9 +41,9 @@ Brand data lives in `brands/<slug>.json`; everything in `public/brands/` is gene
 
 The production build is a static, read-only guide: no editor, no save API and no New Womp form. `dist/` is plain files, so Caddy (or any web server) serves it directly.
 
-A deploy builds a `branding-v*` release tag on the Mac, never `main`, and uploads `dist/` to the server. Set `SITE_URL` if the site is not at https://brand.wompland.com; it is used for the absolute links in the markdown pages.
+A deploy builds a `branding-v*` release tag on the Mac, never `main`, and uploads `dist/` to the server with `scripts/deploy-site branding <tag>` from the monorepo root. Set `SITE_URL` if the site is not at https://brand.wompland.com; it is used for the absolute links in the markdown pages.
 
-Point Caddy at `dist/` with the site block in [`deploy/Caddyfile`](deploy/Caddyfile). It serves the markdown pages as `text/markdown`, caches the hashed assets, and allows other sites to fetch the brand files and markdown. To check, look at the `Content-Type` that `curl -sI https://brand.wompland.com/index.md` reports.
+Point Caddy at the `current` release with the site block in [`deploy/Caddyfile`](deploy/Caddyfile). It serves the markdown pages as `text/markdown`, caches the hashed assets, and allows other sites to fetch the brand files and markdown. To check, look at the `Content-Type` that `curl -sI https://brand.wompland.com/index.md` reports.
 
 ## License
 
