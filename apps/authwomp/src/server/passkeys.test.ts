@@ -57,13 +57,20 @@ describe('adding a passkey from /account', () => {
     assert.equal(passkey?.name, 'My laptop');
   });
 
-  it('asks for a discoverable passkey for this origin', async () => {
+  it('asks for a discoverable, user-verified passkey for this origin', async () => {
     const { options: creation } = await options<{
       rp: { id: string };
-      authenticatorSelection: { residentKey: string };
+      authenticatorSelection: { residentKey: string; userVerification: string };
     }>('/account/passkeys/options', ada.cookie);
     assert.equal(creation.rp.id, 'auth.example');
     assert.equal(creation.authenticatorSelection.residentKey, 'required');
+    assert.equal(creation.authenticatorSelection.userVerification, 'required');
+  });
+
+  it('refuses a passkey that did not verify the user', async () => {
+    authenticator.userVerified = false;
+    assert.equal((await addPasskey()).status, 400);
+    assert.deepEqual(t.store.listPasskeys(ada.user.id), []);
   });
 
   it('refuses a response made for another origin', async () => {
@@ -120,6 +127,19 @@ describe('signing in with a passkey', () => {
     await addPasskey();
     const response = await signInWithPasskey('https://evil.example/');
     assert.deepEqual(await response.json(), { redirect: '/account' });
+  });
+
+  it('asks the passkey to verify the user', async () => {
+    const { options: request } = await options<{ userVerification: string }>(
+      '/login/passkey/options',
+    );
+    assert.equal(request.userVerification, 'required');
+  });
+
+  it('refuses a sign-in that did not verify the user', async () => {
+    await addPasskey();
+    authenticator.userVerified = false;
+    assert.equal((await signInWithPasskey()).status, 400);
   });
 
   it('refuses a passkey that is not registered', async () => {

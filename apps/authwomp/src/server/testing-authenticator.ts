@@ -8,13 +8,15 @@ const FLAG_ATTESTED_CREDENTIAL = 0x40;
 
 /**
  * A software passkey for tests: it makes real ES256 WebAuthn responses with
- * "none" attestation, as a platform authenticator would.
+ * "none" attestation, as a platform authenticator would. It reports user
+ * verification (a PIN or biometric check) while `userVerified` is true.
  */
 export class TestAuthenticator {
   readonly credentialId = randomBytes(16).toString('base64url');
   readonly #origin: string;
   readonly #privateKey: KeyObject;
   readonly #publicKey: KeyObject;
+  userVerified = true;
   #counter = 0;
 
   constructor(origin: string) {
@@ -29,7 +31,7 @@ export class TestAuthenticator {
     const credentialId = Buffer.from(this.credentialId, 'base64url');
     const authData = Buffer.concat([
       this.#rpIdHash(options.rp.id),
-      Buffer.from([FLAG_USER_PRESENT | FLAG_USER_VERIFIED | FLAG_ATTESTED_CREDENTIAL]),
+      Buffer.from([this.#userFlags() | FLAG_ATTESTED_CREDENTIAL]),
       this.#signCount(),
       Buffer.alloc(16),
       Buffer.from([credentialId.length >> 8, credentialId.length & 0xff]),
@@ -61,7 +63,7 @@ export class TestAuthenticator {
     const clientDataJSON = this.#clientData('webauthn.get', options.challenge);
     const authData = Buffer.concat([
       this.#rpIdHash(options.rpId),
-      Buffer.from([FLAG_USER_PRESENT | FLAG_USER_VERIFIED]),
+      Buffer.from([this.#userFlags()]),
       this.#signCount(),
     ]);
     const signed = Buffer.concat([authData, createHash('sha256').update(clientDataJSON).digest()]);
@@ -76,6 +78,10 @@ export class TestAuthenticator {
       },
       clientExtensionResults: {},
     };
+  }
+
+  #userFlags(): number {
+    return FLAG_USER_PRESENT | (this.userVerified ? FLAG_USER_VERIFIED : 0);
   }
 
   #clientData(type: string, challenge: string): Buffer {

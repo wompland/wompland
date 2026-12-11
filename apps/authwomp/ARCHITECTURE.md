@@ -160,7 +160,9 @@ link was sent to.
 
 A passkey is not an identity: it carries no email or name. A signed-in user
 adds passkeys from `/account`, and a passkey sign-in goes straight to its
-owner.
+owner. Because a passkey is the whole sign-in, AuthWomp requires user
+verification (a PIN or biometric check) when one is added and each time it is
+used.
 
 ## Protocol
 

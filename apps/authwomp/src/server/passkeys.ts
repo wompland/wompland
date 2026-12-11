@@ -57,7 +57,7 @@ export class Passkeys {
         transports: passkey.transports as AuthenticatorTransport[],
       })),
       // A discoverable credential lets sign-in start without a username.
-      authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
     });
     const ticket = this.#store.createTicket('passkey-register', {
       challenge: options.challenge,
@@ -78,7 +78,7 @@ export class Passkeys {
       expectedChallenge: ticket.data.challenge,
       expectedOrigin: this.#origin,
       expectedRPID: this.#rpID,
-      requireUserVerification: false,
+      requireUserVerification: true,
     }).catch((error: unknown) => {
       throw new PasskeyError('The passkey could not be verified.', { cause: error });
     });
@@ -100,7 +100,7 @@ export class Passkeys {
   }> {
     const options = await generateAuthenticationOptions({
       rpID: this.#rpID,
-      userVerification: 'preferred',
+      userVerification: 'required',
     });
     const ticket = this.#store.createTicket('passkey-signin', { challenge: options.challenge });
     return { ticket, options };
@@ -125,7 +125,7 @@ export class Passkeys {
         counter: passkey.counter,
         transports: passkey.transports,
       },
-      requireUserVerification: false,
+      requireUserVerification: true,
     }).catch((error: unknown) => {
       throw new PasskeyError('The passkey could not be verified.', { cause: error });
     });
