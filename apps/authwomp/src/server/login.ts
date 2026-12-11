@@ -5,11 +5,14 @@ import { z } from 'zod';
 import type { UpstreamProfile } from '../core/account.ts';
 import { resolveAccount } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
+import { randomToken } from '../core/ids.ts';
+import { pkceChallenge } from '../core/pkce.ts';
 import { safeReturnTo } from '../core/return-to.ts';
 import { signInLinkEmail } from '../ui/email.ts';
 import { messagePage } from '../ui/layout.ts';
 import { emailConfirmPage, loginPage } from '../ui/login.ts';
 import type { AppDeps } from './app.ts';
+import { BrowserBinding } from './browser-binding.ts';
 import { MailError } from './mail/mailer.ts';
 import type { Passkeys } from './passkeys.ts';
 import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
@@ -31,7 +34,12 @@ const signInTargetSchema = z.object({
     .optional()
     .transform((id) => id as UserId | undefined),
 });
-const oauthTicketSchema = signInTargetSchema.extend({ provider: z.string() });
+const oauthTicketSchema = signInTargetSchema.extend({
+  provider: z.string(),
+  /** The hash of the browser binding cookie. */
+  browser: z.string(),
+  codeVerifier: z.string(),
+});
 const emailTicketSchema = signInTargetSchema.extend({ email: z.string() });
 
 export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkeys): Hono {
@@ -104,7 +112,7 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
     const returnTo = safeReturnTo(
       typeof form['return_to'] === 'string' ? form['return_to'] : undefined,
     );
-    return c.redirect(upstreamSignInUrl(deps, provider, { returnTo }));
+    return startUpstreamSignIn(c, deps, { provider, returnTo });
   });
 
   routes.get('/login/:provider/callback', async (c) => {
@@ -113,14 +121,28 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
     const ticket = oauthTicketSchema.safeParse(
       deps.store.takeTicket('oauth', c.req.query('state') ?? ''),
     );
+    const binding = new BrowserBinding(deps.issuer);
+    const startedHere = ticket.success && binding.holds(c, 'oauth', ticket.data.browser);
+    binding.release(c, 'oauth');
     if (!ticket.success || ticket.data.provider !== provider.id) {
       return signInFailed(c, 'This sign-in has expired or was already used. Please start again.');
+    }
+    if (!startedHere) {
+      return signInFailed(
+        c,
+        'This sign-in was started in another browser. Please start again in this one.',
+        403,
+      );
     }
     const code = c.req.query('code');
     if (code === undefined) return signInFailed(c, `${provider.label} did not sign you in.`);
     let profile: UpstreamProfile;
     try {
-      profile = await provider.fetchProfile(code, callbackUrl(deps, provider));
+      profile = await provider.fetchProfile(
+        code,
+        callbackUrl(deps, provider),
+        ticket.data.codeVerifier,
+      );
     } catch (error) {
       if (!(error instanceof UpstreamError)) throw error;
       console.error(error);
@@ -144,14 +166,30 @@ function callbackUrl(deps: AppDeps, provider: OAuthProvider): string {
   return `${deps.issuer}/login/${provider.id}/callback`;
 }
 
-/** The sign-in service URL to send the browser to, with a one-time state ticket. */
-export function upstreamSignInUrl(
+/** A sign-in with an upstream service, on its way to `target`. */
+export interface UpstreamSignIn extends SignInTarget {
+  provider: OAuthProvider;
+}
+
+/**
+ * Sends the browser to the sign-in service with a one-time state ticket, bound
+ * to this browser and holding the PKCE verifier for the code that comes back.
+ */
+export function startUpstreamSignIn(
+  c: Context,
   deps: AppDeps,
-  provider: OAuthProvider,
-  target: SignInTarget,
-): string {
-  const state = deps.store.createTicket('oauth', { ...target, provider: provider.id });
-  return provider.authorizationUrl(state, callbackUrl(deps, provider));
+  { provider, ...target }: UpstreamSignIn,
+): Response {
+  const codeVerifier = randomToken();
+  const state = deps.store.createTicket('oauth', {
+    ...target,
+    provider: provider.id,
+    browser: new BrowserBinding(deps.issuer).bind(c, 'oauth'),
+    codeVerifier,
+  });
+  return c.redirect(
+    provider.authorizationUrl(state, callbackUrl(deps, provider), pkceChallenge(codeVerifier)),
+  );
 }
 
 /** Emails a one-time link that proves the person controls `email`, then continues to `target`. */

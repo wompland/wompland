@@ -19,6 +19,10 @@ const meSchema = z.object({
   email_verified: z.boolean().optional(),
 });
 
+/**
+ * WordPress.com sign-in. It ignores the PKCE challenge and verifier: WordPress.com's
+ * OAuth2 endpoints do not support PKCE (https://developer.wordpress.com/docs/oauth2/).
+ */
 export function wordPressProvider(credentials: OAuthCredentials, fetcher: Fetch): OAuthProvider {
   return {
     id: 'wordpress',

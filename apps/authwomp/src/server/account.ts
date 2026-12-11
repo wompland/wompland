@@ -7,7 +7,7 @@ import {
   sendEmailLink,
   signInFailed,
   stringField,
-  upstreamSignInUrl,
+  startUpstreamSignIn,
 } from './login.ts';
 import type { Passkeys } from './passkeys.ts';
 import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
@@ -94,12 +94,11 @@ export function accountRoutes(
   routes.post('/link/:provider', (c) => {
     const provider = deps.providers.find(({ id }) => id === c.req.param('provider'));
     if (provider === undefined) return c.notFound();
-    return c.redirect(
-      upstreamSignInUrl(deps, provider, {
-        returnTo: '/account?notice=linked',
-        linkingUserId: c.var.session.user.id,
-      }),
-    );
+    return startUpstreamSignIn(c, deps, {
+      provider,
+      returnTo: '/account?notice=linked',
+      linkingUserId: c.var.session.user.id,
+    });
   });
 
   return routes;

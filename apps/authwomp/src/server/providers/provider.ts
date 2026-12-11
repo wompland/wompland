@@ -8,9 +8,10 @@ export interface OAuthProvider {
   id: 'github' | 'wordpress';
   /** The name people know it by, such as "GitHub". */
   label: string;
-  authorizationUrl(state: string, redirectUri: string): string;
+  /** `codeChallenge` is the S256 PKCE challenge of the verifier `fetchProfile` is given. */
+  authorizationUrl(state: string, redirectUri: string, codeChallenge: string): string;
   /** Exchanges the code the service sent back for what it says about the person. */
-  fetchProfile(code: string, redirectUri: string): Promise<UpstreamProfile>;
+  fetchProfile(code: string, redirectUri: string, codeVerifier: string): Promise<UpstreamProfile>;
 }
 
 /** The sign-in service failed or answered with something unexpected. */

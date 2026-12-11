@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
 import type { Hono } from 'hono';
 import type { UpstreamProfile, User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
 import { hashToken } from '../core/ids.ts';
+import { pkceChallenge } from '../core/pkce.ts';
 import { createApp } from './app.ts';
 import { SigningKey } from './keys.ts';
 import type { Mailer, MailMessage } from './mail/mailer.ts';
@@ -54,17 +54,26 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
 /**
  * A sign-in service that confirms whoever the test says. Its authorization URL
  * carries the state, and `fetchProfile` answers the code with `profiles[code]`.
+ * Like GitHub, it refuses a code verifier that matches no PKCE challenge it was sent.
  */
 export class FakeProvider implements OAuthProvider {
   readonly id = 'github';
   readonly label = 'GitHub';
   readonly profiles = new Map<string, UpstreamProfile>();
+  readonly #challenges = new Set<string>();
+  /** Whether a code was redeemed with a verifier that matched its challenge. */
+  verified = false;
 
-  authorizationUrl(state: string, redirectUri: string): string {
+  authorizationUrl(state: string, redirectUri: string, codeChallenge: string): string {
+    this.#challenges.add(codeChallenge);
     return `https://upstream.example/authorize?${new URLSearchParams({ state, redirect_uri: redirectUri }).toString()}`;
   }
 
-  fetchProfile(code: string): Promise<UpstreamProfile> {
+  fetchProfile(code: string, _redirectUri: string, codeVerifier: string): Promise<UpstreamProfile> {
+    if (!this.#challenges.has(pkceChallenge(codeVerifier))) {
+      return Promise.reject(new UpstreamError('The code verifier matches no challenge'));
+    }
+    this.verified = true;
     const profile = this.profiles.get(code);
     if (profile === undefined) return Promise.reject(new UpstreamError(`Unknown code ${code}`));
     return Promise.resolve(profile);
@@ -96,7 +105,7 @@ export function registerClient(t: TestApp, kind: 'confidential' | 'public'): Cli
 }
 
 export const PKCE_VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
-export const PKCE_CHALLENGE = createHash('sha256').update(PKCE_VERIFIER).digest('base64url');
+export const PKCE_CHALLENGE = pkceChallenge(PKCE_VERIFIER);
 
 /** Headers for a form post from AuthWomp's own pages, which the CSRF check accepts. */
 export function formHeaders(cookie?: string): Record<string, string> {

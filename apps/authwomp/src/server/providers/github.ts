@@ -27,18 +27,24 @@ export function gitHubProvider(credentials: OAuthCredentials, fetcher: Fetch): O
   return {
     id: 'github',
     label: 'GitHub',
-    authorizationUrl(state, redirectUri) {
+    authorizationUrl(state, redirectUri, codeChallenge) {
       const params = new URLSearchParams({
         client_id: credentials.clientId,
         redirect_uri: redirectUri,
         scope: 'read:user user:email',
         state,
         allow_signup: 'true',
+        code_challenge: codeChallenge,
+        code_challenge_method: 'S256',
       });
       return `${AUTHORIZE_URL}?${params.toString()}`;
     },
-    async fetchProfile(code, redirectUri) {
-      const accessToken = await exchangeCode(credentials, fetcher, { code, redirectUri });
+    async fetchProfile(code, redirectUri, codeVerifier) {
+      const accessToken = await exchangeCode(credentials, fetcher, {
+        code,
+        redirectUri,
+        codeVerifier,
+      });
       const headers = {
         accept: 'application/vnd.github+json',
         authorization: `Bearer ${accessToken}`,
@@ -67,7 +73,7 @@ export function gitHubProvider(credentials: OAuthCredentials, fetcher: Fetch): O
 async function exchangeCode(
   credentials: OAuthCredentials,
   fetcher: Fetch,
-  grant: { code: string; redirectUri: string },
+  grant: { code: string; redirectUri: string; codeVerifier: string },
 ): Promise<string> {
   const token = await fetchJson(
     fetcher,
@@ -80,6 +86,7 @@ async function exchangeCode(
         client_secret: credentials.clientSecret,
         code: grant.code,
         redirect_uri: grant.redirectUri,
+        code_verifier: grant.codeVerifier,
       }),
     },
     tokenSchema,

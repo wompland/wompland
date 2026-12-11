@@ -27,8 +27,18 @@ const ada: UpstreamProfile = {
   verifiedEmails: ['ada@example.com'],
 };
 
-/** Starts a sign-in at `path` and returns the state the sign-in service is sent. */
-async function start(path: string, form: Record<string, string> = {}, cookie?: string) {
+/** A sign-in in progress: the state the sign-in service was sent and the browser's binding cookie. */
+interface Started {
+  state: string;
+  binding: string;
+}
+
+/** Starts a sign-in at `path`, as a browser would. */
+async function start(
+  path: string,
+  form: Record<string, string> = {},
+  cookie?: string,
+): Promise<Started> {
   const response = await t.app.request(path, {
     method: 'POST',
     headers: formHeaders(cookie),
@@ -38,14 +48,24 @@ async function start(path: string, form: Record<string, string> = {}, cookie?: s
   const location = new URL(response.headers.get('location') ?? '');
   assert.equal(location.origin, 'https://upstream.example');
   assert.equal(location.searchParams.get('redirect_uri'), `${ISSUER}/login/github/callback`);
-  return location.searchParams.get('state') ?? assert.fail('no state');
+  const binding = /authwomp_oauth=[^;]+/.exec(response.headers.get('set-cookie') ?? '')?.[0];
+  return {
+    state: location.searchParams.get('state') ?? assert.fail('no state'),
+    binding: binding ?? assert.fail('no binding cookie'),
+  };
 }
 
-/** Finishes a sign-in as `profile`. */
-async function finish(state: string, profile: UpstreamProfile, cookie?: string) {
+/** Finishes a sign-in as `profile` in the browser that started it, also holding `cookie`. */
+async function finish(started: Started, profile: UpstreamProfile, cookie?: string) {
+  return callback(started.state, profile, [started.binding, cookie].filter(Boolean).join('; '));
+}
+
+/** The sign-in service sends a browser holding `cookie` back with `state`. */
+async function callback(state: string, profile: UpstreamProfile, cookie: string) {
   github.profiles.set('code-1', profile);
-  const headers: Record<string, string> = cookie === undefined ? {} : { cookie };
-  return t.app.request(`/login/github/callback?code=code-1&state=${state}`, { headers });
+  return t.app.request(`/login/github/callback?code=code-1&state=${state}`, {
+    headers: cookie === '' ? {} : { cookie },
+  });
 }
 
 async function signInWith(profile: UpstreamProfile, returnTo = '/account') {
@@ -139,19 +159,62 @@ describe('signing in with a sign-in service', () => {
   });
 
   it('refuses a state that was already used', async () => {
-    const state = await start('/login/github');
-    await finish(state, ada);
-    const again = await finish(state, ada);
+    const started = await start('/login/github');
+    await finish(started, ada);
+    const again = await finish(started, ada);
     assert.equal(again.status, 400);
   });
 
   it('refuses a state it never issued', async () => {
-    assert.equal((await finish('forged', ada)).status, 400);
+    const { binding } = await start('/login/github');
+    assert.equal((await finish({ state: 'forged', binding }, ada)).status, 400);
+  });
+
+  it('refuses to finish in a browser that did not start the sign-in', async () => {
+    const mallory = await start('/login/github');
+    const victim = signIn(t, { name: 'Victim' });
+    const response = await callback(mallory.state, { ...ada, name: 'Mallory' }, victim.cookie);
+    assert.equal(response.status, 403);
+    assert.doesNotMatch(response.headers.get('set-cookie') ?? '', /authwomp_session=[^;]/);
+    assert.match(await whoIs(victim.cookie), /Victim/);
+    assert.equal(t.store.findIdentityOwner('github', '1'), undefined);
+  });
+
+  it('refuses a binding cookie from another sign-in', async () => {
+    const mallory = await start('/login/github');
+    const victim = await start('/login/github');
+    const response = await finish({ state: mallory.state, binding: victim.binding }, ada);
+    assert.equal(response.status, 403);
+    assert.equal(t.store.countUsers(), 0);
+  });
+
+  it('binds the sign-in with a short-lived, script-proof cookie and clears it after', async () => {
+    const response = await t.app.request('/login/github', {
+      method: 'POST',
+      headers: formHeaders(),
+      body: '',
+    });
+    const set = response.headers.get('set-cookie') ?? '';
+    assert.match(
+      set,
+      /authwomp_oauth=[^;]+; Max-Age=600; Path=\/login; HttpOnly; Secure; SameSite=Lax/,
+    );
+    const started = await start('/login/github');
+    const finished = await finish(started, ada);
+    assert.match(finished.headers.get('set-cookie') ?? '', /authwomp_oauth=; Max-Age=0/);
+  });
+
+  it('sends the sign-in service a PKCE challenge and redeems the code with its verifier', async () => {
+    await signInWith(ada);
+    assert.equal(github.verified, true);
   });
 
   it('shows an error when the sign-in service fails', async () => {
-    const state = await start('/login/github');
-    const response = await t.app.request(`/login/github/callback?code=unknown&state=${state}`);
+    const started = await start('/login/github');
+    const response = await t.app.request(
+      `/login/github/callback?code=unknown&state=${started.state}`,
+      { headers: { cookie: started.binding } },
+    );
     assert.equal(response.status, 502);
     assert.equal(t.store.countUsers(), 0);
   });
@@ -173,8 +236,8 @@ describe('linking a sign-in from /account', () => {
 
   it('attaches the identity to the signed-in user', async () => {
     const bob = signIn(t, { name: 'Bob' });
-    const state = await start('/account/link/github', {}, bob.cookie);
-    const response = await finish(state, ada, bob.cookie);
+    const started = await start('/account/link/github', {}, bob.cookie);
+    const response = await finish(started, ada, bob.cookie);
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), '/account?notice=linked');
     assert.equal(t.store.findIdentityOwner('github', '1'), bob.user.id);
@@ -210,8 +273,8 @@ describe('linking a sign-in from /account', () => {
 
   it('refuses to finish in a browser where the linking user is not signed in', async () => {
     const bob = signIn(t, { name: 'Bob' });
-    const state = await start('/account/link/github', {}, bob.cookie);
-    const response = await finish(state, ada);
+    const started = await start('/account/link/github', {}, bob.cookie);
+    const response = await finish(started, ada);
     assert.equal(response.status, 403);
     assert.equal(t.store.findIdentityOwner('github', '1'), undefined);
   });

@@ -21,7 +21,7 @@ export const CODE_LIFETIME_MS = 60 * SECOND;
 export const ACCESS_TOKEN_LIFETIME_MS = 60 * MINUTE;
 
 export type TicketKind = 'oauth' | 'email' | 'passkey-register' | 'passkey-signin';
-const TICKET_LIFETIME_MS: Record<TicketKind, number> = {
+export const TICKET_LIFETIME_MS: Record<TicketKind, number> = {
   oauth: 10 * MINUTE,
   email: 15 * MINUTE,
   'passkey-register': 10 * MINUTE,

@@ -212,6 +212,16 @@ used.
 - Upstream OAuth `state`, email link tokens and passkey challenges are
   one-time **tickets** in one store table: a hashed id, a kind, JSON data and
   an expiry. Email links expire after 15 minutes, the others after 10.
+- An upstream OAuth ticket is bound to the browser that started the sign-in:
+  starting it sets an `authwomp_oauth` cookie (random, `HttpOnly`,
+  `SameSite=Lax`, `Path=/login`, `Secure` on HTTPS, as long-lived as the
+  ticket) and the ticket keeps its hash. The callback refuses a ticket whose
+  cookie this browser does not hold, before it redeems the code, and clears
+  the cookie. Without this, someone could start a sign-in as themselves and
+  have another browser finish it (login CSRF).
+- Upstream sign-ins send a PKCE (S256) challenge and keep the verifier in the
+  ticket. GitHub checks it. WordPress.com's OAuth2 endpoints do not support
+  PKCE, so its provider leaves it out.
 - Pages are server-rendered with `hono/html` templates, which escape what
   they interpolate, and work without JavaScript,
   except passkeys, which need the WebAuthn browser API. Node strips types but

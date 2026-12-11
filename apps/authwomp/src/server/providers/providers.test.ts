@@ -48,17 +48,25 @@ describe('GitHub', () => {
     ],
   };
 
-  it('asks for the profile and email scopes with the state', () => {
-    const url = new URL(gitHubProvider(credentials, fetch).authorizationUrl('st', redirectUri));
+  it('asks for the profile and email scopes with the state and a PKCE challenge', () => {
+    const url = new URL(
+      gitHubProvider(credentials, fetch).authorizationUrl('st', redirectUri, 'challenge'),
+    );
     assert.equal(url.origin + url.pathname, 'https://github.com/login/oauth/authorize');
     assert.equal(url.searchParams.get('state'), 'st');
     assert.equal(url.searchParams.get('redirect_uri'), redirectUri);
     assert.equal(url.searchParams.get('scope'), 'read:user user:email');
+    assert.equal(url.searchParams.get('code_challenge'), 'challenge');
+    assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
   });
 
   it('keeps only verified emails, primary first and lowercased', async () => {
     const { fetch } = fakeFetch(answers);
-    const profile = await gitHubProvider(credentials, fetch).fetchProfile('code', redirectUri);
+    const profile = await gitHubProvider(credentials, fetch).fetchProfile(
+      'code',
+      redirectUri,
+      'verifier',
+    );
     assert.deepEqual(profile, {
       provider: 'github',
       subject: '42',
@@ -70,14 +78,15 @@ describe('GitHub', () => {
     });
   });
 
-  it('exchanges the code with the client credentials and uses the token', async () => {
+  it('exchanges the code with the client credentials and PKCE verifier, and uses the token', async () => {
     const { fetch, calls } = fakeFetch(answers);
-    await gitHubProvider(credentials, fetch).fetchProfile('code', redirectUri);
+    await gitHubProvider(credentials, fetch).fetchProfile('code', redirectUri, 'verifier');
     assert.deepEqual(JSON.parse(calls[0]?.body ?? ''), {
       client_id: 'id',
       client_secret: 'secret',
       code: 'code',
       redirect_uri: redirectUri,
+      code_verifier: 'verifier',
     });
     assert.equal(calls[1]?.headers.get('authorization'), 'Bearer gh-token');
   });
@@ -88,7 +97,7 @@ describe('GitHub', () => {
       'https://github.com/login/oauth/access_token': { error: 'bad_verification_code' },
     });
     await assert.rejects(
-      gitHubProvider(credentials, fetch).fetchProfile('code', redirectUri),
+      gitHubProvider(credentials, fetch).fetchProfile('code', redirectUri, 'verifier'),
       UpstreamError,
     );
   });
@@ -110,7 +119,9 @@ describe('WordPress.com', () => {
   });
 
   it('asks for the auth scope with the state', () => {
-    const url = new URL(wordPressProvider(credentials, fetch).authorizationUrl('st', redirectUri));
+    const url = new URL(
+      wordPressProvider(credentials, fetch).authorizationUrl('st', redirectUri, 'challenge'),
+    );
     assert.equal(url.origin + url.pathname, 'https://public-api.wordpress.com/oauth2/authorize');
     assert.equal(url.searchParams.get('state'), 'st');
     assert.equal(url.searchParams.get('response_type'), 'code');
@@ -118,7 +129,11 @@ describe('WordPress.com', () => {
 
   it('reads the profile and its verified email', async () => {
     const { fetch, calls } = fakeFetch(answers());
-    const profile = await wordPressProvider(credentials, fetch).fetchProfile('code', redirectUri);
+    const profile = await wordPressProvider(credentials, fetch).fetchProfile(
+      'code',
+      redirectUri,
+      'verifier',
+    );
     assert.deepEqual(profile, {
       provider: 'wordpress',
       subject: '7',
@@ -136,14 +151,18 @@ describe('WordPress.com', () => {
 
   it('reports no verified email when WordPress.com has not verified it', async () => {
     const { fetch } = fakeFetch(answers({ email_verified: false }));
-    const profile = await wordPressProvider(credentials, fetch).fetchProfile('code', redirectUri);
+    const profile = await wordPressProvider(credentials, fetch).fetchProfile(
+      'code',
+      redirectUri,
+      'verifier',
+    );
     assert.deepEqual(profile.verifiedEmails, []);
   });
 
   it('fails when the token exchange fails', async () => {
     const { fetch } = fakeFetch({});
     await assert.rejects(
-      wordPressProvider(credentials, fetch).fetchProfile('code', redirectUri),
+      wordPressProvider(credentials, fetch).fetchProfile('code', redirectUri, 'verifier'),
       UpstreamError,
     );
   });
