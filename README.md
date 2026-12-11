@@ -40,6 +40,21 @@ release-please reads the commits on `main` and keeps a release pull request
 open. Merging it tags each release, for example `tubewomp-v0.1.0` or
 `homepage-v0.1.0`.
 
+## Deploying a site
+
+The sites in `sites/` are deployed from their release tags, never from `main`.
+`scripts/deploy-site` builds a tag on your Mac, uploads the output to web01 and
+switches the site to it in one step:
+
+```sh
+scripts/deploy-site homepage homepage-v0.1.0
+```
+
+Each site on web01 has a `releases/<tag>/` folder per deploy and a `current`
+symlink that Caddy serves. The script keeps the five newest releases. To roll
+back, run it with an older tag. A failed build or upload stops before the
+switch, so the live site stays as it was.
+
 ## Registry
 
 `@wompland/*` packages publish to the private registry at https://npm.wompland.com. To install or publish from it, log in first:
