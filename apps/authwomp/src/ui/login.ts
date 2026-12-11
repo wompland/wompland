@@ -68,3 +68,23 @@ function emailForm(returnTo: string): Html {
     <button class="btn btn-primary btn-block" type="submit">Email me a sign-in link</button>
   </form>`;
 }
+
+/**
+ * The page an email link opens. Signing in takes a click, because mail
+ * scanners open links on their own and would use up a one-time link.
+ */
+export function emailConfirmPage(props: { token: string }): Html {
+  return layout(
+    { title: 'Confirm your email' },
+    html`<section class="card bg-base-100 border-base-300 border-2">
+      <div class="card-body gap-4">
+        <h1 class="text-h2 font-bold">Confirm your email</h1>
+        <p>Continue to finish signing in with the link we sent you.</p>
+        <form method="post" action="/login/email/verify">
+          <input type="hidden" name="token" value="${props.token}" />
+          <button class="btn btn-primary" type="submit">Continue</button>
+        </form>
+      </div>
+    </section>`,
+  );
+}

@@ -5,6 +5,8 @@ import type { Client } from '../core/client.ts';
 import { hashToken } from '../core/ids.ts';
 import { createApp } from './app.ts';
 import { SigningKey } from './keys.ts';
+import type { Mailer, MailMessage } from './mail/mailer.ts';
+import { MailError } from './mail/mailer.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { UpstreamError } from './providers/provider.ts';
 import { SESSION_COOKIE } from './session.ts';
@@ -31,6 +33,7 @@ export interface TestApp {
 
 export interface TestAppOptions {
   providers?: OAuthProvider[];
+  mailer?: Mailer;
 }
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
@@ -43,6 +46,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     signingKey,
     now: clock.now,
     providers: options.providers ?? [],
+    mailer: options.mailer,
   });
   return { app, store, clock, signingKey };
 }
@@ -111,4 +115,23 @@ export function sessionCookieOf(response: Response): string {
   );
   if (match?.[1] === undefined) throw new Error('The response started no session');
   return `${SESSION_COOKIE}=${match[1]}`;
+}
+
+/** A mailer that keeps what it is sent, or fails when told to. */
+export class FakeMailer implements Mailer {
+  readonly sent: MailMessage[] = [];
+  failing = false;
+
+  send(message: MailMessage): Promise<void> {
+    if (this.failing) return Promise.reject(new MailError('The mail server is down'));
+    this.sent.push(message);
+    return Promise.resolve();
+  }
+
+  /** The path and query of the link in the last message. */
+  lastLink(): string {
+    const match = /https:\/\/auth\.example(\S+)/.exec(this.sent.at(-1)?.text ?? '');
+    if (match?.[1] === undefined) throw new Error('No link was sent');
+    return match[1];
+  }
 }

@@ -2,12 +2,19 @@ import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import { accountPage } from '../ui/account.ts';
 import type { AppDeps } from './app.ts';
-import { upstreamSignInUrl } from './login.ts';
+import {
+  parseEmail,
+  sendEmailLink,
+  signInFailed,
+  stringField,
+  upstreamSignInUrl,
+} from './login.ts';
 import type { CurrentSession, Sessions } from './session.ts';
 
 /** Confirmations that a redirect asks /account to show, by name, so a link cannot inject text. */
 const NOTICES: Record<string, string> = {
   linked: 'Sign-in added. You can now use it to sign in to WompLand.',
+  'email-sent': 'We sent a link to that address. Open it in this browser to add it.',
 };
 
 type AccountEnv = { Variables: { session: CurrentSession } };
@@ -35,10 +42,24 @@ export function accountRoutes(deps: AppDeps, sessions: Sessions): Hono<AccountEn
         identities: deps.store.listIdentities(user.id),
         passkeys: deps.store.listPasskeys(user.id),
         providers: deps.providers.map(({ id, label }) => ({ id, label })),
-        emailEnabled: false,
+        emailEnabled: deps.mailer !== undefined,
         notice: NOTICES[c.req.query('notice') ?? ''],
       }),
     );
+  });
+
+  routes.post('/link/email', async (c) => {
+    if (deps.mailer === undefined) return c.notFound();
+    const email = parseEmail(stringField(await c.req.parseBody(), 'email'));
+    if (email === undefined) return signInFailed(c, 'Enter a valid email address.');
+    const result = await sendEmailLink(deps, email, {
+      returnTo: '/account?notice=linked',
+      linkingUserId: c.var.session.user.id,
+    });
+    if (result === 'failed') {
+      return signInFailed(c, 'We could not send the email. Please try again in a moment.', 502);
+    }
+    return c.redirect('/account?notice=email-sent');
   });
 
   routes.post('/link/:provider', (c) => {

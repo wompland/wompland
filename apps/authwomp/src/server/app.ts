@@ -6,6 +6,7 @@ import { accountRoutes } from './account.ts';
 import { NotFoundError } from './errors.ts';
 import type { SigningKey } from './keys.ts';
 import { loginRoutes } from './login.ts';
+import type { Mailer } from './mail/mailer.ts';
 import { oidcRoutes } from './oidc.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { Sessions } from './session.ts';
@@ -20,6 +21,8 @@ export interface AppDeps {
   now: () => number;
   /** The upstream sign-in services that are configured. */
   providers: OAuthProvider[];
+  /** Sends email links; they are off when this is undefined. */
+  mailer: Mailer | undefined;
   /** The built client assets and brand files, served at /. */
   assetsDir?: string | undefined;
 }
