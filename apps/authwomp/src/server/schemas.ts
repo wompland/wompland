@@ -70,7 +70,7 @@ export const passkeyRowSchema: z.ZodType<Passkey, unknown> = z
   .object({
     credential_id: z.string(),
     user_id: userId,
-    public_key: z.instanceof(Uint8Array),
+    public_key: z.instanceof(Uint8Array).transform((bytes) => new Uint8Array(bytes)),
     counter: z.number(),
     transports: jsonColumn(z.array(z.string())),
     name: z.string(),

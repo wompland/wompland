@@ -11,6 +11,8 @@ import { messagePage } from '../ui/layout.ts';
 import { emailConfirmPage, loginPage } from '../ui/login.ts';
 import type { AppDeps } from './app.ts';
 import { MailError } from './mail/mailer.ts';
+import type { Passkeys } from './passkeys.ts';
+import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { UpstreamError } from './providers/provider.ts';
 import type { Sessions } from './session.ts';
@@ -32,7 +34,7 @@ const signInTargetSchema = z.object({
 const oauthTicketSchema = signInTargetSchema.extend({ provider: z.string() });
 const emailTicketSchema = signInTargetSchema.extend({ email: z.string() });
 
-export function loginRoutes(deps: AppDeps, sessions: Sessions): Hono {
+export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkeys): Hono {
   const routes = new Hono();
   routes.use(csrf({ origin: new URL(deps.issuer).origin }));
 
@@ -79,6 +81,20 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions): Hono {
     const { email, ...target } = ticket.data;
     const profile: UpstreamProfile = { provider: 'email', subject: email, verifiedEmails: [email] };
     return completeSignIn(c, { deps, sessions }, profile, target);
+  });
+
+  routes.post('/login/passkey/options', async (c) => c.json(await passkeys.signInOptions()));
+
+  routes.post('/login/passkey/verify', async (c) => {
+    const posted = passkeyResponseSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!posted.success) return c.json({ error: 'The passkey response is malformed.' }, 400);
+    try {
+      sessions.start(c, await passkeys.signIn(posted.data));
+    } catch (error) {
+      if (!(error instanceof PasskeyError)) throw error;
+      return c.json({ error: error.message }, 400);
+    }
+    return c.json({ redirect: safeReturnTo(posted.data.returnTo) });
   });
 
   routes.post('/login/:provider', async (c) => {

@@ -42,7 +42,7 @@ export interface UpstreamProfile {
 export interface Passkey {
   credentialId: string;
   userId: UserId;
-  publicKey: Uint8Array;
+  publicKey: Uint8Array<ArrayBuffer>;
   counter: number;
   transports: string[];
   name: string;

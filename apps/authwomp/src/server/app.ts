@@ -7,6 +7,7 @@ import { NotFoundError } from './errors.ts';
 import type { SigningKey } from './keys.ts';
 import { loginRoutes } from './login.ts';
 import type { Mailer } from './mail/mailer.ts';
+import { Passkeys } from './passkeys.ts';
 import { oidcRoutes } from './oidc.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { Sessions } from './session.ts';
@@ -30,6 +31,7 @@ export interface AppDeps {
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const sessions = new Sessions(deps.store, deps.issuer.startsWith('https:'));
+  const passkeys = new Passkeys(deps.store, deps.issuer);
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     if (error instanceof NotFoundError) {
@@ -43,8 +45,8 @@ export function createApp(deps: AppDeps): Hono {
   });
   app.get('/', (c) => c.redirect('/account'));
   app.route('/', oidcRoutes(deps, sessions));
-  app.route('/', loginRoutes(deps, sessions));
-  app.route('/account', accountRoutes(deps, sessions));
+  app.route('/', loginRoutes(deps, sessions, passkeys));
+  app.route('/account', accountRoutes(deps, sessions, passkeys));
   if (deps.assetsDir !== undefined) app.use('*', serveStatic({ root: deps.assetsDir }));
   return app;
 }
