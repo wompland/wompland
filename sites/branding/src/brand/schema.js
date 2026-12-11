@@ -3,7 +3,7 @@
 // A brand file (brands/<slug>.json):
 //   { slug, name, role: "master"|"sub", color: <palette id>, glyph: "pale"|"deep", note: string, draft: boolean, shapes: Shape[] }
 // note: what the brand is for, one plain-text paragraph; "" when not written yet.
-// draft: true keeps a sub-brand out of the published guide (npm run build); npm run dev still shows it. The master is never a draft.
+// draft: true keeps a sub-brand out of the published guide (pnpm run build); pnpm run dev still shows it. The master is never a draft.
 // Shapes live on the 7 x 7 glyph field (x, y in 0..6, origin top-left, y down):
 //   { type: "cell", x, y }                 1 x 1 square
 //   { type: "ring", x, y, size: 2..4, rot } quarter band, 1 module thick, in a size x size box

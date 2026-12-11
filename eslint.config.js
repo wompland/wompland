@@ -17,7 +17,8 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   {
     name: 'wompland/ignores',
-    ignores: ['**/node_modules/**', '**/dist/**', '**/.turbo/**'],
+    // sites/branding runs in the browser and has never been linted.
+    ignores: ['**/node_modules/**', '**/dist/**', '**/.turbo/**', 'sites/branding/**'],
   },
 
   {

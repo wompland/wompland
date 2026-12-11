@@ -388,7 +388,7 @@ main.addEventListener('keydown', (e) => {
 
 if (slug) renderMasthead();
 if (slug) render().catch((e) => {
-  main.innerHTML = `<section class="opener cols"><div class="lede"><h1 class="h1">The guide could not load</h1><p role="alert">${esc(e.message)}. Run <code>npm run brands</code>, then reload.</p><p class="mt-6"><a href="/">Back to all brands</a></p></div></section>`;
+  main.innerHTML = `<section class="opener cols"><div class="lede"><h1 class="h1">The guide could not load</h1><p role="alert">${esc(e.message)}. Run <code>pnpm run brands</code>, then reload.</p><p class="mt-6"><a href="/">Back to all brands</a></p></div></section>`;
   main.removeAttribute('aria-busy');
 });
 onBrandsChanged(({ slug: changed } = {}) => {

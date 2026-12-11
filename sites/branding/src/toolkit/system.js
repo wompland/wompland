@@ -155,7 +155,7 @@ function paletteRules(master) {
     .join('');
   // Every entry must pass its gates; the page says so if one does not.
   const bad = palette.flatMap((e) => entryChecks(e).filter((c) => !c.pass).map((c) => `${e.name}: ${c.label}`));
-  if (bad.length) $('palette-rules').insertAdjacentHTML('afterend', `<p role="alert" class="mt-4"><b>Palette gate failures:</b> ${bad.map(esc).join('; ')}. Run <code>npm run palette</code>.</p>`);
+  if (bad.length) $('palette-rules').insertAdjacentHTML('afterend', `<p role="alert" class="mt-4"><b>Palette gate failures:</b> ${bad.map(esc).join('; ')}. Run <code>pnpm run palette</code>.</p>`);
 }
 
 // ---------- Don'ts ----------
@@ -205,7 +205,7 @@ async function render() {
 gateDevOnly();
 renderMasthead();
 render().catch((e) => {
-  document.querySelector('main').insertAdjacentHTML('afterbegin', `<p role="alert" class="devnote">The drawings could not load (${esc(e.message)}). Run <code>npm run brands</code>, then reload.</p>`);
+  document.querySelector('main').insertAdjacentHTML('afterbegin', `<p role="alert" class="devnote">The drawings could not load (${esc(e.message)}). Run <code>pnpm run brands</code>, then reload.</p>`);
 });
 onBrandsChanged(() => {
   renderMasthead();

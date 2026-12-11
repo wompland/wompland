@@ -33,9 +33,9 @@ async function call(method, path, body) {
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    return { ok: false, errors: ['The dev server did not answer. Check that npm run dev is still running, then try again.'] };
+    return { ok: false, errors: ['The dev server did not answer. Check that pnpm run dev is still running, then try again.'] };
   }
-  if (!isJson(res)) return { ok: false, errors: [`The save API answered ${res.status} without JSON. Editing runs under npm run dev.`] };
+  if (!isJson(res)) return { ok: false, errors: [`The save API answered ${res.status} without JSON. Editing runs under pnpm run dev.`] };
   return res.json();
 }
 

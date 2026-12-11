@@ -15,9 +15,9 @@ Folder: `~/code/wompland/branding` (this file's directory). Paths below are rela
 
 `<slug>` is the brand name in lowercase: `wompland`, or `<job>womp` for an app. A project uses the brand of the app it is (an app's codebase uses its own slug); use `wompland` only for the family itself (the umbrella site, shared docs). `<name>` is the brand's `name`, exactly as written (`WompLand`, `<Job>Womp`). The examples below use both placeholders.
 
-**If `public/brands/` is missing or stale**, run `npm install` (once) and `npm run brands` in this folder. It regenerates every file from `brands/*.json`. Never edit files under `public/brands/` directly.
+**If `public/brands/` is missing or stale**, run `pnpm install` (once) and `pnpm run brands` in this folder. It regenerates every file from `brands/*.json`. Never edit files under `public/brands/` directly.
 
-**If the brand you need doesn't exist yet**, stop and tell the user: new Womps are designed in this toolkit's editor (`npm run dev`, then http://localhost:5173/, "New Womp"). Do not invent a logo, color or theme for it in the other project.
+**If the brand you need doesn't exist yet**, stop and tell the user: new Womps are designed in this toolkit's editor (`pnpm run dev`, then http://localhost:5173/, "New Womp"). Do not invent a logo, color or theme for it in the other project.
 
 ## 2. Files each brand ships (`public/brands/<slug>/`)
 

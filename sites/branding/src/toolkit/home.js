@@ -32,7 +32,7 @@ async function renderBrands() {
           ${actions(master)}
         </div>
       </article>`
-    : '<p>No master brand found. Run <code>npm run brands</code> and check <code>brands/</code>.</p>';
+    : '<p>No master brand found. Run <code>pnpm run brands</code> and check <code>brands/</code>.</p>';
 
   $('subs').innerHTML = subs.length
     ? subs
@@ -102,7 +102,7 @@ if (DEV) {
       if (!res.ok || !body.ok) throw new Error((body.errors ?? [`The server answered ${res.status}.`]).join(' '));
       location.href = `/toolkit/edit.html?brand=${body.brand.slug}`;
     } catch (x) {
-      err.textContent = `Could not create ${subName(job)}: ${x.message} Check that npm run dev is running, then try again.`;
+      err.textContent = `Could not create ${subName(job)}: ${x.message} Check that pnpm run dev is running, then try again.`;
       btn.disabled = false;
       btn.removeAttribute('aria-busy');
       btn.textContent = 'Create and open in editor';
@@ -113,7 +113,7 @@ if (DEV) {
 gateDevOnly();
 renderMasthead();
 renderBrands().catch((e) => {
-  $('master').innerHTML = `<p role="alert">Could not load the brands (${esc(e.message)}). Run <code>npm run brands</code>, then reload.</p>`;
+  $('master').innerHTML = `<p role="alert">Could not load the brands (${esc(e.message)}). Run <code>pnpm run brands</code>, then reload.</p>`;
 });
 onBrandsChanged(() => {
   renderMasthead();

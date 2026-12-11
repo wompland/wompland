@@ -83,9 +83,9 @@ export default function brandPages() {
         if (!build) return;
         const built = resolve(outDir, TEMPLATE);
         const html = readFileSync(built, 'utf8');
-        // Drafts reach dist/ only if public/ was generated for dev; `npm run build` regenerates it without them.
+        // Drafts reach dist/ only if public/ was generated for dev; `pnpm run build` regenerates it without them.
         const leaked = loadBrands({ drafts: true }).filter((b) => b.draft && existsSync(resolve(outDir, 'brands', b.slug)));
-        if (leaked.length) throw new Error(`draft brands in dist/ (${leaked.map((b) => b.slug).join(', ')}): build with npm run build, not vite build`);
+        if (leaked.length) throw new Error(`draft brands in dist/ (${leaked.map((b) => b.slug).join(', ')}): build with pnpm run build, not vite build`);
         for (const b of loadBrands({ drafts: false })) {
           const dir = resolve(outDir, 'brands', b.slug);
           mkdirSync(dir, { recursive: true });

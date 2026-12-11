@@ -1,12 +1,12 @@
 // Shared runtime for the toolkit's read pages (home, brand guide, system guide).
 // Brand data always comes from the generated static files (public/brands/), so the pages
-// behave the same under `npm run dev` and in the static build. Only writes use the dev API.
+// behave the same under `pnpm run dev` and in the static build. Only writes use the dev API.
 import palette from '../../brands/palette.json';
 import { apply } from '../shared/mode.js';
 import { loadFont, horizontalLockup, stackedLockup, tileBody, TILE, esc } from '../brand/index.js';
 
 export { palette, esc };
-/** True under `npm run dev`, where the /__brands save API exists. */
+/** True under `pnpm run dev`, where the /__brands save API exists. */
 export const DEV = import.meta.env.DEV;
 
 let stamp = Date.now();

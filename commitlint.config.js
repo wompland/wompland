@@ -9,6 +9,7 @@
  *
  * - `tubewomp` apps/tubewomp
  * - `domain`   packages/domain
+ * - `branding` sites/branding
  * - `homepage` sites/homepage
  * - `deps`     dependency updates
  * - `ci`       GitHub Actions and git hooks
@@ -23,7 +24,7 @@ export default {
     'scope-enum': [
       2,
       'always',
-      ['tubewomp', 'domain', 'homepage', 'deps', 'ci', 'docs', 'release'],
+      ['tubewomp', 'domain', 'branding', 'homepage', 'deps', 'ci', 'docs', 'release'],
     ],
   },
 };

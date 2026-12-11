@@ -177,7 +177,7 @@ The toolkit UI speaks the same language as the marks: ink on white or paper on g
 
 ### Brand data
 
-**The Schema Rule.** A brand file is `{ slug, name, role, color, glyph, note, draft, shapes }` and nothing else. `note` is one plain-text paragraph of at most 400 characters saying what the brand is for, or "". `draft` is `true` for a Womp still being worked out: the toolkit shows it under `npm run dev`, and `npm run build` leaves it out of every published file. The master is never a draft. `role` is `master` (exactly one, named `WompLand`) or `sub` (name is a capitalized job word + `Womp`, as in `TubeWomp`); `slug` is the lowercase name; `color` is a palette id; `glyph` is `pale` or `deep`. Shapes sit on the 7 by 7 field (x, y 0 to 6, origin top-left, y down):
+**The Schema Rule.** A brand file is `{ slug, name, role, color, glyph, note, draft, shapes }` and nothing else. `note` is one plain-text paragraph of at most 400 characters saying what the brand is for, or "". `draft` is `true` for a Womp still being worked out: the toolkit shows it under `pnpm run dev`, and `pnpm run build` leaves it out of every published file. The master is never a draft. `role` is `master` (exactly one, named `WompLand`) or `sub` (name is a capitalized job word + `Womp`, as in `TubeWomp`); `slug` is the lowercase name; `color` is a palette id; `glyph` is `pale` or `deep`. Shapes sit on the 7 by 7 field (x, y 0 to 6, origin top-left, y down):
 - `cell` at (x, y): a 1 by 1 square.
 - `ring` at (x, y), size 2 to 4, rot: a quarter band one module thick in a size by size box.
 - `pie` at (x, y), size 1 to 4, rot: a filled quarter disc in a size by size box.
@@ -196,7 +196,7 @@ Clear space is 2u on every side. Minimum sizes: horizontal lockup 120px wide (30
 
 ### Generated assets
 
-`npm run brands` (`scripts/build-brands.mjs`) validates the palette and the whole collection, then writes `public/brands/<slug>/`: `mark.svg`, `favicon.svg`, `horizontal.svg`, `horizontal-reverse.svg`, `stacked.svg`, `stacked-reverse.svg`, `icon-16.png` and `icon-32.png` (from the favicon art), `apple-touch-icon.png` (180), `icon-192.png` and `icon-512.png` (from the mark), `favicon.ico` (16 + 32), `daisyui-theme.css` and a resolved `brand.json`. It also writes `public/brands/index.json` and copies the Archivo 600 woff to `public/fonts/` for in-browser outlining, and prunes folders of deleted brands.
+`pnpm run brands` (`scripts/build-brands.mjs`) validates the palette and the whole collection, then writes `public/brands/<slug>/`: `mark.svg`, `favicon.svg`, `horizontal.svg`, `horizontal-reverse.svg`, `stacked.svg`, `stacked-reverse.svg`, `icon-16.png` and `icon-32.png` (from the favicon art), `apple-touch-icon.png` (180), `icon-192.png` and `icon-512.png` (from the mark), `favicon.ico` (16 + 32), `daisyui-theme.css` and a resolved `brand.json`. It also writes `public/brands/index.json` and copies the Archivo 600 woff to `public/fonts/` for in-browser outlining, and prunes folders of deleted brands.
 
 In development, `vite/brands-plugin.mjs` serves a save API: `GET /__brands`, `GET|PUT|DELETE /__brands/:slug` (delete for sub-brands only) and `POST /__brands` with `{ name }`. Every write is validated, written atomically, then the brand's assets and the themes are regenerated, and the server sends the HMR event `wompland:brands`. The production build is a static, read-only brand guide.
 
@@ -204,9 +204,9 @@ In development, `vite/brands-plugin.mjs` serves a save API: `GET /__brands`, `GE
 
 **The fromField Rule.** A brand contributes only its field color. `fromField()` keeps the field's hue and chroma and steps OKLCH lightness by 0.005 (down on white, up on graphite) until the color clears 4.6:1 on both page grounds of that mode; that becomes the brand's primary, with ink or white as its content color, whichever contrasts more. Secondary is ink (light) or paper (dark); accent is amber (#8F6400 light, #F2B53A dark). Neutrals and status colors are shared by every brand.
 
-`npm run themes` writes `src/themes/wompland.css` (and a report JSON) with two themes per brand named `wompland-<slug>-<mode>`; the master's light theme is DaisyUI's default and its dark theme is `prefersdark`. Each theme also carries `--field` / `--field-glyph` for its brand, every brand's tile colors as `--f-<slug>` / `--f-glyph-<slug>`, and the page vars `--grid`, `--grid-strong` and `--rule`.
+`pnpm run themes` writes `src/themes/wompland.css` (and a report JSON) with two themes per brand named `wompland-<slug>-<mode>`; the master's light theme is DaisyUI's default and its dark theme is `prefersdark`. Each theme also carries `--field` / `--field-glyph` for its brand, every brand's tile colors as `--f-<slug>` / `--f-glyph-<slug>`, and the page vars `--grid`, `--grid-strong` and `--rule`.
 
-**The Contrast Gate Rule.** No theme ships unless `contrastChecks()` passes: base-content on base-100/200/300 at 7:1; muted on base-100/200 at 4.5:1; every role's content color on that role at 4.5:1; primary on base-100/200 at 4.5:1; secondary, accent and status colors on base-100 at 3:1. `brandThemeCSS()` throws on any miss, and `npm run palette` also proves every palette entry yields passing themes with either glyph tone. All six current themes pass.
+**The Contrast Gate Rule.** No theme ships unless `contrastChecks()` passes: base-content on base-100/200/300 at 7:1; muted on base-100/200 at 4.5:1; every role's content color on that role at 4.5:1; primary on base-100/200 at 4.5:1; secondary, accent and status colors on base-100 at 3:1. `brandThemeCSS()` throws on any miss, and `pnpm run palette` also proves every palette entry yields passing themes with either glyph tone. All six current themes pass.
 
 ### Mode
 
@@ -229,7 +229,7 @@ Brand primaries are derived, not chosen: each is `fromField()` applied to the br
 
 Twelve fields, each with a pale and a deep glyph partner (`<id>-field`, `<id>-pale`, `<id>-deep`): rose, vermilion, copper, ochre, olive, fern, jade, teal, cornflower, iris, violet, plum. `scripts/palette.mjs --write` generates them: field at OKLCH L 0.60, C 0.15 (clamped to sRGB at its hue); pale at L 0.95, C 0.035; deep at L 0.28, C 0.07, all on the field's hue.
 
-**The Palette Gate Rule.** `src/brand/palette.js` gates every entry: field at 3:1 or more against white and against graphite; pale and deep each at 3:1 or more on the field (WCAG 1.4.11); field lightness in OKLCH 0.56 to 0.62; pale and deep within 12 degrees of the field's hue; OKLab distance 0.1 or more from WordPress cerulean (#21759B), Gutenberg blue (#3858E9) and Shopify lime (#95BF47); and 0.045 or more between any two fields. `npm run palette` fails on any miss.
+**The Palette Gate Rule.** `src/brand/palette.js` gates every entry: field at 3:1 or more against white and against graphite; pale and deep each at 3:1 or more on the field (WCAG 1.4.11); field lightness in OKLCH 0.56 to 0.62; pale and deep within 12 degrees of the field's hue; OKLab distance 0.1 or more from WordPress cerulean (#21759B), Gutenberg blue (#3858E9) and Shopify lime (#95BF47); and 0.045 or more between any two fields. `pnpm run palette` fails on any miss.
 
 **The One Blue Rule.** The palette has exactly one blue, Cornflower (hue 260, `#477ED8`). At the shared L 0.60, blue hues from about 200 to 275 degrees sit 0.071 to 0.103 OKLab from WordPress cerulean or Gutenberg blue; 260 is the hue between Teal (188) and Iris (288) that clears the 0.1 gate from both (0.103), and it sits 0.074 from Iris and 0.153 from Teal. The sky and cerulean blues around 220 to 245 degrees fail the gate and stay out. Blue itself is fine; what reads as WordPress is blue together with a W. So no Womp pairs a blue field with a W-shaped glyph, a letter, or a mark in a circle, and every icon is a mark built from the module kit, pictorial or abstract, never a letter (the master icon included). Other blues at this lightness fail the distance gate, so Cornflower is the palette's blue.
 
@@ -306,7 +306,7 @@ Motion is state feedback only: 150ms ease-out color changes on editor buttons an
 - **Do** build every glyph from cells, quarter rings and filled quarters inside the 7 by 7 field, one module thick.
 - **Do** pick a palette color no other Womp uses, and the pale or deep glyph that reads better and stays clear of other brands' icons.
 - **Do** set every name in Archivo 600, as written, on the lockup spec, and keep 2 modules of clear space.
-- **Do** edit the palette only in `scripts/palette.mjs` and let `npm run palette` fail the build on any gate miss.
+- **Do** edit the palette only in `scripts/palette.mjs` and let `pnpm run palette` fail the build on any gate miss.
 - **Do** show pass and fail with a word and a mark, never color alone.
 
 ### Don't:

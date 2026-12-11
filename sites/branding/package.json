@@ -1,13 +1,14 @@
 {
-  "name": "wompland-branding",
+  "name": "branding",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "palette": "node scripts/palette.mjs",
     "brands": "node scripts/build-brands.mjs && node scripts/build-llms.mjs",
     "themes": "node scripts/build-themes.mjs",
-    "dev": "npm run brands && npm run themes && vite",
-    "build": "export WOMPLAND_PUBLISH=1 && npm run brands && npm run themes && vite build",
+    "dev": "pnpm run brands && pnpm run themes && vite",
+    "build": "export WOMPLAND_PUBLISH=1 && pnpm run brands && pnpm run themes && vite build",
     "preview": "vite preview"
   },
   "devDependencies": {

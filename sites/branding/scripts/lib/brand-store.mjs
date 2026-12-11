@@ -14,7 +14,7 @@ export function loadPalette() {
   return JSON.parse(readFileSync(PALETTE_FILE, 'utf8'));
 }
 
-/** True when generating the public guide: `npm run build` sets WOMPLAND_PUBLISH=1 for every step. */
+/** True when generating the public guide: `pnpm run build` sets WOMPLAND_PUBLISH=1 for every step. */
 const PUBLISHING = process.env.WOMPLAND_PUBLISH === '1';
 
 /** Brand sources, master first, then by slug. Drafts are left out when publishing unless `drafts` says otherwise. */

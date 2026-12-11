@@ -12,11 +12,11 @@ Read [`BRANDING.md`](BRANDING.md). It lists the files each brand ships and shows
 
 ## Work on the toolkit
 
-Requires Node 22 or newer.
+Requires Node 26 or newer and pnpm. Install once at the monorepo root, then run the toolkit from this folder:
 
 ```sh
-npm install
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 This regenerates every brand, then serves the toolkit at http://localhost:5173/:
@@ -29,11 +29,11 @@ This regenerates every brand, then serves the toolkit at http://localhost:5173/:
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Generate brands and themes, then start the toolkit |
-| `npm run build` | Generate, then build the read-only guide into `dist/` |
-| `npm run brands` | Regenerate `public/brands/`, the markdown pages and `llms.txt` |
-| `npm run themes` | Rebuild the themes and run the contrast gate |
-| `npm run palette` | Print the palette with its contrast ratios |
+| `pnpm run dev` | Generate brands and themes, then start the toolkit |
+| `pnpm run build` | Generate, then build the read-only guide into `dist/` |
+| `pnpm run brands` | Regenerate `public/brands/`, the markdown pages and `llms.txt` |
+| `pnpm run themes` | Rebuild the themes and run the contrast gate |
+| `pnpm run palette` | Print the palette with its contrast ratios |
 
 Brand data lives in `brands/<slug>.json`; everything in `public/brands/` is generated from it. See [`CLAUDE.md`](CLAUDE.md) for how the pieces fit together, [`DESIGN.md`](DESIGN.md) for the design system and [`PRODUCT.md`](PRODUCT.md) for product context.
 
@@ -41,14 +41,7 @@ Brand data lives in `brands/<slug>.json`; everything in `public/brands/` is gene
 
 The production build is a static, read-only guide: no editor, no save API and no New Womp form. `dist/` is plain files, so Caddy (or any web server) serves it directly.
 
-On the server, clone the repo once (Node 22 or newer), then build, now and after every brand change you push:
-
-```sh
-git clone https://github.com/wompland/branding.git /srv/brand.wompland.com
-cd /srv/brand.wompland.com && git pull && npm ci && npm run build
-```
-
-`npm ci` picks up dependency changes; skip it if `package.json` did not change. Set `SITE_URL` if the site is not at https://brand.wompland.com; it is used for the absolute links in the markdown pages.
+A deploy builds a `branding-v*` release tag on the Mac, never `main`, and uploads `dist/` to the server. Set `SITE_URL` if the site is not at https://brand.wompland.com; it is used for the absolute links in the markdown pages.
 
 Point Caddy at `dist/` with the site block in [`deploy/Caddyfile`](deploy/Caddyfile). It serves the markdown pages as `text/markdown`, caches the hashed assets, and allows other sites to fetch the brand files and markdown. To check, look at the `Content-Type` that `curl -sI https://brand.wompland.com/index.md` reports.
 

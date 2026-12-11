@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-npm + Vite build, Tailwind CSS v4, DaisyUI v5. A local toolkit (`npm run dev`) edits brands stored as JSON in `brands/`; saving regenerates SVG logos, PNG/ICO icons and a DaisyUI light + dark theme per brand. The production build (`dist/`) is a static, read-only brand guide.
+pnpm + Vite build, Tailwind CSS v4, DaisyUI v5. A local toolkit (`pnpm run dev`) edits brands stored as JSON in `brands/`; saving regenerates SVG logos, PNG/ICO icons and a DaisyUI light + dark theme per brand. The production build (`dist/`) is a static, read-only brand guide.
 
 ## Users
 
