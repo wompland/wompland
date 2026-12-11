@@ -1,0 +1,31 @@
+# Changelog
+
+## 1.0.0 (2026-12-11)
+
+
+### Features
+
+* **authwomp:** add account resolution, authorize parsing, PKCE and claims ([bb0d327](https://github.com/wompland/wompland/commit/bb0d327180e23974c318ec4f91e50a4c35451e03))
+* **authwomp:** add AuthWomp, the WompLand OIDC provider ([cfe07b0](https://github.com/wompland/wompland/commit/cfe07b0b9c23ce87e3396b56a337ec3a2df49434))
+* **authwomp:** add passkeys from /account and sign in with them ([3795563](https://github.com/wompland/wompland/commit/379556378cb4ca07b9d5ed7edefdcea60b7ae854))
+* **authwomp:** add the admin pages and build the brand styles with Vite ([bba3377](https://github.com/wompland/wompland/commit/bba33779a76646fcad22262ba9924d60b3ab2232))
+* **authwomp:** add the Dockerfile, docs and release registration ([73667a0](https://github.com/wompland/wompland/commit/73667a082cb4fad8f207012a23ac7c16802e2c65))
+* **authwomp:** let people change their display name, and drop preferred_username ([ca7c250](https://github.com/wompland/wompland/commit/ca7c250bfbe6ee9ca0ace97a4162cf12e168df89))
+* **authwomp:** remove a way to sign in from /account ([bc0adbe](https://github.com/wompland/wompland/commit/bc0adbec5c1fe493bed94b3c916af2f39fd92512))
+* **authwomp:** scaffold the OIDC provider with its store, signing key and discovery ([10991d9](https://github.com/wompland/wompland/commit/10991d9cbf84e8de851d7b88133d3e3f4e7ff6e0))
+* **authwomp:** serve the authorization code flow with PKCE ([71161db](https://github.com/wompland/wompland/commit/71161db830ff44765f4ba22e1cc69ce820e1d03e))
+* **authwomp:** sign in and add addresses with email links ([1d178b2](https://github.com/wompland/wompland/commit/1d178b2777a88e9e6cc2e21358439964095bcbba))
+* **authwomp:** sign in with GitHub and WordPress.com, and link sign-ins ([c9f0478](https://github.com/wompland/wompland/commit/c9f0478552bcbc7f14e453d9da822e0e4344ab36))
+
+
+### Bug Fixes
+
+* **authwomp:** allow the console mailer only for a localhost issuer ([58512c6](https://github.com/wompland/wompland/commit/58512c63206c8e3945c8eed6709ba8a3dfa8f916))
+* **authwomp:** answer malformed Basic credentials with invalid_client ([20eda10](https://github.com/wompland/wompland/commit/20eda101bd959f9c6a602efb1737b56171df2c93))
+* **authwomp:** bind upstream sign-ins to the browser that started them ([f4aad8b](https://github.com/wompland/wompland/commit/f4aad8b21fb95defcec85a7eee76c6be550f8bff))
+* **authwomp:** clear the sign-in binding only on its own callback ([38868a8](https://github.com/wompland/wompland/commit/38868a80a754318d27f12e4e50972c7ddbf44381))
+* **authwomp:** limit how often email links are sent ([c8e44af](https://github.com/wompland/wompland/commit/c8e44af2197397a27fd2e6909aa9d55062463bb1))
+* **authwomp:** require user verification for passkeys ([7709504](https://github.com/wompland/wompland/commit/7709504e8dbf4dc325367c12cd5431ca8a586136))
+* **authwomp:** revoke the access token when a code is used again ([2956de4](https://github.com/wompland/wompland/commit/2956de475a0cab8a02445e822b572ff2fc8f76ac))
+* **authwomp:** send security headers and a Content Security Policy ([c68f598](https://github.com/wompland/wompland/commit/c68f598a94e1cbcce40333415ab08a7cf93b5cc0))
+* **authwomp:** show who an email link signs in as, and warn on other devices ([f0f842a](https://github.com/wompland/wompland/commit/f0f842af9ef71af04261ecb45a6c37f72cb3d622))
