@@ -1,7 +1,13 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import { messagePage } from '../ui/layout.ts';
+import { accountRoutes } from './account.ts';
+import { NotFoundError } from './errors.ts';
 import type { SigningKey } from './keys.ts';
+import { loginRoutes } from './login.ts';
 import { oidcRoutes } from './oidc.ts';
+import type { OAuthProvider } from './providers/provider.ts';
 import { Sessions } from './session.ts';
 import type { Store } from './store.ts';
 
@@ -12,6 +18,8 @@ export interface AppDeps {
   signingKey: SigningKey;
   /** Milliseconds since the epoch; the same clock the store uses. */
   now: () => number;
+  /** The upstream sign-in services that are configured. */
+  providers: OAuthProvider[];
   /** The built client assets and brand files, served at /. */
   assetsDir?: string | undefined;
 }
@@ -19,7 +27,21 @@ export interface AppDeps {
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const sessions = new Sessions(deps.store, deps.issuer.startsWith('https:'));
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
+    if (error instanceof NotFoundError) {
+      return c.html(messagePage({ title: 'Not found', message: error.message }), 404);
+    }
+    console.error(error);
+    return c.html(
+      messagePage({ title: 'Something went wrong', message: 'Please try again in a moment.' }),
+      500,
+    );
+  });
+  app.get('/', (c) => c.redirect('/account'));
   app.route('/', oidcRoutes(deps, sessions));
+  app.route('/', loginRoutes(deps, sessions));
+  app.route('/account', accountRoutes(deps, sessions));
   if (deps.assetsDir !== undefined) app.use('*', serveStatic({ root: deps.assetsDir }));
   return app;
 }

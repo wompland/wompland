@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { Hono } from 'hono';
-import type { User } from '../core/account.ts';
+import type { UpstreamProfile, User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
 import { hashToken } from '../core/ids.ts';
 import { createApp } from './app.ts';
 import { SigningKey } from './keys.ts';
+import type { OAuthProvider } from './providers/provider.ts';
+import { UpstreamError } from './providers/provider.ts';
 import { SESSION_COOKIE } from './session.ts';
 import { Store } from './store.ts';
 
@@ -27,12 +29,42 @@ export interface TestApp {
   signingKey: SigningKey;
 }
 
-export async function createTestApp(): Promise<TestApp> {
+export interface TestAppOptions {
+  providers?: OAuthProvider[];
+}
+
+export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const clock = new TestClock();
   const store = new Store(':memory:', clock.now);
   const signingKey = await SigningKey.loadOrCreate(store);
-  const app = createApp({ issuer: ISSUER, store, signingKey, now: clock.now });
+  const app = createApp({
+    issuer: ISSUER,
+    store,
+    signingKey,
+    now: clock.now,
+    providers: options.providers ?? [],
+  });
   return { app, store, clock, signingKey };
+}
+
+/**
+ * A sign-in service that confirms whoever the test says. Its authorization URL
+ * carries the state, and `fetchProfile` answers the code with `profiles[code]`.
+ */
+export class FakeProvider implements OAuthProvider {
+  readonly id = 'github';
+  readonly label = 'GitHub';
+  readonly profiles = new Map<string, UpstreamProfile>();
+
+  authorizationUrl(state: string, redirectUri: string): string {
+    return `https://upstream.example/authorize?${new URLSearchParams({ state, redirect_uri: redirectUri }).toString()}`;
+  }
+
+  fetchProfile(code: string): Promise<UpstreamProfile> {
+    const profile = this.profiles.get(code);
+    if (profile === undefined) return Promise.reject(new UpstreamError(`Unknown code ${code}`));
+    return Promise.resolve(profile);
+  }
 }
 
 export interface SignedIn {
@@ -70,4 +102,13 @@ export function formHeaders(cookie?: string): Record<string, string> {
   };
   if (cookie !== undefined) headers['cookie'] = cookie;
   return headers;
+}
+
+/** The Cookie header for the session a response started. */
+export function sessionCookieOf(response: Response): string {
+  const match = new RegExp(`${SESSION_COOKIE}=([^;]+)`).exec(
+    response.headers.get('set-cookie') ?? '',
+  );
+  if (match?.[1] === undefined) throw new Error('The response started no session');
+  return `${SESSION_COOKIE}=${match[1]}`;
 }
