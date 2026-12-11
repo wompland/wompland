@@ -276,5 +276,8 @@ off the login page.
 
 A `Dockerfile` builds a release tag into an image that runs `node
 src/main.ts` with the built client assets, and keeps the database in a volume
-at `/data`. On web01 it will run as a Dockge stack behind Caddy at
-auth.wompland.com, with `AUTHWOMP_TRUST_PROXY=1`. Deploying is a separate step.
+at `/data`. GitHub Actions builds each release tag into
+`ghcr.io/wompland/authwomp:<version>`, and `scripts/deploy-app` runs it on web01
+as a Dockge stack behind Caddy at auth.wompland.com, with
+`AUTHWOMP_TRUST_PROXY=1`. `deploy/README.md` covers the release flow and the
+one-time server setup.

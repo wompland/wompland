@@ -1,8 +1,9 @@
 # Builds AuthWomp from the repository root, at a release tag:
 #
-#   git checkout authwomp-v0.1.0
-#   docker build -f apps/authwomp/Dockerfile -t authwomp:0.1.0 .
+#   git checkout authwomp-v1.0.0
+#   docker build -f apps/authwomp/Dockerfile -t authwomp:1.0.0 .
 #
+# Releases are built by the app-image workflow; see deploy/README.md.
 # Run it with AUTHWOMP_ISSUER set and a volume at /data for the database.
 
 FROM node:26-slim AS build
