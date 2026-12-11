@@ -1,0 +1,280 @@
+# AuthWomp architecture
+
+AuthWomp is the OpenID Connect provider for WompLand. A person has one
+WompLand account and uses it to sign in to every Womp. AuthWomp stores no
+passwords: people sign in with GitHub, WordPress.com, an emailed link, or a
+passkey they added while signed in. Apps that admins register sign people in
+with the OIDC authorization code flow.
+
+It began as [oidc-proxy-server](https://github.com/geekitycom/oidc-proxy-server),
+rewritten in TypeScript on Hono. What changed, and why:
+
+- Signing keys, codes and sessions live in SQLite, so a restart does not
+  invalidate every token or lose sign-ins in progress.
+- PKCE (S256) is required, `nonce` is supported, and the token endpoint
+  returns an access token that `/userinfo` accepts.
+- Accounts are matched only on email addresses the sign-in service says are
+  verified. The old server matched on any email GitHub returned.
+
+## Shape
+
+The protocol is written by hand on Hono, not built on a full OIDC library such
+as `oidc-provider`. AuthWomp supports one flow (authorization code with PKCE)
+for clients that admins register, so the hand-written surface is small:
+discovery, JWKS, authorize, token, userinfo. `oidc-provider` is built on Koa,
+and its interaction and adapter APIs would take more code to fit into Hono
+than the protocol itself. `jose` signs and verifies tokens, and
+`@simplewebauthn/server` checks passkeys.
+
+```
+src/
+  main.ts                 entry: imports server/main.ts
+  core/                   pure logic, no I/O, unit tested
+    ids.ts                branded ids and random token helpers
+    account.ts            User, Identity, UpstreamProfile, resolveAccount()
+    authorize.ts          parseAuthorizationRequest() -> AuthorizationRequest
+    client.ts             Client, redirect URI matching, secret checks
+    pkce.ts               verifyPkce()
+    claims.ts             claimsFor(user, identities, scopes)
+    errors.ts             OAuthError (code, description, redirectable)
+  server/
+    main.ts               reads config, wires dependencies, serves
+    config.ts             zod-parsed environment, the only reader of process.env
+    app.ts                createApp(deps): middleware and route groups
+    store.ts              node:sqlite; the only owner of persisted state
+    keys.ts               signing key: load or create, sign, publish JWKS
+    session.ts            browser session cookie for AuthWomp itself
+    oidc.ts               /.well-known/openid-configuration, /jwks,
+                          /authorize, /token, /userinfo
+    login.ts              /login, upstream OAuth, email links, passkey sign-in
+    account.ts            /account: profile, linked sign-ins, passkeys
+    admin.ts              /admin: clients and users
+    providers/            github.ts, wordpress.ts: OAuthProvider
+    mail/                 mailer.ts, smtp.ts, brevo.ts, console.ts
+  ui/                     hono/html pages and the Layout
+  client/                 browser code built by Vite: styles.css (Tailwind,
+                          DaisyUI, the AuthWomp theme) and passkeys.ts
+  public/                 brand files copied from sites/branding
+```
+
+## Domain
+
+```ts
+type UserId = string & { readonly __brand: 'UserId' };
+type ClientId = string & { readonly __brand: 'ClientId' };
+
+interface User {
+  id: UserId;
+  name: string;
+  picture?: string;
+  isAdmin: boolean;
+  createdAt: string;
+}
+
+type ProviderId = 'github' | 'wordpress' | 'email';
+
+/** One way a user signs in. `subject` is the provider's id for the person:
+ *  the numeric account id for GitHub and WordPress.com, the address for email. */
+interface Identity {
+  userId: UserId;
+  provider: ProviderId;
+  subject: string;
+  verifiedEmails: string[]; // lowercased
+  username?: string;
+  profileUrl?: string;
+  createdAt: string;
+}
+
+/** What a sign-in service told us, before it is attached to a user. */
+interface UpstreamProfile {
+  provider: ProviderId;
+  subject: string;
+  name?: string;
+  username?: string;
+  picture?: string;
+  profileUrl?: string;
+  verifiedEmails: string[];
+}
+
+interface Passkey {
+  credentialId: string;
+  userId: UserId;
+  publicKey: Uint8Array;
+  counter: number;
+  transports: string[];
+  name: string;
+  createdAt: string;
+}
+
+interface Client {
+  id: ClientId;
+  name: string;
+  redirectUris: string[]; // exact match, no wildcards
+  /** null for a public client, which authenticates with PKCE alone. */
+  secretHash: string | null;
+  createdBy: UserId;
+  createdAt: string;
+}
+
+interface AuthorizationRequest {
+  client: Client;
+  redirectUri: string;
+  scopes: Scope[]; // always includes 'openid'
+  state?: string;
+  nonce?: string;
+  codeChallenge: string; // S256 only
+}
+```
+
+### Account resolution
+
+`resolveAccount` is pure: the route gathers what it needs from the store and
+applies the decision.
+
+```ts
+type AccountDecision =
+  | { kind: 'signIn'; userId: UserId } // identity already known
+  | { kind: 'link'; userId: UserId } // attach the identity to this user
+  | { kind: 'create'; isAdmin: boolean } // new user, admin if first
+  | { kind: 'conflict'; ownerId: UserId }; // linking an identity another user owns
+
+function resolveAccount(input: {
+  profile: UpstreamProfile;
+  identityOwner: UserId | undefined; // who owns (provider, subject), if anyone
+  linkingUser: UserId | undefined; // set when adding a sign-in from /account
+  verifiedEmailOwners: UserId[]; // users with any identity verified for these emails
+  userCount: number;
+}): AccountDecision;
+```
+
+1. A known identity signs in as its owner, or is a `conflict` when someone
+   else is linking it.
+2. While linking, a new identity is attached to the linking user.
+3. Otherwise, a verified email that exactly one user holds attaches the new
+   identity to that user. Two or more owners match no one.
+4. Otherwise a new user is created. The first user is an admin.
+
+Verified emails come from GitHub's `/user/emails` (entries with
+`verified: true`), WordPress.com's `email_verified`, and the address an email
+link was sent to.
+
+A passkey is not an identity: it carries no email or name. A signed-in user
+adds passkeys from `/account`, and a passkey sign-in goes straight to its
+owner. Because a passkey is the whole sign-in, AuthWomp requires user
+verification (a PIN or biometric check) when one is added and each time it is
+used.
+
+A signed-in user can remove any of their identities and passkeys from
+`/account`, except the last one: `canRemoveSignIn` keeps at least one way to
+sign in. Linking can happen automatically through a verified email, so
+removing is how a person detaches a sign-in they did not add or no longer
+control. A removed identity is forgotten, so signing in with it again is
+treated like any new sign-in.
+
+## Protocol
+
+- **Discovery** lists only what is implemented: `response_types_supported:
+["code"]`, `grant_types_supported: ["authorization_code"]`,
+  `code_challenge_methods_supported: ["S256"]`, scopes `openid profile email`,
+  `token_endpoint_auth_methods_supported: ["client_secret_basic",
+"client_secret_post", "none"]`, `id_token_signing_alg_values_supported:
+["RS256"]`.
+- **Authorize** (`GET /authorize`). An unknown `client_id` or a `redirect_uri`
+  that is not registered shows an error page and never redirects. Every other
+  error redirects to the client with `error` and `state`. Without a session it
+  redirects to `/login?return_to=<this /authorize URL>`. With one it issues a
+  code. Registered clients are first-party, so there is no consent screen.
+- **Codes** are random, stored as a SHA-256 hash, single use, and expire after
+  60 seconds. A second use of a code is refused and revokes the access token
+  its first use issued, since a reused code means it leaked. Redeemed code
+  hashes are kept until that token would have expired.
+- **Token** (`POST /token`) checks client authentication (Basic, POST, or none
+  for a public client), the code, `redirect_uri` and PKCE. It returns an
+  RS256 `id_token` (`iss`, `sub`, `aud`, `exp`, `iat`, `auth_time`, `nonce`
+  and the claims the scopes allow) and an opaque access token, stored hashed,
+  valid for one hour.
+- **Userinfo** (`GET` or `POST /userinfo`) accepts the access token as a
+  Bearer token and returns the same scoped claims.
+- **Claims**: `sub` is the user id, and the only claim apps should key on.
+  `profile` adds `name`, `picture` and `profile`. `email` adds `email` and
+  `email_verified: true` from the most recently used verified email. There is
+  no `preferred_username`: AuthWomp has no usernames of its own, and borrowing
+  a GitHub or WordPress.com login would give apps a different field depending
+  on how each person signs in. If a Womp needs unique handles, AuthWomp should
+  own them then.
+- **Display name**: `name` is set from the first sign-in (the service's name,
+  then its username, then the part of a verified email before the @) and the
+  person can change it on `/account`. `parseDisplayName` trims it, makes each
+  run of whitespace one space, and allows 1 to 80 characters with no control
+  characters. Apps see a new name at the person's next sign-in.
+- **Keys**: one RS256 key pair, created on first start and stored in SQLite.
+  Rotation can come later; `kid` is set so it can.
+
+## Browser side
+
+- The session cookie holds a random id; the store keeps its hash, the user
+  and an expiry (30 days). It is `HttpOnly`, `SameSite=Lax`, and `Secure`
+  when the issuer is HTTPS.
+- Forms are protected by Hono's `csrf` middleware (Origin check).
+- Hono's `secureHeaders` sets `X-Frame-Options: DENY`, `nosniff`,
+  `Referrer-Policy: same-origin` and a Content Security Policy: scripts,
+  styles and fonts only from AuthWomp itself (fonts also as `data:` URLs),
+  images also from any HTTPS origin for profile pictures, and
+  `frame-ancestors 'none'`. The referrer policy is not `no-referrer`, because
+  browsers then send `Origin: null` on form posts and the CSRF check refuses
+  them. There is no `form-action`, because sign-in forms redirect on to
+  GitHub, WordPress.com and client apps.
+- `return_to` is only ever a path on AuthWomp, never another origin.
+- Upstream OAuth `state`, email link tokens and passkey challenges are
+  one-time **tickets** in one store table: a hashed id, a kind, JSON data and
+  an expiry. Email links expire after 15 minutes, the others after 10.
+- An upstream OAuth ticket is bound to the browser that started the sign-in:
+  starting it sets an `authwomp_oauth` cookie (random, `HttpOnly`,
+  `SameSite=Lax`, `Path=/login`, `Secure` on HTTPS, as long-lived as the
+  ticket) and the ticket keeps its hash. The callback refuses a ticket whose
+  cookie this browser does not hold, before it redeems the code, and clears
+  the cookie. Without this, someone could start a sign-in as themselves and
+  have another browser finish it (login CSRF).
+- An email link must still work when it is opened on another device, so it
+  is bound more loosely. Asking for a link sets an `authwomp_email` cookie
+  the same way, for 15 minutes. The page the link opens always names the
+  address, and when this browser does not hold the cookie it says the link
+  was requested from another browser or device and to continue only if the
+  person asked for it. Continuing clears the cookie.
+- Email links are limited to 1 per address a minute, 5 per address an hour
+  and 20 per client address an hour, counted in the store's `email_sends`
+  table. Past a limit nothing is sent, the reason is logged, and the page
+  says the same as when a link was sent, so it does not reveal limits per
+  address.
+- Upstream sign-ins send a PKCE (S256) challenge and keep the verifier in the
+  ticket. GitHub checks it. WordPress.com's OAuth2 endpoints do not support
+  PKCE, so its provider leaves it out.
+- Pages are server-rendered with `hono/html` templates, which escape what
+  they interpolate, and work without JavaScript,
+  except passkeys, which need the WebAuthn browser API. Node strips types but
+  does not compile JSX, so `hono/jsx` would need a build step for the server.
+
+## Configuration
+
+| Variable                                         | Meaning                                                                                                                                                                                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AUTHWOMP_ISSUER`                                | Public base URL, such as `https://auth.wompland.com`. Required.                                                                                                                                                          |
+| `PORT`                                           | Default 8788.                                                                                                                                                                                                            |
+| `AUTHWOMP_DB`                                    | Default `data/authwomp.db`.                                                                                                                                                                                              |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`       | Turns on GitHub sign-in.                                                                                                                                                                                                 |
+| `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | Turns on WordPress.com sign-in.                                                                                                                                                                                          |
+| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev, and refuses to start unless the issuer's host is `localhost` or `127.0.0.1`.                                                           |
+| `SMTP_URL`                                       | With `smtp`: `smtps://user:pass@host:465`.                                                                                                                                                                               |
+| `BREVO_API_KEY`                                  | With `brevo`.                                                                                                                                                                                                            |
+| `AUTHWOMP_MAIL_FROM`                             | Sender address, with `smtp` or `brevo`.                                                                                                                                                                                  |
+| `AUTHWOMP_TRUST_PROXY`                           | `1` when AuthWomp runs behind a reverse proxy such as Caddy: the client address for email link limits is then the last `X-Forwarded-For` entry, the one the proxy added. Default `0`, which uses the connection address. |
+
+Passkeys are always on. A sign-in method whose settings are missing is left
+off the login page.
+
+## Deploy
+
+A `Dockerfile` builds a release tag into an image that runs `node
+src/main.ts` with the built client assets, and keeps the database in a volume
+at `/data`. On web01 it will run as a Dockge stack behind Caddy at
+auth.wompland.com, with `AUTHWOMP_TRUST_PROXY=1`. Deploying is a separate step.

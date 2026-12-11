@@ -14,6 +14,7 @@ apps/tubewomp/src/core/fixtures/
 
 # Copied from the WompLand branding toolkit; re-copy it, never edit it.
 apps/tubewomp/src/admin/daisyui-theme.css
+apps/authwomp/src/client/daisyui-theme.css
 
 # Moved in from their own repos; not formatted yet.
 sites/branding/

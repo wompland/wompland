@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
+import type { TestApp } from './testing.ts';
+import { createTestApp, FakeMailer, formHeaders, signIn } from './testing.ts';
+
+const MINUTE = 60_000;
+
+let t: TestApp;
+let mailer: FakeMailer;
+
+beforeEach(async () => {
+  mailer = new FakeMailer();
+  t = await createTestApp({ mailer });
+});
+
+/** Asks for a sign-in link and checks the page looks the same whether or not it was sent. */
+async function requestLink(email: string): Promise<void> {
+  const response = await t.app.request('/login/email', {
+    method: 'POST',
+    headers: formHeaders(),
+    body: new URLSearchParams({ email }),
+  });
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Check your email/);
+}
+
+describe('limits on email links', () => {
+  it('sends one link per address a minute', async () => {
+    await requestLink('ada@example.com');
+    await requestLink('ada@example.com');
+    assert.equal(mailer.sent.length, 1);
+    t.clock.advance(MINUTE);
+    await requestLink('ada@example.com');
+    assert.equal(mailer.sent.length, 2);
+  });
+
+  it('sends five links per address an hour', async () => {
+    for (let i = 0; i < 6; i += 1) {
+      await requestLink('ada@example.com');
+      t.clock.advance(MINUTE);
+    }
+    assert.equal(mailer.sent.length, 5);
+    t.clock.advance(55 * MINUTE);
+    await requestLink('ada@example.com');
+    assert.equal(mailer.sent.length, 6);
+  });
+
+  it('sends twenty links per client address an hour', async () => {
+    for (let i = 0; i < 21; i += 1) await requestLink(`person${i}@example.com`);
+    assert.equal(mailer.sent.length, 20);
+    t.client.ip = '192.0.2.2';
+    await requestLink('person21@example.com');
+    assert.equal(mailer.sent.length, 21);
+  });
+
+  it('limits links that add an address from /account too', async () => {
+    const bob = signIn(t, { name: 'Bob' });
+    for (let i = 0; i < 2; i += 1) {
+      const response = await t.app.request('/account/link/email', {
+        method: 'POST',
+        headers: formHeaders(bob.cookie),
+        body: new URLSearchParams({ email: 'bob@example.com' }),
+      });
+      assert.equal(response.headers.get('location'), '/account?notice=email-sent');
+    }
+    assert.equal(mailer.sent.length, 1);
+  });
+});

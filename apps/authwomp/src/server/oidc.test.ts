@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
+import type { TestApp } from './testing.ts';
+import { createTestApp, ISSUER } from './testing.ts';
+
+let t: TestApp;
+
+beforeEach(async () => {
+  t = await createTestApp();
+});
+
+describe('discovery', () => {
+  it('lists the endpoints and only what is implemented', async () => {
+    const response = await t.app.request('/.well-known/openid-configuration');
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as Record<string, unknown>;
+    assert.equal(body['issuer'], ISSUER);
+    assert.equal(body['authorization_endpoint'], `${ISSUER}/authorize`);
+    assert.equal(body['token_endpoint'], `${ISSUER}/token`);
+    assert.equal(body['userinfo_endpoint'], `${ISSUER}/userinfo`);
+    assert.equal(body['jwks_uri'], `${ISSUER}/jwks`);
+    assert.deepEqual(body['response_types_supported'], ['code']);
+    assert.deepEqual(body['grant_types_supported'], ['authorization_code']);
+    assert.deepEqual(body['code_challenge_methods_supported'], ['S256']);
+    assert.deepEqual(body['scopes_supported'], ['openid', 'profile', 'email']);
+    assert.deepEqual(body['id_token_signing_alg_values_supported'], ['RS256']);
+    assert.deepEqual(body['token_endpoint_auth_methods_supported'], [
+      'client_secret_basic',
+      'client_secret_post',
+      'none',
+    ]);
+  });
+
+  it('publishes the signing key', async () => {
+    const response = await t.app.request('/jwks');
+    const body = (await response.json()) as { keys: { kid: string }[] };
+    assert.deepEqual(
+      body.keys.map((key) => key.kid),
+      [t.signingKey.kid],
+    );
+  });
+});

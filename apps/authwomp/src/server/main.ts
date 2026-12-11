@@ -1,0 +1,55 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { serve } from '@hono/node-server';
+import { createApp } from './app.ts';
+import { clientIpResolver } from './client-ip.ts';
+import type { Config, MailConfig } from './config.ts';
+import { loadConfig } from './config.ts';
+import { SigningKey } from './keys.ts';
+import { brevoMailer } from './mail/brevo.ts';
+import { consoleMailer } from './mail/console.ts';
+import type { Mailer } from './mail/mailer.ts';
+import { smtpMailer } from './mail/smtp.ts';
+import { gitHubProvider } from './providers/github.ts';
+import type { OAuthProvider } from './providers/provider.ts';
+import { wordPressProvider } from './providers/wordpress.ts';
+import { Store } from './store.ts';
+
+const config = loadConfig();
+const assetsDir = resolve(import.meta.dirname, '../../dist');
+
+mkdirSync(dirname(config.databasePath), { recursive: true });
+const store = new Store(config.databasePath);
+const app = createApp({
+  issuer: config.issuer,
+  store,
+  signingKey: await SigningKey.loadOrCreate(store),
+  now: Date.now,
+  clientIp: clientIpResolver(config.trustProxy),
+  providers: providersOf(config),
+  mailer: config.mail === undefined ? undefined : mailerOf(config.mail),
+  assetsDir: existsSync(assetsDir) ? assetsDir : undefined,
+});
+serve({ fetch: app.fetch, port: config.port }, (info) => {
+  console.log(
+    `AuthWomp listening on http://localhost:${info.port} as ${config.issuer} (database ${config.databasePath})`,
+  );
+});
+
+function providersOf(config: Config): OAuthProvider[] {
+  const providers: OAuthProvider[] = [];
+  if (config.github !== undefined) providers.push(gitHubProvider(config.github, fetch));
+  if (config.wordpress !== undefined) providers.push(wordPressProvider(config.wordpress, fetch));
+  return providers;
+}
+
+function mailerOf(mail: MailConfig): Mailer {
+  switch (mail.kind) {
+    case 'console':
+      return consoleMailer();
+    case 'smtp':
+      return smtpMailer(mail.url, mail.from);
+    case 'brevo':
+      return brevoMailer(mail.apiKey, mail.from, fetch);
+  }
+}

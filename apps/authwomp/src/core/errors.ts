@@ -1,0 +1,23 @@
+export type OAuthErrorCode =
+  | 'invalid_request'
+  | 'invalid_client'
+  | 'invalid_grant'
+  | 'invalid_scope'
+  | 'invalid_token'
+  | 'unsupported_response_type'
+  | 'unsupported_grant_type';
+
+/**
+ * An OAuth error response. `redirectable` is false when the client or its
+ * redirect URI cannot be trusted, so the error must be shown, not sent back.
+ */
+export class OAuthError extends Error {
+  readonly code: OAuthErrorCode;
+  readonly redirectable: boolean;
+
+  constructor(code: OAuthErrorCode, description: string, redirectable = false) {
+    super(description);
+    this.code = code;
+    this.redirectable = redirectable;
+  }
+}

@@ -1,0 +1,150 @@
+import type { Hono } from 'hono';
+import type { UpstreamProfile, User } from '../core/account.ts';
+import type { Client } from '../core/client.ts';
+import { hashToken } from '../core/ids.ts';
+import { pkceChallenge } from '../core/pkce.ts';
+import { createApp } from './app.ts';
+import { SigningKey } from './keys.ts';
+import type { Mailer, MailMessage } from './mail/mailer.ts';
+import { MailError } from './mail/mailer.ts';
+import type { OAuthProvider } from './providers/provider.ts';
+import { UpstreamError } from './providers/provider.ts';
+import { SESSION_COOKIE } from './session.ts';
+import { Store } from './store.ts';
+
+export const ISSUER = 'https://auth.example';
+
+/** A clock that only moves when a test moves it. */
+export class TestClock {
+  ms = Date.parse('2026-01-01T00:00:00Z');
+  readonly now = (): number => this.ms;
+
+  advance(ms: number): void {
+    this.ms += ms;
+  }
+}
+
+export interface TestApp {
+  app: Hono;
+  store: Store;
+  clock: TestClock;
+  signingKey: SigningKey;
+  /** The address every request comes from; a test may change it. */
+  client: { ip: string };
+}
+
+export interface TestAppOptions {
+  providers?: OAuthProvider[];
+  mailer?: Mailer;
+}
+
+export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
+  const clock = new TestClock();
+  const store = new Store(':memory:', clock.now);
+  const signingKey = await SigningKey.loadOrCreate(store);
+  const client = { ip: '192.0.2.1' };
+  const app = createApp({
+    issuer: ISSUER,
+    store,
+    signingKey,
+    now: clock.now,
+    clientIp: () => client.ip,
+    providers: options.providers ?? [],
+    mailer: options.mailer,
+  });
+  return { app, store, clock, signingKey, client };
+}
+
+/**
+ * A sign-in service that confirms whoever the test says. Its authorization URL
+ * carries the state, and `fetchProfile` answers the code with `profiles[code]`.
+ * Like GitHub, it refuses a code verifier that matches no PKCE challenge it was sent.
+ */
+export class FakeProvider implements OAuthProvider {
+  readonly id = 'github';
+  readonly label = 'GitHub';
+  readonly profiles = new Map<string, UpstreamProfile>();
+  readonly #challenges = new Set<string>();
+  /** Whether a code was redeemed with a verifier that matched its challenge. */
+  verified = false;
+
+  authorizationUrl(state: string, redirectUri: string, codeChallenge: string): string {
+    this.#challenges.add(codeChallenge);
+    return `https://upstream.example/authorize?${new URLSearchParams({ state, redirect_uri: redirectUri }).toString()}`;
+  }
+
+  fetchProfile(code: string, _redirectUri: string, codeVerifier: string): Promise<UpstreamProfile> {
+    if (!this.#challenges.has(pkceChallenge(codeVerifier))) {
+      return Promise.reject(new UpstreamError('The code verifier matches no challenge'));
+    }
+    this.verified = true;
+    const profile = this.profiles.get(code);
+    if (profile === undefined) return Promise.reject(new UpstreamError(`Unknown code ${code}`));
+    return Promise.resolve(profile);
+  }
+}
+
+export interface SignedIn {
+  user: User;
+  /** The Cookie header that carries the session. */
+  cookie: string;
+}
+
+/** Creates a user with a session, as if they had just signed in. */
+export function signIn(t: TestApp, user: { name?: string; isAdmin?: boolean } = {}): SignedIn {
+  const created = t.store.createUser({ name: user.name ?? 'Ada', isAdmin: user.isAdmin ?? false });
+  return { user: created, cookie: `${SESSION_COOKIE}=${t.store.createSession(created.id)}` };
+}
+
+export const CLIENT_SECRET = 'client-secret';
+export const REDIRECT_URI = 'https://app.example/callback';
+
+export function registerClient(t: TestApp, kind: 'confidential' | 'public'): Client {
+  return t.store.createClient({
+    name: 'App',
+    redirectUris: [REDIRECT_URI],
+    secretHash: kind === 'confidential' ? hashToken(CLIENT_SECRET) : null,
+    createdBy: t.store.createUser({ name: 'Admin', isAdmin: true }).id,
+  });
+}
+
+export const PKCE_VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+export const PKCE_CHALLENGE = pkceChallenge(PKCE_VERIFIER);
+
+/** Headers for a form post from AuthWomp's own pages, which the CSRF check accepts. */
+export function formHeaders(cookie?: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    'content-type': 'application/x-www-form-urlencoded',
+    origin: ISSUER,
+  };
+  if (cookie !== undefined) headers['cookie'] = cookie;
+  return headers;
+}
+
+/** The Cookie header for the session a response started. */
+export function sessionCookieOf(response: Response): string {
+  const match = new RegExp(`${SESSION_COOKIE}=([^;]+)`).exec(
+    response.headers.get('set-cookie') ?? '',
+  );
+  if (match?.[1] === undefined) throw new Error('The response started no session');
+  return `${SESSION_COOKIE}=${match[1]}`;
+}
+
+/** A mailer that keeps what it is sent, or fails when told to. */
+export class FakeMailer implements Mailer {
+  readonly sent: MailMessage[] = [];
+  failing = false;
+
+  send(message: MailMessage): Promise<void> {
+    if (this.failing) return Promise.reject(new MailError('The mail server is down'));
+    this.sent.push(message);
+    return Promise.resolve();
+  }
+
+  /** The path and query of the link in the last message. */
+  lastLink(): string {
+    const match = /https:\/\/auth\.example(\S+)/.exec(this.sent.at(-1)?.text ?? '');
+    if (match?.[1] === undefined) throw new Error('No link was sent');
+    return match[1];
+  }
+}

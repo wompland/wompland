@@ -1,4 +1,5 @@
 {
+  "apps/authwomp": "0.0.0",
   "apps/tubewomp": "1.0.0",
   "packages/domain": "1.0.0",
   "sites/branding": "0.1.0",

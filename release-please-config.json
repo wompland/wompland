@@ -7,6 +7,10 @@
   "separate-pull-requests": false,
   "group-pull-request-title-pattern": "chore(release): release ${branch}",
   "packages": {
+    "apps/authwomp": {
+      "component": "authwomp",
+      "changelog-path": "CHANGELOG.md"
+    },
     "apps/tubewomp": {
       "component": "tubewomp",
       "changelog-path": "CHANGELOG.md"

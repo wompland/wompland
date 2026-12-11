@@ -2,8 +2,8 @@
 
 Wompland is a pnpm monorepo. `packages/` holds TypeScript building blocks,
 published as `@wompland/*`. `apps/` holds the products built from them, called
-womps, such as `tubewomp`. `sites/` holds the static websites, such as
-`homepage` (wompland.com). Sites are not womps.
+womps, such as `tubewomp` and `authwomp`. `sites/` holds the static websites,
+such as `homepage` (wompland.com). Sites are not womps.
 
 ## Philosophy
 

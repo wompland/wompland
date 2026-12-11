@@ -1,0 +1,249 @@
+import { html } from 'hono/html';
+import type { User } from '../core/account.ts';
+import type { Client } from '../core/client.ts';
+import type { Html } from './layout.ts';
+import { layout } from './layout.ts';
+
+export function adminPage(props: { user: User; clients: Client[]; users: User[] }): Html {
+  return layout(
+    { title: 'Admin', user: props.user },
+    html`<h1 class="text-h1 font-extrabold">Admin</h1>
+      ${clientsCard(props.clients)} ${usersCard(props.user, props.users)}`,
+  );
+}
+
+function clientsCard(clients: Client[]): Html {
+  return html`<section class="card bg-base-100 border-base-300 border-2">
+    <div class="card-body gap-4">
+      <div class="flex items-center justify-between gap-4">
+        <h2 class="text-h3 font-bold">Apps</h2>
+        <a class="btn btn-sm btn-primary" href="/admin/clients/new">Register an app</a>
+      </div>
+      ${
+        clients.length === 0
+          ? html`<p class="text-base-content/70">No apps can sign people in yet.</p>`
+          : html`<ul class="divide-base-300 divide-y-2">
+              ${clients.map(
+                (client) =>
+                  html`<li class="flex flex-wrap items-center justify-between gap-2 py-3">
+                    <span class="flex flex-col">
+                      <a class="link font-semibold" href="/admin/clients/${client.id}"
+                        >${client.name}</a
+                      >
+                      <code class="text-label text-base-content/70 font-mono">${client.id}</code>
+                    </span>
+                    <span
+                      class="badge ${client.secretHash === null ? 'badge-ghost' : 'badge-neutral'}"
+                    >
+                      ${clientKind(client)}
+                    </span>
+                  </li>`,
+              )}
+            </ul>`
+      }
+    </div>
+  </section>`;
+}
+
+function clientKind(client: Client): string {
+  return client.secretHash === null ? 'Public' : 'Confidential';
+}
+
+function usersCard(self: User, users: User[]): Html {
+  return html`<section class="card bg-base-100 border-base-300 border-2">
+    <div class="card-body gap-4">
+      <h2 class="text-h3 font-bold">People</h2>
+      <ul class="divide-base-300 divide-y-2">
+        ${users.map(
+          (user) =>
+            html`<li class="flex flex-wrap items-center justify-between gap-2 py-3">
+              <span class="flex flex-col">
+                <span class="font-semibold"
+                  >${user.name}${user.id === self.id ? html` <span class="text-base-content/60">(you)</span>` : ''}</span
+                >
+                <span class="text-label text-base-content/70"
+                  >Joined ${user.createdAt.slice(0, 10)}</span
+                >
+              </span>
+              ${adminToggle(self, user)}
+            </li>`,
+        )}
+      </ul>
+    </div>
+  </section>`;
+}
+
+function adminToggle(self: User, user: User): Html {
+  if (user.id === self.id) return html`<span class="badge badge-primary">Admin</span>`;
+  return html`<form
+    method="post"
+    action="/admin/users/${user.id}/admin"
+    class="flex items-center gap-2"
+  >
+    ${user.isAdmin ? html`<span class="badge badge-primary">Admin</span>` : ''}
+    <input type="hidden" name="admin" value="${user.isAdmin ? 'off' : 'on'}" />
+    <button class="btn btn-xs ${user.isAdmin ? 'btn-ghost' : 'btn-outline'}" type="submit">
+      ${user.isAdmin ? 'Remove admin' : 'Make admin'}
+    </button>
+  </form>`;
+}
+
+export interface ClientFormValues {
+  name: string;
+  redirectUris: string;
+  kind: 'confidential' | 'public';
+}
+
+/** The form that registers an app, or edits one when `client` is set. */
+export function clientFormPage(props: {
+  user: User;
+  values: ClientFormValues;
+  client?: Client | undefined;
+  error?: string | undefined;
+}): Html {
+  const { client, values } = props;
+  const title = client === undefined ? 'Register an app' : client.name;
+  return layout(
+    { title, user: props.user },
+    html`<a class="link text-small" href="/admin">Back to admin</a>
+      <section class="card bg-base-100 border-base-300 border-2">
+        <form
+          class="card-body gap-4"
+          method="post"
+          action="${client === undefined ? '/admin/clients' : `/admin/clients/${client.id}`}"
+        >
+          <h1 class="text-h2 font-bold">${title}</h1>
+          ${
+            client === undefined
+              ? ''
+              : html`<p class="text-small">
+                  Client ID <code class="font-mono">${client.id}</code> · ${clientKind(client)}
+                </p>`
+          }
+          ${
+            props.error === undefined
+              ? ''
+              : html`<div class="alert alert-error" role="alert">${props.error}</div>`
+          }
+          <label class="flex flex-col gap-1">
+            <span class="caps-label">Name</span>
+            <input
+              class="input input-bordered w-full"
+              name="name"
+              value="${values.name}"
+              maxlength="80"
+              required
+            />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="caps-label">Redirect URIs</span>
+            <textarea
+              class="textarea textarea-bordered w-full font-mono text-small"
+              name="redirect_uris"
+              rows="4"
+              placeholder="https://app.wompland.com/auth/callback"
+              required
+            >
+${values.redirectUris}</textarea>
+            <span class="text-label text-base-content/70">
+              One per line. Each must use https, or http on localhost.
+            </span>
+          </label>
+          ${client === undefined ? kindFieldset(values.kind) : ''}
+          <div class="card-actions">
+            <button class="btn btn-primary" type="submit">
+              ${client === undefined ? 'Register' : 'Save'}
+            </button>
+          </div>
+        </form>
+      </section>
+      ${client === undefined ? '' : dangerCard(client)}`,
+  );
+}
+
+function kindFieldset(kind: ClientFormValues['kind']): Html {
+  return html`<fieldset class="flex flex-col gap-2">
+    <legend class="caps-label mb-1">Type</legend>
+    <label class="flex items-start gap-2">
+      <input
+        class="radio radio-sm mt-1"
+        type="radio"
+        name="kind"
+        value="confidential"
+        ${kind === 'confidential' ? 'checked' : ''}
+      />
+      <span>Confidential: a server that can keep a client secret.</span>
+    </label>
+    <label class="flex items-start gap-2">
+      <input
+        class="radio radio-sm mt-1"
+        type="radio"
+        name="kind"
+        value="public"
+        ${kind === 'public' ? 'checked' : ''}
+      />
+      <span>Public: a browser or mobile app, which signs in with PKCE alone.</span>
+    </label>
+  </fieldset>`;
+}
+
+function dangerCard(client: Client): Html {
+  return html`<section class="card bg-base-100 border-base-300 border-2">
+    <div class="card-body gap-4">
+      <h2 class="text-h3 font-bold">Secret and removal</h2>
+      <p class="text-small text-base-content/70">
+        A new secret replaces the old one at once, so the app stops working until it has the new
+        one.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <form method="post" action="/admin/clients/${client.id}/secret">
+          <button class="btn btn-sm btn-outline" type="submit">
+            ${client.secretHash === null ? 'Add a secret' : 'Replace the secret'}
+          </button>
+        </form>
+        <form method="post" action="/admin/clients/${client.id}/delete">
+          <button class="btn btn-sm btn-error" type="submit">Delete this app</button>
+        </form>
+      </div>
+    </div>
+  </section>`;
+}
+
+/** Shown once, right after a secret is made: AuthWomp keeps only its hash. */
+export function clientSecretPage(props: { user: User; client: Client; secret?: string }): Html {
+  return layout(
+    { title: props.client.name, user: props.user },
+    html`<section class="card bg-base-100 border-base-300 border-2">
+      <div class="card-body gap-4">
+        <h1 class="text-h2 font-bold">${props.client.name} is ready</h1>
+        <dl class="flex flex-col gap-3">
+          <div>
+            <dt class="caps-label">Client ID</dt>
+            <dd><code class="font-mono break-all">${props.client.id}</code></dd>
+          </div>
+          ${
+            props.secret === undefined
+              ? html`<div>
+                  <dt class="caps-label">Client secret</dt>
+                  <dd>None. This public app signs in with PKCE alone.</dd>
+                </div>`
+              : html`<div>
+                  <dt class="caps-label">Client secret</dt>
+                  <dd><code class="font-mono break-all">${props.secret}</code></dd>
+                </div>`
+          }
+        </dl>
+        ${
+          props.secret === undefined
+            ? ''
+            : html`<div class="alert alert-warning" role="status">
+                Copy the secret now. It will not be shown again.
+              </div>`
+        }
+        <div class="card-actions">
+          <a class="btn btn-primary" href="/admin">Done</a>
+        </div>
+      </div>
+    </section>`,
+  );
+}

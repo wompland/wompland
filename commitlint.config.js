@@ -7,6 +7,7 @@
  *
  * A scope is optional. A commit that names one must use one of these:
  *
+ * - `authwomp` apps/authwomp
  * - `tubewomp` apps/tubewomp
  * - `domain`   packages/domain
  * - `branding` sites/branding
@@ -24,7 +25,7 @@ export default {
     'scope-enum': [
       2,
       'always',
-      ['tubewomp', 'domain', 'branding', 'homepage', 'deps', 'ci', 'docs', 'release'],
+      ['authwomp', 'tubewomp', 'domain', 'branding', 'homepage', 'deps', 'ci', 'docs', 'release'],
     ],
   },
 };
