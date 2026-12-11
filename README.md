@@ -36,8 +36,9 @@ The `commit-msg` hook checks them, and `commitlint.config.js` lists the allowed
 scopes. The `pre-commit` hook lints and formats staged files, and the
 `pre-push` hook runs the typecheck and tests.
 
-release-please reads the commits on `main` and keeps a release pull request
-open. Merging it tags each release, for example `tubewomp-v0.1.0`.
+release-please reads the commits on `main` and keeps a separate release pull
+request open for each app, package or site with releasable changes. Merging
+one tags only that release, for example `tubewomp-v0.1.0` or `homepage-v0.1.0`.
 
 ## Registry
 
