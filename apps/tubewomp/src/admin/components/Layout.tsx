@@ -1,6 +1,4 @@
 import type { ReactNode } from 'react';
-import { signedInUser } from '../api.ts';
-import { useLoad } from '../useLoad.ts';
 import { href } from '../router.ts';
 import { AppMenu } from './AppMenu.tsx';
 import type { Route } from '../router.ts';
@@ -33,25 +31,9 @@ export function Layout({ route, children }: { route: Route; children: ReactNode 
             );
           })}
         </nav>
-        <SignedIn />
+        <AppMenu />
       </header>
       <main className="flex flex-1 flex-col">{children}</main>
-    </div>
-  );
-}
-
-function SignedIn() {
-  const user = useLoad(signedInUser, 'me');
-  if (user.state !== 'loaded' || user.data === undefined) return null;
-  return (
-    <div className="ml-auto flex items-center gap-4 text-small">
-      <AppMenu />
-      <span className="hidden md:inline">{user.data.name ?? 'Signed in'}</span>
-      <form method="post" action="/auth/logout">
-        <button type="submit" className="hover:underline">
-          Sign out
-        </button>
-      </form>
     </div>
   );
 }

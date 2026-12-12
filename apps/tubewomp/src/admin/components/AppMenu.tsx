@@ -1,18 +1,23 @@
 import type { MenuApp } from '../api.ts';
-import { menuApps } from '../api.ts';
+import { menuApps, signedInUser } from '../api.ts';
 import { useLoad } from '../useLoad.ts';
 
-/** A grid of every womp the person may use. The browser closes it on Escape or a click elsewhere. */
+/**
+ * Every womp the person may use, then who is signed in and a way out. It shows
+ * even when the apps do not load, because nothing else in the admin signs out.
+ * The browser closes it on Escape or a click elsewhere.
+ */
 export function AppMenu() {
+  const user = useLoad(signedInUser, 'me');
   const apps = useLoad(menuApps, 'apps');
-  if (apps.state !== 'loaded' || apps.data.length === 0) return null;
+  if (user.state !== 'loaded' || user.data === undefined) return null;
   return (
     <>
       <button
         type="button"
-        className="btn btn-square btn-ghost btn-sm"
+        className="btn btn-square btn-ghost btn-sm ml-auto"
         popoverTarget="app-menu"
-        aria-label="WompLand apps"
+        aria-label="Apps and account"
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current" aria-hidden="true">
           {[4, 12, 20].flatMap((y) =>
@@ -23,22 +28,32 @@ export function AppMenu() {
       <nav
         id="app-menu"
         popover="auto"
-        aria-label="WompLand apps"
-        className="fixed inset-auto top-18 right-4 max-h-[calc(100vh-6rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto border-2 border-base-content bg-base-100 p-3 text-base-content"
+        aria-label="Apps and account"
+        className="fixed inset-auto top-18 right-4 max-h-[calc(100vh-6rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto border-2 border-base-content bg-base-100 text-base-content"
       >
-        <ul className="grid grid-cols-3 gap-1">
-          {apps.data.map((app) => (
-            <li key={app.url}>
-              <a
-                href={app.url}
-                className="flex flex-col items-center gap-2 px-1 py-3 text-center text-small hover:bg-base-200"
-              >
-                <AppLogo app={app} />
-                <span className="max-w-full break-words">{app.name}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        {apps.state === 'loaded' && apps.data.length > 0 && (
+          <ul className="grid grid-cols-3 gap-1 border-b-2 border-base-content p-3">
+            {apps.data.map((app) => (
+              <li key={app.url}>
+                <a
+                  href={app.url}
+                  className="flex flex-col items-center gap-2 px-1 py-3 text-center text-small hover:bg-base-200"
+                >
+                  <AppLogo app={app} />
+                  <span className="max-w-full break-words">{app.name}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex items-center justify-between gap-4 px-4 py-3 text-small">
+          <span className="min-w-0 break-words">{user.data.name ?? 'Signed in'}</span>
+          <form method="post" action="/auth/logout">
+            <button type="submit" className="btn btn-sm btn-outline border-base-content">
+              Sign out
+            </button>
+          </form>
+        </div>
       </nav>
     </>
   );
