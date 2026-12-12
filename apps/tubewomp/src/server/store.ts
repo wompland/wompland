@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
 import type { Subscription, Url } from '@wompland/domain';
 import type { Fingerprint } from '../core/fingerprint.ts';
 import type { Pipe, PipeDraft, PipeId, Slug } from '../core/pipe.ts';
@@ -78,6 +79,12 @@ const SCHEMA = `
     stored_at TEXT NOT NULL,
     used_at TEXT
   );
+  CREATE TABLE IF NOT EXISTS usernames (
+    username TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    confirmed_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS usernames_by_owner ON usernames (owner, confirmed_at);
   CREATE TABLE IF NOT EXISTS discovered_feeds (
     site_url TEXT PRIMARY KEY,
     subscription TEXT NOT NULL,
@@ -147,6 +154,41 @@ export class Store {
   /** The owner's pipe that publishes `slug`. */
   findPipeBySlug(owner: OwnerId, slug: Slug): Pipe | undefined {
     return this.listPipes(owner).find((pipe) => publishSlugs(pipe).includes(slug));
+  }
+
+  /**
+   * Remembers that AuthWomp confirmed `owner` as the holder of `username` at
+   * `confirmedAt`, in seconds. Older names stay, so their URLs can redirect,
+   * until someone else is confirmed later as the holder. An older sign-in that
+   * still carries a name its holder gave up changes nothing.
+   */
+  recordUsername(owner: OwnerId, username: string, confirmedAt: number): void {
+    this.#db
+      .prepare(
+        `INSERT INTO usernames (username, owner, confirmed_at) VALUES (?, ?, ?)
+         ON CONFLICT (username) DO UPDATE SET owner = excluded.owner,
+           confirmed_at = excluded.confirmed_at
+         WHERE excluded.confirmed_at > confirmed_at`,
+      )
+      .run(username, owner, confirmedAt);
+  }
+
+  /** What stands for the owner in published URLs: their newest username, or else their id. */
+  publicNameOf(owner: OwnerId): string {
+    const row = this.#db
+      .prepare(
+        'SELECT username FROM usernames WHERE owner = ? ORDER BY confirmed_at DESC, rowid DESC LIMIT 1',
+      )
+      .get(owner);
+    return row === undefined ? owner : z.string().parse(row['username']);
+  }
+
+  /** Whom a published URL means: the holder of this username, now or before, or the owner with this id. */
+  ownerNamed(name: string): OwnerId {
+    const row = this.#db
+      .prepare('SELECT owner FROM usernames WHERE username = ?')
+      .get(name.toLowerCase());
+    return ownerId(row === undefined ? name : z.string().parse(row['owner']));
   }
 
   createPipe(owner: OwnerId, draft: PipeDraft): Pipe {

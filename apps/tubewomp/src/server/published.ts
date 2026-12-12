@@ -2,23 +2,36 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { Hono } from 'hono';
 import { fingerprintOf } from '../core/fingerprint.ts';
 import type { Pipe } from '../core/pipe.ts';
+import { publishedPath } from '../core/published-path.ts';
 import type { Published, Store } from './store.ts';
-import { ownerId } from './store.ts';
 import type { Runner } from './runner.ts';
 
 /** A run can take far longer than a reader waits, so after this long they get the last body. */
 const MAX_WAIT_MS = 5 * 60_000;
 
 /**
+ * How long readers may remember a redirect. They could keep one forever, but
+ * someone else may take the old username.
+ */
+const REDIRECT_MAX_AGE_SECONDS = 24 * 60 * 60;
+
+/**
  * Serves published bodies at /p/:owner/:slug and answers conditional requests. It is
  * also the request trigger dispatcher: a stale body is rerun before it is
- * served.
+ * served. `:owner` is a username. The owner's id and earlier usernames redirect
+ * to it.
  */
 export function publishedRoutes(store: Store, runner: Runner): Hono {
   return new Hono().get('/:owner/:slug', async (c) => {
-    const slug = c.req.param('slug');
-    const pipe = store.findPipeBySlug(ownerId(c.req.param('owner')), slug);
+    const { owner: name, slug } = c.req.param();
+    const owner = store.ownerNamed(name);
+    const pipe = store.findPipeBySlug(owner, slug);
     if (pipe === undefined) return c.text(`Nothing is published at ${slug}`, 404);
+    const currentName = store.publicNameOf(owner);
+    if (name !== currentName) {
+      c.header('cache-control', `public, max-age=${REDIRECT_MAX_AGE_SECONDS}`);
+      return c.redirect(publishedPath(currentName, slug), 301);
+    }
     if (isStale(pipe, lastRunAt(store, pipe, slug), new Date())) {
       await Promise.race([
         runner.request(pipe.id, 'request'),

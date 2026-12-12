@@ -110,14 +110,94 @@ describe('pipe owners', () => {
     });
   });
 
-  it('says who is asking, for building published URLs', async () => {
-    assert.deepEqual(await (await as('ada', '/api/me')).json(), { owner: 'ada' });
+  it("gives the person's public name, for building published URLs", async () => {
+    assert.deepEqual(await (await as('id-ada', '/api/me')).json(), { publicName: 'id-ada' });
+    store.recordUsername(ownerId('id-ada'), 'ada', 1);
+    assert.deepEqual(await (await as('id-ada', '/api/me')).json(), { publicName: 'ada' });
   });
 
   it('keeps every pipe in view for schedules', async () => {
     await create('ada', 'ada-feed');
     await create('grace', 'grace-feed');
     assert.equal(store.listAllPipes().length, 2);
+  });
+});
+
+describe('published URLs and usernames', () => {
+  const ada = ownerId('id-ada');
+  const bob = ownerId('id-bob');
+  let published: Hono;
+
+  beforeEach(async () => {
+    const pages = {
+      'https://ada.example/': '<html>Ada</html>',
+      'https://bob.example/': '<html>Bob</html>',
+    };
+    const runner = new Runner({ store, fetch: stubContext(pages).fetch });
+    published = new Hono().route('/p', publishedRoutes(store, runner));
+    const adas = store.createPipe(ada, pipe('feed', 'https://ada.example/'));
+    const bobs = store.createPipe(bob, pipe('feed', 'https://bob.example/'));
+    await runner.request(adas.id, 'manual');
+    await runner.request(bobs.id, 'manual');
+  });
+
+  /** Where a path redirects, or else the body it serves. */
+  async function get(path: string): Promise<string> {
+    const response = await published.request(path);
+    if (response.status !== 301) return response.text();
+    return `301 ${response.headers.get('location') ?? ''}`;
+  }
+
+  it('serves the account id until there is a username, then redirects it', async () => {
+    assert.match(await get('/p/id-ada/feed'), /Ada/);
+    store.recordUsername(ada, 'ada', 100);
+    assert.match(await get('/p/ada/feed'), /Ada/);
+    assert.equal(await get('/p/id-ada/feed'), '301 /p/ada/feed');
+    assert.equal(await get('/p/ADA/feed'), '301 /p/ada/feed');
+  });
+
+  it('redirects every earlier username straight to the newest', async () => {
+    store.recordUsername(ada, 'ada', 100);
+    store.recordUsername(ada, 'countess', 200);
+    store.recordUsername(ada, 'lovelace', 300);
+    assert.equal(await get('/p/ada/feed'), '301 /p/lovelace/feed');
+    assert.equal(await get('/p/countess/feed'), '301 /p/lovelace/feed');
+    assert.match(await get('/p/lovelace/feed'), /Ada/);
+  });
+
+  it('goes back to an earlier username', async () => {
+    store.recordUsername(ada, 'ada', 100);
+    store.recordUsername(ada, 'countess', 200);
+    store.recordUsername(ada, 'ada', 300);
+    assert.match(await get('/p/ada/feed'), /Ada/);
+    assert.equal(await get('/p/countess/feed'), '301 /p/ada/feed');
+  });
+
+  it('gives a username to whoever claims it later, and ends its redirects', async () => {
+    store.recordUsername(ada, 'ada', 100);
+    store.recordUsername(ada, 'countess', 200);
+    store.recordUsername(bob, 'ada', 300);
+    assert.match(await get('/p/ada/feed'), /Bob/);
+    assert.match(await get('/p/countess/feed'), /Ada/);
+  });
+
+  it('does not let an old sign-in take back a username its holder gave up', async () => {
+    store.recordUsername(ada, 'ada', 100);
+    store.recordUsername(bob, 'ada', 300);
+    store.recordUsername(ada, 'ada', 100);
+    assert.match(await get('/p/ada/feed'), /Bob/);
+    assert.match(await get('/p/id-ada/feed'), /Ada/);
+  });
+
+  it('answers 404, not a redirect, for a slug the person does not publish', async () => {
+    store.recordUsername(ada, 'ada', 100);
+    assert.equal((await published.request('/p/id-ada/nothing')).status, 404);
+  });
+
+  it('lets readers remember a redirect for a day at most', async () => {
+    store.recordUsername(ada, 'ada', 100);
+    const response = await published.request('/p/id-ada/feed');
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=86400');
   });
 });
 

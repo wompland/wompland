@@ -21,7 +21,7 @@ const runLogQuerySchema = z.object({ after: z.coerce.number().int().min(0).defau
 export function apiRoutes(store: Store, runner: Runner): Hono<ApiEnv> {
   return (
     new Hono<ApiEnv>()
-      .get('/me', (c) => c.json({ owner: c.var.owner }))
+      .get('/me', (c) => c.json({ publicName: store.publicNameOf(c.var.owner) }))
       .get('/transformers', (c) => c.json(transformerIds.map(describeTransformer)))
       .get('/pipes', (c) =>
         c.json(
