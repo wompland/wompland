@@ -15,6 +15,8 @@ export interface ApiEnv {
 const runQuerySchema = z.object({ all: z.stringbool().default(false) });
 const runsQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });
 
+const runLogQuerySchema = z.object({ after: z.coerce.number().int().min(0).default(0) });
+
 /** The admin's API. Each person sees and changes only the pipes they own. */
 export function apiRoutes(store: Store, runner: Runner): Hono<ApiEnv> {
   return (
@@ -53,6 +55,11 @@ export function apiRoutes(store: Store, runner: Runner): Hono<ApiEnv> {
         const id = c.req.param('id');
         store.getOwnedPipe(c.var.owner, id);
         return c.json(runner.progress(id) ?? null);
+      })
+      .get('/pipes/:id/run-log', (c) => {
+        const id = c.req.param('id');
+        store.getOwnedPipe(c.var.owner, id);
+        return c.json(runner.logAfter(id, runLogQuerySchema.parse(c.req.query()).after));
       })
       .post('/pipes/:id/stop', (c) => {
         const id = c.req.param('id');

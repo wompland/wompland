@@ -82,6 +82,32 @@ describe('Runner', () => {
     stuck.stop(pipe.id); // nothing is running, so nothing happens
   });
 
+  it('logs what a run did, for anyone who asks during it or after', async () => {
+    const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
+    assert.deepEqual(runner.logAfter(pipe.id, 0), []);
+    await runner.request(pipe.id, 'manual');
+    const lines = runner.logAfter(pipe.id, 0);
+    const text = lines.map((line) => line.text);
+    assert.equal(text[0], 'Run started (manual)');
+    assert.equal(text.at(-1), 'Run succeeded');
+    assert.ok(text.includes('fetch: succeeded: html document'));
+    const aboutItems = text.filter(
+      (line) => line.includes('alice.example') || line.includes('dropped'),
+    );
+    assert.match(
+      aboutItems.join('\n'),
+      /: https:\/\/alice\.example\/ → ".+" https:\/\/alice\.example\/feed\.xml/,
+    );
+    assert.match(aboutItems.join('\n'), /: https:\/\/\S+ dropped: GET .* returned 404/);
+
+    const third = lines[2]?.seq ?? 0;
+    assert.deepEqual(runner.logAfter(pipe.id, third), lines.slice(3));
+    await runner.request(pipe.id, 'schedule');
+    const next = runner.logAfter(pipe.id, lines.at(-1)?.seq ?? 0);
+    assert.equal(next[0]?.text, 'Run started (schedule)');
+    assert.equal(next.length, runner.logAfter(pipe.id, 0).length);
+  });
+
   it('fails a run that takes too long', async () => {
     const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
     const run = await stuckRunner(60).stuck.request(pipe.id, 'manual');

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { describeValue } from './describe.ts';
 import { errorMessage } from './errors.ts';
 import type { Value } from './formats/index.ts';
 import type { Block, Step } from './pipe.ts';
@@ -36,15 +37,20 @@ export interface BlockRun {
   warnings: string[];
 }
 
-/**
- * Runs one block on inputs already converted to its input port types. A map
- * block calls `onItems` before its first item and after each one.
- */
+/** Follows a map block through its list. */
+export interface BlockWatcher {
+  /** Told before the first item and after each one. */
+  onItems(items: ItemProgress): void;
+  /** Told what became of each item, in words. */
+  onLog(text: string): void;
+}
+
+/** Runs one block on inputs already converted to its input port types. */
 export async function runBlock(
   block: Block,
   inputs: Outputs,
   context: RunContext,
-  onItems: (items: ItemProgress) => void,
+  watcher: BlockWatcher,
 ): Promise<BlockRun> {
   switch (block.type) {
     case 'source':
@@ -54,7 +60,7 @@ export async function runBlock(
       return { outputs: await step.transformer.run(inputs, step.config, context), warnings: [] };
     }
     case 'map':
-      return runMap(resolveStep(block.step), inputs, context, onItems);
+      return runMap(resolveStep(block.step), inputs, context, watcher);
     case 'publish':
       return { outputs: inputs, warnings: [] };
   }
@@ -118,23 +124,28 @@ async function runMap(
   step: ResolvedStep,
   inputs: Outputs,
   context: RunContext,
-  onItems: (items: ItemProgress) => void,
+  watcher: BlockWatcher,
 ): Promise<BlockRun> {
   const mapped = mappedPorts(step);
   const items = listItems(inputs.in);
   const progress = { total: items.length, done: 0, dropped: 0 };
-  onItems({ ...progress });
+  watcher.onItems({ ...progress });
   const settled = await mapConcurrently(items, context.signal, async (item) => {
     try {
-      return await runMapItem(step, mapped, item, context);
+      const output = await runMapItem(step, mapped, item, context);
+      watcher.onLog(`${describeValue(item)} → ${describeValue(output)}`);
+      return output;
     } catch (error) {
-      if (!context.signal.aborted) progress.dropped += 1;
+      if (!context.signal.aborted) {
+        progress.dropped += 1;
+        watcher.onLog(`${describeValue(item)} dropped: ${errorMessage(error)}`);
+      }
       throw error;
     } finally {
       // An item under way when the run is cut short fails because of that, and was not got through.
       if (!context.signal.aborted) {
         progress.done += 1;
-        onItems({ ...progress });
+        watcher.onItems({ ...progress });
       }
     }
   });

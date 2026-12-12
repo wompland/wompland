@@ -1,6 +1,7 @@
 import type { PipeAnalysis } from '../core/analyze.ts';
 import type { Pipe, PipeDraft } from '../core/pipe.ts';
 import type { Run, RunProgress } from '../core/run.ts';
+import type { RunLogLine } from '../server/run-log.ts';
 import type { TransformerId, TransformerPorts } from '../core/transformers/index.ts';
 
 /** The subset of JSON Schema that z.toJSONSchema writes for transformer configs. */
@@ -118,6 +119,8 @@ export const api = {
     request<RunProgress | null>(`/pipes/${id}/runs${all ? '?all=true' : ''}`, { method: 'POST' }),
   /** How far the pipe's run has got, or null when it is not running. */
   runProgress: (id: string) => request<RunProgress | null>(`/pipes/${id}/run-progress`),
+  /** What the pipe's newest run did, after line number `seq`. */
+  runLog: (id: string, seq: number) => request<RunLogLine[]>(`/pipes/${id}/run-log?after=${seq}`),
   stopRun: (id: string) => request<undefined>(`/pipes/${id}/stop`, { method: 'POST' }),
   listRuns: (id: string, limit = 50) => request<Run[]>(`/pipes/${id}/runs?limit=${limit}`),
   listTransformers: () => request<TransformerInfo[]>('/transformers'),

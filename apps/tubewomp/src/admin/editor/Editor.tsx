@@ -31,6 +31,7 @@ import { newBlockNode, toDraft, toFlowEdges, toNodes } from './graph.ts';
 import type { BlockNode, NewBlock } from './graph.ts';
 import { tidyLayout } from './layout.ts';
 import { PipeSidebar } from './PipeSidebar.tsx';
+import { RunLogPanel } from './RunLogPanel.tsx';
 import { useAnalysis } from './useAnalysis.ts';
 
 const NODE_TYPES: NodeTypes = { block: BlockNodeView };
@@ -53,6 +54,7 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
     JSON.stringify(toDraft({ name, nodes, edges, triggers })),
   );
   const [saving, setSaving] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean }>();
 
   const draft = useMemo(
@@ -152,6 +154,7 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
   async function run(all: boolean) {
     if (dirty && !(await save())) return;
     setMessage(undefined);
+    setLogOpen(true);
     await start(all);
   }
 
@@ -196,6 +199,14 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
           onClick={tidy}
         >
           Tidy
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline border-base-content"
+          aria-expanded={logOpen}
+          onClick={() => setLogOpen(!logOpen)}
+        >
+          {logOpen ? 'Hide log' : 'Show log'}
         </button>
         <a className="link link-primary text-small" href={href({ page: 'runs', pipeId: pipe.id })}>
           Run history
@@ -249,6 +260,7 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
           </aside>
         )}
       </div>
+      {logOpen && <RunLogPanel pipeId={pipe.id} running={progress !== undefined} />}
     </EditorContext.Provider>
   );
 }
