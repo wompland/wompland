@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import type { SignedIn, TestApp } from './testing.ts';
-import { createTestApp, formHeaders, ISSUER, signIn } from './testing.ts';
+import { createTestApp, formHeaders, signIn } from './testing.ts';
 
 let t: TestApp;
 let ada: SignedIn;
@@ -62,14 +62,5 @@ describe('changing the display name', () => {
     });
     assert.equal(response.status, 403);
     assert.equal(storedName(), 'ada.lovelace');
-  });
-});
-
-describe('discovery', () => {
-  it('no longer lists preferred_username', async () => {
-    const response = await t.app.request('/.well-known/openid-configuration');
-    const config = (await response.json()) as { issuer: string; claims_supported: string[] };
-    assert.equal(config.issuer, ISSUER);
-    assert.equal(config.claims_supported.includes('preferred_username'), false);
   });
 });

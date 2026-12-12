@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { AccountFacts } from './account.ts';
-import { canRemoveSignIn, parseDisplayName, resolveAccount } from './account.ts';
+import { canRemoveSignIn, parseDisplayName, parseUsername, resolveAccount } from './account.ts';
 import type { UserId } from './ids.ts';
 
 const ada = 'ada' as UserId;
@@ -118,5 +118,30 @@ describe('parseDisplayName', () => {
   it('refuses control characters', () => {
     assert.equal(parseDisplayName('Ada\u0000Lovelace'), undefined);
     assert.equal(parseDisplayName('Ada\nLovelace'), 'Ada Lovelace');
+  });
+});
+
+describe('parseUsername', () => {
+  it('lowercases and trims', () => {
+    assert.equal(parseUsername(' Ada-Lovelace1 '), 'ada-lovelace1');
+  });
+
+  for (const raw of [
+    'a',
+    'a'.repeat(31),
+    'ada_l',
+    'ada.l',
+    'ada/l',
+    'ada l',
+    '-ada',
+    'ada-',
+    'a--b',
+    'é-ada',
+  ]) {
+    it(`refuses ${raw}`, () => assert.equal(parseUsername(raw), undefined));
+  }
+
+  it('refuses names that would pass for WompLand', () => {
+    assert.equal(parseUsername('Admin'), undefined);
   });
 });

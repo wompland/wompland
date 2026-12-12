@@ -51,6 +51,12 @@ describe('claimsFor', () => {
     });
   });
 
+  it('gives the WompLand username for the profile scope only', () => {
+    const named = { ...user, username: 'countess' };
+    assert.equal(claimsFor(named, [github], ['openid', 'profile']).preferred_username, 'countess');
+    assert.deepEqual(claimsFor(named, [github], ['openid']), { sub: 'ada' });
+  });
+
   it('gives the verified email of the most recently used identity for the email scope', () => {
     assert.deepEqual(claimsFor(user, [github, email], ['openid', 'email']), {
       sub: 'ada',
