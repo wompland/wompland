@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/wompland/wompland/compare/authwomp-v1.0.0...authwomp-v1.1.0) (2026-12-12)
+
+
+### Features
+
+* **authwomp:** send traces and metrics with OpenTelemetry ([6f5f02f](https://github.com/wompland/wompland/commit/6f5f02f1a14e674d71cf2c7ac1c5591a3d3203ca))
+
+
+### Bug Fixes
+
+* **authwomp:** let people retry at once when an email link cannot be sent ([62c3b32](https://github.com/wompland/wompland/commit/62c3b329e3d36c6e54a86ce820e5a88c3e4b9b88))
+* **authwomp:** let people retry at once when an email link cannot be sent ([7a117d1](https://github.com/wompland/wompland/commit/7a117d1563efc639d7ab98910df810f52ef173af))
+
 ## 1.0.0 (2026-12-11)
 
 
