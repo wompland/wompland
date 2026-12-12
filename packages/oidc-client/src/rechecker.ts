@@ -1,3 +1,4 @@
+import { log } from '@wompland/telemetry';
 import { decodeJwt } from 'jose';
 import type { Provider, VerifiedTokens } from './provider.ts';
 
@@ -92,7 +93,7 @@ export class Rechecker {
     try {
       tokens = await this.#provider.refresh(session.refreshToken);
     } catch (error) {
-      console.error('Could not recheck a sign-in with the provider', error);
+      log.error('Could not recheck a sign-in with the provider', error);
       return 'none';
     }
     if (tokens === undefined || tokens.claims.sub !== decodeJwt(session.idToken).sub) {
