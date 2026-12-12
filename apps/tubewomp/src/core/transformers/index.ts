@@ -1,3 +1,4 @@
+import { columnLinksTransformer } from './column-links.ts';
 import { discoverFeedTransformer } from './discover-feed.ts';
 import { fetchTransformer } from './fetch.ts';
 import { linksTransformer } from './links.ts';
@@ -11,6 +12,7 @@ export const transformers = {
   fetch: fetchTransformer,
   links: linksTransformer,
   'xpath-links': xpathLinksTransformer,
+  'column-links': columnLinksTransformer,
   'discover-feed': discoverFeedTransformer,
   opml: opmlTransformer,
 };

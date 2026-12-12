@@ -10,7 +10,7 @@ describe('fetch transformer', () => {
     const context = stubContext({
       'https://a.example/': { body: '<p>hi</p>', finalUrl: 'https://b.example/' },
     });
-    const outputs = await fetchTransformer.run({ in: url }, {}, context);
+    const outputs = await fetchTransformer.run({ in: url }, { format: 'html' }, context);
     assert.deepEqual(outputs.out, {
       format: 'html',
       list: false,
@@ -18,15 +18,29 @@ describe('fetch transformer', () => {
     });
   });
 
+  it('returns the page as plain text when asked, and as HTML for blocks from before it could', async () => {
+    const context = stubContext({ 'https://a.example/': 'a\tb' });
+    assert.deepEqual((await fetchTransformer.run({ in: url }, { format: 'text' }, context)).out, {
+      format: 'text',
+      list: false,
+      data: { url: 'https://a.example/', text: 'a\tb' },
+    });
+    assert.deepEqual(fetchTransformer.configSchema.parse({}), { format: 'html' });
+    assert.equal(fetchTransformer.ports({ format: 'text' }).outputs.out?.format, 'text');
+  });
+
   it('throws on an error status', async () => {
-    await assert.rejects(fetchTransformer.run({ in: url }, {}, stubContext({})), /returned 404/);
+    await assert.rejects(
+      fetchTransformer.run({ in: url }, { format: 'html' }, stubContext({})),
+      /returned 404/,
+    );
   });
 
   it('names the network error behind a failed request', async () => {
     const refused = new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED') });
     const context = { ...stubContext({}), fetch: () => Promise.reject(refused) };
     await assert.rejects(
-      fetchTransformer.run({ in: url }, {}, context),
+      fetchTransformer.run({ in: url }, { format: 'html' }, context),
       /GET https:\/\/a.example\/ failed: connect ECONNREFUSED/,
     );
   });

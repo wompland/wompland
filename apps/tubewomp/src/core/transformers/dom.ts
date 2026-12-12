@@ -10,15 +10,15 @@ export function xmlDom(xml: string, url: Url | undefined): Document {
   return new JSDOM(xml, { contentType: 'application/xml', ...(url && { url }) }).window.document;
 }
 
-/** Resolves `href` against `base` to an http(s) URL without its fragment. */
-export function resolveHttpUrl(href: string, base: string): Url | undefined {
+/** Resolves `href` to an http(s) URL without its fragment. With no `base`, only a full URL resolves. */
+export function resolveHttpUrl(href: string, base?: string): Url | undefined {
   const url = URL.parse(href.trim(), base);
   if (url === null || (url.protocol !== 'http:' && url.protocol !== 'https:')) return undefined;
   url.hash = '';
   return url.href as Url;
 }
 
-export function resolveHttpUrls(hrefs: string[], base: string): Url[] {
+export function resolveHttpUrls(hrefs: string[], base?: string): Url[] {
   const urls = hrefs.map((href) => resolveHttpUrl(href, base));
   return [...new Set(urls.filter((url) => url !== undefined))];
 }

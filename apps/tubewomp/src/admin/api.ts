@@ -7,6 +7,8 @@ import type { TransformerId, TransformerPorts } from '../core/transformers/index
 export interface JsonSchema {
   type?: string;
   properties?: Record<string, JsonSchema>;
+  /** What each item of an array is. */
+  items?: JsonSchema;
   required?: string[];
   enum?: unknown[];
   default?: unknown;

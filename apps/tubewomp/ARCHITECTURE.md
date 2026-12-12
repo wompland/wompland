@@ -27,6 +27,10 @@ interface MarkdownDocument {
   url?: Url;
   markdown: string;
 }
+interface TextDocument {
+  url?: Url;
+  text: string;
+}
 interface XmlDocument {
   url?: Url;
   xml: string;
@@ -71,6 +75,7 @@ interface FormatValues {
   url: Url;
   html: HtmlDocument;
   markdown: MarkdownDocument;
+  text: TextDocument;
   xml: XmlDocument;
   rss2: Rss2Feed;
   atom: AtomFeed;
@@ -152,11 +157,18 @@ First transformers:
 
 | Transformer     | In → Out                 | Config                                |
 | --------------- | ------------------------ | ------------------------------------- |
-| `fetch`         | url → html               | none                                  |
+| `fetch`         | url → html or text       | format to read the page as            |
 | `links`         | html → url list          | optional CSS scope                    |
 | `xpath-links`   | html or xml → url list   | XPath expression, input format        |
+| `column-links`  | text → url list          | separator, header, column, filters    |
 | `discover-feed` | url → subscription       | none (reads `<link rel="alternate">`) |
 | `opml`          | subscription list → opml | list title                            |
+
+`column-links` reads a tab- or comma-separated table (`core/table.ts`) and
+lists the URLs in one column. A row is kept when it passes every filter, each a
+column, a comparison (`is`, `is not`, `contains`, `at least`, `at most`) and a
+value. Filtering matters for long tables: a map block runs 8 items at a time,
+and a run stops after 5 minutes.
 
 Code transformers (JavaScript/TypeScript) come later, as a transformer whose
 config is code.

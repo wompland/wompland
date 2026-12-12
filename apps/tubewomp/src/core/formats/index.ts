@@ -5,6 +5,7 @@ import type {
   OpmlSubscriptionList,
   Rss2Feed,
   Subscription,
+  TextDocument,
   Url,
   XmlDocument,
 } from '@wompland/domain';
@@ -18,6 +19,7 @@ import {
   opmlSubscriptionListSchema,
   rss2FeedSchema,
   subscriptionSchema,
+  textDocumentSchema,
   urlSchema,
   xmlDocumentSchema,
 } from './schemas.ts';
@@ -26,6 +28,7 @@ export interface FormatValues {
   url: Url;
   html: HtmlDocument;
   markdown: MarkdownDocument;
+  text: TextDocument;
   xml: XmlDocument;
   rss2: Rss2Feed;
   atom: AtomFeed;
@@ -72,6 +75,13 @@ export const formats: { [F in FormatId]: FormatSpec<F> } = {
     schema: markdownDocumentSchema,
     serialize: (document) => document.markdown,
     parse: (markdown, url) => withUrl({ markdown }, url),
+  },
+  text: {
+    label: 'Plain text',
+    contentType: 'text/plain; charset=utf-8',
+    schema: textDocumentSchema,
+    serialize: (document) => document.text,
+    parse: (text, url) => withUrl({ text }, url),
   },
   xml: {
     label: 'XML document',
