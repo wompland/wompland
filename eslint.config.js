@@ -96,6 +96,26 @@ export default tseslint.config(
     },
   },
 
+  {
+    name: 'wompland/server-logs',
+    files: ['apps/*/src/server/**/*.ts', 'packages/*/src/**/*.ts'],
+    // The log itself, and the development mailer, whose sign-in links must not be sent anywhere.
+    ignores: [
+      '**/*.test.ts',
+      'packages/telemetry/src/log.ts',
+      'apps/authwomp/src/server/mail/console.ts',
+    ],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'console',
+          message: 'Use log from @wompland/telemetry, which also sends the line to OpenTelemetry.',
+        },
+      ],
+    },
+  },
+
   // Last, so it switches off every rule that prettier already decides.
   prettierConfig,
 );
