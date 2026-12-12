@@ -34,7 +34,7 @@ TubeWomp reads `PORT` (default 8787) and `TUBEWOMP_DB` (default
 use; `pnpm --filter tubewomp dev` sets it. To sign in with AuthWomp, register TubeWomp in AuthWomp's
 `/admin` as a confidential client with the redirect URI
 `<APP_URL>/auth/callback`, then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
-`OIDC_CLIENT_SECRET`, `OIDC_ALLOWED_USERS`, `APP_URL` and `SESSION_SECRET`, as
+`OIDC_CLIENT_SECRET`, `APP_URL` and `SESSION_SECRET`, as
 `packages/oidc-client/README.md` describes. Published URLs under `/p/` stay
 public. `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` turn on
 traces and metrics, as for AuthWomp.

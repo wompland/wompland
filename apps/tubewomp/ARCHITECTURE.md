@@ -325,9 +325,11 @@ and discover-feed both read pages and feeds this way.
 ## Admin access
 
 The admin and `/api/*` sign in with AuthWomp through `@wompland/oidc-client`,
-when its settings are present. TubeWomp keeps no users of its own. The
-accounts in `OIDC_ALLOWED_USERS`, or every WompLand account when it is `*`,
-may use it, and any other account is turned away with its account id.
+when its settings are present. TubeWomp keeps no users of its own.
+AuthWomp decides who may use it, from the groups an admin chose for it there,
+and TubeWomp asks again every 15 minutes. Someone who loses access cannot
+open the admin, but their schedules still run and their published URLs still
+work.
 
 Each pipe has an owner, the `sub` of the account that made it. `/api/*`
 shows and changes only the signed-in person's pipes, and answers 404 for
@@ -340,7 +342,8 @@ and `/api/*` to anyone, for local use, so a lost `.env` on the server cannot
 leave them open. Published URLs under
 `/p/` are always public.
 
-The admin's header shows who is signed in, from `/auth/me`, with a sign-out
+The admin's header has a menu of every womp the person may use, from
+`/auth/apps`. It shows who is signed in, from `/auth/me`, with a sign-out
 button that signs the person out of WompLand too. When the session ends, a load sends the browser to sign in again and
 comes back to the same page. A change answers with an error instead, so an
 unsaved pipe is not lost.

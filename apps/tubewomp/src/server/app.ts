@@ -25,7 +25,11 @@ export function createApp(options: AppOptions): Hono<OidcEnv & ApiEnv> {
   app.onError(errorResponse);
   app.get('/health', (c) => c.text('ok'));
   app.route('/p', publishedRoutes(options.store, options.runner));
-  // Registered after /health and /p, which answer first, so they stay public.
+  const admin =
+    options.adminDir === undefined ? undefined : serveStatic({ root: options.adminDir });
+  // Other womps show this icon in their app menus.
+  if (admin !== undefined) app.get('/favicon.svg', admin);
+  // Registered after the routes above, which answer first, so they stay public.
   const { signIn } = options;
   if (signIn !== undefined) {
     app.route('/', signIn.routes);
@@ -36,6 +40,6 @@ export function createApp(options: AppOptions): Hono<OidcEnv & ApiEnv> {
     await next();
   });
   app.route('/api', apiRoutes(options.store, options.runner));
-  if (options.adminDir !== undefined) app.use('*', serveStatic({ root: options.adminDir }));
+  if (admin !== undefined) app.use('*', admin);
   return app;
 }

@@ -68,6 +68,19 @@ export async function signedInUser(): Promise<SignedInUser | undefined> {
   return response.ok ? ((await response.json()) as SignedInUser) : undefined;
 }
 
+/** An app in the menu of everything the person may use. */
+export interface MenuApp {
+  name: string;
+  url: string;
+  logo?: string;
+}
+
+export async function menuApps(): Promise<MenuApp[]> {
+  const response = await fetch('/auth/apps');
+  if (!response.ok) throw new ApiError(response.status, await errorText(response));
+  return ((await response.json()) as { apps: MenuApp[] }).apps;
+}
+
 async function errorText(response: Response): Promise<string> {
   const body = (await response.json().catch(() => ({}))) as { error?: string };
   return body.error ?? `${response.status} ${response.statusText}`;
