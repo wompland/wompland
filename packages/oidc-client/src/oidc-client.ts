@@ -1,3 +1,4 @@
+import { log } from '@wompland/telemetry';
 import type { Context, MiddlewareHandler } from 'hono';
 import { Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -206,7 +207,7 @@ export class OidcClient {
     try {
       return await this.#provider.redeem(redemption);
     } catch (error) {
-      console.error('Sign-in failed at the token endpoint', error);
+      log.error('Sign-in failed at the token endpoint', error);
       return undefined;
     }
   }
@@ -227,7 +228,7 @@ export class OidcClient {
     try {
       return await this.#provider.endSessionUrl(idToken);
     } catch (error) {
-      console.error('Could not reach the provider to sign out there', error);
+      log.error('Could not reach the provider to sign out there', error);
       return undefined;
     }
   }
@@ -239,7 +240,7 @@ export class OidcClient {
     try {
       return c.json({ apps: await this.#provider.apps(session.accessToken) });
     } catch (error) {
-      console.error('Could not get the list of apps', error);
+      log.error('Could not get the list of apps', error);
       return c.json({ error: 'Could not get your apps' }, 502);
     }
   }

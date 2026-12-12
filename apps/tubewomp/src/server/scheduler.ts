@@ -18,9 +18,8 @@ export function startScheduler(store: Store, runner: Runner, intervalMs: number)
     for (const pipe of store.listAllPipes()) {
       const [lastRun] = store.listRuns(pipe.id, 1);
       if (isScheduleDue(pipe, lastRun, new Date())) {
-        runner.request(pipe.id, 'schedule').catch((error: unknown) => {
-          console.error(`Scheduled run of pipe ${pipe.id} failed`, error);
-        });
+        // RunTelemetry logs a run that crashes, inside the run's trace.
+        runner.request(pipe.id, 'schedule').catch(() => undefined);
       }
     }
   };

@@ -339,7 +339,7 @@ OpenTelemetry SDK then reads the standard `OTEL_*` variables itself, such as
 
 ## Telemetry
 
-When it is on, AuthWomp sends traces and metrics over OTLP, started and
+When it is on, AuthWomp sends traces, metrics and logs over OTLP, started and
 named by `@wompland/telemetry`:
 
 - A span for each request, named after the route that answered, such as
@@ -351,6 +351,10 @@ named by `@wompland/telemetry`:
   `create`, `conflict`, `failed`), `authwomp.email_links` by result (`sent`,
   `limited`, `failed`), and `authwomp.tokens` by result (`issued` with the
   client id, or the OAuth error code).
+- Logs: startup, unexpected errors, failed sign-ins at GitHub or
+  WordPress.com, and email links that were not sent. `log` takes out email
+  addresses and URL query strings. The development mailer prints sign-in links
+  with `console`, so they are never sent.
 
 No attribute names a person. Logs stay in the container's output.
 `createApp` takes the counters as `AuthMetrics`, so tests read them from an

@@ -362,7 +362,7 @@ unsaved pipe is not lost.
 
 ## Telemetry
 
-`@wompland/telemetry` sends traces and metrics over OTLP when
+`@wompland/telemetry` sends traces, metrics and logs over OTLP when
 `OTEL_EXPORTER_OTLP_ENDPOINT` is set:
 
 - A span for each request, named after the route that answered.
@@ -371,6 +371,10 @@ unsaved pipe is not lost.
   nest under it, so a scheduled run is one trace too.
 - `tubewomp.runs`, counted by cause and status, and `tubewomp.run.duration`
   in seconds.
+- A log line for each run, linked to its trace: an error when the run failed,
+  a warning when it dropped items (`tubewomp.run.dropped_items`). Startup and
+  unexpected errors are logged too. `log` takes out email addresses and URL
+  query strings.
 
 ## Deploy
 

@@ -60,6 +60,24 @@ describe('limits on email links', () => {
     assert.equal(await t.counted('authwomp.email_links', { result: 'limited' }), 1);
   });
 
+  it('logs a link that was not sent without the address it was for', async (test) => {
+    const lines: string[] = [];
+    test.mock.method(console, 'warn', (line: string) => lines.push(line));
+    test.mock.method(console, 'error', (line: string) => lines.push(line));
+    await requestLink('ada@example.com');
+    await requestLink('ada@example.com');
+    mailer.failing = true;
+    await t.app.request('/login/email', {
+      method: 'POST',
+      headers: formHeaders(),
+      body: new URLSearchParams({ email: 'bob@example.com' }),
+    });
+    assert.equal(lines.length, 2);
+    assert.match(lines[0] ?? '', /not sent: over 1 per email/);
+    assert.match(lines[1] ?? '', /not sent\n.*The mail server is down/);
+    assert.doesNotMatch(lines.join('\n'), /example\.com|192\.0\.2/);
+  });
+
   it('does not count a link that could not be sent', async () => {
     mailer.failing = true;
     const failed = await t.app.request('/login/email', {

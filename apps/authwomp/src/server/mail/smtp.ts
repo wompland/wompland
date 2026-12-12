@@ -15,7 +15,7 @@ export function transportMailer(transport: Pick<Transporter, 'sendMail'>, from: 
       try {
         await transport.sendMail({ from, ...message });
       } catch (error) {
-        throw new MailError(`SMTP delivery to ${message.to} failed`, { cause: error });
+        throw new MailError('SMTP delivery failed', { cause: error });
       }
     },
   };
