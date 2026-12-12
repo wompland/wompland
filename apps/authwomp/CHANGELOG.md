@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/wompland/wompland/compare/authwomp-v1.1.0...authwomp-v1.2.0) (2026-12-12)
+
+
+### Features
+
+* **authwomp:** let apps sign people out of WompLand ([3f08e53](https://github.com/wompland/wompland/commit/3f08e53b96ef73b2894d6832c68f5bca2da22be6))
+
 ## [1.1.0](https://github.com/wompland/wompland/compare/authwomp-v1.0.0...authwomp-v1.1.0) (2026-12-12)
 
 
