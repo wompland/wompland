@@ -1,6 +1,7 @@
 import { serveStatic } from '@hono/node-server/serve-static';
+import type { OidcClient } from '@wompland/oidc-client';
+import { requestSpans } from '@wompland/telemetry';
 import { Hono } from 'hono';
-import { basicAuth } from 'hono/basic-auth';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { apiRoutes } from './api.ts';
@@ -12,14 +13,15 @@ import type { Store } from './store.ts';
 export interface AppOptions {
   store: Store;
   runner: Runner;
-  /** When set, the admin and /api need HTTP Basic auth as `admin` with this password. */
-  adminPassword?: string | undefined;
+  /** When set, the admin and /api need a signed-in, allowed user. */
+  signIn?: OidcClient | undefined;
   /** The built admin, served at /. */
   adminDir?: string | undefined;
 }
 
 export function createApp(options: AppOptions): Hono {
   const app = new Hono();
+  app.use(requestSpans());
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     if (error instanceof z.ZodError) return c.json({ error: z.prettifyError(error) }, 400);
@@ -32,11 +34,9 @@ export function createApp(options: AppOptions): Hono {
   });
   app.route('/p', publishedRoutes(options.store, options.runner));
   // Registered after /p, which answers first, so published URLs stay public.
-  if (options.adminPassword !== undefined) {
-    app.use(
-      '*',
-      basicAuth({ username: 'admin', password: options.adminPassword, realm: 'TubeWomp' }),
-    );
+  if (options.signIn !== undefined) {
+    app.route('/', options.signIn.routes);
+    app.use('*', options.signIn.requireUser);
   }
   app.route('/api', apiRoutes(options.store, options.runner));
   if (options.adminDir !== undefined) app.use('*', serveStatic({ root: options.adminDir }));

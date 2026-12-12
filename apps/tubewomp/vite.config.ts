@@ -14,6 +14,7 @@ export default defineConfig({
       // /api.ts and /pages/... are not proxied.
       '^/api/': server,
       '^/p/': server,
+      '^/auth/': server,
     },
   },
 });
