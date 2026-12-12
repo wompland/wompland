@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/wompland/wompland/compare/tubewomp-v1.0.0...tubewomp-v1.1.0) (2026-12-12)
+
+
+### Features
+
+* **tubewomp:** sign in with AuthWomp and send traces and metrics ([0b423c9](https://github.com/wompland/wompland/commit/0b423c9fe86f2195289e084bae9f5bcc8cd21a61))
+
 ## 1.0.0 (2026-12-11)
 
 
