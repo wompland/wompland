@@ -7,15 +7,17 @@
  *
  * A scope is optional. A commit that names one must use one of these:
  *
- * - `authwomp` apps/authwomp
- * - `tubewomp` apps/tubewomp
- * - `domain`   packages/domain
- * - `branding` sites/branding
- * - `homepage` sites/homepage
- * - `deps`     dependency updates
- * - `ci`       GitHub Actions and git hooks
- * - `docs`     README and other documentation
- * - `release`  release-please and publishing
+ * - `authwomp`    apps/authwomp
+ * - `tubewomp`    apps/tubewomp
+ * - `domain`      packages/domain
+ * - `oidc-client` packages/oidc-client
+ * - `telemetry`   packages/telemetry
+ * - `branding`    sites/branding
+ * - `homepage`    sites/homepage
+ * - `deps`        dependency updates
+ * - `ci`          GitHub Actions and git hooks
+ * - `docs`        README and other documentation
+ * - `release`     release-please and publishing
  *
  * Add a scope here for each new app or package.
  */
@@ -25,7 +27,19 @@ export default {
     'scope-enum': [
       2,
       'always',
-      ['authwomp', 'tubewomp', 'domain', 'branding', 'homepage', 'deps', 'ci', 'docs', 'release'],
+      [
+        'authwomp',
+        'tubewomp',
+        'domain',
+        'oidc-client',
+        'telemetry',
+        'branding',
+        'homepage',
+        'deps',
+        'ci',
+        'docs',
+        'release',
+      ],
     ],
   },
 };
