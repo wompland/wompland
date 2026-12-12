@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.2.0](https://github.com/wompland/wompland/compare/tubewomp-v1.1.0...tubewomp-v1.2.0) (2026-12-12)
+
+
+### Features
+
+* **tubewomp:** build a Docker image and deploy it to web01 ([11fa47a](https://github.com/wompland/wompland/commit/11fa47a202f014bc97882b79012345fdcca0c01a))
+* **tubewomp:** give each person their own pipes ([a4dd997](https://github.com/wompland/wompland/commit/a4dd997eedb7c2ad5513244382a46dbcb1c51b54))
+* **tubewomp:** publish under the owner's account id ([7ca872f](https://github.com/wompland/wompland/commit/7ca872fbf405cf36a93efeb7aaca50f0bd12d923))
+* **tubewomp:** refuse to start without sign-in unless TUBEWOMP_OPEN=1 ([96d34be](https://github.com/wompland/wompland/commit/96d34be34548b14e00a88932a13e41f83aa7a784))
+
 ## [1.1.0](https://github.com/wompland/wompland/compare/tubewomp-v1.0.0...tubewomp-v1.1.0) (2026-12-12)
 
 
