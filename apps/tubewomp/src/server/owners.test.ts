@@ -66,6 +66,7 @@ describe('pipe owners', () => {
     ['DELETE', ''],
     ['GET', '/runs'],
     ['POST', '/runs'],
+    ['GET', '/run-progress'],
   ] as const) {
     it(`answers ${method} /api/pipes/:id${path} for someone else's pipe as if it did not exist`, async () => {
       const { id } = await create('ada', 'ada-feed');

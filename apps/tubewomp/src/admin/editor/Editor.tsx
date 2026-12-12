@@ -20,7 +20,9 @@ import type { Ports } from '../../core/ports.ts';
 import type { Run } from '../../core/run.ts';
 import { api } from '../api.ts';
 import type { TransformerInfo } from '../api.ts';
+import { RunProgressText } from '../components/RunStatus.tsx';
 import { href } from '../router.ts';
+import { useRun } from '../useRun.ts';
 import { BlockNodeView } from './BlockNodeView.tsx';
 import { BlockPanel } from './BlockPanel.tsx';
 import { EditorContext } from './EditorContext.ts';
@@ -50,25 +52,35 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
   const [saved, setSaved] = useState(() =>
     JSON.stringify(toDraft({ name, nodes, edges, triggers })),
   );
-  const [busy, setBusy] = useState<'saving' | 'running'>();
+  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean }>();
 
   const draft = useMemo(
     () => toDraft({ name, nodes, edges, triggers }),
     [name, nodes, edges, triggers],
   );
+  const { progress, start } = useRun(pipe.id, (end) => {
+    if (end instanceof Error) {
+      setMessage({ text: `Could not run: ${end.message}`, error: true });
+      return;
+    }
+    setLastRun(end);
+    setMessage({ text: runSummary(end), error: end.status !== 'succeeded' });
+  });
+  const busy = saving || progress !== undefined;
   const dirty = JSON.stringify(draft) !== saved;
   const analysis = useAnalysis(draft);
   const editorState: EditorState = useMemo(
     () => ({
       ports: analysis.ports,
       results: lastRun?.blocks ?? {},
+      progress: progress?.blocks,
       issues: analysis.issues,
       transformers: Object.fromEntries(
         transformers.map((transformer) => [transformer.id, transformer]),
       ),
     }),
-    [analysis, lastRun, transformers],
+    [analysis, lastRun, progress, transformers],
   );
   const badEdges = new Set(analysis.issues.flatMap((issue) => (issue.edge ? [issue.edge] : [])));
   const shownEdges = edges.map((edge) =>
@@ -123,7 +135,7 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
   }
 
   async function save(): Promise<boolean> {
-    setBusy('saving');
+    setSaving(true);
     try {
       await api.updatePipe(pipe.id, draft);
       setSaved(JSON.stringify(draft));
@@ -133,22 +145,14 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
       setMessage({ text: `Could not save: ${String(error)}`, error: true });
       return false;
     } finally {
-      setBusy(undefined);
+      setSaving(false);
     }
   }
 
   async function run(all: boolean) {
     if (dirty && !(await save())) return;
-    setBusy('running');
-    try {
-      const finished = await api.runPipe(pipe.id, all);
-      setLastRun(finished);
-      setMessage({ text: runSummary(finished), error: finished.status === 'failed' });
-    } catch (error) {
-      setMessage({ text: `Could not run: ${String(error)}`, error: true });
-    } finally {
-      setBusy(undefined);
-    }
+    setMessage(undefined);
+    await start(all);
   }
 
   return (
@@ -163,24 +167,24 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
         <button
           type="button"
           className="btn btn-sm btn-outline border-base-content"
-          disabled={!dirty || busy !== undefined}
+          disabled={!dirty || busy}
           onClick={() => void save()}
         >
-          {busy === 'saving' ? 'Saving…' : dirty ? 'Save' : 'Saved'}
+          {saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}
         </button>
         <button
           type="button"
           className="btn btn-sm btn-primary"
-          disabled={busy !== undefined}
+          disabled={busy}
           onClick={() => void run(false)}
         >
-          {busy === 'running' ? 'Running…' : 'Run'}
+          {progress ? 'Running…' : 'Run'}
         </button>
         <button
           type="button"
           className="btn btn-sm btn-outline border-base-content"
           title="Run every block, even after a block set to stop when unchanged"
-          disabled={busy !== undefined}
+          disabled={busy}
           onClick={() => void run(true)}
         >
           Run all
@@ -196,7 +200,8 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
         <a className="link link-primary text-small" href={href({ page: 'runs', pipeId: pipe.id })}>
           Run history
         </a>
-        {message && (
+        {progress && <RunProgressText progress={progress} />}
+        {message && !progress && (
           <span className={`text-small ${message.error ? 'text-error' : 'text-success'}`}>
             {message.text}
           </span>
@@ -244,12 +249,18 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
 }
 
 function runSummary(run: Run): string {
+  if (run.status === 'running') return 'TubeWomp restarted before the run ended. Run it again.';
   if (run.error) return `Run ${run.status}: ${run.error}`;
   const unchanged = Object.entries(run.blocks).flatMap(([id, result]) =>
     result.status === 'unchanged' ? [id] : [],
   );
-  if (unchanged.length === 0) return `Run ${run.status}.`;
-  return `Run ${run.status}. Stopped after ${unchanged.join(', ')}: unchanged since the last run.`;
+  const dropped = Object.values(run.blocks).reduce(
+    (total, result) => total + ('warnings' in result ? (result.warnings?.length ?? 0) : 0),
+    0,
+  );
+  const summary = `Run ${run.status}${dropped === 0 ? '' : `, ${dropped.toLocaleString()} dropped`}.`;
+  if (unchanged.length === 0) return summary;
+  return `${summary} Stopped after ${unchanged.join(', ')}: unchanged since the last run.`;
 }
 
 /** The editor's half of the edge rule: typed ports that fit, and one edge per input. */

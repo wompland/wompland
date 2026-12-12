@@ -3,6 +3,7 @@ import { errorMessage } from './errors.ts';
 import type { Value } from './formats/index.ts';
 import type { Block, Step } from './pipe.ts';
 import type { AnyValuePort, PortName, PortType, Ports } from './ports.ts';
+import type { ItemProgress } from './run.ts';
 import { transformerById } from './transformers/index.ts';
 import type { RunContext, Transformer, TransformerPorts } from './transformers/index.ts';
 
@@ -35,11 +36,15 @@ export interface BlockRun {
   warnings: string[];
 }
 
-/** Runs one block on inputs already converted to its input port types. */
+/**
+ * Runs one block on inputs already converted to its input port types. A map
+ * block calls `onItems` before its first item and after each one.
+ */
 export async function runBlock(
   block: Block,
   inputs: Outputs,
   context: RunContext,
+  onItems: (items: ItemProgress) => void,
 ): Promise<BlockRun> {
   switch (block.type) {
     case 'source':
@@ -49,7 +54,7 @@ export async function runBlock(
       return { outputs: await step.transformer.run(inputs, step.config, context), warnings: [] };
     }
     case 'map':
-      return runMap(resolveStep(block.step), inputs, context);
+      return runMap(resolveStep(block.step), inputs, context, onItems);
     case 'publish':
       return { outputs: inputs, warnings: [] };
   }
@@ -109,10 +114,27 @@ function mapPorts(mapped: MappedPorts): Ports {
   };
 }
 
-async function runMap(step: ResolvedStep, inputs: Outputs, context: RunContext): Promise<BlockRun> {
+async function runMap(
+  step: ResolvedStep,
+  inputs: Outputs,
+  context: RunContext,
+  onItems: (items: ItemProgress) => void,
+): Promise<BlockRun> {
   const mapped = mappedPorts(step);
   const items = listItems(inputs.in);
-  const settled = await mapConcurrently(items, (item) => runMapItem(step, mapped, item, context));
+  const progress = { total: items.length, done: 0, dropped: 0 };
+  onItems({ ...progress });
+  const settled = await mapConcurrently(items, async (item) => {
+    try {
+      return await runMapItem(step, mapped, item, context);
+    } catch (error) {
+      progress.dropped += 1;
+      throw error;
+    } finally {
+      progress.done += 1;
+      onItems({ ...progress });
+    }
+  });
   const data = settled.flatMap((result) =>
     result.status === 'fulfilled' ? [result.value.data] : [],
   );

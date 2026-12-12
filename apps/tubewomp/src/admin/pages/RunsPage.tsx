@@ -2,22 +2,21 @@ import { useState } from 'react';
 import { api } from '../api.ts';
 import type { Run } from '../../core/run.ts';
 import { PageState } from '../components/PageState.tsx';
-import { duration, formatTime, StatusBadge } from '../components/RunStatus.tsx';
+import { duration, formatTime, RunProgressText, StatusBadge } from '../components/RunStatus.tsx';
 import { href } from '../router.ts';
 import { useLoad } from '../useLoad.ts';
+import { useRun } from '../useRun.ts';
 
 export function RunsPage({ pipeId }: { pipeId: string }) {
   const page = useLoad(
     async () => ({ pipe: await api.getPipe(pipeId), runs: await api.listRuns(pipeId) }),
     pipeId,
   );
-  const [running, setRunning] = useState(false);
-
-  async function runNow() {
-    setRunning(true);
-    await api.runPipe(pipeId, false).finally(() => setRunning(false));
+  const [error, setError] = useState<string>();
+  const { progress, start } = useRun(pipeId, (end) => {
+    setError(end instanceof Error ? `Could not run: ${end.message}` : undefined);
     page.reload();
-  }
+  });
 
   return (
     <section className="mx-auto w-full max-w-5xl p-6">
@@ -36,13 +35,19 @@ export function RunsPage({ pipeId }: { pipeId: string }) {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={running}
-                  onClick={() => void runNow()}
+                  disabled={progress !== undefined}
+                  onClick={() => void start(false)}
                 >
-                  {running ? 'Running…' : 'Run now'}
+                  {progress ? 'Running…' : 'Run now'}
                 </button>
               </div>
             </div>
+            {error && <p className="mb-4 text-error">{error}</p>}
+            {progress && (
+              <div className="mb-4">
+                <RunProgressText progress={progress} />
+              </div>
+            )}
             {runs.length === 0 ? (
               <p className="text-[var(--muted)]">This pipe has not run yet.</p>
             ) : (

@@ -282,6 +282,13 @@ is retried. The editor's Run button obeys the option like any trigger; its Run
 all button starts a `run-all` run, which ignores it and runs every block. The engine stays pure: the runner looks
 up the previous fingerprints and passes them in.
 
+**Progress.** A run can take minutes, so `POST /api/pipes/:id/runs` starts one
+and answers 202 at once. `GET /api/pipes/:id/run-progress` tells how far it has
+got: each block's status, and for a map block the items done and dropped. It is
+null when the pipe is not running. The runner keeps progress in memory, and the
+admin polls it every second while a run is under way. A page opened during a
+run picks it up, whatever started it.
+
 **Freshness.** A request trigger compares `maxAgeSeconds` with the pipe's last
 finished run, not with the published body's updated time, since a halted run
 leaves the body as it was. A slug that has never been published always runs.

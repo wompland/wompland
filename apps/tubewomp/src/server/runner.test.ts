@@ -45,6 +45,34 @@ function withOpmlTitle(pipe: Pipe, title: string): Pipe {
 }
 
 describe('Runner', () => {
+  it('tells how far a run has got, and nothing once it has ended', async () => {
+    const answer = Promise.withResolvers<void>();
+    const served = stubContext(pages);
+    const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
+    const slow = new Runner({
+      store,
+      fetch: async (input, init) => {
+        if (input === 'https://alice.example/') await answer.promise;
+        return served.fetch(input, init);
+      },
+    });
+    assert.equal(slow.progress(pipe.id), undefined);
+    const finished = slow.request(pipe.id, 'manual');
+    assert.equal(slow.progress(pipe.id)?.blocks.pub?.status, 'waiting');
+    const mapBlock = pipe.blocks.find((block) => block.type === 'map')?.id ?? '';
+    const mapped = () => slow.progress(pipe.id)?.blocks[mapBlock];
+    const twoDone = { status: 'running', items: { total: 3, done: 2, dropped: 1 } };
+    for (let i = 0; i < 200 && JSON.stringify(mapped()) !== JSON.stringify(twoDone); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.deepEqual(mapped(), twoDone);
+    assert.equal(slow.progress(pipe.id)?.blocks.fetch?.status, 'succeeded');
+    answer.resolve();
+    const run = await finished;
+    assert.equal(run.status, 'succeeded');
+    assert.equal(slow.progress(pipe.id), undefined);
+  });
+
   it('halts a scheduled run whose stopping block did not change', async () => {
     const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
     await runner.request(pipe.id, 'schedule');
