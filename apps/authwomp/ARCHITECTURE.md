@@ -245,7 +245,9 @@ treated like any new sign-in.
   and 20 per client address an hour, counted in the store's `email_sends`
   table. Past a limit nothing is sent, the reason is logged, and the page
   says the same as when a link was sent, so it does not reveal limits per
-  address.
+  address. A link the mailer could not send does not count, and its ticket
+  is deleted, so the person can try again at once. The sign-in page answers
+  502 and /account shows a warning.
 - Upstream sign-ins send a PKCE (S256) challenge and keep the verifier in the
   ticket. GitHub checks it. WordPress.com's OAuth2 endpoints do not support
   PKCE, so its provider leaves it out.

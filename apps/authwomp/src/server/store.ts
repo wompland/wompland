@@ -517,12 +517,18 @@ export class Store {
   // Email sends
 
   /** Remembers that an email link was sent to `email` at the request of `ip`. */
-  recordEmailSend(send: { email: string; ip: string }): void {
+  /** Counts a send toward the limits and returns its id, for forgetEmailSend if the send fails. */
+  recordEmailSend(send: { email: string; ip: string }): number {
     this.#deleteExpired();
     const now = this.#now();
-    this.#db
+    const { lastInsertRowid } = this.#db
       .prepare('INSERT INTO email_sends (email, ip, sent_at, expires_at) VALUES (?, ?, ?, ?)')
       .run(send.email, send.ip, now, now + EMAIL_SEND_MEMORY_MS);
+    return Number(lastInsertRowid);
+  }
+
+  forgetEmailSend(id: number): void {
+    this.#db.prepare('DELETE FROM email_sends WHERE rowid = ?').run(id);
   }
 
   /** How many email links went to this address, or were asked for from this IP, in the last `withinMs`. */

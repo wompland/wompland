@@ -33,6 +33,10 @@ const NOTICES: Record<string, Notice> = {
     tone: 'success',
     text: 'We sent a link to that address. Open it in this browser to add it.',
   },
+  'email-failed': {
+    tone: 'warning',
+    text: 'We could not send the email. Please try again in a moment.',
+  },
   'last-sign-in': {
     tone: 'warning',
     text: 'That is your only way to sign in, so it stays. Add another one first.',
@@ -123,10 +127,7 @@ export function accountRoutes(
       returnTo: '/account?notice=linked',
       linkingUserId: c.var.session.user.id,
     });
-    if (result === 'failed') {
-      return signInFailed(c, 'We could not send the email. Please try again in a moment.', 502);
-    }
-    return c.redirect('/account?notice=email-sent');
+    return c.redirect(`/account?notice=${result === 'failed' ? 'email-failed' : 'email-sent'}`);
   });
 
   routes.post('/link/:provider', (c) => {
