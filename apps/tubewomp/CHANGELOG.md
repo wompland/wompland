@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.5.0](https://github.com/wompland/wompland/compare/tubewomp-v1.4.0...tubewomp-v1.5.0) (2026-12-12)
+
+
+### Features
+
+* **tubewomp:** remember the feeds Discover feed finds ([2467278](https://github.com/wompland/wompland/commit/246727811d92f0ee359b446786c474fdb7b2e5ba))
+* **tubewomp:** remember the feeds Discover feed finds ([c0319f3](https://github.com/wompland/wompland/commit/c0319f33da4249f9fd5c053ba44c92806e0f7160))
+* **tubewomp:** show a log of what a run is doing ([9383827](https://github.com/wompland/wompland/commit/93838270d4dfdb38984eb9c41abd9cfea7bc0e2a))
+* **tubewomp:** show a log of what a run is doing ([649e76e](https://github.com/wompland/wompland/commit/649e76e0909b974aee83cb579c5eb0b0754975be))
+* **tubewomp:** show how far a run has got ([aaf8c86](https://github.com/wompland/wompland/commit/aaf8c86fc988e6d16cb7a249fb10fb64beeeed63))
+* **tubewomp:** show how far a run has got ([f33d42c](https://github.com/wompland/wompland/commit/f33d42cf10fa605e0bfa6e0e36366571626c476b))
+* **tubewomp:** stagger how long discovered feeds are remembered ([20ab25a](https://github.com/wompland/wompland/commit/20ab25ac142eb20d6400113953c28cec4daa9f84))
+* **tubewomp:** stagger how long discovered feeds are remembered ([557353b](https://github.com/wompland/wompland/commit/557353b2aba8444c6fb6b91eac6d32f1011ed31b))
+* **tubewomp:** stop runs by hand, and fail the ones that run out of time ([f1a9579](https://github.com/wompland/wompland/commit/f1a95797860f37a0c77724718173f5d663786dc2))
+* **tubewomp:** stop runs by hand, and fail the ones that run out of time ([bd5f52c](https://github.com/wompland/wompland/commit/bd5f52c56d3adc2536a9acd066f27d900cb1fbd9))
+
+
+### Bug Fixes
+
+* **tubewomp:** keep the faults of fetched pages out of the log ([2f1d1e4](https://github.com/wompland/wompland/commit/2f1d1e4bc3cec5f347eb1a488951f72d42ccb87e))
+
 ## [1.4.0](https://github.com/wompland/wompland/compare/tubewomp-v1.3.0...tubewomp-v1.4.0) (2026-12-12)
 
 
