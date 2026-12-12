@@ -277,6 +277,13 @@ leaves the body as it was. A slug that has never been published always runs.
 the body last changed), and answers `If-None-Match` and `If-Modified-Since`
 with 304.
 
+**Public addresses only.** A pipe fetches whatever URL its owner types, so
+`server/public-fetch.ts` refuses private, loopback, link-local and other
+special addresses. Otherwise a pipe could read the server's metadata service
+or the containers beside it. It checks the address of every connection, so a
+redirect or a name that resolves to a private address is refused too. This
+also holds in open mode, where a pipe cannot read a site on `localhost`.
+
 ## Modules
 
 ```
