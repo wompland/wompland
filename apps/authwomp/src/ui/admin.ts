@@ -1,18 +1,32 @@
 import { html } from 'hono/html';
+import type { AppAccess, Group } from '../core/access.ts';
 import type { User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
+import type { GroupId, UserId } from '../core/ids.ts';
+import { groupCheckboxes, groupsCard } from './groups.ts';
 import type { Html } from './layout.ts';
 import { layout } from './layout.ts';
 
-export function adminPage(props: { user: User; clients: Client[]; users: User[] }): Html {
+export function adminPage(props: {
+  user: User;
+  clients: Client[];
+  users: User[];
+  groups: Group[];
+  groupIdsByUser: Map<UserId, GroupId[]>;
+}): Html {
+  const groupNames = (user: User) => {
+    const memberOf = props.groupIdsByUser.get(user.id) ?? [];
+    return props.groups.filter(({ id }) => memberOf.includes(id)).map(({ name }) => name);
+  };
   return layout(
     { title: 'Admin', user: props.user },
     html`<h1 class="text-h1 font-extrabold">Admin</h1>
-      ${clientsCard(props.clients)} ${usersCard(props.user, props.users)}`,
+      ${clientsCard(props.clients, props.groups)} ${groupsCard(props.groups)}
+      ${usersCard(props.user, props.users, groupNames)}`,
   );
 }
 
-function clientsCard(clients: Client[]): Html {
+function clientsCard(clients: Client[], groups: Group[]): Html {
   return html`<section class="card bg-base-100 border-base-300 border-2">
     <div class="card-body gap-4">
       <div class="flex items-center justify-between gap-4">
@@ -32,11 +46,9 @@ function clientsCard(clients: Client[]): Html {
                       >
                       <code class="text-label text-base-content/70 font-mono">${client.id}</code>
                     </span>
-                    <span
-                      class="badge ${client.secretHash === null ? 'badge-ghost' : 'badge-neutral'}"
+                    <span class="text-small text-base-content/70"
+                      >${accessSummary(client.access, groups)}</span
                     >
-                      ${clientKind(client)}
-                    </span>
                   </li>`,
               )}
             </ul>`
@@ -45,11 +57,17 @@ function clientsCard(clients: Client[]): Html {
   </section>`;
 }
 
+function accessSummary(access: AppAccess, groups: Group[]): string {
+  if (access.kind === 'everyone') return 'Everyone';
+  const names = groups.filter(({ id }) => access.groupIds.includes(id)).map(({ name }) => name);
+  return names.length === 0 ? 'Admins only' : names.join(', ');
+}
+
 function clientKind(client: Client): string {
   return client.secretHash === null ? 'Public' : 'Confidential';
 }
 
-function usersCard(self: User, users: User[]): Html {
+function usersCard(self: User, users: User[], groupNames: (user: User) => string[]): Html {
   return html`<section class="card bg-base-100 border-base-300 border-2">
     <div class="card-body gap-4">
       <h2 class="text-h3 font-bold">People</h2>
@@ -58,11 +76,12 @@ function usersCard(self: User, users: User[]): Html {
           (user) =>
             html`<li class="flex flex-wrap items-center justify-between gap-2 py-3">
               <span class="flex flex-col">
-                <span class="font-semibold"
-                  >${user.name}${user.id === self.id ? html` <span class="text-base-content/60">(you)</span>` : ''}</span
+                <span
+                  ><a class="link font-semibold" href="/admin/users/${user.id}">${user.name}</a
+                  >${user.id === self.id ? html` <span class="text-base-content/60">(you)</span>` : ''}</span
                 >
                 <span class="text-label text-base-content/70"
-                  >Joined ${user.createdAt.slice(0, 10)}</span
+                  >${[`Joined ${user.createdAt.slice(0, 10)}`, ...groupNames(user)].join(' · ')}</span
                 >
               </span>
               ${adminToggle(self, user)}
@@ -92,12 +111,16 @@ export interface ClientFormValues {
   name: string;
   redirectUris: string;
   kind: 'confidential' | 'public';
+  access: AppAccess;
+  homeUrl: string;
+  logoUrl: string;
 }
 
 /** The form that registers an app, or edits one when `client` is set. */
 export function clientFormPage(props: {
   user: User;
   values: ClientFormValues;
+  groups: Group[];
   client?: Client | undefined;
   error?: string | undefined;
 }): Html {
@@ -150,6 +173,9 @@ ${values.redirectUris}</textarea>
             </span>
           </label>
           ${client === undefined ? kindFieldset(values.kind) : ''}
+          ${accessFieldset(values.access, props.groups)}
+          ${urlField('App URL', 'home_url', values.homeUrl, 'Where the app menu sends people. Leave it empty to keep the app out of the menu.')}
+          ${urlField('Logo URL', 'logo_url', values.logoUrl, 'A square image for the app menu. Without one, the menu shows the first letter of the name.')}
           <div class="card-actions">
             <button class="btn btn-primary" type="submit">
               ${client === undefined ? 'Register' : 'Save'}
@@ -185,6 +211,46 @@ function kindFieldset(kind: ClientFormValues['kind']): Html {
       <span>Public: a browser or mobile app, which signs in with PKCE alone.</span>
     </label>
   </fieldset>`;
+}
+
+function accessFieldset(access: AppAccess, groups: Group[]): Html {
+  return html`<fieldset class="group flex flex-col gap-2">
+    <legend class="caps-label mb-1">Who may use it</legend>
+    <label class="flex items-center gap-2">
+      <input
+        class="radio radio-sm"
+        type="radio"
+        name="access"
+        value="everyone"
+        ${access.kind === 'everyone' ? 'checked' : ''}
+      />
+      <span>Everyone with a WompLand account</span>
+    </label>
+    <label class="flex items-center gap-2">
+      <input
+        class="radio radio-sm"
+        type="radio"
+        name="access"
+        value="groups"
+        ${access.kind === 'groups' ? 'checked' : ''}
+      />
+      <span>Only these groups</span>
+    </label>
+    <div class="flex flex-col gap-2 pl-7 group-has-[[value=everyone]:checked]:hidden">
+      ${groupCheckboxes(groups, access.kind === 'groups' ? access.groupIds : [])}
+    </div>
+    <span class="text-label text-base-content/70">
+      Admins may use every app. With no group chosen, only they can.
+    </span>
+  </fieldset>`;
+}
+
+function urlField(label: string, name: string, value: string, help: string): Html {
+  return html`<label class="flex flex-col gap-1">
+    <span class="caps-label">${label}</span>
+    <input class="input input-bordered w-full" type="url" name="${name}" value="${value}" />
+    <span class="text-label text-base-content/70">${help}</span>
+  </label>`;
 }
 
 function dangerCard(client: Client): Html {

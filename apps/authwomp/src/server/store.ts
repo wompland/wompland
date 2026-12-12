@@ -1,16 +1,20 @@
 import type { SQLOutputValue } from 'node:sqlite';
 import { DatabaseSync } from 'node:sqlite';
+import type { AppAccess, Group } from '../core/access.ts';
+import { STARTING_GROUPS } from '../core/access.ts';
 import type { Identity, Passkey, ProviderId, UpstreamProfile, User } from '../core/account.ts';
 import type { Scope } from '../core/claims.ts';
 import type { Client } from '../core/client.ts';
-import type { ClientId, UserId } from '../core/ids.ts';
-import { hashToken, newClientId, newUserId, randomToken } from '../core/ids.ts';
+import type { ClientId, GroupId, UserId } from '../core/ids.ts';
+import { hashToken, newClientId, newGroupId, newUserId, randomToken } from '../core/ids.ts';
 import { NotFoundError } from './errors.ts';
 import {
   clientRowSchema,
   codeRowSchema,
+  groupRowSchema,
   identityRowSchema,
   passkeyRowSchema,
+  refreshRowSchema,
   tokenRowSchema,
   userRowSchema,
 } from './schemas.ts';
@@ -20,6 +24,8 @@ const MINUTE = 60 * SECOND;
 export const SESSION_LIFETIME_MS = 30 * 24 * 60 * MINUTE;
 export const CODE_LIFETIME_MS = 60 * SECOND;
 export const ACCESS_TOKEN_LIFETIME_MS = 60 * MINUTE;
+/** How long an app can keep rechecking a sign-in before the person signs in again. */
+export const REFRESH_TOKEN_LIFETIME_MS = 30 * 24 * 60 * MINUTE;
 /** How far back email sends are counted. */
 export const EMAIL_SEND_MEMORY_MS = 60 * MINUTE;
 
@@ -48,10 +54,20 @@ export interface CodeGrant {
   authTime: number;
 }
 
+/** A code that was just redeemed, with the hash its tokens keep. */
+export type RedeemedCode = CodeGrant & { codeHash: string };
+
 export interface TokenGrant {
+  /** The code the sign-in came from. Using it again revokes every token that has it. */
+  codeHash: string;
   clientId: ClientId;
   userId: UserId;
   scopes: Scope[];
+}
+
+/** A sign-in an app may recheck. It keeps `authTime`, since rechecking is not signing in again. */
+export interface RefreshGrant extends TokenGrant {
+  authTime: number;
 }
 
 export interface StoredSigningKey {
@@ -59,9 +75,16 @@ export interface StoredSigningKey {
   privateJwk: string;
 }
 
-export interface ClientDraft {
+/** What an admin can change about an app. */
+export interface ClientSettings {
   name: string;
   redirectUris: string[];
+  access: AppAccess;
+  homeUrl?: string | undefined;
+  logoUrl?: string | undefined;
+}
+
+export interface ClientDraft extends ClientSettings {
   secretHash: string | null;
   createdBy: UserId;
 }
@@ -101,7 +124,27 @@ const SCHEMA = `
     redirect_uris TEXT NOT NULL,
     secret_hash TEXT,
     created_by TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    access TEXT NOT NULL DEFAULT 'everyone',
+    home_url TEXT,
+    logo_url TEXT
+  );
+  CREATE TABLE IF NOT EXISTS user_groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    is_default INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS user_groups_one_default ON user_groups (is_default)
+    WHERE is_default = 1;
+  CREATE TABLE IF NOT EXISTS group_members (
+    group_id TEXT NOT NULL REFERENCES user_groups (id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, group_id)
+  );
+  CREATE TABLE IF NOT EXISTS client_groups (
+    client_id TEXT NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+    group_id TEXT NOT NULL REFERENCES user_groups (id) ON DELETE CASCADE,
+    PRIMARY KEY (client_id, group_id)
   );
   CREATE TABLE IF NOT EXISTS signing_keys (
     kid TEXT PRIMARY KEY,
@@ -127,7 +170,6 @@ const SCHEMA = `
   );
   CREATE TABLE IF NOT EXISTS redeemed_codes (
     code_hash TEXT PRIMARY KEY,
-    access_token_hash TEXT,
     expires_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS access_tokens (
@@ -135,7 +177,17 @@ const SCHEMA = `
     client_id TEXT NOT NULL,
     user_id TEXT NOT NULL,
     scopes TEXT NOT NULL,
-    expires_at INTEGER NOT NULL
+    expires_at INTEGER NOT NULL,
+    code_hash TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE IF NOT EXISTS refresh_tokens (
+    token_hash TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    scopes TEXT NOT NULL,
+    auth_time INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    code_hash TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS email_sends (
     email TEXT NOT NULL,
@@ -153,11 +205,24 @@ const SCHEMA = `
   );
 `;
 
+/** Columns added since a table was first released, for databases made before them. */
+const ADDED_COLUMNS = [
+  ['clients', 'access', "TEXT NOT NULL DEFAULT 'everyone'"],
+  ['clients', 'home_url', 'TEXT'],
+  ['clients', 'logo_url', 'TEXT'],
+  ['access_tokens', 'code_hash', "TEXT NOT NULL DEFAULT ''"],
+] as const;
+
+const SELECT_CLIENTS = `SELECT clients.*, (
+    SELECT json_group_array(group_id) FROM client_groups WHERE client_id = clients.id
+  ) AS group_ids FROM clients`;
+
 const EXPIRING_TABLES = [
   'sessions',
   'codes',
   'redeemed_codes',
   'access_tokens',
+  'refresh_tokens',
   'email_sends',
   'tickets',
 ] as const;
@@ -176,6 +241,8 @@ export class Store {
     this.#db = new DatabaseSync(path);
     this.#db.exec(SCHEMA);
     this.#now = now;
+    this.#addMissingColumns();
+    this.#startGroups();
   }
 
   close(): void {
@@ -189,6 +256,7 @@ export class Store {
     return Number(row?.['count']);
   }
 
+  /** Creates a user in the default group. */
   createUser(draft: { name: string; picture?: string | undefined; isAdmin: boolean }): User {
     const user: User = {
       id: newUserId(),
@@ -197,9 +265,19 @@ export class Store {
       createdAt: this.#timestamp(),
     };
     if (draft.picture !== undefined) user.picture = draft.picture;
-    this.#db
-      .prepare('INSERT INTO users (id, name, picture, is_admin, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(user.id, user.name, user.picture ?? null, user.isAdmin ? 1 : 0, user.createdAt);
+    this.#transaction(() => {
+      this.#db
+        .prepare(
+          'INSERT INTO users (id, name, picture, is_admin, created_at) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(user.id, user.name, user.picture ?? null, user.isAdmin ? 1 : 0, user.createdAt);
+      this.#db
+        .prepare(
+          `INSERT INTO group_members (group_id, user_id)
+           SELECT id, ? FROM user_groups WHERE is_default = 1`,
+        )
+        .run(user.id);
+    });
     return user;
   }
 
@@ -224,6 +302,79 @@ export class Store {
   setAdmin(id: UserId, isAdmin: boolean): void {
     this.getUser(id);
     this.#db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(isAdmin ? 1 : 0, id);
+  }
+
+  // Groups
+
+  listGroups(): Group[] {
+    return this.#db
+      .prepare('SELECT * FROM user_groups ORDER BY rowid')
+      .all()
+      .map((row) => groupRowSchema.parse(row));
+  }
+
+  getGroup(id: string): Group {
+    const row = this.#db.prepare('SELECT * FROM user_groups WHERE id = ?').get(id);
+    if (row === undefined) throw new NotFoundError(`No group with id ${id}`);
+    return groupRowSchema.parse(row);
+  }
+
+  findGroupByName(name: string): Group | undefined {
+    const row = this.#db.prepare('SELECT * FROM user_groups WHERE name = ?').get(name);
+    return row === undefined ? undefined : groupRowSchema.parse(row);
+  }
+
+  createGroup(name: string): Group {
+    const group: Group = { id: newGroupId(), name, isDefault: false };
+    this.#db
+      .prepare('INSERT INTO user_groups (id, name, is_default) VALUES (?, ?, 0)')
+      .run(group.id, group.name);
+    return group;
+  }
+
+  renameGroup(id: GroupId, name: string): void {
+    this.getGroup(id);
+    this.#db.prepare('UPDATE user_groups SET name = ? WHERE id = ?').run(name, id);
+  }
+
+  /** Makes this the group new accounts join, in place of the one before it. */
+  setDefaultGroup(id: GroupId): void {
+    this.getGroup(id);
+    this.#transaction(() => {
+      this.#db.exec('UPDATE user_groups SET is_default = 0 WHERE is_default = 1');
+      this.#db.prepare('UPDATE user_groups SET is_default = 1 WHERE id = ?').run(id);
+    });
+  }
+
+  /** Deletes the group, its memberships and the access it gave. The default group stays. */
+  deleteGroup(id: GroupId): void {
+    this.#db.prepare('DELETE FROM user_groups WHERE id = ? AND is_default = 0').run(id);
+  }
+
+  /** Which groups each person is in; a person in none has no entry. */
+  groupIdsByUser(): Map<UserId, GroupId[]> {
+    const byUser = new Map<UserId, GroupId[]>();
+    for (const row of this.#db.prepare('SELECT user_id, group_id FROM group_members').all()) {
+      const userId = row['user_id'] as UserId;
+      byUser.set(userId, [...(byUser.get(userId) ?? []), row['group_id'] as GroupId]);
+    }
+    return byUser;
+  }
+
+  listGroupIds(userId: UserId): GroupId[] {
+    return this.#db
+      .prepare('SELECT group_id FROM group_members WHERE user_id = ?')
+      .all(userId)
+      .map((row) => row['group_id'] as GroupId);
+  }
+
+  setUserGroups(userId: UserId, groupIds: GroupId[]): void {
+    this.getUser(userId);
+    this.#transaction(() => {
+      this.#db.prepare('DELETE FROM group_members WHERE user_id = ?').run(userId);
+      const add = this.#db.prepare('INSERT INTO group_members (group_id, user_id) VALUES (?, ?)');
+      for (const groupId of new Set(groupIds)) add.run(groupId, userId);
+    });
   }
 
   // Identities
@@ -335,25 +486,32 @@ export class Store {
   // Clients
 
   createClient(draft: ClientDraft): Client {
-    const client: Client = { id: newClientId(), ...draft, createdAt: this.#timestamp() };
-    this.#db
-      .prepare(
-        `INSERT INTO clients (id, name, redirect_uris, secret_hash, created_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        client.id,
-        client.name,
-        JSON.stringify(client.redirectUris),
-        client.secretHash,
-        client.createdBy,
-        client.createdAt,
-      );
-    return client;
+    const id = newClientId();
+    this.#transaction(() => {
+      this.#db
+        .prepare(
+          `INSERT INTO clients (id, name, redirect_uris, secret_hash, created_by, created_at,
+             access, home_url, logo_url)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          id,
+          draft.name,
+          JSON.stringify(draft.redirectUris),
+          draft.secretHash,
+          draft.createdBy,
+          this.#timestamp(),
+          draft.access.kind,
+          draft.homeUrl ?? null,
+          draft.logoUrl ?? null,
+        );
+      this.#setClientGroups(id, draft.access);
+    });
+    return this.getClient(id);
   }
 
   findClient(id: string): Client | undefined {
-    const row = this.#db.prepare('SELECT * FROM clients WHERE id = ?').get(id);
+    const row = this.#db.prepare(`${SELECT_CLIENTS} WHERE id = ?`).get(id);
     return row === undefined ? undefined : clientRowSchema.parse(row);
   }
 
@@ -365,16 +523,36 @@ export class Store {
 
   listClients(): Client[] {
     return this.#db
-      .prepare('SELECT * FROM clients ORDER BY name')
+      .prepare(`${SELECT_CLIENTS} ORDER BY name COLLATE NOCASE`)
       .all()
       .map((row) => clientRowSchema.parse(row));
   }
 
-  updateClient(id: ClientId, changes: { name: string; redirectUris: string[] }): void {
+  updateClient(id: ClientId, settings: ClientSettings): void {
     this.getClient(id);
-    this.#db
-      .prepare('UPDATE clients SET name = ?, redirect_uris = ? WHERE id = ?')
-      .run(changes.name, JSON.stringify(changes.redirectUris), id);
+    this.#transaction(() => {
+      this.#db
+        .prepare(
+          `UPDATE clients SET name = ?, redirect_uris = ?, access = ?, home_url = ?, logo_url = ?
+           WHERE id = ?`,
+        )
+        .run(
+          settings.name,
+          JSON.stringify(settings.redirectUris),
+          settings.access.kind,
+          settings.homeUrl ?? null,
+          settings.logoUrl ?? null,
+          id,
+        );
+      this.#setClientGroups(id, settings.access);
+    });
+  }
+
+  #setClientGroups(id: ClientId, access: AppAccess): void {
+    this.#db.prepare('DELETE FROM client_groups WHERE client_id = ?').run(id);
+    if (access.kind === 'everyone') return;
+    const add = this.#db.prepare('INSERT INTO client_groups (client_id, group_id) VALUES (?, ?)');
+    for (const groupId of new Set(access.groupIds)) add.run(id, groupId);
   }
 
   setClientSecretHash(id: ClientId, secretHash: string | null): void {
@@ -382,11 +560,12 @@ export class Store {
     this.#db.prepare('UPDATE clients SET secret_hash = ? WHERE id = ?').run(secretHash, id);
   }
 
-  /** Deletes the client with its unredeemed codes and live access tokens. */
+  /** Deletes the client with its unredeemed codes and live tokens. */
   deleteClient(id: ClientId): void {
     this.getClient(id);
     this.#db.prepare('DELETE FROM codes WHERE client_id = ?').run(id);
     this.#db.prepare('DELETE FROM access_tokens WHERE client_id = ?').run(id);
+    this.#db.prepare('DELETE FROM refresh_tokens WHERE client_id = ?').run(id);
     this.#db.prepare('DELETE FROM clients WHERE id = ?').run(id);
   }
 
@@ -459,18 +638,17 @@ export class Store {
   /**
    * Redeems a code: it is deleted whether or not it is still valid, so it
    * works at most once. A code presented again means it leaked (RFC 6749
-   * 4.1.2), so the access token its first use issued is revoked. Redeemed
-   * codes are remembered until that token would have expired anyway.
+   * 4.1.2), so every token its first use led to is revoked. Redeemed codes
+   * are remembered until those tokens would have expired anyway.
    */
-  takeCode(code: string): CodeGrant | undefined {
+  takeCode(code: string): RedeemedCode | undefined {
     const codeHash = hashToken(code);
     const redeemed = this.#db
-      .prepare('SELECT access_token_hash FROM redeemed_codes WHERE code_hash = ?')
+      .prepare('SELECT 1 FROM redeemed_codes WHERE code_hash = ?')
       .get(codeHash);
     if (redeemed !== undefined) {
-      this.#db
-        .prepare('DELETE FROM access_tokens WHERE token_hash = ?')
-        .run(redeemed['access_token_hash'] ?? null);
+      this.#db.prepare('DELETE FROM access_tokens WHERE code_hash = ?').run(codeHash);
+      this.#db.prepare('DELETE FROM refresh_tokens WHERE code_hash = ?').run(codeHash);
       return undefined;
     }
     const row = this.#db.prepare('DELETE FROM codes WHERE code_hash = ? RETURNING *').get(codeHash);
@@ -478,24 +656,20 @@ export class Store {
     const expiresAt = Number(row['expires_at']);
     this.#db
       .prepare('INSERT INTO redeemed_codes (code_hash, expires_at) VALUES (?, ?)')
-      .run(codeHash, expiresAt + ACCESS_TOKEN_LIFETIME_MS);
+      .run(codeHash, expiresAt + REFRESH_TOKEN_LIFETIME_MS);
     if (expiresAt <= this.#now()) return undefined;
-    return codeRowSchema.parse(row);
+    return { ...codeRowSchema.parse(row), codeHash };
   }
 
   // Access tokens
 
-  /** Issues an access token for a redeemed `code`, which a reuse of the code revokes. */
-  createAccessToken(grant: TokenGrant, code: string): string {
+  createAccessToken(grant: TokenGrant): string {
     this.#deleteExpired();
     const token = randomToken();
     this.#db
-      .prepare('UPDATE redeemed_codes SET access_token_hash = ? WHERE code_hash = ?')
-      .run(hashToken(token), hashToken(code));
-    this.#db
       .prepare(
-        `INSERT INTO access_tokens (token_hash, client_id, user_id, scopes, expires_at)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO access_tokens (token_hash, client_id, user_id, scopes, expires_at, code_hash)
+         VALUES (?, ?, ?, ?, ?, ?)`,
       )
       .run(
         hashToken(token),
@@ -503,6 +677,7 @@ export class Store {
         grant.userId,
         JSON.stringify(grant.scopes),
         this.#now() + ACCESS_TOKEN_LIFETIME_MS,
+        grant.codeHash,
       );
     return token;
   }
@@ -512,6 +687,36 @@ export class Store {
       .prepare('SELECT * FROM access_tokens WHERE token_hash = ? AND expires_at > ?')
       .get(hashToken(token), this.#now());
     return row === undefined ? undefined : tokenRowSchema.parse(row);
+  }
+
+  // Refresh tokens
+
+  createRefreshToken(grant: RefreshGrant): string {
+    this.#deleteExpired();
+    const token = randomToken();
+    this.#db
+      .prepare(
+        `INSERT INTO refresh_tokens (token_hash, client_id, user_id, scopes, auth_time, expires_at,
+           code_hash)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        hashToken(token),
+        grant.clientId,
+        grant.userId,
+        JSON.stringify(grant.scopes),
+        grant.authTime,
+        this.#now() + REFRESH_TOKEN_LIFETIME_MS,
+        grant.codeHash,
+      );
+    return token;
+  }
+
+  findRefreshToken(token: string): RefreshGrant | undefined {
+    const row = this.#db
+      .prepare('SELECT * FROM refresh_tokens WHERE token_hash = ? AND expires_at > ?')
+      .get(hashToken(token), this.#now());
+    return row === undefined ? undefined : refreshRowSchema.parse(row);
   }
 
   // Email sends
@@ -576,6 +781,42 @@ export class Store {
     if (row === undefined) return undefined;
     if (row['kind'] !== kind || Number(row['expires_at']) <= this.#now()) return undefined;
     return JSON.parse(String(row['data']));
+  }
+
+  #addMissingColumns(): void {
+    for (const [table, column, definition] of ADDED_COLUMNS) {
+      const exists = this.#db
+        .prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?')
+        .get(table, column);
+      if (exists === undefined) {
+        this.#db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+      }
+    }
+  }
+
+  /** Makes the starting groups when there are none, and puts everyone already here in the default one. */
+  #startGroups(): void {
+    if (this.listGroups().length > 0) return;
+    this.#transaction(() => {
+      const [first] = STARTING_GROUPS.map((name) => this.createGroup(name));
+      if (first === undefined) return;
+      this.#db.prepare('UPDATE user_groups SET is_default = 1 WHERE id = ?').run(first.id);
+      this.#db
+        .prepare('INSERT INTO group_members (group_id, user_id) SELECT ?, id FROM users')
+        .run(first.id);
+    });
+  }
+
+  /** Runs `work` so that all of its writes happen, or none. Does not nest. */
+  #transaction(work: () => void): void {
+    this.#db.exec('BEGIN IMMEDIATE');
+    try {
+      work();
+      this.#db.exec('COMMIT');
+    } catch (error) {
+      this.#db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   #deleteExpired(): void {

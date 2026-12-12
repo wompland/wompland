@@ -281,8 +281,8 @@ describe('the authorization code flow', () => {
     assert.equal(await tokenError(response), 'invalid_grant');
   });
 
-  it('refuses grant types other than authorization_code', async () => {
-    const response = await redeem(await codeFor(), { grant_type: 'refresh_token' });
+  it('refuses grant types it does not support', async () => {
+    const response = await redeem(await codeFor(), { grant_type: 'client_credentials' });
     assert.equal(await tokenError(response), 'unsupported_grant_type');
   });
 });

@@ -7,6 +7,7 @@ import { canRemoveSignIn, parseDisplayName, PROVIDER_IDS } from '../core/account
 import type { Notice } from '../ui/account.ts';
 import { accountPage } from '../ui/account.ts';
 import type { AppDeps } from './app.ts';
+import { appsFor } from './apps.ts';
 import {
   parseEmail,
   sendEmailLink,
@@ -22,7 +23,7 @@ import type { CurrentSession, Sessions } from './session.ts';
 const NOTICES: Record<string, Notice> = {
   linked: { tone: 'success', text: 'Sign-in added. You can now use it to sign in to WompLand.' },
   'identity-removed': { tone: 'success', text: 'Sign-in removed.' },
-  renamed: { tone: 'success', text: 'Name saved. Womps see it the next time you sign in to them.' },
+  renamed: { tone: 'success', text: 'Name saved. Womps see it within 15 minutes.' },
   'bad-name': {
     tone: 'warning',
     text: 'Names need 1 to 80 characters, with no control characters. Your name is unchanged.',
@@ -73,6 +74,7 @@ export function accountRoutes(
         passkeys: deps.store.listPasskeys(user.id),
         canRemove: canRemoveSignIn(signInMethods(deps, user.id)),
         providers: deps.providers.map(({ id, label }) => ({ id, label })),
+        apps: appsFor(deps.store, user),
         emailEnabled: deps.mailer !== undefined,
         notice: NOTICES[c.req.query('notice') ?? ''],
       }),

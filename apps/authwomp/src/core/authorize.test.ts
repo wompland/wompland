@@ -10,6 +10,7 @@ const client: Client = {
   name: 'App',
   redirectUris: ['https://app.example/callback'],
   secretHash: null,
+  access: { kind: 'everyone' },
   createdBy: 'admin' as UserId,
   createdAt: '2026-01-01T00:00:00.000Z',
 };

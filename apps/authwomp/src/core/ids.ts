@@ -2,9 +2,14 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 export type UserId = string & { readonly __brand: 'UserId' };
 export type ClientId = string & { readonly __brand: 'ClientId' };
+export type GroupId = string & { readonly __brand: 'GroupId' };
 
 export function newUserId(): UserId {
   return randomUUID() as UserId;
+}
+
+export function newGroupId(): GroupId {
+  return randomUUID() as GroupId;
 }
 
 export function newClientId(): ClientId {
