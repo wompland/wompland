@@ -1,0 +1,13 @@
+# Docker reads this file for apps/tubewomp/Dockerfile, whose context is the
+# repository root, so only what the image needs is sent to the build.
+**/node_modules
+**/dist
+**/data
+**/.turbo
+.git
+.github
+.husky
+.impeccable
+sites
+apps/*
+!apps/tubewomp

@@ -17,7 +17,7 @@ on:
     inputs:
       app:
         type: choice
-        options: [authwomp]
+        options: [authwomp, tubewomp]
         required: true
       tag:
         description: Release tag, such as authwomp-v1.0.0

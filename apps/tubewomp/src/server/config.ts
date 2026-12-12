@@ -6,7 +6,7 @@ import { z } from 'zod';
 export interface Config {
   port: number;
   databasePath: string;
-  /** Sign-in with AuthWomp; when undefined, the admin and /api are open, for local use. */
+  /** Sign-in with AuthWomp; when undefined, the admin and /api are open, which TUBEWOMP_OPEN=1 allows. */
   signIn: OidcConfig | undefined;
   /** Whether to send traces and metrics; the OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
   telemetry: boolean;
@@ -15,6 +15,7 @@ export interface Config {
 const environmentSchema = z.object({
   PORT: z.coerce.number().int().positive().default(8787),
   TUBEWOMP_DB: z.string().default('data/tubewomp.db'),
+  TUBEWOMP_OPEN: z.enum(['0', '1']).default('0'),
   OTEL_EXPORTER_OTLP_ENDPOINT: z
     .string()
     .optional()
@@ -26,10 +27,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const result = environmentSchema.safeParse(env);
   if (!result.success) throw new Error(`Invalid configuration:\n${z.prettifyError(result.error)}`);
   const vars = result.data;
+  const signIn = loadOidcConfig(env);
+  if (signIn === undefined && vars.TUBEWOMP_OPEN !== '1') {
+    throw new Error(
+      'Invalid configuration: set the OIDC_* sign-in variables, or TUBEWOMP_OPEN=1 to run with the admin open to anyone, for local use.',
+    );
+  }
   return {
     port: vars.PORT,
     databasePath: resolve(vars.TUBEWOMP_DB),
-    signIn: loadOidcConfig(env),
+    signIn,
     telemetry: vars.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined,
   };
 }

@@ -1,0 +1,18 @@
+# Dockge stack for /opt/stacks/tubewomp/compose.yaml on web01.
+# scripts/deploy-app rewrites the image line to the release it deploys.
+# The telemetry network reaches OpenObserve (docker network create telemetry).
+services:
+  tubewomp:
+    image: ghcr.io/wompland/tubewomp:1.2.0
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8787:8787'
+    env_file: .env
+    volumes:
+      - ./data:/data
+    networks:
+      - default
+      - telemetry
+networks:
+  telemetry:
+    external: true

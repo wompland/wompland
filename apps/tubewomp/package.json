@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently --kill-others --names server,admin \"node --watch src/main.ts\" \"vite\"",
+    "dev": "concurrently --kill-others --names server,admin \"TUBEWOMP_OPEN=1 node --watch src/main.ts\" \"vite\"",
     "build": "vite build",
     "start": "node src/main.ts",
     "test": "node --test",

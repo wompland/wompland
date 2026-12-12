@@ -318,7 +318,9 @@ The admin and `/api/*` sign in with AuthWomp through `@wompland/oidc-client`,
 when its settings are present. TubeWomp keeps no users of its own: one
 instance belongs to the accounts listed in `OIDC_ALLOWED_USERS`, and every
 other WompLand account is turned away with its account id. Without the
-settings, the admin and `/api/*` are open, for local use. Published URLs under
+settings, TubeWomp refuses to start unless `TUBEWOMP_OPEN=1` opens the admin
+and `/api/*` to anyone, for local use, so a lost `.env` on the server cannot
+leave them open. Published URLs under
 `/p/` are always public.
 
 The admin's header shows who is signed in, from `/auth/me`, with a sign-out
@@ -337,3 +339,12 @@ unsaved pipe is not lost.
   nest under it, so a scheduled run is one trace too.
 - `tubewomp.runs`, counted by cause and status, and `tubewomp.run.duration`
   in seconds.
+
+## Deploy
+
+A `Dockerfile` builds a release tag into an image that runs `node
+src/main.ts` with the built admin, and keeps the database in a volume at
+`/data`. GitHub Actions builds each release tag into
+`ghcr.io/wompland/tubewomp:<version>`, and `scripts/deploy-app` runs it on web01
+as a Dockge stack behind Caddy at tube.wompland.com, checking `GET /health`.
+`deploy/README.md` covers the one-time server setup.

@@ -177,5 +177,6 @@ describe('the TubeWomp server', () => {
     const page = await locked.request('/', { headers: { accept: 'text/html' } });
     assert.equal(page.headers.get('location'), '/auth/login?return_to=%2F');
     assert.equal((await locked.request('/p/missing')).status, 404);
+    assert.equal((await locked.request('/health')).status, 200);
   });
 });
