@@ -166,7 +166,8 @@ First transformers:
 | `opml`          | subscription list → opml | list title                            |
 
 `discover-feed` remembers its answers in the `discovered_feeds` table: a feed for
-7 days, and a page that names none for a day. A page or feed it could not read
+5 to 9 days, and a page that names none for 1 to 3. The time is random for each
+site, so a list looked up in one run does not expire all at once. A page or feed it could not read
 is tried again in the next run, so a long list fills in over several runs. A
 `run-all` run looks everything up again. It finds the link with htmlparser2,
 which reads tags in order, because building a jsdom document for each of

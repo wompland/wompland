@@ -138,14 +138,22 @@ describe('Store.deleteStale', () => {
     assert.equal(store.findCachedResponse('https://unused.example/'), undefined);
   });
 
-  it('forgets a feed after 7 days and a missing one after a day', () => {
-    const [withFeed, without] = ['https://a.example/', 'https://b.example/'] as [Url, Url];
-    const feed = { title: 'A', feedUrl: withFeed };
-    store.saveDiscoveredFeed(withFeed, feed, new Date());
-    store.saveDiscoveredFeed(without, 'none', new Date());
-    assert.deepEqual(store.findDiscoveredFeed(withFeed, daysFromNow(6.9)), feed);
-    assert.equal(store.findDiscoveredFeed(withFeed, daysFromNow(7.1)), undefined);
-    assert.equal(store.findDiscoveredFeed(without, daysFromNow(0.9)), 'none');
-    assert.equal(store.findDiscoveredFeed(without, daysFromNow(1.1)), undefined);
+  it('forgets feeds after 5 to 9 days and missing ones after 1 to 3, not all at once', () => {
+    const sites = Array.from({ length: 200 }, (_, i) => `https://site${i}.example/` as Url);
+    const feedOf = (site: Url) => ({ title: site, feedUrl: site });
+    const known = (days: number) =>
+      sites.filter((site) => store.findDiscoveredFeed(site, daysFromNow(days)) !== undefined)
+        .length;
+
+    for (const site of sites) store.saveDiscoveredFeed(site, feedOf(site), new Date());
+    assert.deepEqual(store.findDiscoveredFeed(sites[0]!, daysFromNow(4.9)), feedOf(sites[0]!));
+    assert.equal(known(4.9), 200);
+    assert.ok(known(7) > 50 && known(7) < 150);
+    assert.equal(known(9.1), 0);
+
+    for (const site of sites) store.saveDiscoveredFeed(site, 'none', new Date());
+    assert.equal(store.findDiscoveredFeed(sites[0]!, daysFromNow(0.9)), 'none');
+    assert.ok(known(2) > 50 && known(2) < 150);
+    assert.equal(known(3.1), 0);
   });
 });
