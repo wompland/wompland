@@ -46,9 +46,16 @@ Do this once, before the first deploy.
 
    ```sh
    ssh wompland01web
+   docker network inspect telemetry >/dev/null 2>&1 || docker network create telemetry
    mkdir -p /opt/stacks/authwomp/data
    cd /opt/stacks/authwomp
    ```
+
+   The `telemetry` network joins AuthWomp to the OpenObserve stack in
+   `/opt/stacks/openobserve`, so traces and metrics go to
+   `http://openobserve:5080` inside web01 without DNS or Caddy. People open
+   OpenObserve at https://telemetry.wompland.com. Both stacks need the network
+   to exist before they start, so create it first when you rebuild web01.
 
    Copy `compose.yaml` and `env.example` from this folder into it, rename
    `env.example` to `.env`, fill it in and run `chmod 600 .env`. The image
