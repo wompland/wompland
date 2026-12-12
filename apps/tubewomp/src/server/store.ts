@@ -88,9 +88,13 @@ const SCHEMA = `
 const DAY_MS = 24 * 60 * 60_000;
 /** How long to keep a cached page that no pipe asks for. */
 const UNUSED_PAGE_MS = 30 * DAY_MS;
-/** A site seldom moves its feed. One without a feed may soon add it. */
-const FEED_FOUND_MS = 7 * DAY_MS;
-const NO_FEED_MS = DAY_MS;
+/**
+ * How many days to remember a site's feed, or that it has none. Each site gets
+ * a random time in the range, so sites looked up in one run do not all expire
+ * together and make a later run look them all up again.
+ */
+const FEED_FOUND_DAYS = { min: 5, max: 9 };
+const NO_FEED_DAYS = { min: 1, max: 3 };
 
 /** Pipes, runs, published bodies, cached pages and discovered feeds in SQLite. Every row is parsed on the way out. */
 export class Store {
@@ -297,7 +301,8 @@ export class Store {
   }
 
   saveDiscoveredFeed(site: Url, answer: Subscription | 'none', now: Date): void {
-    const lifetime = answer === 'none' ? NO_FEED_MS : FEED_FOUND_MS;
+    const { min, max } = answer === 'none' ? NO_FEED_DAYS : FEED_FOUND_DAYS;
+    const lifetime = (min + Math.random() * (max - min)) * DAY_MS;
     this.#db
       .prepare(
         `INSERT INTO discovered_feeds (site_url, subscription, expires_at) VALUES (?, ?, ?)

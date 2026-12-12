@@ -9,7 +9,7 @@ import type { RunContext, Transformer } from './transformer.ts';
 export const discoverFeedTransformer: Transformer<Record<string, never>> = {
   label: 'Discover feed',
   description:
-    'Fetches a web page, finds its RSS or Atom feed from <link rel="alternate"> in the page head, and returns a subscription titled with the feed\'s own title. If the feed cannot be read, the title falls back to the link\'s title, then the page title. Remembers a feed for 7 days, and a page without one for a day. Run all looks again.',
+    'Fetches a web page, finds its RSS or Atom feed from <link rel="alternate"> in the page head, and returns a subscription titled with the feed\'s own title. If the feed cannot be read, the title falls back to the link\'s title, then the page title. Remembers a feed for 5 to 9 days, and a page without one for 1 to 3. Run all looks again.',
   configSchema: z.object({}).strict(),
   defaultConfig: {},
   ports: () => ({
