@@ -8,7 +8,6 @@
 .github
 .husky
 .impeccable
-packages
 sites
 apps/*
 !apps/authwomp

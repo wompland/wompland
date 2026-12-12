@@ -12,12 +12,9 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@hono/otel": "^1.4.1",
     "@opentelemetry/api": "^1.10.0",
-    "@opentelemetry/instrumentation-undici": "^0.36.1",
-    "@opentelemetry/resources": "^3.1.2",
-    "@opentelemetry/sdk-node": "^0.302.0",
     "@simplewebauthn/server": "^14.2.0",
+    "@wompland/telemetry": "workspace:*",
     "hono": "^5.0.1",
     "jose": "^6.3.1",
     "nodemailer": "^10.6.6",

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { metrics } from '@opentelemetry/api';
+import { startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
 import { clientIpResolver } from './client-ip.ts';
 import type { Config, MailConfig } from './config.ts';
@@ -16,10 +17,11 @@ import { gitHubProvider } from './providers/github.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { wordPressProvider } from './providers/wordpress.ts';
 import { Store } from './store.ts';
-import { startTelemetry } from './telemetry.ts';
 
 const config = loadConfig();
-const stopTelemetry = config.telemetry ? startTelemetry() : undefined;
+const stopTelemetry = config.telemetry
+  ? startTelemetry(new URL('../../package.json', import.meta.url))
+  : undefined;
 const assetsDir = resolve(import.meta.dirname, '../../dist');
 
 mkdirSync(dirname(config.databasePath), { recursive: true });

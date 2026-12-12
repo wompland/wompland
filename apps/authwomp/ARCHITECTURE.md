@@ -41,7 +41,6 @@ src/
     main.ts               reads config, wires dependencies, serves
     config.ts             zod-parsed environment, the only reader of process.env
                           (the OpenTelemetry SDK reads its own OTEL_* variables)
-    telemetry.ts          starts OpenTelemetry when an OTLP endpoint is set
     metrics.ts            AuthMetrics: the counters AuthWomp records
     app.ts                createApp(deps): middleware and route groups
     store.ts              node:sqlite; the only owner of persisted state
@@ -283,7 +282,8 @@ OpenTelemetry SDK then reads the standard `OTEL_*` variables itself, such as
 
 ## Telemetry
 
-When it is on, AuthWomp sends traces and metrics over OTLP:
+When it is on, AuthWomp sends traces and metrics over OTLP, started and
+named by `@wompland/telemetry`:
 
 - A span for each request, named after the route that answered, such as
   `POST /login/email`. Its `url.full` keeps only the path, because query
