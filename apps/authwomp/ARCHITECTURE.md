@@ -48,6 +48,7 @@ src/
     session.ts            browser session cookie for AuthWomp itself
     oidc.ts               /.well-known/openid-configuration, /jwks,
                           /authorize, /token, /userinfo
+    end-session.ts        /end-session: RP-initiated logout
     login.ts              /login, upstream OAuth, email links, passkey sign-in
     account.ts            /account: profile, linked sign-ins, passkeys
     admin.ts              /admin: clients and users
@@ -195,6 +196,18 @@ treated like any new sign-in.
   RS256 `id_token` (`iss`, `sub`, `aud`, `exp`, `iat`, `auth_time`, `nonce`
   and the claims the scopes allow) and an opaque access token, stored hashed,
   valid for one hour.
+- **End session** (`/end-session`, RP-Initiated Logout 1.0) signs a person
+  out of AuthWomp for an app, and so out of every app that would sign them
+  straight back in. It takes `id_token_hint`, `client_id`,
+  `post_logout_redirect_uri` and `state`. When the hint is an ID token
+  AuthWomp signed for the person signed in here (expired is fine, since a
+  session outlives the one-hour token) and for the client named, it signs
+  them out at once. Otherwise it asks first, with a form the CSRF check
+  covers, so a link on another site cannot sign people out. Instead of a
+  second list of registered post-logout URIs, AuthWomp accepts any URI on the
+  origin of one of the client's redirect URIs: clients are first-party and
+  admin-registered, so the origin already says what belongs to the app. A URI
+  on any other origin gets an error page and no redirect.
 - **Userinfo** (`GET` or `POST /userinfo`) accepts the access token as a
   Bearer token and returns the same scoped claims.
 - **Claims**: `sub` is the user id, and the only claim apps should key on.

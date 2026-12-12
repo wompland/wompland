@@ -24,6 +24,8 @@ const config: OidcConfig = {
 class FakeProvider {
   readonly keys = generateKeyPair('RS256');
   claims: JWTPayload = ADA;
+  endSession = true;
+  lastIdToken = '';
   codeChallenge = '';
   nonce = '';
 
@@ -35,6 +37,7 @@ class FakeProvider {
         authorization_endpoint: `${ISSUER}/authorize`,
         token_endpoint: `${ISSUER}/token`,
         jwks_uri: `${ISSUER}/jwks`,
+        ...(this.endSession ? { end_session_endpoint: `${ISSUER}/end-session` } : {}),
       });
     }
     if (url === `${ISSUER}/jwks`) {
@@ -70,6 +73,7 @@ class FakeProvider {
       .setIssuedAt()
       .setExpirationTime('1h')
       .sign((await this.keys).privateKey);
+    this.lastIdToken = idToken;
     return Response.json({ id_token: idToken, access_token: 'opaque', token_type: 'Bearer' });
   }
 }
@@ -228,6 +232,21 @@ describe('OidcClient', () => {
     assert.equal(response.status, 401);
   });
 
+  it('signs out locally when the provider cannot be reached', async () => {
+    const cookie = cookiesFrom(await signIn());
+    const offline = new OidcClient({
+      config,
+      cookiePrefix: 'app',
+      fetch: () => Promise.reject(new TypeError('fetch failed')),
+    });
+    const response = await offline.routes.request('/auth/logout', {
+      method: 'POST',
+      headers: { cookie, origin: APP_URL, 'content-type': 'application/x-www-form-urlencoded' },
+    });
+    assert.equal(response.headers.get('location'), '/auth/signed-out');
+    assert.match(response.headers.getSetCookie().join(), /app_session=;/);
+  });
+
   it('ignores a session cookie it did not seal', async () => {
     const response = await app.request('/api/secret', {
       headers: { cookie: 'app_session=forged' },
@@ -235,15 +254,44 @@ describe('OidcClient', () => {
     assert.equal(response.status, 401);
   });
 
-  it('signs out and sends the person to the provider', async () => {
-    const cookie = cookiesFrom(await signIn());
-    const response = await app.request('/auth/logout', {
+  function signOut(cookie = '') {
+    return app.request('/auth/logout', {
       method: 'POST',
       headers: { cookie, origin: APP_URL, 'content-type': 'application/x-www-form-urlencoded' },
     });
+  }
+
+  it('signs out here and at the provider, hinting with the ID token', async () => {
+    const cookie = cookiesFrom(await signIn());
+    const response = await signOut(cookie);
     assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), `${ISSUER}/`);
     assert.match(response.headers.getSetCookie().join(), /app_session=;/);
+    const endSession = new URL(response.headers.get('location') ?? '');
+    assert.equal(endSession.origin + endSession.pathname, `${ISSUER}/end-session`);
+    assert.deepEqual(Object.fromEntries(endSession.searchParams), {
+      client_id: 'app',
+      post_logout_redirect_uri: `${APP_URL}/auth/signed-out`,
+      id_token_hint: provider.lastIdToken,
+    });
+  });
+
+  it('signs out at the provider without a hint when the session has already ended', async () => {
+    const response = await signOut();
+    const endSession = new URL(response.headers.get('location') ?? '');
+    assert.equal(endSession.searchParams.get('id_token_hint'), null);
+    assert.equal(endSession.searchParams.get('client_id'), 'app');
+  });
+
+  it('goes to the signed-out page when the provider has no end-session endpoint', async () => {
+    provider.endSession = false;
+    const response = await signOut(cookiesFrom(await signIn()));
+    assert.equal(response.headers.get('location'), '/auth/signed-out');
+  });
+
+  it('shows the signed-out page to anyone', async () => {
+    const response = await app.request('/auth/signed-out', { headers: PAGE });
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /Sign in again/);
   });
 
   it('refuses a sign-out posted from another site', async () => {
