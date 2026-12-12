@@ -29,8 +29,9 @@ pnpm --filter authwomp start   # server, serving the built assets
 ```
 
 TubeWomp reads `PORT` (default 8787) and `TUBEWOMP_DB` (default
-`data/tubewomp.db`). With no sign-in settings, the admin and `/api` are open,
-for local use. To sign in with AuthWomp, register TubeWomp in AuthWomp's
+`data/tubewomp.db`). It refuses to start without sign-in settings unless
+`TUBEWOMP_OPEN=1` is set, which opens the admin and `/api` to anyone, for local
+use; `pnpm --filter tubewomp dev` sets it. To sign in with AuthWomp, register TubeWomp in AuthWomp's
 `/admin` as a confidential client with the redirect URI
 `<APP_URL>/auth/callback`, then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
 `OIDC_CLIENT_SECRET`, `OIDC_ALLOWED_USERS`, `APP_URL` and `SESSION_SECRET`, as
@@ -110,7 +111,8 @@ scripts/deploy-app authwomp authwomp-v1.0.0
 ```
 
 If the new version does not answer, the script goes back to the one that ran
-before. `apps/authwomp/deploy/README.md` covers the one-time server setup.
+before. `apps/authwomp/deploy/README.md` and `apps/tubewomp/deploy/README.md`
+cover the one-time server setup.
 
 ## Registry
 
