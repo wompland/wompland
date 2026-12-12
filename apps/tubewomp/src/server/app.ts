@@ -32,8 +32,9 @@ export function createApp(options: AppOptions): Hono {
     console.error(error);
     return c.json({ error: 'Internal server error' }, 500);
   });
+  app.get('/health', (c) => c.text('ok'));
   app.route('/p', publishedRoutes(options.store, options.runner));
-  // Registered after /p, which answers first, so published URLs stay public.
+  // Registered after /health and /p, which answer first, so they stay public.
   if (options.signIn !== undefined) {
     app.route('/', options.signIn.routes);
     app.use('*', options.signIn.requireUser);
