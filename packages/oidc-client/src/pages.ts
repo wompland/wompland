@@ -2,7 +2,7 @@ import { html } from 'hono/html';
 
 type Html = ReturnType<typeof html>;
 
-export function problemPage(props: { title: string; message: string; action?: Html }) {
+function page(props: { title: string; message: string; action: Html }) {
   return html`<!doctype html>
     <html lang="en">
       <head>
@@ -23,16 +23,44 @@ export function problemPage(props: { title: string; message: string; action?: Ht
       <body>
         <h1>${props.title}</h1>
         <p>${props.message}</p>
-        ${props.action === undefined ? '' : html`<p>${props.action}</p>`}
+        <p>${props.action}</p>
       </body>
     </html>`;
 }
 
-export function signInAgainLink() {
+export function signedOutPage() {
+  return page({
+    title: 'Signed out',
+    message: 'You have signed out.',
+    action: signInAgainLink(),
+  });
+}
+
+export function signInExpiredPage() {
+  return page({
+    title: 'Sign-in expired',
+    message: 'This sign-in was started too long ago or in another browser.',
+    action: signInAgainLink(),
+  });
+}
+
+export function signInFailedPage(message: string) {
+  return page({ title: 'Sign-in failed', message, action: signInAgainLink() });
+}
+
+export function noAccessPage() {
+  return page({
+    title: 'No access',
+    message: 'Your WompLand account does not have access to this app.',
+    action: signOutForm(),
+  });
+}
+
+function signInAgainLink() {
   return html`<a href="/auth/login">Sign in again</a>`;
 }
 
-export function signOutForm() {
+function signOutForm() {
   return html`<form method="post" action="/auth/logout">
     <button type="submit">Sign out and use another account</button>
   </form>`;

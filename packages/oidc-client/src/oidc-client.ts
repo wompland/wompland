@@ -7,7 +7,7 @@ import type { JWTPayload } from 'jose';
 import { decodeJwt } from 'jose';
 import { z } from 'zod';
 import type { OidcConfig } from './config.ts';
-import { problemPage, signOutForm, signInAgainLink } from './pages.ts';
+import { noAccessPage, signedOutPage, signInExpiredPage, signInFailedPage } from './pages.ts';
 import type { CodeRedemption, VerifiedTokens } from './provider.ts';
 import { Provider } from './provider.ts';
 import type { Session } from './rechecker.ts';
@@ -52,12 +52,13 @@ const sessionSchema: z.ZodType<Session, unknown> = z.object({
   expiresAt: z.number(),
 });
 
-interface SignInAttempt {
-  state: string;
-  nonce: string;
-  codeVerifier: string;
-  returnTo: string;
-}
+const attemptSchema = z.object({
+  state: z.string(),
+  nonce: z.string(),
+  codeVerifier: z.string(),
+  returnTo: z.string(),
+});
+type SignInAttempt = z.infer<typeof attemptSchema>;
 
 /**
  * Signs people in to a womp with the authorization code flow and PKCE, and
@@ -110,15 +111,7 @@ export class OidcClient {
     routes.post('/auth/logout', csrf({ origin: this.#config.appUrl }), (c) => this.#signOut(c));
     routes.get('/auth/me', this.requireUser, (c) => c.json(c.var.user));
     routes.get('/auth/apps', (c) => this.#apps(c));
-    routes.get('/auth/signed-out', (c) =>
-      c.html(
-        problemPage({
-          title: 'Signed out',
-          message: 'You have signed out.',
-          action: signInAgainLink(),
-        }),
-      ),
-    );
+    routes.get('/auth/signed-out', (c) => c.html(signedOutPage()));
     return routes;
   }
 
@@ -150,51 +143,23 @@ export class OidcClient {
     const attempt = parseAttempt(await this.#sealer.unseal(getCookie(c, this.#signInCookie)));
     deleteCookie(c, this.#signInCookie, this.#cookieOptions('/auth'));
     const { state, code, error } = c.req.query();
-    if (attempt === undefined || state !== attempt.state) {
-      return c.html(
-        problemPage({
-          title: 'Sign-in expired',
-          message: 'This sign-in was started too long ago or in another browser.',
-          action: signInAgainLink(),
-        }),
-        400,
-      );
-    }
-    if (error === 'access_denied') {
-      return c.html(
-        problemPage({
-          title: 'No access',
-          message: 'Your WompLand account does not have access to this app.',
-          action: signOutForm(),
-        }),
-        403,
-      );
-    }
+    if (attempt === undefined || state !== attempt.state) return c.html(signInExpiredPage(), 400);
+    if (error === 'access_denied') return c.html(noAccessPage(), 403);
     if (code === undefined) {
-      return c.html(
-        problemPage({
-          title: 'Sign-in failed',
-          message: `The sign-in service answered ${error ?? 'without a code'}.`,
-          action: signInAgainLink(),
-        }),
-        400,
-      );
+      const message = `The sign-in service answered ${error ?? 'without a code'}.`;
+      return c.html(signInFailedPage(message), 400);
     }
-    const tokens = await this.#redeem({
-      code,
-      codeVerifier: attempt.codeVerifier,
-      nonce: attempt.nonce,
-    });
+    const { codeVerifier, nonce } = attempt;
+    const tokens = await this.#redeem({ code, codeVerifier, nonce });
     if (tokens === undefined) {
-      return c.html(
-        problemPage({
-          title: 'Sign-in failed',
-          message: 'The sign-in service could not confirm who you are. Please try again.',
-          action: signInAgainLink(),
-        }),
-        502,
-      );
+      const message = 'The sign-in service could not confirm who you are. Please try again.';
+      return c.html(signInFailedPage(message), 502);
     }
+    await this.#startSession(c, tokens);
+    return c.redirect(attempt.returnTo);
+  }
+
+  async #startSession(c: Context, tokens: VerifiedTokens): Promise<void> {
     const now = this.#seconds();
     const session = sessionFrom(tokens, now, now + SESSION_LIFETIME_SECONDS);
     setCookie(
@@ -203,7 +168,6 @@ export class OidcClient {
       await this.#sealer.seal({ ...session }, SESSION_LIFETIME_SECONDS),
       { ...this.#cookieOptions('/'), maxAge: SESSION_LIFETIME_SECONDS },
     );
-    return c.redirect(attempt.returnTo);
   }
 
   /** The tokens for the code, or undefined when the provider or its ID token fails us. */
@@ -292,17 +256,8 @@ function parseSession(payload: JWTPayload | undefined): Session | undefined {
 }
 
 function parseAttempt(payload: JWTPayload | undefined): SignInAttempt | undefined {
-  if (payload === undefined) return undefined;
-  const { state, nonce, codeVerifier, returnTo } = payload;
-  if (
-    typeof state !== 'string' ||
-    typeof nonce !== 'string' ||
-    typeof codeVerifier !== 'string' ||
-    typeof returnTo !== 'string'
-  ) {
-    return undefined;
-  }
-  return { state, nonce, codeVerifier, returnTo };
+  const result = attemptSchema.safeParse(payload);
+  return result.success ? result.data : undefined;
 }
 
 function randomToken(): string {
