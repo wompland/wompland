@@ -1,3 +1,4 @@
+import { log } from '@wompland/telemetry';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
@@ -160,7 +161,7 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
       );
     } catch (error) {
       if (!(error instanceof UpstreamError)) throw error;
-      console.error(error);
+      log.error(`Sign-in with ${provider.label} failed`, error);
       deps.metrics.signIn(provider.id, 'failed');
       return signInFailed(
         c,
@@ -240,8 +241,8 @@ export async function sendEmailLink(
       deps.store.countEmailSends(per === 'email' ? { email } : { ip }, withinMs) >= max,
   );
   if (limit !== undefined) {
-    console.warn(
-      `Email link to ${email} from ${ip} not sent: over ${limit.max} per ${limit.per} in ${limit.withinMs / MINUTE} min`,
+    log.warn(
+      `Email link not sent: over ${limit.max} per ${limit.per} in ${limit.withinMs / MINUTE} min`,
     );
     deps.metrics.emailLink('limited');
     return 'limited';
@@ -260,8 +261,7 @@ export async function sendEmailLink(
     return 'sent';
   } catch (error) {
     if (!(error instanceof MailError)) throw error;
-    const cause = error.cause instanceof Error ? ` (${error.cause.message})` : '';
-    console.error(`Email link to ${email} not sent: ${error.message}${cause}`);
+    log.error('Email link not sent', error);
     deps.store.forgetEmailSend(sendId);
     deps.store.takeTicket('email', token);
     deps.metrics.emailLink('failed');

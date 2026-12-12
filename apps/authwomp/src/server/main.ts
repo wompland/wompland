@@ -2,7 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { metrics } from '@opentelemetry/api';
-import { startTelemetry } from '@wompland/telemetry';
+import { log, startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
 import { clientIpResolver } from './client-ip.ts';
 import type { Config, MailConfig } from './config.ts';
@@ -38,7 +38,7 @@ const app = createApp({
   assetsDir: existsSync(assetsDir) ? assetsDir : undefined,
 });
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
-  console.log(
+  log.info(
     `AuthWomp listening on http://localhost:${info.port} as ${config.issuer} (database ${config.databasePath})${stopTelemetry === undefined ? '' : ', sending telemetry'}`,
   );
 });

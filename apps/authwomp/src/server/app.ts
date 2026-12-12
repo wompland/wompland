@@ -1,5 +1,5 @@
 import { serveStatic } from '@hono/node-server/serve-static';
-import { requestSpans } from '@wompland/telemetry';
+import { log, requestSpans } from '@wompland/telemetry';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -72,7 +72,7 @@ export function createApp(deps: AppDeps): Hono {
     if (error instanceof NotFoundError) {
       return c.html(messagePage({ title: 'Not found', message: error.message }), 404);
     }
-    console.error(error);
+    log.error(`${c.req.method} ${c.req.path} failed`, error);
     return c.html(
       messagePage({ title: 'Something went wrong', message: 'Please try again in a moment.' }),
       500,
