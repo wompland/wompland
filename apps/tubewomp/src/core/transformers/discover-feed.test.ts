@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { fixture, stubContext } from '../testing.ts';
 import { discoverFeedTransformer } from './discover-feed.ts';
+import { findPageFeed } from './feed-link.ts';
+import type { DiscoveredFeeds } from './transformer.ts';
 
 async function discover(url: string, pages: Parameters<typeof stubContext>[0]): Promise<unknown> {
   const input = { format: 'url', list: false, data: url } as never;
@@ -65,5 +67,73 @@ describe('discover-feed transformer', () => {
       }),
       /No RSS or Atom feed link found at https:\/\/carol.example\//,
     );
+  });
+});
+
+describe('discover-feed memory', () => {
+  const feed = { 'https://alice.example/feed.xml': fixture('alice-feed.xml') };
+  const site = 'https://alice.example/';
+  const input = { in: { format: 'url', list: false, data: site } } as never;
+
+  function memory() {
+    const answers = new Map<string, unknown>();
+    const discoveredFeeds = {
+      find: (url: string) => answers.get(url),
+      save: (url: string, answer: unknown) => void answers.set(url, answer),
+    } as DiscoveredFeeds;
+    const visit = async (pages: Parameters<typeof stubContext>[0]) => {
+      const context = stubContext(pages);
+      const run = discoverFeedTransformer.run(input, {}, { ...context, discoveredFeeds });
+      const result = await run.then(
+        (outputs) => outputs.out?.data,
+        (error: Error) => error.message,
+      );
+      return { result, requests: context.requested.length };
+    };
+    return visit;
+  }
+
+  it('asks the site only once for its feed', async () => {
+    const visit = memory();
+    const first = await visit({ ...alice, ...feed });
+    assert.equal(first.requests, 2);
+    assert.deepEqual(await visit({}), { result: first.result, requests: 0 });
+  });
+
+  it('remembers that a page names no feed', async () => {
+    const visit = memory();
+    const { result } = await visit({ [site]: '<title>Alice</title>' });
+    assert.match(result as string, /No RSS or Atom feed link/);
+    assert.deepEqual(await visit({}), { result, requests: 0 });
+  });
+
+  it('tries again after a page or a feed that could not be read', async () => {
+    const visit = memory();
+    assert.match((await visit({})).result as string, /returned 404/);
+    assert.equal((await visit(alice)).requests, 2);
+    const { result } = await visit({ ...alice, ...feed });
+    assert.equal((result as { title: string }).title, 'Alice Writes');
+  });
+});
+
+describe('findPageFeed', () => {
+  const url = 'https://a.example/blog/' as never;
+
+  it('reads messy markup as a browser would', () => {
+    const html = `<!-- <link rel=alternate type=application/rss+xml href=/commented> -->
+      <script>"<link rel=alternate type=application/rss+xml href=/scripted>"</script>
+      <svg><title>Icon</title></svg><TITLE>A &amp;\n B</TITLE><BASE HREF="/base/">
+      <body><LINK REL="Alternate home" TYPE=" Application/RSS+XML " HREF="feed?a=1&amp;b=2" title=" Posts ">`;
+    assert.deepEqual(findPageFeed({ url, html }), {
+      link: { feedUrl: 'https://a.example/base/feed?a=1&b=2', title: 'Posts' },
+      pageTitle: 'A & B',
+    });
+  });
+
+  it('gives no link for a page without one, or whose link is not http', () => {
+    const script = '<link rel="alternate" type="application/rss+xml" href="javascript:void(0)">';
+    for (const html of ['', '<link rel="stylesheet" href="/a.css">', script]) {
+      assert.deepEqual(findPageFeed({ url, html }), { link: undefined, pageTitle: '' });
+    }
   });
 });

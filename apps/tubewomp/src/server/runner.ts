@@ -7,6 +7,7 @@ import type { BlockId, Pipe, PipeId } from '../core/pipe.ts';
 import { publishSlugs } from '../core/pipe.ts';
 import { abortedRun, blockFingerprints, finishedRun, queuedRun, startedRun } from '../core/run.ts';
 import type { BlockProgress, Run, RunCause, RunProgress } from '../core/run.ts';
+import type { DiscoveredFeeds, RunContext } from '../core/transformers/index.ts';
 import { RunTelemetry } from './run-telemetry.ts';
 import type { Store } from './store.ts';
 
@@ -81,7 +82,11 @@ export class Runner {
       pipe.blocks.map((block) => [block.id, { status: 'waiting' }]),
     );
     this.#underWay.set(pipe.id, { run, startedAt: performance.now(), blocks });
-    const context = { fetch: this.#options.fetch, signal: AbortSignal.timeout(RUN_TIMEOUT_MS) };
+    const context: RunContext = {
+      fetch: this.#options.fetch,
+      signal: AbortSignal.timeout(RUN_TIMEOUT_MS),
+      discoveredFeeds: this.#discoveredFeeds(run.cause),
+    };
     try {
       const results = await runPipe(
         pipe,
@@ -95,6 +100,16 @@ export class Runner {
     } catch (error) {
       return abortedRun(run, errorMessage(error), now());
     }
+  }
+
+  /** A run-all run looks every feed up again, and remembers what it finds. */
+  #discoveredFeeds(cause: RunCause): DiscoveredFeeds {
+    const { store } = this.#options;
+    return {
+      find: (site) =>
+        cause === 'run-all' ? undefined : store.findDiscoveredFeed(site, new Date()),
+      save: (site, answer) => store.saveDiscoveredFeed(site, answer, new Date()),
+    };
   }
 
   /**

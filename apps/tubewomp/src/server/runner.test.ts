@@ -45,6 +45,21 @@ function withOpmlTitle(pipe: Pipe, title: string): Pipe {
 }
 
 describe('Runner', () => {
+  it('looks feeds up once, and again for a run-all run', async () => {
+    const context = stubContext({
+      ...pages,
+      'https://alice.example/feed.xml': fixture('alice-feed.xml'),
+    });
+    const asked = () => context.requested.filter((url) => url === 'https://alice.example/').length;
+    const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
+    const runner = new Runner({ store, fetch: context.fetch });
+    await runner.request(pipe.id, 'manual');
+    await runner.request(pipe.id, 'schedule');
+    assert.equal(asked(), 1);
+    await runner.request(pipe.id, 'run-all');
+    assert.equal(asked(), 2);
+  });
+
   it('tells how far a run has got, and nothing once it has ended', async () => {
     const answer = Promise.withResolvers<void>();
     const served = stubContext(pages);

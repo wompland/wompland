@@ -144,6 +144,7 @@ interface Transformer<C> {
 interface RunContext {
   fetch: typeof fetch;
   signal: AbortSignal;
+  discoveredFeeds?: DiscoveredFeeds; // answers from earlier runs
 }
 
 /** A transformer chosen by a block, with that block's config. */
@@ -163,6 +164,13 @@ First transformers:
 | `column-links`  | text → url list          | separator, header, column, filters    |
 | `discover-feed` | url → subscription       | none (reads `<link rel="alternate">`) |
 | `opml`          | subscription list → opml | list title                            |
+
+`discover-feed` remembers its answers in the `discovered_feeds` table: a feed for
+7 days, and a page that names none for a day. A page or feed it could not read
+is tried again in the next run, so a long list fills in over several runs. A
+`run-all` run looks everything up again. It finds the link with htmlparser2,
+which reads tags in order, because building a jsdom document for each of
+thousands of pages takes most of a run's CPU. The other transformers need a DOM.
 
 `column-links` reads a tab- or comma-separated table (`core/table.ts`) and
 lists the URLs in one column. A row is kept when it passes every filter, each a
@@ -338,8 +346,9 @@ cache. A GET for a URL in `http_cache` sends `If-None-Match` and
 `If-Modified-Since`. A 304 comes back to the transformer as a 200 with the
 cached body, and its `url` is where the page ended up after redirects, so
 relative links still resolve. A 200 that carries an `ETag` or `Last-Modified`
-is stored (requested URL, final URL, validators, content type, body). Fetch
-and discover-feed both read pages and feeds this way.
+is stored (requested URL, final URL, validators, content type, body). A request
+with `cache: 'no-store'` goes around the cache, as discover-feed's do. Pages that no
+pipe has asked for in 30 days are deleted at startup and once a day.
 
 ## Admin access
 

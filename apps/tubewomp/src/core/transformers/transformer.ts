@@ -1,11 +1,20 @@
+import type { Subscription, Url } from '@wompland/domain';
 import type { z } from 'zod';
 import type { FormatId, FormatValues, Value } from '../formats/index.ts';
 import type { PortName, PortType } from '../ports.ts';
+
+/** The feeds found at sites in earlier runs. */
+export interface DiscoveredFeeds {
+  /** The site's feed, `none` when its page names none, or undefined when it must be looked up. */
+  find(site: Url): Subscription | 'none' | undefined;
+  save(site: Url, answer: Subscription | 'none'): void;
+}
 
 /** The only way a transformer reaches the outside world. */
 export interface RunContext {
   fetch: typeof fetch;
   signal: AbortSignal;
+  discoveredFeeds?: DiscoveredFeeds;
 }
 
 export interface TransformerPorts {

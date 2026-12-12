@@ -6,7 +6,7 @@ import { opmlTransformer } from './opml.ts';
 import type { Transformer } from './transformer.ts';
 import { xpathLinksTransformer } from './xpath-links.ts';
 
-export type { RunContext, Transformer, TransformerPorts } from './transformer.ts';
+export type { DiscoveredFeeds, RunContext, Transformer, TransformerPorts } from './transformer.ts';
 
 export const transformers = {
   fetch: fetchTransformer,
