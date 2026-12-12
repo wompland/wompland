@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/wompland/wompland/compare/authwomp-v1.4.0...authwomp-v1.5.0) (2026-12-12)
+
+
+### Features
+
+* **authwomp:** let people pick a unique username ([02b7915](https://github.com/wompland/wompland/commit/02b7915742dde861b91576311f5a241eb8bf1c7a))
+* **authwomp:** let people pick a unique username ([712c68b](https://github.com/wompland/wompland/commit/712c68bcb9c89cd237535c9347bd09832b71c471))
+
 ## [1.4.0](https://github.com/wompland/wompland/compare/authwomp-v1.3.0...authwomp-v1.4.0) (2026-12-12)
 
 
