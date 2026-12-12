@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/wompland/wompland/compare/oidc-client-v0.3.0...oidc-client-v0.4.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **oidc-client:** OIDC_ALLOWED_USERS is gone. Choose who may use a womp in AuthWomp's admin.
+
+### Features
+
+* choose who may use each app with groups, and add an app menu ([233c735](https://github.com/wompland/wompland/commit/233c73571af0fc0bf4e2c10e8233a4b97304ec29))
+* **oidc-client:** let AuthWomp decide who may use a womp ([e48e315](https://github.com/wompland/wompland/commit/e48e3159cfabce883cf0debff937c6be42d31886))
+
 ## [0.3.0](https://github.com/wompland/wompland/compare/oidc-client-v0.2.0...oidc-client-v0.3.0) (2026-12-12)
 
 

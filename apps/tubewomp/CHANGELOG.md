@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.0](https://github.com/wompland/wompland/compare/tubewomp-v1.2.1...tubewomp-v1.3.0) (2026-12-12)
+
+
+### Features
+
+* choose who may use each app with groups, and add an app menu ([233c735](https://github.com/wompland/wompland/commit/233c73571af0fc0bf4e2c10e8233a4b97304ec29))
+* **tubewomp:** add an app menu and leave access to AuthWomp ([106ad5a](https://github.com/wompland/wompland/commit/106ad5ae3a1e2ca5562a60c2472a24476462ba2f))
+* **tubewomp:** list the URLs in a column of a table ([2d5d70d](https://github.com/wompland/wompland/commit/2d5d70dd2550be75a1cfa95de167394a6371dc6c))
+* **tubewomp:** list the URLs in a column of a table ([6cb4689](https://github.com/wompland/wompland/commit/6cb4689c5d814e7fab9e76987f3f3d25855a0a68))
+
 ## [1.2.1](https://github.com/wompland/wompland/compare/tubewomp-v1.2.0...tubewomp-v1.2.1) (2026-12-12)
 
 
