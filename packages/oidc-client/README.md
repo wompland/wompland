@@ -3,7 +3,8 @@
 Signs people in to a womp with AuthWomp, the WompLand OpenID Connect
 provider. It uses the authorization code flow with PKCE, `state` and `nonce`,
 verifies the ID token against the provider's keys, and keeps who signed in in
-a sealed (encrypted and signed) session cookie for seven days. The womp needs
+a sealed (encrypted and signed) session cookie for seven days, with the ID
+token, which it sends to AuthWomp as `id_token_hint` when the person signs out. The womp needs
 no session table.
 
 ```ts
@@ -21,12 +22,13 @@ if (config !== undefined) {
 
 `routes` serves:
 
-| Route                | What it does                                                                                   |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
-| `GET /auth/login`    | Starts a sign-in. `return_to` is a path on the womp to go to afterwards.                       |
-| `GET /auth/callback` | Finishes it. Register `<APP_URL>/auth/callback` as the client's redirect URI in AuthWomp.      |
-| `POST /auth/logout`  | Ends the session and goes to AuthWomp, where the person can sign out of their account too.     |
-| `GET /auth/me`       | The signed-in user as JSON: `sub`, and `name`, `email` and `picture` when AuthWomp gives them. |
+| Route                  | What it does                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `GET /auth/login`      | Starts a sign-in. `return_to` is a path on the womp to go to afterwards.                       |
+| `GET /auth/callback`   | Finishes it. Register `<APP_URL>/auth/callback` as the client's redirect URI in AuthWomp.      |
+| `POST /auth/logout`    | Signs the person out of the womp and of AuthWomp, then shows `/auth/signed-out`.               |
+| `GET /auth/signed-out` | Says the person has signed out, with a link to sign in again. Open to anyone.                  |
+| `GET /auth/me`         | The signed-in user as JSON: `sub`, and `name`, `email` and `picture` when AuthWomp gives them. |
 
 `requireUser` sends a page request with no session to sign in, answers other
 requests 401, and answers 403 to an account that is not allowed, naming its

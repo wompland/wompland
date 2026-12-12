@@ -28,12 +28,12 @@ export function problemPage(props: { title: string; message: string; action?: Ht
     </html>`;
 }
 
-export function tryAgainLink() {
+export function signInAgainLink() {
   return html`<a href="/auth/login">Sign in again</a>`;
 }
 
 export function signOutForm() {
   return html`<form method="post" action="/auth/logout">
-    <button type="submit">Sign in with another account</button>
+    <button type="submit">Sign out and use another account</button>
   </form>`;
 }

@@ -3,9 +3,10 @@ import { Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { csrf } from 'hono/csrf';
 import type { JWTPayload } from 'jose';
+import { decodeJwt } from 'jose';
 import type { OidcConfig } from './config.ts';
-import { problemPage, signOutForm, tryAgainLink } from './pages.ts';
-import type { CodeRedemption } from './provider.ts';
+import { problemPage, signOutForm, signInAgainLink } from './pages.ts';
+import type { CodeRedemption, VerifiedIdToken } from './provider.ts';
 import { Provider } from './provider.ts';
 import { safeReturnTo } from './return-to.ts';
 import { Sealer } from './sealed.ts';
@@ -88,6 +89,15 @@ export class OidcClient {
     routes.get('/auth/callback', (c) => this.#finishSignIn(c));
     routes.post('/auth/logout', csrf({ origin: this.#config.appUrl }), (c) => this.#signOut(c));
     routes.get('/auth/me', this.requireUser, (c) => c.json(c.var.user));
+    routes.get('/auth/signed-out', (c) =>
+      c.html(
+        problemPage({
+          title: 'Signed out',
+          message: 'You have signed out.',
+          action: signInAgainLink(),
+        }),
+      ),
+    );
     return routes;
   }
 
@@ -124,7 +134,7 @@ export class OidcClient {
         problemPage({
           title: 'Sign-in expired',
           message: 'This sign-in was started too long ago or in another browser.',
-          action: tryAgainLink(),
+          action: signInAgainLink(),
         }),
         400,
       );
@@ -134,22 +144,22 @@ export class OidcClient {
         problemPage({
           title: 'Sign-in failed',
           message: `The sign-in service answered ${error ?? 'without a code'}.`,
-          action: tryAgainLink(),
+          action: signInAgainLink(),
         }),
         400,
       );
     }
-    const user = await this.#redeem({
+    const verified = await this.#redeem({
       code,
       codeVerifier: attempt.codeVerifier,
       nonce: attempt.nonce,
     });
-    if (user === undefined) {
+    if (verified === undefined) {
       return c.html(
         problemPage({
           title: 'Sign-in failed',
           message: 'The sign-in service could not confirm who you are. Please try again.',
-          action: tryAgainLink(),
+          action: signInAgainLink(),
         }),
         502,
       );
@@ -157,7 +167,7 @@ export class OidcClient {
     setCookie(
       c,
       this.#sessionCookie,
-      await this.#sealer.seal({ ...user }, SESSION_LIFETIME_SECONDS),
+      await this.#sealer.seal({ idToken: verified.idToken }, SESSION_LIFETIME_SECONDS),
       {
         ...this.#cookieOptions('/'),
         maxAge: SESSION_LIFETIME_SECONDS,
@@ -166,10 +176,10 @@ export class OidcClient {
     return c.redirect(attempt.returnTo);
   }
 
-  /** The person the code belongs to, or undefined when the provider or its ID token fails us. */
-  async #redeem(redemption: CodeRedemption): Promise<SignedInUser | undefined> {
+  /** The ID token for the code, or undefined when the provider or its ID token fails us. */
+  async #redeem(redemption: CodeRedemption): Promise<VerifiedIdToken | undefined> {
     try {
-      return userFrom(await this.#provider.redeem(redemption));
+      return await this.#provider.redeem(redemption);
     } catch (error) {
       console.error('Sign-in failed at the token endpoint', error);
       return undefined;
@@ -177,17 +187,38 @@ export class OidcClient {
   }
 
   /**
-   * Ends the session here and goes to the provider, where the person can sign
-   * out of their account too. Coming back here would sign them straight in.
+   * Ends the session here, then at the provider, which sends the person back
+   * to /auth/signed-out. Ending only this session would not be enough: the
+   * provider would sign them straight back in.
    */
-  #signOut(c: Context): Response {
+  async #signOut(c: Context): Promise<Response> {
+    const idToken = await this.#sessionIdToken(c);
     deleteCookie(c, this.#sessionCookie, this.#cookieOptions('/'));
-    return c.redirect(`${this.#config.issuer}/`);
+    return c.redirect((await this.#endSessionUrl(idToken)) ?? '/auth/signed-out');
+  }
+
+  /** Undefined when the provider cannot sign people out, or cannot be reached to say how. */
+  async #endSessionUrl(idToken: string | undefined): Promise<string | undefined> {
+    try {
+      return await this.#provider.endSessionUrl(idToken);
+    } catch (error) {
+      console.error('Could not reach the provider to sign out there', error);
+      return undefined;
+    }
   }
 
   async #currentUser(c: Context): Promise<SignedInUser | undefined> {
-    const payload = await this.#sealer.unseal(getCookie(c, this.#sessionCookie));
-    return payload?.sub === undefined ? undefined : userFrom(payload);
+    const idToken = await this.#sessionIdToken(c);
+    return idToken === undefined ? undefined : userFrom(decodeJwt(idToken));
+  }
+
+  /**
+   * The session holds only the ID token, verified when the person signed in:
+   * it names the user, and it is the hint the provider wants at sign-out.
+   */
+  async #sessionIdToken(c: Context): Promise<string | undefined> {
+    const session = await this.#sealer.unseal(getCookie(c, this.#sessionCookie));
+    return typeof session?.idToken === 'string' ? session.idToken : undefined;
   }
 
   #allows(user: SignedInUser): boolean {

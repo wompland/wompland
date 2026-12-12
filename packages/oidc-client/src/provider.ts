@@ -8,10 +8,16 @@ const discoverySchema = z.object({
   authorization_endpoint: z.url(),
   token_endpoint: z.url(),
   jwks_uri: z.url(),
+  end_session_endpoint: z.url().optional(),
 });
 type Discovery = z.infer<typeof discoverySchema>;
 
 const tokenResponseSchema = z.object({ id_token: z.string() });
+
+export interface VerifiedIdToken {
+  idToken: string;
+  claims: JWTPayload;
+}
 
 export interface CodeRedemption {
   code: string;
@@ -48,8 +54,23 @@ export class Provider {
     return url.toString();
   }
 
-  /** Trades an authorization code for the person's verified ID token claims. */
-  async redeem(redemption: CodeRedemption): Promise<JWTPayload> {
+  /**
+   * Where to send the person to sign out of the provider too, or undefined
+   * when the provider has no end_session_endpoint. `idTokenHint` lets the
+   * provider sign them out without asking first.
+   */
+  async endSessionUrl(idTokenHint: string | undefined): Promise<string | undefined> {
+    const endpoint = (await this.#discover()).end_session_endpoint;
+    if (endpoint === undefined) return undefined;
+    const url = new URL(endpoint);
+    url.searchParams.set('client_id', this.#config.clientId);
+    url.searchParams.set('post_logout_redirect_uri', `${this.#config.appUrl}/auth/signed-out`);
+    if (idTokenHint !== undefined) url.searchParams.set('id_token_hint', idTokenHint);
+    return url.toString();
+  }
+
+  /** Trades an authorization code for the person's ID token, verified. */
+  async redeem(redemption: CodeRedemption): Promise<VerifiedIdToken> {
     const discovery = await this.#discover();
     const response = await this.#fetch(discovery.token_endpoint, {
       method: 'POST',
@@ -74,7 +95,7 @@ export class Provider {
       algorithms: ['RS256'],
     });
     if (payload.nonce !== redemption.nonce) throw new Error('The ID token has the wrong nonce');
-    return payload;
+    return { idToken: id_token, claims: payload };
   }
 
   /** client_secret_basic form-encodes the id and secret before joining them (RFC 6749, section 2.3.1). */
