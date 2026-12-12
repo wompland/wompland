@@ -5,7 +5,7 @@ OpenTelemetry for womps. A womp turns it on by setting
 variables itself, such as `OTEL_EXPORTER_OTLP_HEADERS` for credentials.
 
 ```ts
-import { requestSpans, startTelemetry } from '@wompland/telemetry';
+import { log, requestSpans, startTelemetry } from '@wompland/telemetry';
 
 // Before any meter is created: a meter taken before the SDK starts never records.
 const stopTelemetry = startTelemetry(
@@ -13,6 +13,8 @@ const stopTelemetry = startTelemetry(
 );
 
 app.use(requestSpans()); // before every route
+
+log.error('Could not reach the provider', error);
 ```
 
 - `startTelemetry(manifestUrl)` names the service and its version from the
@@ -21,3 +23,8 @@ app.use(requestSpans()); // before every route
 - `requestSpans()` is Hono middleware that traces each request and records
   `http.server.request.duration`, named after the route that answered. Spans
   keep only the URL's path, because query strings can carry tokens and codes.
+- `log.info`, `log.warn` and `log.error` print to the console and send the same
+  line to OpenTelemetry, linked to the active trace. Use them instead of
+  `console`, which is not sent; lint enforces this in server code. Email
+  addresses, URL query strings and URL credentials are taken out of messages
+  and errors. Attributes are not redacted.

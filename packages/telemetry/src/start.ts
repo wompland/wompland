@@ -5,7 +5,7 @@ import { NodeSDK } from '@opentelemetry/sdk-node';
 
 /**
  * Starts OpenTelemetry for the womp whose package.json is at `manifestUrl`,
- * named and versioned from it. Traces and metrics go to
+ * named and versioned from it. Traces, metrics and what `log` logs go to
  * OTEL_EXPORTER_OTLP_ENDPOINT, configured by the standard OTEL_* variables,
  * such as OTEL_EXPORTER_OTLP_HEADERS for credentials. Outgoing fetches are
  * traced; `requestSpans` traces incoming requests.
@@ -18,7 +18,6 @@ export function startTelemetry(manifestUrl: URL): () => Promise<void> {
   const sdk = new NodeSDK({
     resource: resourceFromAttributes({ 'service.name': name, 'service.version': version }),
     instrumentations: [new UndiciInstrumentation()],
-    logRecordProcessors: [],
   });
   sdk.start();
   return () => sdk.shutdown();

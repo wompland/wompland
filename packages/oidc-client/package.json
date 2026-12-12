@@ -12,6 +12,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@wompland/telemetry": "workspace:*",
     "hono": "^5.0.1",
     "jose": "^6.3.1",
     "zod": "^4.6.7"
