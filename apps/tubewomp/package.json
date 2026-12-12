@@ -13,6 +13,8 @@
   "devDependencies": {
     "@fontsource/archivo": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
+    "@opentelemetry/sdk-metrics": "^3.1.2",
+    "@opentelemetry/sdk-trace": "^3.1.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.6",
@@ -28,10 +30,13 @@
   "dependencies": {
     "@dagrejs/dagre": "^3.1.4",
     "@hono/node-server": "^2.1.11",
+    "@opentelemetry/api": "^1.10.0",
     "@wompland/domain": "workspace:*",
+    "@wompland/oidc-client": "workspace:*",
+    "@wompland/telemetry": "workspace:*",
     "@xyflow/react": "^13.0.3",
     "fast-xml-parser": "^5.12.1",
-    "hono": "^5.0.0",
+    "hono": "^5.0.1",
     "jsdom": "^31.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

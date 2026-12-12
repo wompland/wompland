@@ -314,6 +314,26 @@ and discover-feed both read pages and feeds this way.
 
 ## Admin access
 
-For local testing, `TUBEWOMP_ADMIN_PASSWORD` protects the admin and `/api/*`
-with HTTP Basic auth. Before launch this moves to the shared WompLand OpenID
-Connect server. Published URLs under `/p/` are public.
+The admin and `/api/*` sign in with AuthWomp through `@wompland/oidc-client`,
+when its settings are present. TubeWomp keeps no users of its own: one
+instance belongs to the accounts listed in `OIDC_ALLOWED_USERS`, and every
+other WompLand account is turned away with its account id. Without the
+settings, the admin and `/api/*` are open, for local use. Published URLs under
+`/p/` are always public.
+
+The admin's header shows who is signed in, from `/auth/me`, with a sign-out
+button. When the session ends, a load sends the browser to sign in again and
+comes back to the same page. A change answers with an error instead, so an
+unsaved pipe is not lost.
+
+## Telemetry
+
+`@wompland/telemetry` sends traces and metrics over OTLP when
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set:
+
+- A span for each request, named after the route that answered.
+- A `run pipe` span for each run, with `tubewomp.pipe.id`,
+  `tubewomp.run.cause` and `tubewomp.run.status`. The fetches a run makes
+  nest under it, so a scheduled run is one trace too.
+- `tubewomp.runs`, counted by cause and status, and `tubewomp.run.duration`
+  in seconds.

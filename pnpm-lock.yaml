@@ -214,24 +214,15 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@5.0.1)
-      '@hono/otel':
-        specifier: ^1.4.1
-        version: 1.4.1(hono@5.0.1)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
-      '@opentelemetry/instrumentation-undici':
-        specifier: ^0.36.1
-        version: 0.36.1(@opentelemetry/api@1.10.0)(supports-color@11.0.0)
-      '@opentelemetry/resources':
-        specifier: ^3.1.2
-        version: 3.1.2(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-node':
-        specifier: ^0.302.0
-        version: 0.302.0(@opentelemetry/api@1.10.0)(supports-color@11.0.0)
       '@simplewebauthn/server':
         specifier: ^14.2.0
         version: 14.2.0
+      '@wompland/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       hono:
         specifier: ^5.0.1
         version: 5.0.1
@@ -292,10 +283,19 @@ importers:
         version: 3.1.4
       '@hono/node-server':
         specifier: ^2.1.11
-        version: 2.1.11(hono@5.0.0)
+        version: 2.1.11(hono@5.0.1)
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
       '@wompland/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@wompland/oidc-client':
+        specifier: workspace:*
+        version: link:../../packages/oidc-client
+      '@wompland/telemetry':
+        specifier: workspace:*
+        version: link:../../packages/telemetry
       '@xyflow/react':
         specifier: ^13.0.3
         version: 13.0.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -303,8 +303,8 @@ importers:
         specifier: ^5.12.1
         version: 5.12.1
       hono:
-        specifier: ^5.0.0
-        version: 5.0.0
+        specifier: ^5.0.1
+        version: 5.0.1
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
@@ -327,6 +327,12 @@ importers:
       '@fontsource/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
+      '@opentelemetry/sdk-metrics':
+        specifier: ^3.1.2
+        version: 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.2
+        version: 3.1.2(@opentelemetry/api@1.10.0)
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -363,6 +369,56 @@ importers:
 
   packages/domain:
     devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/oidc-client:
+    dependencies:
+      hono:
+        specifier: ^5.0.1
+        version: 5.0.1
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/telemetry:
+    dependencies:
+      '@hono/otel':
+        specifier: ^1.4.1
+        version: 1.4.1(hono@5.0.1)
+      '@opentelemetry/instrumentation-undici':
+        specifier: ^0.36.1
+        version: 0.36.1(@opentelemetry/api@1.10.0)(supports-color@11.0.0)
+      '@opentelemetry/resources':
+        specifier: ^3.1.2
+        version: 3.1.2(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-node':
+        specifier: ^0.302.0
+        version: 0.302.0(@opentelemetry/api@1.10.0)(supports-color@11.0.0)
+      hono:
+        specifier: ^5.0.1
+        version: 5.0.1
+    devDependencies:
+      '@opentelemetry/api':
+        specifier: ^1.10.0
+        version: 1.10.0
+      '@opentelemetry/sdk-trace':
+        specifier: ^3.1.2
+        version: 3.1.2(@opentelemetry/api@1.10.0)
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -1935,10 +1991,6 @@ packages:
   hermes-parser@0.25.1:
     resolution: {integrity: sha512-6pEjquH3rqaI6cYAXYPcz9MS4rY6R4ngRgrgfDshRptUZIc3lw0MCIJIGDj9++mfySOuPTHB4nrSW99BCvOPIA==}
 
-  hono@5.0.0:
-    resolution: {integrity: sha512-+EP4+PFiq78pifh+iQKBQFkavoP37i+ZAPaV1cVdU+fpBRe25Sp1M2pwZb01Ixt5d3GL5Hndtv9V9pGHgw7hxw==}
-    engines: {node: '>=22.12.0'}
-
   hono@5.0.1:
     resolution: {integrity: sha512-siurwv4W+0FS3eK2HSrvq01HB3HPC4dQCKtjiKVArZfCFgZldKjAqjrSJwjGTFY3oDjOrholT29hcV/VzMiiWw==}
     engines: {node: '>=22.12.0'}
@@ -2942,10 +2994,6 @@ snapshots:
       yargs: 17.7.3
 
   '@hexagon/base64@1.1.28': {}
-
-  '@hono/node-server@2.1.11(hono@5.0.0)':
-    dependencies:
-      hono: 5.0.0
 
   '@hono/node-server@2.1.11(hono@5.0.1)':
     dependencies:
@@ -4183,8 +4231,6 @@ snapshots:
   hermes-parser@0.25.1:
     dependencies:
       hermes-estree: 0.25.1
-
-  hono@5.0.0: {}
 
   hono@5.0.1: {}
 

@@ -1,7 +1,10 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
+import { OidcClient } from '@wompland/oidc-client';
+import { startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
+import { loadConfig } from './config.ts';
 import { cachingFetch } from './http-cache.ts';
 import { Runner } from './runner.ts';
 import { startScheduler } from './scheduler.ts';
@@ -9,20 +12,39 @@ import { Store } from './store.ts';
 
 const SCHEDULER_TICK_MS = 30_000;
 
-const port = Number(process.env.PORT ?? 8787);
-const databasePath = resolve(process.env.TUBEWOMP_DB ?? 'data/tubewomp.db');
+const config = loadConfig();
+const stopTelemetry = config.telemetry
+  ? startTelemetry(new URL('../../package.json', import.meta.url))
+  : undefined;
 const adminDir = resolve(import.meta.dirname, '../../dist/admin');
 
-mkdirSync(dirname(databasePath), { recursive: true });
-const store = new Store(databasePath);
+mkdirSync(dirname(config.databasePath), { recursive: true });
+const store = new Store(config.databasePath);
 const runner = new Runner({ store, fetch: cachingFetch(store, fetch) });
 const app = createApp({
   store,
   runner,
-  adminPassword: process.env.TUBEWOMP_ADMIN_PASSWORD || undefined,
+  signIn:
+    config.signIn === undefined
+      ? undefined
+      : new OidcClient({ config: config.signIn, cookiePrefix: 'tubewomp' }),
   adminDir: existsSync(adminDir) ? adminDir : undefined,
 });
-startScheduler(store, runner, SCHEDULER_TICK_MS);
-serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`TubeWomp listening on http://localhost:${info.port} (database ${databasePath})`);
+const stopScheduler = startScheduler(store, runner, SCHEDULER_TICK_MS);
+const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
+  const signIn =
+    config.signIn === undefined ? 'open to anyone' : `signing in with ${config.signIn.issuer}`;
+  console.log(
+    `TubeWomp listening on http://localhost:${info.port} (database ${config.databasePath}), ${signIn}${stopTelemetry === undefined ? '' : ', sending telemetry'}`,
+  );
 });
+
+// Docker stops the container with SIGTERM; finish open requests and send pending telemetry first.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    stopScheduler();
+    server.close(() => {
+      void (stopTelemetry?.() ?? Promise.resolve()).finally(() => process.exit(0));
+    });
+  });
+}

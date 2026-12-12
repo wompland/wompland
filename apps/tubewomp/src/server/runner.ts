@@ -6,6 +6,7 @@ import type { FormatId, FormatSpec } from '../core/formats/index.ts';
 import type { Pipe, PipeId } from '../core/pipe.ts';
 import { abortedRun, blockFingerprints, finishedRun, queuedRun, startedRun } from '../core/run.ts';
 import type { Run, RunCause } from '../core/run.ts';
+import { RunTelemetry } from './run-telemetry.ts';
 import type { Store } from './store.ts';
 
 const RUN_TIMEOUT_MS = 5 * 60_000;
@@ -22,6 +23,7 @@ export interface RunnerOptions {
 export class Runner {
   readonly #options: RunnerOptions;
   readonly #running = new Map<PipeId, Promise<Run>>();
+  readonly #telemetry = new RunTelemetry();
 
   constructor(options: RunnerOptions) {
     this.#options = options;
@@ -30,7 +32,9 @@ export class Runner {
   request(pipeId: PipeId, cause: RunCause): Promise<Run> {
     const running = this.#running.get(pipeId);
     if (running !== undefined) return running;
-    const run = this.#run(pipeId, cause).finally(() => this.#running.delete(pipeId));
+    const run = this.#telemetry
+      .trace(pipeId, cause, () => this.#run(pipeId, cause))
+      .finally(() => this.#running.delete(pipeId));
     this.#running.set(pipeId, run);
     return run;
   }

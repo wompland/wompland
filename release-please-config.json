@@ -19,6 +19,14 @@
       "component": "domain",
       "changelog-path": "CHANGELOG.md"
     },
+    "packages/oidc-client": {
+      "component": "oidc-client",
+      "changelog-path": "CHANGELOG.md"
+    },
+    "packages/telemetry": {
+      "component": "telemetry",
+      "changelog-path": "CHANGELOG.md"
+    },
     "sites/branding": {
       "component": "branding",
       "changelog-path": "CHANGELOG.md"

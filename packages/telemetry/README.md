@@ -1,0 +1,23 @@
+# @wompland/telemetry
+
+OpenTelemetry for womps. A womp turns it on by setting
+`OTEL_EXPORTER_OTLP_ENDPOINT`, and the SDK reads the other standard `OTEL_*`
+variables itself, such as `OTEL_EXPORTER_OTLP_HEADERS` for credentials.
+
+```ts
+import { requestSpans, startTelemetry } from '@wompland/telemetry';
+
+// Before any meter is created: a meter taken before the SDK starts never records.
+const stopTelemetry = startTelemetry(
+  new URL('../../package.json', import.meta.url),
+);
+
+app.use(requestSpans()); // before every route
+```
+
+- `startTelemetry(manifestUrl)` names the service and its version from the
+  womp's `package.json`, traces outgoing `fetch` calls, and returns a function
+  that sends pending telemetry and stops. Call it on SIGTERM.
+- `requestSpans()` is Hono middleware that traces each request and records
+  `http.server.request.duration`, named after the route that answered. Spans
+  keep only the URL's path, because query strings can carry tokens and codes.

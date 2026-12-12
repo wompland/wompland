@@ -1,0 +1,35 @@
+import { resolve } from 'node:path';
+import type { OidcConfig } from '@wompland/oidc-client';
+import { loadOidcConfig } from '@wompland/oidc-client';
+import { z } from 'zod';
+
+export interface Config {
+  port: number;
+  databasePath: string;
+  /** Sign-in with AuthWomp; when undefined, the admin and /api are open, for local use. */
+  signIn: OidcConfig | undefined;
+  /** Whether to send traces and metrics; the OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
+  telemetry: boolean;
+}
+
+const environmentSchema = z.object({
+  PORT: z.coerce.number().int().positive().default(8787),
+  TUBEWOMP_DB: z.string().default('data/tubewomp.db'),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
+});
+
+/** Reads the configuration from the environment. Throws a readable error when it is invalid. */
+export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
+  const result = environmentSchema.safeParse(env);
+  if (!result.success) throw new Error(`Invalid configuration:\n${z.prettifyError(result.error)}`);
+  const vars = result.data;
+  return {
+    port: vars.PORT,
+    databasePath: resolve(vars.TUBEWOMP_DB),
+    signIn: loadOidcConfig(env),
+    telemetry: vars.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined,
+  };
+}

@@ -41,6 +41,14 @@ In practice:
 - `@wompland/domain`: the types and interfaces womps use to communicate with
   each other. It contains types only, with no runtime code and no dependencies.
   Anything may depend on it, and it depends on nothing.
+- `@wompland/oidc-client`: signs people in to a womp with AuthWomp, and keeps
+  their session in a sealed cookie.
+- `@wompland/telemetry`: starts OpenTelemetry for a womp and traces its Hono
+  requests.
+
+Node does not strip types from files under `node_modules`, so an app's
+Dockerfile keeps the workspace layout, where `@wompland/*` dependencies are
+links into `packages/`. Copy `apps/authwomp/Dockerfile`.
 
 ## Adding a package, app or site
 

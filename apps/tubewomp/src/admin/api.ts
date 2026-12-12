@@ -39,8 +39,33 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers: { 'content-type': 'application/json', ...init.headers },
   });
+  if (response.status === 401) signInAgain(init.method ?? 'GET');
   if (!response.ok) throw new ApiError(response.status, await errorText(response));
   return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+/**
+ * The session ended. A load can go and sign in at once; a change keeps the
+ * page as it is, so the person does not lose what they were editing.
+ */
+function signInAgain(method: string): never {
+  if (method === 'GET') {
+    const returnTo = window.location.pathname + window.location.hash;
+    window.location.assign(`/auth/login?return_to=${encodeURIComponent(returnTo)}`);
+  }
+  throw new ApiError(401, 'Your sign-in has ended. Sign in again in another tab, then try again.');
+}
+
+export interface SignedInUser {
+  sub: string;
+  name?: string;
+  picture?: string;
+}
+
+/** Who is signed in, or undefined when sign-in is off. */
+export async function signedInUser(): Promise<SignedInUser | undefined> {
+  const response = await fetch('/auth/me');
+  return response.ok ? ((await response.json()) as SignedInUser) : undefined;
 }
 
 async function errorText(response: Response): Promise<string> {
