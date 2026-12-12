@@ -124,17 +124,25 @@ async function runMap(
   const items = listItems(inputs.in);
   const progress = { total: items.length, done: 0, dropped: 0 };
   onItems({ ...progress });
-  const settled = await mapConcurrently(items, async (item) => {
+  const settled = await mapConcurrently(items, context.signal, async (item) => {
     try {
       return await runMapItem(step, mapped, item, context);
     } catch (error) {
-      progress.dropped += 1;
+      if (!context.signal.aborted) progress.dropped += 1;
       throw error;
     } finally {
-      progress.done += 1;
-      onItems({ ...progress });
+      // An item under way when the run is cut short fails because of that, and was not got through.
+      if (!context.signal.aborted) {
+        progress.done += 1;
+        onItems({ ...progress });
+      }
     }
   });
+  if (progress.done < progress.total) {
+    throw new Error(
+      `Got through ${progress.done} of ${progress.total} items before the run was cut short`,
+    );
+  }
   const data = settled.flatMap((result) =>
     result.status === 'fulfilled' ? [result.value.data] : [],
   );
@@ -167,14 +175,16 @@ function listItems(value: Value | undefined): Value[] {
   );
 }
 
+/** Starts no more items once `signal` aborts, which leaves holes in the results. */
 async function mapConcurrently<T, R>(
   items: T[],
+  signal: AbortSignal,
   work: (item: T) => Promise<R>,
 ): Promise<PromiseSettledResult<R>[]> {
   const results: PromiseSettledResult<R>[] = new Array<PromiseSettledResult<R>>(items.length);
   let next = 0;
   async function worker(): Promise<void> {
-    while (next < items.length) {
+    while (next < items.length && !signal.aborted) {
       const index = next++;
       const settled = await Promise.allSettled([work(items[index] as T)]);
       results[index] = settled[0];

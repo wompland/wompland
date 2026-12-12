@@ -195,6 +195,16 @@ export class Store {
       );
   }
 
+  /** Ends the runs that a restart cut off. Call it at startup, before anything runs. */
+  failInterruptedRuns(): void {
+    this.#db
+      .prepare(
+        `UPDATE runs SET status = 'failed', error = 'TubeWomp restarted during the run'
+         WHERE status IN ('queued', 'running')`,
+      )
+      .run();
+  }
+
   /** The pipe's runs, newest first. */
   listRuns(pipeId: PipeId, limit: number): Run[] {
     return this.#db

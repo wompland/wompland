@@ -62,7 +62,7 @@ export const runRowSchema: z.ZodType<Run, unknown> = z
     id: z.string(),
     pipe_id: z.string(),
     cause: z.enum(['manual', 'run-all', 'schedule', 'request']),
-    status: z.enum(['queued', 'running', 'succeeded', 'failed']),
+    status: z.enum(['queued', 'running', 'succeeded', 'failed', 'stopped']),
     started_at: optionalText,
     finished_at: optionalText,
     error: optionalText,

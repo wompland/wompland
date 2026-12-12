@@ -44,7 +44,65 @@ function withOpmlTitle(pipe: Pipe, title: string): Pipe {
   };
 }
 
+/** A runner whose fetches of one site never answer, and a way to wait until it is asked for. */
+function stuckRunner(limitMs?: number) {
+  const served = stubContext(pages);
+  const asked = Promise.withResolvers<void>();
+  const stuck = new Runner({
+    store,
+    ...(limitMs !== undefined && { limitMs }),
+    fetch: (input, init) => {
+      if (input !== 'https://alice.example/') return served.fetch(input, init);
+      asked.resolve();
+      return new Promise((_resolve, reject) => {
+        const { signal } = init ?? {};
+        signal?.addEventListener('abort', () => reject(signal.reason as Error));
+      });
+    },
+  });
+  return { stuck, asked: asked.promise };
+}
+
 describe('Runner', () => {
+  it('stops a run by hand, publishing nothing and saying how far it got', async () => {
+    const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
+    const { stuck, asked } = stuckRunner();
+    const running = stuck.request(pipe.id, 'manual');
+    await asked;
+    await new Promise((resolve) => setTimeout(resolve, 50)); // the other two sites answer
+    stuck.stop(pipe.id);
+    const run = await running;
+    assert.equal(run.status, 'stopped');
+    assert.equal(run.error, undefined);
+    const mapped = Object.values(run.blocks).find((block) => block.status === 'failed');
+    assert.match(mapped?.error ?? '', /^Got through 2 of 3 items/);
+    assert.equal(run.blocks.pub?.status, 'skipped');
+    assert.equal(store.findPublished(pipe.id, 'blogroll.opml'), undefined);
+    assert.deepEqual(store.listRuns(pipe.id, 1)[0]?.status, 'stopped');
+    stuck.stop(pipe.id); // nothing is running, so nothing happens
+  });
+
+  it('fails a run that takes too long', async () => {
+    const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
+    const run = await stuckRunner(60).stuck.request(pipe.id, 'manual');
+    assert.equal(run.status, 'failed');
+    assert.match(run.error ?? '', /^Ran out of time/);
+  });
+
+  it('marks runs that a restart cut off as failed', async () => {
+    const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
+    const { stuck, asked } = stuckRunner();
+    const running = stuck.request(pipe.id, 'manual');
+    await asked;
+    assert.equal(store.listRuns(pipe.id, 1)[0]?.status, 'running');
+    store.failInterruptedRuns();
+    const [run] = store.listRuns(pipe.id, 1);
+    assert.equal(run?.status, 'failed');
+    assert.match(run.error ?? '', /restarted/);
+    stuck.stop(pipe.id);
+    await running;
+  });
+
   it('looks feeds up once, and again for a run-all run', async () => {
     const context = stubContext({
       ...pages,

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { BlockProgress, ItemProgress, RunProgress, RunStatus } from '../../core/run.ts';
+import { api } from '../api.ts';
 
 const BADGES: Record<RunStatus | BlockProgress['status'], string> = {
   queued: 'badge-ghost',
@@ -7,6 +9,7 @@ const BADGES: Record<RunStatus | BlockProgress['status'], string> = {
   succeeded: 'badge-success',
   unchanged: 'badge-success badge-outline',
   failed: 'badge-error',
+  stopped: 'badge-warning',
   skipped: 'badge-ghost',
   halted: 'badge-outline',
 };
@@ -37,6 +40,27 @@ export function ItemsBar({ items }: { items: ItemProgress }) {
 function itemsText({ done, total, dropped }: ItemProgress): string {
   const count = `${done.toLocaleString()} of ${total.toLocaleString()}`;
   return dropped === 0 ? count : `${count}, ${dropped.toLocaleString()} dropped`;
+}
+
+export function StopButton({ pipeId }: { pipeId: string }) {
+  const [stopping, setStopping] = useState(false);
+
+  function stop() {
+    setStopping(true);
+    // The button goes away when the run ends. If asking failed, let the person ask again.
+    api.stopRun(pipeId).catch(() => setStopping(false));
+  }
+
+  return (
+    <button
+      type="button"
+      className="btn btn-sm btn-outline btn-error"
+      disabled={stopping}
+      onClick={stop}
+    >
+      {stopping ? 'Stopping…' : 'Stop'}
+    </button>
+  );
 }
 
 /** One line on a run under way: what it is doing and for how long. */

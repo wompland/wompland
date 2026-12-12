@@ -54,6 +54,12 @@ export function apiRoutes(store: Store, runner: Runner): Hono<ApiEnv> {
         store.getOwnedPipe(c.var.owner, id);
         return c.json(runner.progress(id) ?? null);
       })
+      .post('/pipes/:id/stop', (c) => {
+        const id = c.req.param('id');
+        store.getOwnedPipe(c.var.owner, id);
+        runner.stop(id);
+        return c.body(null, 204);
+      })
       .get('/pipes/:id/runs', (c) => {
         const id = c.req.param('id');
         store.getOwnedPipe(c.var.owner, id);

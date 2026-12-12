@@ -23,7 +23,8 @@ export type OnProgress = (block: BlockId, progress: BlockProgress) => void;
  * block whose upstream failed is skipped. A block that stops when unchanged
  * and gives the outputs it gave before, per `previous`, is unchanged, and
  * every block downstream of it is halted. Throws PipeInvalidError before
- * running anything if the pipe is invalid.
+ * running anything if the pipe is invalid. Once the context's signal aborts,
+ * the running block fails and the rest are skipped.
  */
 export async function runPipe(
   pipe: PipeDraft,
@@ -84,6 +85,7 @@ async function runInPipe(block: Block, state: PipeState): Promise<BlockResult> {
     incoming.map((edge) => state.results[edge.from.block]?.status ?? 'skipped'),
   );
   if (upstream !== 'run') return { status: upstream };
+  if (state.context.signal.aborted) return { status: 'skipped' };
   state.onProgress(block.id, { status: 'running' });
   try {
     const inputs = Object.fromEntries(

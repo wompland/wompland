@@ -20,7 +20,7 @@ import type { Ports } from '../../core/ports.ts';
 import type { Run } from '../../core/run.ts';
 import { api } from '../api.ts';
 import type { TransformerInfo } from '../api.ts';
-import { RunProgressText } from '../components/RunStatus.tsx';
+import { RunProgressText, StopButton } from '../components/RunStatus.tsx';
 import { href } from '../router.ts';
 import { useRun } from '../useRun.ts';
 import { BlockNodeView } from './BlockNodeView.tsx';
@@ -200,7 +200,12 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
         <a className="link link-primary text-small" href={href({ page: 'runs', pipeId: pipe.id })}>
           Run history
         </a>
-        {progress && <RunProgressText progress={progress} />}
+        {progress && (
+          <>
+            <StopButton pipeId={pipe.id} />
+            <RunProgressText progress={progress} />
+          </>
+        )}
         {message && !progress && (
           <span className={`text-small ${message.error ? 'text-error' : 'text-success'}`}>
             {message.text}
@@ -249,8 +254,12 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
 }
 
 function runSummary(run: Run): string {
-  if (run.status === 'running') return 'TubeWomp restarted before the run ended. Run it again.';
-  if (run.error) return `Run ${run.status}: ${run.error}`;
+  if (run.status !== 'succeeded') {
+    const errors = Object.entries(run.blocks).flatMap(([id, result]) =>
+      result.status === 'failed' ? [`${id}: ${result.error}`] : [],
+    );
+    return [`Run ${run.status}`, ...(run.error ? [run.error] : []), ...errors].join('. ') + '.';
+  }
   const unchanged = Object.entries(run.blocks).flatMap(([id, result]) =>
     result.status === 'unchanged' ? [id] : [],
   );

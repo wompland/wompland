@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { api } from '../api.ts';
 import type { Run } from '../../core/run.ts';
 import { PageState } from '../components/PageState.tsx';
-import { duration, formatTime, RunProgressText, StatusBadge } from '../components/RunStatus.tsx';
+import {
+  duration,
+  formatTime,
+  RunProgressText,
+  StatusBadge,
+  StopButton,
+} from '../components/RunStatus.tsx';
 import { href } from '../router.ts';
 import { useLoad } from '../useLoad.ts';
 import { useRun } from '../useRun.ts';
@@ -44,7 +50,8 @@ export function RunsPage({ pipeId }: { pipeId: string }) {
             </div>
             {error && <p className="mb-4 text-error">{error}</p>}
             {progress && (
-              <div className="mb-4">
+              <div className="mb-4 flex items-center gap-3">
+                <StopButton pipeId={pipeId} />
                 <RunProgressText progress={progress} />
               </div>
             )}
