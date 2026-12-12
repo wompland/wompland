@@ -18,6 +18,7 @@ const runsQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(200
 /** The admin's API. Each person sees and changes only the pipes they own. */
 export function apiRoutes(store: Store, runner: Runner): Hono<ApiEnv> {
   return new Hono<ApiEnv>()
+    .get('/me', (c) => c.json({ owner: c.var.owner }))
     .get('/transformers', (c) => c.json(transformerIds.map(describeTransformer)))
     .get('/pipes', (c) =>
       c.json(

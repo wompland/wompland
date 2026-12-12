@@ -5,6 +5,7 @@ import { PageState } from '../components/PageState.tsx';
 import { formatTime, StatusBadge } from '../components/RunStatus.tsx';
 import { href, navigate } from '../router.ts';
 import { useLoad } from '../useLoad.ts';
+import { PublishedLink } from '../PublishedLink.tsx';
 
 export function PipesPage() {
   const pipes = useLoad(api.listPipes, 'pipes');
@@ -77,13 +78,11 @@ function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: ()
               {pipe.blocks.flatMap((block) =>
                 block.type === 'publish'
                   ? [
-                      <a
+                      <PublishedLink
                         key={block.id}
                         className="link link-primary mr-2 font-mono"
-                        href={`/p/${block.slug}`}
-                      >
-                        /p/{block.slug}
-                      </a>,
+                        slug={block.slug}
+                      />,
                     ]
                   : [],
               )}

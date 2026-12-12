@@ -58,7 +58,7 @@ describe('Runner', () => {
     const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
     const first = await runner.request(pipe.id, 'schedule');
     await runner.request(pipe.id, 'schedule');
-    assert.equal(store.findPublished('blogroll.opml')?.runId, first.id);
+    assert.equal(store.findPublished(pipe.id, 'blogroll.opml')?.runId, first.id);
   });
 
   it('halts a manual run when nothing changed', async () => {

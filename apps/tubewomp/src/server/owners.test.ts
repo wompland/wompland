@@ -11,6 +11,7 @@ import { stubContext } from '../core/testing.ts';
 import type { ApiEnv } from './api.ts';
 import { apiRoutes } from './api.ts';
 import { errorResponse } from './errors.ts';
+import { publishedRoutes } from './published.ts';
 import { Runner } from './runner.ts';
 import { LOCAL_OWNER, ownerId, Store } from './store.ts';
 
@@ -31,8 +32,8 @@ beforeEach(() => {
 
 afterEach(() => store.close());
 
-function pipe(slug: string): PipeDraft {
-  return chain(source('s', 'https://a.example/'), transform('f', 'fetch'), publish('p', slug));
+function pipe(slug: string, url = 'https://a.example/'): PipeDraft {
+  return chain(source('s', url), transform('f', 'fetch'), publish('p', slug));
 }
 
 function as(owner: string, path: string, init: RequestInit = {}) {
@@ -77,43 +78,80 @@ describe('pipe owners', () => {
     });
   }
 
-  it('refuses a slug someone else published without naming their pipe', async () => {
-    await create('ada', 'shared');
-    const response = await as('grace', '/api/pipes', {
-      method: 'POST',
-      body: JSON.stringify(pipe('shared')),
-    });
-    assert.equal(response.status, 409);
-    assert.deepEqual(await response.json(), { error: 'Slug "shared" is already taken' });
+  it('lets two people publish the same slug, each under their own account id', async () => {
+    const pages = {
+      'https://ada.example/': '<html>Ada</html>',
+      'https://grace.example/': '<html>Grace</html>',
+    };
+    const runner = new Runner({ store, fetch: stubContext(pages).fetch });
+    const published = new Hono();
+    published.route('/p', publishedRoutes(store, runner));
+    const adas = store.createPipe(ownerId('ada'), pipe('feed', 'https://ada.example/'));
+    const graces = store.createPipe(ownerId('grace'), pipe('feed', 'https://grace.example/'));
+    await runner.request(adas.id, 'manual');
+    await runner.request(graces.id, 'manual');
+    assert.match(await (await published.request('/p/ada/feed')).text(), /Ada/);
+    assert.match(await (await published.request('/p/grace/feed')).text(), /Grace/);
+    assert.equal((await published.request('/p/nobody/feed')).status, 404);
   });
 
-  it('keeps every pipe in view for schedules and published URLs', async () => {
+  it("refuses a slug the person's other pipe already publishes", async () => {
+    await create('ada', 'feed');
+    const response = await as('ada', '/api/pipes', {
+      method: 'POST',
+      body: JSON.stringify(pipe('feed')),
+    });
+    assert.equal(response.status, 409);
+    assert.deepEqual(await response.json(), {
+      error: 'Slug "feed" is already published by pipe "test"',
+    });
+  });
+
+  it('says who is asking, for building published URLs', async () => {
+    assert.deepEqual(await (await as('ada', '/api/me')).json(), { owner: 'ada' });
+  });
+
+  it('keeps every pipe in view for schedules', async () => {
     await create('ada', 'ada-feed');
     await create('grace', 'grace-feed');
     assert.equal(store.listAllPipes().length, 2);
-    assert.equal(store.findPipeBySlug('grace-feed')?.name, 'test');
   });
 });
 
-describe('a run that finishes after its pipe gave up a slug', () => {
-  it("does not publish over the slug's new holder", async () => {
-    let release = () => {};
+describe('a run that finishes after its pipe changed', () => {
+  let release = () => {};
+  let runner: Runner;
+
+  beforeEach(() => {
     const gate = new Promise<void>((resolve) => (release = resolve));
     const base = stubContext({ 'https://a.example/': '<html></html>' }).fetch;
     const slowFetch: typeof fetch = async (...args) => {
       await gate;
       return base(...args);
     };
-    const runner = new Runner({ store, fetch: slowFetch });
+    runner = new Runner({ store, fetch: slowFetch });
+  });
+
+  it('does not publish a slug the pipe gave up', async () => {
     const ada = ownerId('ada');
-    const adas = store.createPipe(ada, pipe('shared'));
-    const running = runner.request(adas.id, 'manual');
-    store.updatePipe(ada, { ...adas, ...pipe('ada-new') });
-    const graces = store.createPipe(ownerId('grace'), pipe('shared'));
+    const first = store.createPipe(ada, pipe('feed'));
+    const running = runner.request(first.id, 'manual');
+    store.updatePipe(ada, { ...first, ...pipe('renamed') });
+    const second = store.createPipe(ada, pipe('feed'));
     release();
     await running;
-    assert.notEqual(store.findPublished('shared')?.pipeId, adas.id);
-    assert.equal(store.findPipeBySlug('shared')?.id, graces.id);
+    assert.equal(store.findPublished(first.id, 'feed'), undefined);
+    assert.equal(store.findPipeBySlug(ada, 'feed')?.id, second.id);
+  });
+
+  it('publishes nothing for a pipe deleted meanwhile', async () => {
+    const ada = ownerId('ada');
+    const doomed = store.createPipe(ada, pipe('feed'));
+    const running = runner.request(doomed.id, 'manual');
+    store.deletePipe(ada, doomed.id);
+    release();
+    await running;
+    assert.equal(store.findPublished(doomed.id, 'feed'), undefined);
   });
 });
 
@@ -130,6 +168,21 @@ describe('a database from before owners', () => {
       migrated.listPipes(LOCAL_OWNER).map(({ name }) => name),
       ['Old pipe'],
     );
+    migrated.close();
+  });
+
+  it('keeps the bodies published when slugs were unique across every pipe', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'tubewomp-')), 'old.db');
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE published (slug TEXT PRIMARY KEY, pipe_id TEXT NOT NULL,
+      content_type TEXT NOT NULL, body TEXT NOT NULL, run_id TEXT NOT NULL,
+      updated_at TEXT NOT NULL)`);
+    old
+      .prepare("INSERT INTO published VALUES ('feed', 'p1', 'text/plain', 'hello', 'r1', 'now')")
+      .run();
+    old.close();
+    const migrated = new Store(path);
+    assert.equal(migrated.findPublished('p1', 'feed')?.body, 'hello');
     migrated.close();
   });
 });

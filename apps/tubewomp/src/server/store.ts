@@ -32,6 +32,18 @@ export interface Published {
   updatedAt: string;
 }
 
+const PUBLISHED_TABLE = `
+  CREATE TABLE IF NOT EXISTS published (
+    pipe_id TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    body TEXT NOT NULL,
+    run_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (pipe_id, slug)
+  );
+`;
+
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS pipes (
     id TEXT PRIMARY KEY,
@@ -53,14 +65,7 @@ const SCHEMA = `
     blocks TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS runs_by_pipe ON runs (pipe_id, started_at);
-  CREATE TABLE IF NOT EXISTS published (
-    slug TEXT PRIMARY KEY,
-    pipe_id TEXT NOT NULL,
-    content_type TEXT NOT NULL,
-    body TEXT NOT NULL,
-    run_id TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
+  ${PUBLISHED_TABLE}
   CREATE TABLE IF NOT EXISTS http_cache (
     url TEXT PRIMARY KEY,
     final_url TEXT NOT NULL,
@@ -86,7 +91,7 @@ export class Store {
     this.#db.close();
   }
 
-  /** Every pipe, whoever owns it, for the work TubeWomp does on its own: schedules and published URLs. */
+  /** Every pipe, whoever owns it, for the schedules TubeWomp runs on its own. */
   listAllPipes(): Pipe[] {
     return this.#db
       .prepare('SELECT * FROM pipes ORDER BY name')
@@ -103,9 +108,14 @@ export class Store {
 
   /** The pipe, whoever owns it. */
   getPipe(id: PipeId): Pipe {
+    const pipe = this.findPipe(id);
+    if (pipe === undefined) throw new NotFoundError(`No pipe with id ${id}`);
+    return pipe;
+  }
+
+  findPipe(id: PipeId): Pipe | undefined {
     const row = this.#db.prepare('SELECT * FROM pipes WHERE id = ?').get(id);
-    if (row === undefined) throw new NotFoundError(`No pipe with id ${id}`);
-    return pipeRowSchema.parse(row);
+    return row === undefined ? undefined : pipeRowSchema.parse(row);
   }
 
   /** The pipe, if `owner` owns it. Someone else's pipe is not found, so its id reveals nothing. */
@@ -115,8 +125,9 @@ export class Store {
     return pipeRowSchema.parse(row);
   }
 
-  findPipeBySlug(slug: Slug): Pipe | undefined {
-    return this.listAllPipes().find((pipe) => publishSlugs(pipe).includes(slug));
+  /** The owner's pipe that publishes `slug`. */
+  findPipeBySlug(owner: OwnerId, slug: Slug): Pipe | undefined {
+    return this.listPipes(owner).find((pipe) => publishSlugs(pipe).includes(slug));
   }
 
   createPipe(owner: OwnerId, draft: PipeDraft): Pipe {
@@ -201,7 +212,7 @@ export class Store {
       .prepare(
         `INSERT INTO published (slug, pipe_id, content_type, body, run_id, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (slug) DO UPDATE SET pipe_id = excluded.pipe_id, content_type = excluded.content_type,
+         ON CONFLICT (pipe_id, slug) DO UPDATE SET content_type = excluded.content_type,
            body = excluded.body, run_id = excluded.run_id, updated_at = excluded.updated_at`,
       )
       .run(
@@ -214,8 +225,10 @@ export class Store {
       );
   }
 
-  findPublished(slug: Slug): Published | undefined {
-    const row = this.#db.prepare('SELECT * FROM published WHERE slug = ?').get(slug);
+  findPublished(pipeId: PipeId, slug: Slug): Published | undefined {
+    const row = this.#db
+      .prepare('SELECT * FROM published WHERE pipe_id = ? AND slug = ?')
+      .get(pipeId, slug);
     return row === undefined ? undefined : publishedRowSchema.parse(row);
   }
 
@@ -248,6 +261,22 @@ export class Store {
   #addMissingColumns(): void {
     this.#addMissingColumn('runs', 'pipe_fingerprint', 'TEXT');
     this.#addMissingColumn('pipes', 'owner', "TEXT NOT NULL DEFAULT 'local'");
+    this.#keyPublishedByPipe();
+  }
+
+  /** Slugs were once unique across every pipe; now each pipe's slugs are its own. */
+  #keyPublishedByPipe(): void {
+    const key = this.#db
+      .prepare("SELECT name FROM pragma_table_info('published') WHERE pk > 0")
+      .all() as { name: string }[];
+    if (key.length !== 1) return;
+    this.#db.exec(`
+      ALTER TABLE published RENAME TO published_by_slug;
+      ${PUBLISHED_TABLE}
+      INSERT INTO published (pipe_id, slug, content_type, body, run_id, updated_at)
+        SELECT pipe_id, slug, content_type, body, run_id, updated_at FROM published_by_slug;
+      DROP TABLE published_by_slug;
+    `);
   }
 
   #addMissingColumn(table: string, column: string, definition: string): void {
@@ -257,17 +286,13 @@ export class Store {
     }
   }
 
-  /** Slugs are one namespace for everyone, so a published URL never changes. */
+  /** Each owner's slugs are their own namespace, since published URLs carry the owner. */
   #assertSlugsFree(owner: OwnerId, pipe: Pipe): void {
     for (const slug of publishSlugs(pipe)) {
-      const holder = this.findPipeBySlug(slug);
-      if (holder === undefined || holder.id === pipe.id) continue;
-      const mine = this.listPipes(owner).some(({ id }) => id === holder.id);
-      throw new ConflictError(
-        mine
-          ? `Slug "${slug}" is already published by your pipe "${holder.name}"`
-          : `Slug "${slug}" is already taken`,
-      );
+      const holder = this.findPipeBySlug(owner, slug);
+      if (holder !== undefined && holder.id !== pipe.id) {
+        throw new ConflictError(`Slug "${slug}" is already published by pipe "${holder.name}"`);
+      }
     }
   }
 
@@ -275,7 +300,9 @@ export class Store {
     const kept = new Set(publishSlugs(pipe));
     const rows = this.#db.prepare('SELECT slug FROM published WHERE pipe_id = ?').all(pipe.id);
     for (const { slug } of rows as { slug: string }[]) {
-      if (!kept.has(slug)) this.#db.prepare('DELETE FROM published WHERE slug = ?').run(slug);
+      if (!kept.has(slug)) {
+        this.#db.prepare('DELETE FROM published WHERE pipe_id = ? AND slug = ?').run(pipe.id, slug);
+      }
     }
   }
 }

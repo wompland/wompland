@@ -4,6 +4,7 @@ import { errorMessage } from '../core/errors.ts';
 import { formats } from '../core/formats/index.ts';
 import type { FormatId, FormatSpec } from '../core/formats/index.ts';
 import type { Pipe, PipeId } from '../core/pipe.ts';
+import { publishSlugs } from '../core/pipe.ts';
 import { abortedRun, blockFingerprints, finishedRun, queuedRun, startedRun } from '../core/run.ts';
 import type { Run, RunCause } from '../core/run.ts';
 import { RunTelemetry } from './run-telemetry.ts';
@@ -75,14 +76,16 @@ export class Runner {
   /**
    * Stores the body of every publish block that succeeded. A halted one keeps
    * its last body. `pipe` is the pipe as it was when the run started, so a
-   * slug it has since given up, which another pipe may now hold, is skipped.
+   * slug it has since given up, or a pipe deleted meanwhile, publishes nothing.
    */
   #publish(pipe: Pipe, run: Run): void {
+    const current = this.#options.store.findPipe(pipe.id);
+    const heldSlugs = new Set(current === undefined ? [] : publishSlugs(current));
     for (const block of pipe.blocks) {
       const result = run.blocks[block.id];
       const value = result?.status === 'succeeded' ? result.outputs.in : undefined;
       if (block.type !== 'publish' || value === undefined || value.list) continue;
-      if (this.#options.store.findPipeBySlug(block.slug)?.id !== pipe.id) continue;
+      if (!heldSlugs.has(block.slug)) continue;
       const spec = formats[value.format] as FormatSpec<FormatId>;
       this.#options.store.publish({
         slug: block.slug,
