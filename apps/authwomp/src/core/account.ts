@@ -6,6 +6,8 @@ export type ProviderId = (typeof PROVIDER_IDS)[number];
 export interface User {
   id: UserId;
   name: string;
+  /** Unique, and the same on every Womp. Missing until the person picks one. */
+  username?: string;
   picture?: string;
   isAdmin: boolean;
   createdAt: string;
@@ -21,10 +23,11 @@ export interface Identity {
   subject: string;
   /** Lowercased. */
   verifiedEmails: string[];
+  /** The person's login at the service, which is not their WompLand username. */
   username?: string;
   profileUrl?: string;
   createdAt: string;
-  /** Picks the email and username that claims report. */
+  /** Picks the email and profile URL that claims report. */
   lastUsedAt: string;
 }
 
@@ -109,4 +112,34 @@ export function parseDisplayName(raw: string): string | undefined {
   const length = [...name].length;
   if (length === 0 || length > DISPLAY_NAME_MAX || /\p{Cc}/u.test(name)) return undefined;
   return name;
+}
+
+export const USERNAME_MAX = 30;
+
+/** Names that would pass for WompLand itself. */
+const RESERVED_USERNAMES = new Set([
+  'admin',
+  'authwomp',
+  'help',
+  'official',
+  'root',
+  'security',
+  'support',
+  'system',
+  'tubewomp',
+  'womp',
+  'wompland',
+]);
+
+/**
+ * A username as people typed it, lowercased and trimmed. It goes in URLs, so
+ * only letters, digits and single hyphens between them are allowed. At
+ * USERNAME_MAX characters it is always shorter than a user id, so a URL that
+ * takes either one is never ambiguous.
+ */
+export function parseUsername(raw: string): string | undefined {
+  const username = raw.trim().toLowerCase();
+  if (username.length < 2 || username.length > USERNAME_MAX) return undefined;
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(username)) return undefined;
+  return RESERVED_USERNAMES.has(username) ? undefined : username;
 }

@@ -81,7 +81,7 @@ function usersCard(self: User, users: User[], groupNames: (user: User) => string
                   >${user.id === self.id ? html` <span class="text-base-content/60">(you)</span>` : ''}</span
                 >
                 <span class="text-label text-base-content/70"
-                  >${[`Joined ${user.createdAt.slice(0, 10)}`, ...groupNames(user)].join(' · ')}</span
+                  >${[...(user.username === undefined ? [] : [user.username]), `Joined ${user.createdAt.slice(0, 10)}`, ...groupNames(user)].join(' · ')}</span
                 >
               </span>
               ${adminToggle(self, user)}

@@ -71,6 +71,7 @@ type ClientId = string & { readonly __brand: 'ClientId' };
 interface User {
   id: UserId;
   name: string;
+  username?: string; // unique, missing until picked
   picture?: string;
   isAdmin: boolean;
   createdAt: string;
@@ -255,11 +256,14 @@ renaming or splitting a group does not break it.
   Bearer token and returns the same scoped claims.
 - **Claims**: `sub` is the user id, and the only claim apps should key on.
   `profile` adds `name`, `picture` and `profile`. `email` adds `email` and
-  `email_verified: true` from the most recently used verified email. There is
-  no `preferred_username`: AuthWomp has no usernames of its own, and borrowing
-  a GitHub or WordPress.com login would give apps a different field depending
-  on how each person signs in. If a Womp needs unique handles, AuthWomp should
-  own them then.
+  `email_verified: true` from the most recently used verified email.
+- **Username**: `profile` also adds `preferred_username` once the person has
+  picked a username on `/account`. It is AuthWomp's own, never a GitHub or
+  WordPress.com login, and no two people have the same one. Apps may put it in
+  public URLs, so `parseUsername` allows 2 to 30 lowercase letters, digits and
+  single hyphens, and refuses a few names that would pass for WompLand. People
+  can change it, and anyone may then take the old one, so apps still key on
+  `sub`. An app that redirects from old usernames keeps that history itself.
 - **Display name**: `name` is set from the first sign-in (the service's name,
   then its username, then the part of a verified email before the @) and the
   person can change it on `/account`. `parseDisplayName` trims it, makes each

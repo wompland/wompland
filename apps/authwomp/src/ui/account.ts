@@ -1,7 +1,7 @@
 import { html } from 'hono/html';
 import type { MenuApp } from '../core/access.ts';
 import type { Identity, Passkey, ProviderId, User } from '../core/account.ts';
-import { DISPLAY_NAME_MAX } from '../core/account.ts';
+import { DISPLAY_NAME_MAX, USERNAME_MAX } from '../core/account.ts';
 import type { Html } from './layout.ts';
 import { layout } from './layout.ts';
 import type { SignInOption } from './login.ts';
@@ -58,7 +58,7 @@ export function accountPage(props: AccountPageProps): Html {
           </p>
         </div>
       </section>
-      ${appsCard(props.apps)} ${nameCard(user)} ${signInsCard(props)}
+      ${appsCard(props.apps)} ${nameCard(user)} ${usernameCard(user)} ${signInsCard(props)}
       ${passkeysCard(props.passkeys, props.canRemove)}`,
   );
 }
@@ -113,6 +113,45 @@ function nameCard(user: User): Html {
           />
         </label>
         <button class="btn btn-sm btn-outline" type="submit">Save name</button>
+      </div>
+    </form>
+  </section>`;
+}
+
+function usernameCard(user: User): Html {
+  return html`<section class="card bg-base-100 border-base-300 border-2">
+    <form class="card-body gap-4" method="post" action="/account/username">
+      <h2 class="text-h3 font-bold">Your username</h2>
+      <p class="text-base-content/70">
+        Yours alone, and the same on every Womp. It is public: what you publish has it in the URL.
+      </p>
+      ${
+        user.username === undefined
+          ? ''
+          : html`<p class="alert alert-warning" id="username-warning">
+              Changing this might break your published URLs. The old ones redirect to the new ones
+              only until someone else takes your old username.
+            </p>`
+      }
+      <div class="flex flex-wrap items-end gap-2">
+        <label class="floating-label grow">
+          <span>Username</span>
+          <input
+            class="input input-bordered input-sm w-full"
+            type="text"
+            name="username"
+            value="${user.username ?? ''}"
+            placeholder="Username"
+            minlength="2"
+            maxlength="${USERNAME_MAX}"
+            autocapitalize="none"
+            autocomplete="username"
+            spellcheck="false"
+            ${user.username === undefined ? '' : html`aria-describedby="username-warning"`}
+            required
+          />
+        </label>
+        <button class="btn btn-sm btn-outline" type="submit">Save username</button>
       </div>
     </form>
   </section>`;

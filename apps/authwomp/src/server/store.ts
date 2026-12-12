@@ -93,6 +93,7 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
+    username TEXT,
     picture TEXT,
     is_admin INTEGER NOT NULL,
     created_at TEXT NOT NULL
@@ -207,11 +208,17 @@ const SCHEMA = `
 
 /** Columns added since a table was first released, for databases made before them. */
 const ADDED_COLUMNS = [
+  ['users', 'username', 'TEXT'],
   ['clients', 'access', "TEXT NOT NULL DEFAULT 'everyone'"],
   ['clients', 'home_url', 'TEXT'],
   ['clients', 'logo_url', 'TEXT'],
   ['access_tokens', 'code_hash', "TEXT NOT NULL DEFAULT ''"],
 ] as const;
+
+/** Indexes on added columns, made once the columns are there. */
+const ADDED_INDEXES = `
+  CREATE UNIQUE INDEX IF NOT EXISTS users_by_username ON users (username);
+`;
 
 const SELECT_CLIENTS = `SELECT clients.*, (
     SELECT json_group_array(group_id) FROM client_groups WHERE client_id = clients.id
@@ -242,6 +249,7 @@ export class Store {
     this.#db.exec(SCHEMA);
     this.#now = now;
     this.#addMissingColumns();
+    this.#db.exec(ADDED_INDEXES);
     this.#startGroups();
   }
 
@@ -297,6 +305,17 @@ export class Store {
   renameUser(id: UserId, name: string): void {
     this.getUser(id);
     this.#db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, id);
+  }
+
+  findUserByUsername(username: string): User | undefined {
+    const row = this.#db.prepare('SELECT * FROM users WHERE username = ?').get(username);
+    return row === undefined ? undefined : userRowSchema.parse(row);
+  }
+
+  /** Gives the user this username and frees their old one. It must not be someone else's. */
+  setUsername(id: UserId, username: string): void {
+    this.getUser(id);
+    this.#db.prepare('UPDATE users SET username = ? WHERE id = ?').run(username, id);
   }
 
   setAdmin(id: UserId, isAdmin: boolean): void {

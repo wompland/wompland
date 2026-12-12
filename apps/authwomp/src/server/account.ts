@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import type { ProviderId, SignInMethods } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
-import { canRemoveSignIn, parseDisplayName, PROVIDER_IDS } from '../core/account.ts';
+import { canRemoveSignIn, parseDisplayName, parseUsername, PROVIDER_IDS } from '../core/account.ts';
 import type { Notice } from '../ui/account.ts';
 import { accountPage } from '../ui/account.ts';
 import type { AppDeps } from './app.ts';
@@ -27,6 +27,15 @@ const NOTICES: Record<string, Notice> = {
   'bad-name': {
     tone: 'warning',
     text: 'Names need 1 to 80 characters, with no control characters. Your name is unchanged.',
+  },
+  'username-saved': { tone: 'success', text: 'Username saved. Womps see it within 15 minutes.' },
+  'bad-username': {
+    tone: 'warning',
+    text: 'Usernames need 2 to 30 letters and digits, with single hyphens between them if you like. A few names are reserved. Your username is unchanged.',
+  },
+  'username-taken': {
+    tone: 'warning',
+    text: 'Someone else has that username. Your username is unchanged.',
   },
   'passkey-added': { tone: 'success', text: 'Passkey added. You can now sign in with it.' },
   'passkey-removed': { tone: 'success', text: 'Passkey removed.' },
@@ -86,6 +95,18 @@ export function accountRoutes(
     if (name === undefined) return c.redirect('/account?notice=bad-name');
     deps.store.renameUser(c.var.session.user.id, name);
     return c.redirect('/account?notice=renamed');
+  });
+
+  routes.post('/username', async (c) => {
+    const { user } = c.var.session;
+    const username = parseUsername(stringField(await c.req.parseBody(), 'username') ?? '');
+    if (username === undefined) return c.redirect('/account?notice=bad-username');
+    const holder = deps.store.findUserByUsername(username);
+    if (holder !== undefined && holder.id !== user.id) {
+      return c.redirect('/account?notice=username-taken');
+    }
+    deps.store.setUsername(user.id, username);
+    return c.redirect('/account?notice=username-saved');
   });
 
   routes.post('/passkeys/options', async (c) =>
