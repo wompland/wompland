@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { NodeSDK } from '@opentelemetry/sdk-node';
+import { fetchSpans } from './fetch-spans.ts';
 
 /**
  * Starts OpenTelemetry for the womp whose package.json is at `manifestUrl`,
@@ -17,7 +17,7 @@ export function startTelemetry(manifestUrl: URL): () => Promise<void> {
   const { name, version } = readManifest(manifestUrl);
   const sdk = new NodeSDK({
     resource: resourceFromAttributes({ 'service.name': name, 'service.version': version }),
-    instrumentations: [new UndiciInstrumentation()],
+    instrumentations: [fetchSpans()],
   });
   sdk.start();
   return () => sdk.shutdown();
