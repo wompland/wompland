@@ -176,7 +176,7 @@ thousands of pages takes most of a run's CPU. The other transformers need a DOM.
 lists the URLs in one column. A row is kept when it passes every filter, each a
 column, a comparison (`is`, `is not`, `contains`, `at least`, `at most`) and a
 value. Filtering matters for long tables: a map block runs 8 items at a time,
-and a run stops after 5 minutes.
+and a run has 30 minutes.
 
 Code transformers (JavaScript/TypeScript) come later, as a transformer whose
 config is code.
@@ -242,7 +242,7 @@ type Trigger =
 
 type RunCause = 'manual' | 'run-all' | Trigger['type']; // run-all: the editor's Run all button
 
-type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'stopped'; // stopped: by a person
 interface Run {
   id: RunId;
   pipeId: PipeId;
@@ -251,7 +251,7 @@ interface Run {
   pipeFingerprint?: Fingerprint; // of the pipe's blocks without positions, and its edges; absent on old runs
   startedAt?: string;
   finishedAt?: string;
-  error?: string; // why the run failed before any block ran, e.g. an invalid pipe
+  error?: string; // why the whole run failed, e.g. an invalid pipe or no time left
   blocks: Record<BlockId, BlockResult>; // per-block output or error, for preview in the editor
 }
 /** A stable hash of a JSON value, whatever its key order. */
@@ -296,6 +296,14 @@ got: each block's status, and for a map block the items done and dropped. It is
 null when the pipe is not running. The runner keeps progress in memory, and the
 admin polls it every second while a run is under way. A page opened during a
 run picks it up, whatever started it.
+
+**Ending early.** `POST /api/pipes/:id/stop` stops a run, and one that takes 30
+minutes fails. Either way the running block fails, saying how far it got, and
+the blocks after it are skipped, so a partial list is never published over a
+full one. The feeds found so far are remembered, so the next run carries on from
+there. A restart ends runs too, and they are marked as failed at startup. A
+request to `/p/:owner/:slug` waits at most 5 minutes for a run, then serves the
+last body.
 
 **Freshness.** A request trigger compares `maxAgeSeconds` with the pipe's last
 finished run, not with the published body's updated time, since a halted run

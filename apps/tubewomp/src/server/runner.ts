@@ -5,23 +5,34 @@ import { formats } from '../core/formats/index.ts';
 import type { FormatId, FormatSpec } from '../core/formats/index.ts';
 import type { BlockId, Pipe, PipeId } from '../core/pipe.ts';
 import { publishSlugs } from '../core/pipe.ts';
-import { abortedRun, blockFingerprints, finishedRun, queuedRun, startedRun } from '../core/run.ts';
+import {
+  abortedRun,
+  blockFingerprints,
+  cutShortRun,
+  finishedRun,
+  queuedRun,
+  startedRun,
+} from '../core/run.ts';
 import type { BlockProgress, Run, RunCause, RunProgress } from '../core/run.ts';
 import type { DiscoveredFeeds, RunContext } from '../core/transformers/index.ts';
 import { RunTelemetry } from './run-telemetry.ts';
 import type { Store } from './store.ts';
 
-const RUN_TIMEOUT_MS = 5 * 60_000;
+const RUN_LIMIT_MINUTES = 30;
 
 export interface RunnerOptions {
   store: Store;
   fetch: typeof fetch;
+  /** How long a run may take. */
+  limitMs?: number;
 }
 
 interface RunUnderWay {
   run: Run;
   startedAt: number;
   blocks: Record<BlockId, BlockProgress>;
+  /** Aborting it stops the run as a person would. */
+  stop: AbortController;
 }
 
 /**
@@ -29,13 +40,13 @@ interface RunUnderWay {
  * pipe is running joins that run instead of starting another.
  */
 export class Runner {
-  readonly #options: RunnerOptions;
+  readonly #options: Required<RunnerOptions>;
   readonly #running = new Map<PipeId, Promise<Run>>();
   readonly #underWay = new Map<PipeId, RunUnderWay>();
   readonly #telemetry = new RunTelemetry();
 
   constructor(options: RunnerOptions) {
-    this.#options = options;
+    this.#options = { limitMs: RUN_LIMIT_MINUTES * 60_000, ...options };
   }
 
   request(pipeId: PipeId, cause: RunCause): Promise<Run> {
@@ -59,9 +70,14 @@ export class Runner {
       runId: underWay.run.id,
       cause: underWay.run.cause,
       elapsedSeconds: (performance.now() - underWay.startedAt) / 1000,
-      limitSeconds: RUN_TIMEOUT_MS / 1000,
+      limitSeconds: this.#options.limitMs / 1000,
       blocks: underWay.blocks,
     };
+  }
+
+  /** Ends the pipe's run early, if it is running. What the run had not published stays as it was. */
+  stop(pipeId: PipeId): void {
+    this.#underWay.get(pipeId)?.stop.abort(new Error('The run was stopped'));
   }
 
   async #run(pipeId: PipeId, cause: RunCause): Promise<Run> {
@@ -81,10 +97,12 @@ export class Runner {
     const blocks: Record<BlockId, BlockProgress> = Object.fromEntries(
       pipe.blocks.map((block) => [block.id, { status: 'waiting' }]),
     );
-    this.#underWay.set(pipe.id, { run, startedAt: performance.now(), blocks });
+    const stop = new AbortController();
+    const outOfTime = AbortSignal.timeout(this.#options.limitMs);
+    this.#underWay.set(pipe.id, { run, startedAt: performance.now(), blocks, stop });
     const context: RunContext = {
       fetch: this.#options.fetch,
-      signal: AbortSignal.timeout(RUN_TIMEOUT_MS),
+      signal: AbortSignal.any([stop.signal, outOfTime]),
       discoveredFeeds: this.#discoveredFeeds(run.cause),
     };
     try {
@@ -96,7 +114,11 @@ export class Runner {
           blocks[block] = progress;
         },
       );
-      return finishedRun(run, results, now());
+      const ended = finishedRun(run, results, now());
+      // One that got through every block before it noticed the signal was not cut short.
+      if (ended.status === 'succeeded' || !context.signal.aborted) return ended;
+      if (stop.signal.aborted) return cutShortRun(run, results, now());
+      return cutShortRun(run, results, now(), outOfTimeError(this.#options.limitMs));
     } catch (error) {
       return abortedRun(run, errorMessage(error), now());
     }
@@ -147,6 +169,10 @@ export class Runner {
       });
     }
   }
+}
+
+function outOfTimeError(limitMs: number): string {
+  return `Ran out of time after ${limitMs / 60_000} minutes`;
 }
 
 function now(): string {

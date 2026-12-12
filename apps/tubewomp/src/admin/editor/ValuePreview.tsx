@@ -13,7 +13,9 @@ export function ResultPreview({ result }: { result: BlockResult | undefined }) {
       <StatusBadge status={result.status} />
       {result.status === 'failed' && <p className="text-error">{result.error}</p>}
       {result.status === 'skipped' && (
-        <p className="text-[var(--muted)]">Skipped because a block before it did not succeed.</p>
+        <p className="text-[var(--muted)]">
+          Skipped because a block before it did not succeed, or the run was cut short.
+        </p>
       )}
       {result.status === 'halted' && (
         <p className="text-[var(--muted)]">

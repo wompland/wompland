@@ -118,6 +118,7 @@ export const api = {
     request<RunProgress | null>(`/pipes/${id}/runs${all ? '?all=true' : ''}`, { method: 'POST' }),
   /** How far the pipe's run has got, or null when it is not running. */
   runProgress: (id: string) => request<RunProgress | null>(`/pipes/${id}/run-progress`),
+  stopRun: (id: string) => request<undefined>(`/pipes/${id}/stop`, { method: 'POST' }),
   listRuns: (id: string, limit = 50) => request<Run[]>(`/pipes/${id}/runs?limit=${limit}`),
   listTransformers: () => request<TransformerInfo[]>('/transformers'),
   analyze: (draft: PipeDraft) => request<PipeAnalysis>('/analyze', json('POST', draft)),

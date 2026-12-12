@@ -7,7 +7,8 @@ import type { PortName } from './ports.ts';
 export type RunId = string;
 /** `run-all` is a manual run that ignores stopWhenUnchanged, so every block runs. */
 export type RunCause = 'manual' | 'run-all' | Trigger['type'];
-export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+/** `stopped` is a run that a person ended early. */
+export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'stopped';
 
 /**
  * `warnings` lists the items a map block dropped because its step failed on
@@ -49,7 +50,7 @@ export interface RunProgress {
   runId: RunId;
   cause: RunCause;
   elapsedSeconds: number;
-  /** The run stops fetching after this long. */
+  /** The run fails when it takes longer than this. */
   limitSeconds: number;
   blocks: Record<BlockId, BlockProgress>;
 }
@@ -63,17 +64,18 @@ export interface Run {
   pipeFingerprint?: Fingerprint;
   startedAt?: string;
   finishedAt?: string;
-  /** Why the whole run failed before any block ran, such as an invalid pipe. */
+  /** Why the whole run failed, such as an invalid pipe or no time left. A failed block has its own error. */
   error?: string;
   blocks: Record<BlockId, BlockResult>;
 }
 
-/** The moves a run can make: queued → running → succeeded | failed. */
+/** The moves a run can make: queued → running → succeeded | failed | stopped. */
 const NEXT_STATUSES: Record<RunStatus, RunStatus[]> = {
   queued: ['running'],
-  running: ['succeeded', 'failed'],
+  running: ['succeeded', 'failed', 'stopped'],
   succeeded: [],
   failed: [],
+  stopped: [],
 };
 
 function moveTo(run: Run, status: RunStatus): void {
@@ -106,6 +108,19 @@ export function finishedRun(run: Run, blocks: Record<BlockId, BlockResult>, at: 
   const status = allSucceeded ? 'succeeded' : 'failed';
   moveTo(run, status);
   return { ...run, status, blocks, finishedAt: at };
+}
+
+/** A run cut short: by a person, or with an error because it ran out of time. */
+export function cutShortRun(
+  run: Run,
+  blocks: Record<BlockId, BlockResult>,
+  at: string,
+  error?: string,
+): Run {
+  const status = error === undefined ? 'stopped' : 'failed';
+  moveTo(run, status);
+  const ended: Run = { ...run, status, blocks, finishedAt: at };
+  return error === undefined ? ended : { ...ended, error };
 }
 
 export function abortedRun(run: Run, error: string, at: string): Run {

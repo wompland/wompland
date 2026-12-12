@@ -22,6 +22,7 @@ const adminDir = resolve(import.meta.dirname, '../../dist/admin');
 
 mkdirSync(dirname(config.databasePath), { recursive: true });
 const store = new Store(config.databasePath);
+store.failInterruptedRuns();
 store.deleteStale(new Date());
 setInterval(() => store.deleteStale(new Date()), CLEANUP_INTERVAL_MS).unref();
 const runner = new Runner({ store, fetch: cachingFetch(store, publicFetch()) });

@@ -1,9 +1,13 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { Hono } from 'hono';
 import { fingerprintOf } from '../core/fingerprint.ts';
 import type { Pipe } from '../core/pipe.ts';
 import type { Published, Store } from './store.ts';
 import { ownerId } from './store.ts';
 import type { Runner } from './runner.ts';
+
+/** A run can take far longer than a reader waits, so after this long they get the last body. */
+const MAX_WAIT_MS = 5 * 60_000;
 
 /**
  * Serves published bodies at /p/:owner/:slug and answers conditional requests. It is
@@ -16,7 +20,10 @@ export function publishedRoutes(store: Store, runner: Runner): Hono {
     const pipe = store.findPipeBySlug(ownerId(c.req.param('owner')), slug);
     if (pipe === undefined) return c.text(`Nothing is published at ${slug}`, 404);
     if (isStale(pipe, lastRunAt(store, pipe, slug), new Date())) {
-      await runner.request(pipe.id, 'request');
+      await Promise.race([
+        runner.request(pipe.id, 'request'),
+        delay(MAX_WAIT_MS, undefined, { ref: false }),
+      ]);
     }
     const published = store.findPublished(pipe.id, slug);
     if (published === undefined) return c.text(`${slug} has not been published yet`, 404);
