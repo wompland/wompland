@@ -368,7 +368,8 @@ unsaved pipe is not lost.
 - A span for each request, named after the route that answered.
 - A `run pipe` span for each run, with `tubewomp.pipe.id`,
   `tubewomp.run.cause` and `tubewomp.run.status`. The fetches a run makes
-  nest under it, so a scheduled run is one trace too.
+  nest under it, without their query strings, so a scheduled run is one trace
+  too.
 - `tubewomp.runs`, counted by cause and status, and `tubewomp.run.duration`
   in seconds.
 - A log line for each run, linked to its trace: an error when the run failed,
