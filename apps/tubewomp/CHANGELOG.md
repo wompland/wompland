@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.0](https://github.com/wompland/wompland/compare/tubewomp-v1.5.0...tubewomp-v1.6.0) (2026-12-12)
+
+
+### Features
+
+* **tubewomp:** put usernames in published URLs ([9c46f6e](https://github.com/wompland/wompland/commit/9c46f6e6319ffd1105eb96ffd8ce9b94e91365df))
+* **tubewomp:** put usernames in published URLs ([b8e7c40](https://github.com/wompland/wompland/commit/b8e7c40fe1713da9637e509d78df442550a1bce5))
+
 ## [1.5.0](https://github.com/wompland/wompland/compare/tubewomp-v1.4.0...tubewomp-v1.5.0) (2026-12-12)
 
 

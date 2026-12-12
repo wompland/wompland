@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/wompland/wompland/compare/oidc-client-v0.5.0...oidc-client-v0.6.0) (2026-12-12)
+
+
+### Features
+
+* **oidc-client:** give womps the person's username ([ea6e26f](https://github.com/wompland/wompland/commit/ea6e26fdced1e68397e83cdaf05914979f959542))
+* **tubewomp:** put usernames in published URLs ([9c46f6e](https://github.com/wompland/wompland/commit/9c46f6e6319ffd1105eb96ffd8ce9b94e91365df))
+
 ## [0.5.0](https://github.com/wompland/wompland/compare/oidc-client-v0.4.0...oidc-client-v0.5.0) (2026-12-12)
 
 
