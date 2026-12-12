@@ -183,7 +183,7 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
         <button
           type="button"
           className="btn btn-sm btn-outline border-base-content"
-          title="Run every block, even after a block set to stop when unchanged"
+          title="Run every block, even after a block set to stop when unchanged, and look up every feed again"
           disabled={busy}
           onClick={() => void run(true)}
         >

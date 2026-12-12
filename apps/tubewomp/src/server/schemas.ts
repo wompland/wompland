@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { fingerprintOf } from '../core/fingerprint.ts';
 import { valueSchema } from '../core/formats/index.ts';
+import { subscriptionSchema } from '../core/formats/schemas.ts';
 import { blockSchema, edgeSchema, triggerSchema } from '../core/pipe.ts';
 import type { Pipe } from '../core/pipe.ts';
 import type { BlockResult, Run } from '../core/run.ts';
@@ -21,6 +22,11 @@ export const pipeRowSchema: z.ZodType<Pipe, unknown> = z.object({
   blocks: jsonColumn(z.array(blockSchema)),
   edges: jsonColumn(z.array(edgeSchema)),
   triggers: jsonColumn(z.array(triggerSchema)),
+});
+
+/** A found feed, or null when the site's page names none. */
+export const discoveredFeedRowSchema = z.object({
+  subscription: jsonColumn(subscriptionSchema.nullable()),
 });
 
 /** Runs stored before fingerprints were recorded get the fingerprint of their outputs. */

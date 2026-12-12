@@ -1,22 +1,15 @@
 import type { Subscription, Url } from '@wompland/domain';
 import { z } from 'zod';
 import { feedTitle } from '../formats/feeds.ts';
-import { htmlDom, resolveHttpUrl } from './dom.ts';
+import { findPageFeed } from './feed-link.ts';
 import { fetchPage } from './http.ts';
 import { inputOf } from './transformer.ts';
 import type { RunContext, Transformer } from './transformer.ts';
 
-const FEED_TYPES = new Set(['application/rss+xml', 'application/atom+xml']);
-
-interface FeedLink {
-  feedUrl: Url;
-  title: string | undefined;
-}
-
 export const discoverFeedTransformer: Transformer<Record<string, never>> = {
   label: 'Discover feed',
   description:
-    'Fetches a web page, finds its RSS or Atom feed from <link rel="alternate"> in the page head, and returns a subscription titled with the feed\'s own title. If the feed cannot be read, the title falls back to the link\'s title, then the page title.',
+    'Fetches a web page, finds its RSS or Atom feed from <link rel="alternate"> in the page head, and returns a subscription titled with the feed\'s own title. If the feed cannot be read, the title falls back to the link\'s title, then the page title. Remembers a feed for 7 days, and a page without one for a day. Run all looks again.',
   configSchema: z.object({}).strict(),
   defaultConfig: {},
   ports: () => ({
@@ -24,34 +17,35 @@ export const discoverFeedTransformer: Transformer<Record<string, never>> = {
     outputs: { out: { format: 'subscription', list: false } },
   }),
   async run(inputs, _config, context) {
-    const page = await fetchPage(inputOf(inputs, 'in', { format: 'url', list: false }), context);
-    const document = htmlDom({ url: page.url, html: page.body });
-    const link = findFeedLink(document);
-    const title = await readFeedTitle(link.feedUrl, context).catch(() =>
-      fallbackTitle(link, document),
-    );
-    const subscription: Subscription = { title, feedUrl: link.feedUrl, siteUrl: page.url };
+    const site = inputOf(inputs, 'in', { format: 'url', list: false });
+    const known = context.discoveredFeeds?.find(site);
+    const subscription = known === undefined ? await discover(site, context) : known;
+    if (subscription === 'none') throw new Error(`No RSS or Atom feed link found at ${site}`);
     return { out: { format: 'subscription', list: false, data: subscription } };
   },
 };
 
-function findFeedLink(document: Document): FeedLink {
-  const link = [...document.querySelectorAll('link[rel~="alternate" i][href]')].find(isFeedLink);
-  const feedUrl = link && resolveHttpUrl(link.getAttribute('href') ?? '', document.baseURI);
-  if (feedUrl === undefined) {
-    throw new Error(`No RSS or Atom feed link found at ${document.URL}`);
+/**
+ * Remembers only settled answers: a page that could not be fetched is tried
+ * again next time, and so is a feed whose own title could not be read.
+ */
+async function discover(site: Url, context: RunContext): Promise<Subscription | 'none'> {
+  // The answer is kept, so the pages behind it need not be.
+  const page = await fetchPage(site, context, { cache: 'no-store' });
+  const { link, pageTitle } = findPageFeed({ url: page.url, html: page.body });
+  if (link === undefined) {
+    context.discoveredFeeds?.save(site, 'none');
+    return 'none';
   }
-  return { feedUrl, title: link?.getAttribute('title')?.trim() || undefined };
-}
-
-function isFeedLink(link: Element): boolean {
-  return FEED_TYPES.has((link.getAttribute('type') ?? '').trim().toLowerCase());
-}
-
-async function readFeedTitle(feedUrl: Url, context: RunContext): Promise<string> {
-  return feedTitle((await fetchPage(feedUrl, context)).body);
-}
-
-function fallbackTitle(link: FeedLink, document: Document): string {
-  return link.title ?? (document.title.trim() || new URL(document.URL).hostname);
+  const found = { feedUrl: link.feedUrl, siteUrl: page.url };
+  let title: string;
+  try {
+    title = feedTitle((await fetchPage(link.feedUrl, context, { cache: 'no-store' })).body);
+  } catch {
+    const fallback = link.title ?? (pageTitle || new URL(page.url).hostname);
+    return { title: fallback, ...found };
+  }
+  const subscription: Subscription = { title, ...found };
+  context.discoveredFeeds?.save(site, subscription);
+  return subscription;
 }

@@ -10,17 +10,27 @@ export interface FetchedPage {
   body: string;
 }
 
-export async function fetchPage(url: Url, context: RunContext): Promise<FetchedPage> {
-  const response = await request(url, context);
+/** `cache: 'no-store'` keeps the page out of the cache, for a page whose content is not needed again. */
+export async function fetchPage(
+  url: Url,
+  context: RunContext,
+  options: Pick<RequestInit, 'cache'> = {},
+): Promise<FetchedPage> {
+  const response = await request(url, context, options);
   if (!response.ok) {
     throw new Error(`GET ${url} returned ${response.status} ${response.statusText}`);
   }
   return { url: (response.url || url) as Url, body: await response.text() };
 }
 
-async function request(url: Url, context: RunContext): Promise<Response> {
+async function request(
+  url: Url,
+  context: RunContext,
+  options: Pick<RequestInit, 'cache'>,
+): Promise<Response> {
   try {
     return await context.fetch(url, {
+      ...options,
       headers: { 'user-agent': 'TubeWomp/0.1 (+https://wompland.com)', accept: 'text/html,*/*' },
       signal: AbortSignal.any([context.signal, AbortSignal.timeout(TIMEOUT_MS)]),
     });

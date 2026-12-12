@@ -12,6 +12,7 @@ import { startScheduler } from './scheduler.ts';
 import { Store } from './store.ts';
 
 const SCHEDULER_TICK_MS = 30_000;
+const CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
 
 const config = loadConfig();
 const stopTelemetry = config.telemetry
@@ -21,6 +22,8 @@ const adminDir = resolve(import.meta.dirname, '../../dist/admin');
 
 mkdirSync(dirname(config.databasePath), { recursive: true });
 const store = new Store(config.databasePath);
+store.deleteStale(new Date());
+setInterval(() => store.deleteStale(new Date()), CLEANUP_INTERVAL_MS).unref();
 const runner = new Runner({ store, fetch: cachingFetch(store, publicFetch()) });
 const app = createApp({
   store,

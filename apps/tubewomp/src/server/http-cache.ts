@@ -20,6 +20,7 @@ export interface HttpCache {
  * Wraps fetch so a GET for a page we have seen asks the server whether it
  * changed. A 304 answer comes back as a 200 carrying the cached body, so
  * callers cannot tell the difference except that the page was not downloaded.
+ * A `no-store` request goes around the cache.
  */
 export function cachingFetch(
   cache: HttpCache,
@@ -28,6 +29,8 @@ export function cachingFetch(
   return async (input, init) => {
     const request = new Request(input, init);
     if (request.method !== 'GET') return fetch(request);
+    // Sent as an ordinary request: fetch would tell servers not to use their caches either.
+    if (request.cache === 'no-store') return fetch(new Request(request, { cache: 'default' }));
     const cached = cache.findCachedResponse(request.url);
     const response = await fetch(withValidators(request, cached));
     if (response.status === 304 && cached !== undefined) return cachedBody(cached);

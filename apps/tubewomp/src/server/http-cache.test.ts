@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
+import type { Url } from '@wompland/domain';
 import { cachingFetch } from './http-cache.ts';
 import { Store } from './store.ts';
 
@@ -106,5 +107,45 @@ describe('cachingFetch', () => {
     await (await fetchPage(`${origin}/plain`)).text();
     assert.equal(site.fullBodies, 2);
     assert.equal(store.findCachedResponse(`${origin}/plain`), undefined);
+  });
+
+  it('goes around the cache when asked not to store', async () => {
+    const fetchPage = cachingFetch(store, fetch);
+    await (await fetchPage(`${origin}/etag`, { cache: 'no-store' })).text();
+    assert.equal(store.findCachedResponse(`${origin}/etag`), undefined);
+  });
+});
+
+describe('Store.deleteStale', () => {
+  const daysFromNow = (days: number) => new Date(Date.now() + days * 24 * 60 * 60_000);
+
+  it('deletes cached pages 30 days after they were last used', async () => {
+    await (await cachingFetch(store, fetch)(`${origin}/etag`)).text();
+    store.deleteStale(daysFromNow(29));
+    assert.ok(store.findCachedResponse(`${origin}/etag`));
+    store.deleteStale(daysFromNow(31));
+    assert.equal(store.findCachedResponse(`${origin}/etag`), undefined);
+  });
+
+  it('counts a page as used when it is looked up', () => {
+    const storedAt = daysFromNow(-40).toISOString();
+    for (const url of ['https://used.example/', 'https://unused.example/']) {
+      store.cacheResponse({ url, finalUrl: url, etag: '"1"', body: '', storedAt });
+    }
+    store.findCachedResponse('https://used.example/');
+    store.deleteStale(new Date());
+    assert.ok(store.findCachedResponse('https://used.example/'));
+    assert.equal(store.findCachedResponse('https://unused.example/'), undefined);
+  });
+
+  it('forgets a feed after 7 days and a missing one after a day', () => {
+    const [withFeed, without] = ['https://a.example/', 'https://b.example/'] as [Url, Url];
+    const feed = { title: 'A', feedUrl: withFeed };
+    store.saveDiscoveredFeed(withFeed, feed, new Date());
+    store.saveDiscoveredFeed(without, 'none', new Date());
+    assert.deepEqual(store.findDiscoveredFeed(withFeed, daysFromNow(6.9)), feed);
+    assert.equal(store.findDiscoveredFeed(withFeed, daysFromNow(7.1)), undefined);
+    assert.equal(store.findDiscoveredFeed(without, daysFromNow(0.9)), 'none');
+    assert.equal(store.findDiscoveredFeed(without, daysFromNow(1.1)), undefined);
   });
 });

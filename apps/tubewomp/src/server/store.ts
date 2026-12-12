@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import type { Subscription, Url } from '@wompland/domain';
 import type { Fingerprint } from '../core/fingerprint.ts';
 import type { Pipe, PipeDraft, PipeId, Slug } from '../core/pipe.ts';
 import { publishSlugs } from '../core/pipe.ts';
@@ -7,6 +8,7 @@ import { ConflictError, NotFoundError } from './errors.ts';
 import type { CachedResponse } from './http-cache.ts';
 import {
   cachedResponseRowSchema,
+  discoveredFeedRowSchema,
   pipeRowSchema,
   publishedRowSchema,
   runRowSchema,
@@ -73,11 +75,24 @@ const SCHEMA = `
     last_modified TEXT,
     content_type TEXT,
     body TEXT NOT NULL,
-    stored_at TEXT NOT NULL
+    stored_at TEXT NOT NULL,
+    used_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS discovered_feeds (
+    site_url TEXT PRIMARY KEY,
+    subscription TEXT NOT NULL,
+    expires_at TEXT NOT NULL
   );
 `;
 
-/** Pipes, runs, published bodies and cached pages in SQLite. Every row is parsed on the way out. */
+const DAY_MS = 24 * 60 * 60_000;
+/** How long to keep a cached page that no pipe asks for. */
+const UNUSED_PAGE_MS = 30 * DAY_MS;
+/** A site seldom moves its feed. One without a feed may soon add it. */
+const FEED_FOUND_MS = 7 * DAY_MS;
+const NO_FEED_MS = DAY_MS;
+
+/** Pipes, runs, published bodies, cached pages and discovered feeds in SQLite. Every row is parsed on the way out. */
 export class Store {
   readonly #db: DatabaseSync;
 
@@ -233,18 +248,21 @@ export class Store {
   }
 
   findCachedResponse(url: string): CachedResponse | undefined {
-    const row = this.#db.prepare('SELECT * FROM http_cache WHERE url = ?').get(url);
+    const row = this.#db
+      .prepare('UPDATE http_cache SET used_at = ? WHERE url = ? RETURNING *')
+      .get(new Date().toISOString(), url);
     return row === undefined ? undefined : cachedResponseRowSchema.parse(row);
   }
 
   cacheResponse(cached: CachedResponse): void {
     this.#db
       .prepare(
-        `INSERT INTO http_cache (url, final_url, etag, last_modified, content_type, body, stored_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO http_cache (url, final_url, etag, last_modified, content_type, body, stored_at,
+           used_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (url) DO UPDATE SET final_url = excluded.final_url, etag = excluded.etag,
            last_modified = excluded.last_modified, content_type = excluded.content_type,
-           body = excluded.body, stored_at = excluded.stored_at`,
+           body = excluded.body, stored_at = excluded.stored_at, used_at = excluded.used_at`,
       )
       .run(
         cached.url,
@@ -254,12 +272,47 @@ export class Store {
         cached.contentType ?? null,
         cached.body,
         cached.storedAt,
+        cached.storedAt,
       );
+  }
+
+  /** The feed found at a site, `none` when it has none, or undefined when that is unknown or old. */
+  findDiscoveredFeed(site: Url, now: Date): Subscription | 'none' | undefined {
+    const row = this.#db
+      .prepare('SELECT subscription FROM discovered_feeds WHERE site_url = ? AND expires_at > ?')
+      .get(site, now.toISOString());
+    return row === undefined
+      ? undefined
+      : (discoveredFeedRowSchema.parse(row).subscription ?? 'none');
+  }
+
+  saveDiscoveredFeed(site: Url, answer: Subscription | 'none', now: Date): void {
+    const lifetime = answer === 'none' ? NO_FEED_MS : FEED_FOUND_MS;
+    this.#db
+      .prepare(
+        `INSERT INTO discovered_feeds (site_url, subscription, expires_at) VALUES (?, ?, ?)
+         ON CONFLICT (site_url) DO UPDATE SET subscription = excluded.subscription,
+           expires_at = excluded.expires_at`,
+      )
+      .run(
+        site,
+        JSON.stringify(answer === 'none' ? null : answer),
+        new Date(now.getTime() + lifetime).toISOString(),
+      );
+  }
+
+  /** Deletes cached pages no pipe has asked for lately, and discovered feeds too old to use. */
+  deleteStale(now: Date): void {
+    this.#db
+      .prepare('DELETE FROM http_cache WHERE COALESCE(used_at, stored_at) < ?')
+      .run(new Date(now.getTime() - UNUSED_PAGE_MS).toISOString());
+    this.#db.prepare('DELETE FROM discovered_feeds WHERE expires_at <= ?').run(now.toISOString());
   }
 
   /** Brings a database made by an older TubeWomp up to the current columns. */
   #addMissingColumns(): void {
     this.#addMissingColumn('runs', 'pipe_fingerprint', 'TEXT');
+    this.#addMissingColumn('http_cache', 'used_at', 'TEXT');
     this.#addMissingColumn('pipes', 'owner', "TEXT NOT NULL DEFAULT 'local'");
     this.#keyPublishedByPipe();
   }
