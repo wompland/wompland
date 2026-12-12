@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/wompland/wompland/compare/oidc-client-v0.4.0...oidc-client-v0.5.0) (2026-12-12)
+
+
+### Features
+
+* **oidc-client:** send logs to OpenTelemetry ([aabf459](https://github.com/wompland/wompland/commit/aabf459616088cdb5fc149463987c482bdb74973))
+* send logs to OpenTelemetry ([f558865](https://github.com/wompland/wompland/commit/f558865c599b763d660dad79ab95d59c5d5ef962))
+* **telemetry:** send logs to OpenTelemetry ([54d4072](https://github.com/wompland/wompland/commit/54d40728bdf678171d4a817e26fcec2846054176))
+
 ## [0.4.0](https://github.com/wompland/wompland/compare/oidc-client-v0.3.0...oidc-client-v0.4.0) (2026-12-12)
 
 

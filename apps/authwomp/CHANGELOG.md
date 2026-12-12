@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/wompland/wompland/compare/authwomp-v1.3.0...authwomp-v1.4.0) (2026-12-12)
+
+
+### Features
+
+* **authwomp:** send logs to OpenTelemetry ([1b6d80e](https://github.com/wompland/wompland/commit/1b6d80ea796842f628fa46c731d091e1cbc92670))
+* send logs to OpenTelemetry ([f558865](https://github.com/wompland/wompland/commit/f558865c599b763d660dad79ab95d59c5d5ef962))
+
 ## [1.3.0](https://github.com/wompland/wompland/compare/authwomp-v1.2.0...authwomp-v1.3.0) (2026-12-12)
 
 
