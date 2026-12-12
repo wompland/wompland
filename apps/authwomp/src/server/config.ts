@@ -22,6 +22,8 @@ export interface Config {
   mail: MailConfig | undefined;
   /** Whether a reverse proxy in front sets X-Forwarded-For, so the client address is read from it. */
   trustProxy: boolean;
+  /** Whether to send traces and metrics; the OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
+  telemetry: boolean;
 }
 
 const optional = z
@@ -42,6 +44,7 @@ const environmentSchema = z.object({
   BREVO_API_KEY: optional,
   AUTHWOMP_MAIL_FROM: optional,
   AUTHWOMP_TRUST_PROXY: z.enum(['0', '1']).default('0'),
+  OTEL_EXPORTER_OTLP_ENDPOINT: optional,
 });
 type Environment = z.infer<typeof environmentSchema>;
 
@@ -58,6 +61,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     wordpress: credentials(vars.WORDPRESS_CLIENT_ID, vars.WORDPRESS_CLIENT_SECRET),
     mail: mailConfig(vars),
     trustProxy: vars.AUTHWOMP_TRUST_PROXY === '1',
+    telemetry: vars.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined,
   };
 }
 

@@ -40,6 +40,9 @@ src/
   server/
     main.ts               reads config, wires dependencies, serves
     config.ts             zod-parsed environment, the only reader of process.env
+                          (the OpenTelemetry SDK reads its own OTEL_* variables)
+    telemetry.ts          starts OpenTelemetry when an OTLP endpoint is set
+    metrics.ts            AuthMetrics: the counters AuthWomp records
     app.ts                createApp(deps): middleware and route groups
     store.ts              node:sqlite; the only owner of persisted state
     keys.ts               signing key: load or create, sign, publish JWKS
@@ -273,6 +276,30 @@ treated like any new sign-in.
 
 Passkeys are always on. A sign-in method whose settings are missing is left
 off the login page.
+
+Telemetry is off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. The
+OpenTelemetry SDK then reads the standard `OTEL_*` variables itself, such as
+`OTEL_EXPORTER_OTLP_HEADERS` for credentials.
+
+## Telemetry
+
+When it is on, AuthWomp sends traces and metrics over OTLP:
+
+- A span for each request, named after the route that answered, such as
+  `POST /login/email`. Its `url.full` keeps only the path, because query
+  strings carry email-link tokens and authorization codes.
+- A span for each outgoing fetch: GitHub, WordPress.com and Brevo.
+- `http.server.request.duration` and active requests, by route.
+- Counters: `authwomp.sign_ins` by method and result (`signIn`, `link`,
+  `create`, `conflict`, `failed`), `authwomp.email_links` by result (`sent`,
+  `limited`, `failed`), and `authwomp.tokens` by result (`issued` with the
+  client id, or the OAuth error code).
+
+No attribute names a person. Logs stay in the container's output.
+`createApp` takes the counters as `AuthMetrics`, so tests read them from an
+in-memory meter. main.ts starts the SDK before it creates the app, because a
+meter taken before the SDK starts never records. On SIGTERM, AuthWomp
+finishes open requests and sends pending telemetry before it exits.
 
 ## Deploy
 

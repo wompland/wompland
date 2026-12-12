@@ -26,7 +26,7 @@ export function oidcRoutes(deps: AppDeps, sessions: Sessions): Hono {
   routes.get('/.well-known/openid-configuration', (c) => c.json(discovery(deps.issuer)));
   routes.get('/jwks', (c) => c.json(deps.signingKey.jwks()));
   routes.get('/authorize', (c) => authorize(c, deps, sessions));
-  routes.post('/token', (c) => withOAuthErrors(c, () => token(c, deps)));
+  routes.post('/token', (c) => tokenResponse(c, deps));
   routes.on(['GET', 'POST'], '/userinfo', (c) => userinfo(c, deps));
   return routes;
 }
@@ -166,6 +166,7 @@ async function token(c: Context, deps: AppDeps): Promise<Response> {
     { clientId: client.id, userId: grant.userId, scopes: grant.scopes },
     form.code,
   );
+  deps.metrics.tokenIssued(client.id);
   c.header('Cache-Control', 'no-store');
   c.header('Pragma', 'no-cache');
   return c.json({
@@ -220,11 +221,12 @@ function formDecode(part: string): string {
   }
 }
 
-async function withOAuthErrors(c: Context, handle: () => Promise<Response>): Promise<Response> {
+async function tokenResponse(c: Context, deps: AppDeps): Promise<Response> {
   try {
-    return await handle();
+    return await token(c, deps);
   } catch (error) {
     if (!(error instanceof OAuthError)) throw error;
+    deps.metrics.tokenRefused(error.code);
     const status = error.code === 'invalid_client' ? 401 : 400;
     c.header('Cache-Control', 'no-store');
     return c.json({ error: error.code, error_description: error.message }, status);

@@ -53,6 +53,13 @@ describe('limits on email links', () => {
     assert.equal(mailer.sent.length, 21);
   });
 
+  it('counts email links by result', async () => {
+    await requestLink('ada@example.com');
+    await requestLink('ada@example.com');
+    assert.equal(await t.counted('authwomp.email_links', { result: 'sent' }), 1);
+    assert.equal(await t.counted('authwomp.email_links', { result: 'limited' }), 1);
+  });
+
   it('does not count a link that could not be sent', async () => {
     mailer.failing = true;
     const failed = await t.app.request('/login/email', {
@@ -61,6 +68,7 @@ describe('limits on email links', () => {
       body: new URLSearchParams({ email: 'ada@example.com' }),
     });
     assert.equal(failed.status, 502);
+    assert.equal(await t.counted('authwomp.email_links', { result: 'failed' }), 1);
     mailer.failing = false;
     await requestLink('ada@example.com');
     assert.equal(mailer.sent.length, 1);

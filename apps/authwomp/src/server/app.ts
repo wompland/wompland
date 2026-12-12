@@ -1,7 +1,9 @@
 import { serveStatic } from '@hono/node-server/serve-static';
+import { httpInstrumentationMiddleware } from '@hono/otel';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { matchedRoutes } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import { messagePage } from '../ui/layout.ts';
@@ -11,6 +13,7 @@ import { NotFoundError } from './errors.ts';
 import type { SigningKey } from './keys.ts';
 import { loginRoutes } from './login.ts';
 import type { Mailer } from './mail/mailer.ts';
+import type { AuthMetrics } from './metrics.ts';
 import { Passkeys } from './passkeys.ts';
 import { oidcRoutes } from './oidc.ts';
 import type { OAuthProvider } from './providers/provider.ts';
@@ -30,6 +33,7 @@ export interface AppDeps {
   providers: OAuthProvider[];
   /** Sends email links; they are off when this is undefined. */
   mailer: Mailer | undefined;
+  metrics: AuthMetrics;
   /** The built client assets and brand files, served at /. */
   assetsDir?: string | undefined;
 }
@@ -38,6 +42,14 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const sessions = new Sessions(deps.store, deps.issuer.startsWith('https:'));
   const passkeys = new Passkeys(deps.store, deps.issuer);
+  app.use(
+    httpInstrumentationMiddleware({
+      getRoute: handlerRoute,
+      spanNameFactory: (c) => `${c.req.method} ${handlerRoute(c)}`,
+      // Query strings carry email-link tokens and authorization codes, so spans keep only the path.
+      getUrlFull: (c) => withoutQuery(c.req.url),
+    }),
+  );
   app.use(
     secureHeaders({
       xFrameOptions: 'DENY',
@@ -78,4 +90,19 @@ export function createApp(deps: AppDeps): Hono {
   app.route('/admin', adminRoutes(deps, sessions));
   if (deps.assetsDir !== undefined) app.use('*', serveStatic({ root: deps.assetsDir }));
   return app;
+}
+
+function withoutQuery(url: string): string {
+  const { origin, pathname } = new URL(url);
+  return origin + pathname;
+}
+
+/**
+ * The route of the handler that answered, not of a middleware such as this
+ * one: matched routes run in order, and the first route handler answers.
+ * Static files and missing pages have no handler and keep the catch-all's `/*`.
+ */
+function handlerRoute(c: Context): string {
+  const routes = matchedRoutes(c);
+  return (routes.find(({ method }) => method !== 'ALL') ?? routes.at(-1))?.path ?? '/*';
 }
