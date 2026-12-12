@@ -1,6 +1,6 @@
 import type { PipeAnalysis } from '../core/analyze.ts';
 import type { Pipe, PipeDraft } from '../core/pipe.ts';
-import type { Run } from '../core/run.ts';
+import type { Run, RunProgress } from '../core/run.ts';
 import type { TransformerId, TransformerPorts } from '../core/transformers/index.ts';
 
 /** The subset of JSON Schema that z.toJSONSchema writes for transformer configs. */
@@ -113,8 +113,11 @@ export const api = {
   createPipe: (draft: PipeDraft) => request<Pipe>('/pipes', json('POST', draft)),
   updatePipe: (id: string, draft: PipeDraft) => request<Pipe>(`/pipes/${id}`, json('PUT', draft)),
   deletePipe: (id: string) => request<undefined>(`/pipes/${id}`, { method: 'DELETE' }),
-  runPipe: (id: string, all: boolean) =>
-    request<Run>(`/pipes/${id}/runs${all ? '?all=true' : ''}`, { method: 'POST' }),
+  /** Starts a run, or joins the one under way. Null when it ended at once. */
+  startRun: (id: string, all: boolean) =>
+    request<RunProgress | null>(`/pipes/${id}/runs${all ? '?all=true' : ''}`, { method: 'POST' }),
+  /** How far the pipe's run has got, or null when it is not running. */
+  runProgress: (id: string) => request<RunProgress | null>(`/pipes/${id}/run-progress`),
   listRuns: (id: string, limit = 50) => request<Run[]>(`/pipes/${id}/runs?limit=${limit}`),
   listTransformers: () => request<TransformerInfo[]>('/transformers'),
   analyze: (draft: PipeDraft) => request<PipeAnalysis>('/analyze', json('POST', draft)),

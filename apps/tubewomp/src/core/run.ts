@@ -33,6 +33,27 @@ export type BlockStatus = BlockResult['status'];
 
 const SUCCESSFUL_STATUSES: readonly BlockStatus[] = ['succeeded', 'unchanged', 'halted'];
 
+/** How far a map block has got through its list. */
+export interface ItemProgress {
+  total: number;
+  /** Items finished so far, dropped ones included. */
+  done: number;
+  dropped: number;
+}
+
+export type BlockProgress =
+  { status: 'waiting' } | { status: 'running'; items?: ItemProgress } | { status: BlockStatus };
+
+/** How far a run under way has got. */
+export interface RunProgress {
+  runId: RunId;
+  cause: RunCause;
+  elapsedSeconds: number;
+  /** The run stops fetching after this long. */
+  limitSeconds: number;
+  blocks: Record<BlockId, BlockProgress>;
+}
+
 export interface Run {
   id: RunId;
   pipeId: PipeId;

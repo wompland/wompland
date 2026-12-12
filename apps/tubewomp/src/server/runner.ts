@@ -3,10 +3,10 @@ import type { PreviousFingerprints } from '../core/engine.ts';
 import { errorMessage } from '../core/errors.ts';
 import { formats } from '../core/formats/index.ts';
 import type { FormatId, FormatSpec } from '../core/formats/index.ts';
-import type { Pipe, PipeId } from '../core/pipe.ts';
+import type { BlockId, Pipe, PipeId } from '../core/pipe.ts';
 import { publishSlugs } from '../core/pipe.ts';
 import { abortedRun, blockFingerprints, finishedRun, queuedRun, startedRun } from '../core/run.ts';
-import type { Run, RunCause } from '../core/run.ts';
+import type { BlockProgress, Run, RunCause, RunProgress } from '../core/run.ts';
 import { RunTelemetry } from './run-telemetry.ts';
 import type { Store } from './store.ts';
 
@@ -17,6 +17,12 @@ export interface RunnerOptions {
   fetch: typeof fetch;
 }
 
+interface RunUnderWay {
+  run: Run;
+  startedAt: number;
+  blocks: Record<BlockId, BlockProgress>;
+}
+
 /**
  * Runs pipes, one run per pipe at a time. A request that arrives while its
  * pipe is running joins that run instead of starting another.
@@ -24,6 +30,7 @@ export interface RunnerOptions {
 export class Runner {
   readonly #options: RunnerOptions;
   readonly #running = new Map<PipeId, Promise<Run>>();
+  readonly #underWay = new Map<PipeId, RunUnderWay>();
   readonly #telemetry = new RunTelemetry();
 
   constructor(options: RunnerOptions) {
@@ -35,9 +42,25 @@ export class Runner {
     if (running !== undefined) return running;
     const run = this.#telemetry
       .trace(pipeId, cause, () => this.#run(pipeId, cause))
-      .finally(() => this.#running.delete(pipeId));
+      .finally(() => {
+        this.#running.delete(pipeId);
+        this.#underWay.delete(pipeId);
+      });
     this.#running.set(pipeId, run);
     return run;
+  }
+
+  /** How far the pipe's run has got, or undefined when it is not running. */
+  progress(pipeId: PipeId): RunProgress | undefined {
+    const underWay = this.#underWay.get(pipeId);
+    if (underWay === undefined) return undefined;
+    return {
+      runId: underWay.run.id,
+      cause: underWay.run.cause,
+      elapsedSeconds: (performance.now() - underWay.startedAt) / 1000,
+      limitSeconds: RUN_TIMEOUT_MS / 1000,
+      blocks: underWay.blocks,
+    };
   }
 
   async #run(pipeId: PipeId, cause: RunCause): Promise<Run> {
@@ -54,9 +77,21 @@ export class Runner {
   }
 
   async #execute(pipe: Pipe, run: Run): Promise<Run> {
+    const blocks: Record<BlockId, BlockProgress> = Object.fromEntries(
+      pipe.blocks.map((block) => [block.id, { status: 'waiting' }]),
+    );
+    this.#underWay.set(pipe.id, { run, startedAt: performance.now(), blocks });
     const context = { fetch: this.#options.fetch, signal: AbortSignal.timeout(RUN_TIMEOUT_MS) };
     try {
-      return finishedRun(run, await runPipe(pipe, context, this.#previousFingerprints(run)), now());
+      const results = await runPipe(
+        pipe,
+        context,
+        this.#previousFingerprints(run),
+        (block, progress) => {
+          blocks[block] = progress;
+        },
+      );
+      return finishedRun(run, results, now());
     } catch (error) {
       return abortedRun(run, errorMessage(error), now());
     }

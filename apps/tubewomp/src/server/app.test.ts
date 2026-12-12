@@ -36,7 +36,14 @@ async function createPipe(draft: PipeDraft): Promise<{ id: string }> {
 }
 
 async function runPipe(id: string): Promise<Run> {
-  return (await (await app.request(`/api/pipes/${id}/runs`, { method: 'POST' })).json()) as Run;
+  const started = await app.request(`/api/pipes/${id}/runs`, { method: 'POST' });
+  assert.equal(started.status, 202);
+  while ((await (await app.request(`/api/pipes/${id}/run-progress`)).json()) !== null) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  const [run] = (await (await app.request(`/api/pipes/${id}/runs?limit=1`)).json()) as Run[];
+  assert.ok(run);
+  return run;
 }
 
 describe('the TubeWomp server', () => {
