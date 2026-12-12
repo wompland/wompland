@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.7.0](https://github.com/wompland/wompland/compare/tubewomp-v1.6.0...tubewomp-v1.7.0) (2026-12-12)
+
+
+### Features
+
+* **tubewomp:** move sign-out into the app menu ([b867185](https://github.com/wompland/wompland/commit/b8671850ba5a4a7dc1a2c5b283d7a0cce4d75cdd))
+
+
+### Bug Fixes
+
+* **tubewomp:** fit the admin on a phone ([250fc9a](https://github.com/wompland/wompland/commit/250fc9a9cb90fb4aa93ed3888dace860e3a3ae95))
+
 ## [1.6.0](https://github.com/wompland/wompland/compare/tubewomp-v1.5.0...tubewomp-v1.6.0) (2026-12-12)
 
 
