@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { signedInUser } from '../api.ts';
 import { useLoad } from '../useLoad.ts';
 import { href } from '../router.ts';
+import { AppMenu } from './AppMenu.tsx';
 import type { Route } from '../router.ts';
 
 const SECTIONS = [
@@ -43,15 +44,14 @@ function SignedIn() {
   const user = useLoad(signedInUser, 'me');
   if (user.state !== 'loaded' || user.data === undefined) return null;
   return (
-    <form
-      method="post"
-      action="/auth/logout"
-      className="ml-auto flex items-center gap-4 text-small"
-    >
+    <div className="ml-auto flex items-center gap-4 text-small">
+      <AppMenu />
       <span>{user.data.name ?? 'Signed in'}</span>
-      <button type="submit" className="hover:underline">
-        Sign out
-      </button>
-    </form>
+      <form method="post" action="/auth/logout">
+        <button type="submit" className="hover:underline">
+          Sign out
+        </button>
+      </form>
+    </div>
   );
 }

@@ -6,7 +6,6 @@ const signIn = {
   OIDC_ISSUER: 'https://auth.example',
   OIDC_CLIENT_ID: 'tubewomp',
   OIDC_CLIENT_SECRET: 'secret',
-  OIDC_ALLOWED_USERS: 'user-1',
   APP_URL: 'https://tube.example',
   SESSION_SECRET: 'x'.repeat(32),
 };

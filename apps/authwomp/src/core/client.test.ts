@@ -12,6 +12,7 @@ function client(secretHash: string | null): Client {
     name: 'App',
     redirectUris: [],
     secretHash,
+    access: { kind: 'everyone' },
     createdBy: 'u' as UserId,
     createdAt: '',
   };

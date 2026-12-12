@@ -48,6 +48,8 @@ export function createApp(deps: AppDeps): Hono {
       xFrameOptions: 'DENY',
       // Not no-referrer: browsers then send `Origin: null` on form posts, which the CSRF check refuses.
       referrerPolicy: 'same-origin',
+      // Other womps show AuthWomp's mark in their app menus.
+      crossOriginResourcePolicy: 'same-site',
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],

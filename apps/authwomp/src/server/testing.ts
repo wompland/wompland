@@ -148,6 +148,7 @@ export function registerClient(t: TestApp, kind: 'confidential' | 'public'): Cli
     name: 'App',
     redirectUris: [REDIRECT_URI],
     secretHash: kind === 'confidential' ? hashToken(CLIENT_SECRET) : null,
+    access: { kind: 'everyone' },
     createdBy: t.store.createUser({ name: 'Admin', isAdmin: true }).id,
   });
 }

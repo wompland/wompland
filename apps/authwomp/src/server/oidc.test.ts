@@ -20,7 +20,7 @@ describe('discovery', () => {
     assert.equal(body['userinfo_endpoint'], `${ISSUER}/userinfo`);
     assert.equal(body['jwks_uri'], `${ISSUER}/jwks`);
     assert.deepEqual(body['response_types_supported'], ['code']);
-    assert.deepEqual(body['grant_types_supported'], ['authorization_code']);
+    assert.deepEqual(body['grant_types_supported'], ['authorization_code', 'refresh_token']);
     assert.deepEqual(body['code_challenge_methods_supported'], ['S256']);
     assert.deepEqual(body['scopes_supported'], ['openid', 'profile', 'email']);
     assert.deepEqual(body['id_token_signing_alg_values_supported'], ['RS256']);

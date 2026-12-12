@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { OidcClient } from '@wompland/oidc-client';
 import { blogrollPipe, chain, publish, source, transform } from '../core/pipe-fixtures.ts';
@@ -160,7 +161,7 @@ describe('the TubeWomp server', () => {
     assert.deepEqual((xpath?.configSchema as { required: string[] }).required, ['expression']);
   });
 
-  it('needs a signed-in user when sign-in is on, except on published URLs', async () => {
+  it('needs a signed-in user when sign-in is on, except on published URLs and the icon', async () => {
     const signIn = new OidcClient({
       config: {
         issuer: 'https://auth.example',
@@ -168,7 +169,6 @@ describe('the TubeWomp server', () => {
         clientSecret: 'secret',
         appUrl: 'https://tube.example',
         sessionSecret: 'a session secret of at least 32 chars',
-        allowedUsers: 'anyone',
       },
       cookiePrefix: 'tubewomp',
     });
@@ -176,11 +176,14 @@ describe('the TubeWomp server', () => {
       store,
       runner: new Runner({ store, fetch: context.fetch }),
       signIn,
+      adminDir: join(import.meta.dirname, '../admin/public'),
     });
     assert.equal((await locked.request('/api/pipes')).status, 401);
     const page = await locked.request('/', { headers: { accept: 'text/html' } });
     assert.equal(page.headers.get('location'), '/auth/login?return_to=%2F');
     assert.equal((await locked.request('/p/local/missing')).status, 404);
     assert.equal((await locked.request('/health')).status, 200);
+    assert.equal((await locked.request('/favicon.svg')).status, 200);
+    assert.equal((await locked.request('/horizontal.svg')).status, 401);
   });
 });

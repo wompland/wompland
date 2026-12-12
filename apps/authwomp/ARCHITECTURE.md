@@ -21,7 +21,7 @@ rewritten in TypeScript on Hono. What changed, and why:
 The protocol is written by hand on Hono, not built on a full OIDC library such
 as `oidc-provider`. AuthWomp supports one flow (authorization code with PKCE)
 for clients that admins register, so the hand-written surface is small:
-discovery, JWKS, authorize, token, userinfo. `oidc-provider` is built on Koa,
+discovery, JWKS, authorize, token, userinfo, end session. `oidc-provider` is built on Koa,
 and its interaction and adapter APIs would take more code to fit into Hono
 than the protocol itself. `jose` signs and verifies tokens, and
 `@simplewebauthn/server` checks passkeys.
@@ -33,6 +33,7 @@ src/
     ids.ts                branded ids and random token helpers
     account.ts            User, Identity, UpstreamProfile, resolveAccount()
     authorize.ts          parseAuthorizationRequest() -> AuthorizationRequest
+    access.ts             Group, AppAccess, mayUse(): who may use an app
     client.ts             Client, redirect URI matching, secret checks
     pkce.ts               verifyPkce()
     claims.ts             claimsFor(user, identities, scopes)
@@ -47,11 +48,12 @@ src/
     keys.ts               signing key: load or create, sign, publish JWKS
     session.ts            browser session cookie for AuthWomp itself
     oidc.ts               /.well-known/openid-configuration, /jwks,
-                          /authorize, /token, /userinfo
+                          /authorize, /token, /userinfo, /apps
+    apps.ts               appsFor(): the app menu for a person
     end-session.ts        /end-session: RP-initiated logout
     login.ts              /login, upstream OAuth, email links, passkey sign-in
     account.ts            /account: profile, linked sign-ins, passkeys
-    admin.ts              /admin: clients and users
+    admin.ts              /admin: clients, groups and users
     providers/            github.ts, wordpress.ts: OAuthProvider
     mail/                 mailer.ts, smtp.ts, brevo.ts, console.ts
   ui/                     hono/html pages and the Layout
@@ -115,9 +117,20 @@ interface Client {
   redirectUris: string[]; // exact match, no wildcards
   /** null for a public client, which authenticates with PKCE alone. */
   secretHash: string | null;
+  access: AppAccess;
+  homeUrl?: string; // where the app menu sends people
+  logoUrl?: string;
   createdBy: UserId;
   createdAt: string;
 }
+
+interface Group {
+  id: GroupId;
+  name: string;
+  isDefault: boolean; // exactly one group is
+}
+
+type AppAccess = { kind: 'everyone' } | { kind: 'groups'; groupIds: GroupId[] };
 
 interface AuthorizationRequest {
   client: Client;
@@ -174,10 +187,29 @@ removing is how a person detaches a sign-in they did not add or no longer
 control. A removed identity is forgotten, so signing in with it again is
 treated like any new sign-in.
 
+### Groups and access
+
+A person can be in any number of groups. A new account joins the default
+group. A new database starts with Guest (the default), Standard and Premium,
+and admins can rename, add and delete groups, and choose another default.
+
+Each app is open to everyone, or only to chosen groups. `mayUse` decides, and
+admins may use every app. A new app has no groups, so only admins can use it
+until one of them opens it. AuthWomp checks access itself, so no app needs its
+own list of people:
+
+- `/authorize` sends someone without access back with `access_denied`.
+- `/token` refuses their codes and refresh tokens with `invalid_grant`.
+- `/userinfo` and `/apps` refuse their access tokens.
+
+Group names are not in the claims. An app that needs to treat people
+differently should get roles of its own here, assigned to groups, so that
+renaming or splitting a group does not break it.
+
 ## Protocol
 
 - **Discovery** lists only what is implemented: `response_types_supported:
-["code"]`, `grant_types_supported: ["authorization_code"]`,
+["code"]`, `grant_types_supported: ["authorization_code", "refresh_token"]`,
   `code_challenge_methods_supported: ["S256"]`, scopes `openid profile email`,
   `token_endpoint_auth_methods_supported: ["client_secret_basic",
 "client_secret_post", "none"]`, `id_token_signing_alg_values_supported:
@@ -189,13 +221,24 @@ treated like any new sign-in.
   code. Registered clients are first-party, so there is no consent screen.
 - **Codes** are random, stored as a SHA-256 hash, single use, and expire after
   60 seconds. A second use of a code is refused and revokes the access token
-  its first use issued, since a reused code means it leaked. Redeemed code
-  hashes are kept until that token would have expired.
+  and refresh token its first use issued, since a reused code means it
+  leaked. Redeemed code hashes are kept until those tokens would have expired.
 - **Token** (`POST /token`) checks client authentication (Basic, POST, or none
   for a public client), the code, `redirect_uri` and PKCE. It returns an
   RS256 `id_token` (`iss`, `sub`, `aud`, `exp`, `iat`, `auth_time`, `nonce`
   and the claims the scopes allow) and an opaque access token, stored hashed,
   valid for one hour.
+- **Refresh** (`grant_type=refresh_token`) lets an app check that a person may
+  still use it. It returns a new ID token, with current claims and the
+  original `auth_time`, and a new access token. Only confidential clients get
+  a refresh token. It is stored hashed, lasts 30 days, and stays the same when
+  used: replacing it on every use protects public clients (RFC 9700), but a
+  confidential client already proves itself with its secret, and womps that
+  keep tokens in a cookie would race with themselves.
+- **Apps** (`GET /apps`, named by `wompland_apps_endpoint` in discovery) is not
+  part of OpenID Connect. It accepts the access token and returns
+  `{ apps: [{ name, url, logo? }] }`: the person's account page, then each app
+  they may use that has an App URL, so that every womp can show the same menu.
 - **End session** (`/end-session`, RP-Initiated Logout 1.0) signs a person
   out of AuthWomp for an app, and so out of every app that would sign them
   straight back in. It takes `id_token_hint`, `client_id`,
@@ -221,7 +264,7 @@ treated like any new sign-in.
   then its username, then the part of a verified email before the @) and the
   person can change it on `/account`. `parseDisplayName` trims it, makes each
   run of whitespace one space, and allows 1 to 80 characters with no control
-  characters. Apps see a new name at the person's next sign-in.
+  characters. Apps see a new name at the person's next sign-in, or when they next refresh.
 - **Keys**: one RS256 key pair, created on first start and stored in SQLite.
   Rotation can come later; `kid` is set so it can.
 
@@ -237,7 +280,8 @@ treated like any new sign-in.
   images also from any HTTPS origin for profile pictures, and
   `frame-ancestors 'none'`. The referrer policy is not `no-referrer`, because
   browsers then send `Origin: null` on form posts and the CSRF check refuses
-  them. There is no `form-action`, because sign-in forms redirect on to
+  them. `Cross-Origin-Resource-Policy` is `same-site`, so that other womps can
+  show AuthWomp's mark in their app menus. There is no `form-action`, because sign-in forms redirect on to
   GitHub, WordPress.com and client apps.
 - `return_to` is only ever a path on AuthWomp, never another origin.
 - Upstream OAuth `state`, email link tokens and passkey challenges are

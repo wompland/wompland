@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import type { Group } from '../core/access.ts';
 import type { Identity, Passkey, User } from '../core/account.ts';
 import { PROVIDER_IDS } from '../core/account.ts';
 import { SCOPES } from '../core/claims.ts';
 import type { Client } from '../core/client.ts';
-import type { ClientId, UserId } from '../core/ids.ts';
-import type { CodeGrant, TokenGrant } from './store.ts';
+import type { ClientId, GroupId, UserId } from '../core/ids.ts';
+import type { CodeGrant, RefreshGrant, TokenGrant } from './store.ts';
 
 /** A TEXT column holding JSON that must match `schema`. */
 function jsonColumn<T>(schema: z.ZodType<T, unknown>) {
@@ -86,23 +87,43 @@ export const passkeyRowSchema: z.ZodType<Passkey, unknown> = z
     createdAt: row.created_at,
   }));
 
+const groupId = z.string().transform((id) => id as GroupId);
+
+export const groupRowSchema: z.ZodType<Group, unknown> = z
+  .object({ id: groupId, name: z.string(), is_default: z.number() })
+  .transform((row) => ({ id: row.id, name: row.name, isDefault: row.is_default === 1 }));
+
+/** `group_ids` is not a column: the store's query gathers it from client_groups. */
 export const clientRowSchema: z.ZodType<Client, unknown> = z
   .object({
     id: clientId,
     name: z.string(),
     redirect_uris: jsonColumn(z.array(z.string())),
     secret_hash: z.string().nullable(),
+    access: z.enum(['everyone', 'groups']),
+    group_ids: jsonColumn(z.array(groupId)),
+    home_url: optionalText,
+    logo_url: optionalText,
     created_by: userId,
     created_at: z.string(),
   })
-  .transform((row) => ({
-    id: row.id,
-    name: row.name,
-    redirectUris: row.redirect_uris,
-    secretHash: row.secret_hash,
-    createdBy: row.created_by,
-    createdAt: row.created_at,
-  }));
+  .transform((row) => {
+    const client: Client = {
+      id: row.id,
+      name: row.name,
+      redirectUris: row.redirect_uris,
+      secretHash: row.secret_hash,
+      access:
+        row.access === 'everyone'
+          ? { kind: 'everyone' }
+          : { kind: 'groups', groupIds: row.group_ids },
+      createdBy: row.created_by,
+      createdAt: row.created_at,
+    };
+    if (row.home_url !== undefined) client.homeUrl = row.home_url;
+    if (row.logo_url !== undefined) client.logoUrl = row.logo_url;
+    return client;
+  });
 
 export const codeRowSchema: z.ZodType<CodeGrant, unknown> = z
   .object({
@@ -128,5 +149,26 @@ export const codeRowSchema: z.ZodType<CodeGrant, unknown> = z
   });
 
 export const tokenRowSchema: z.ZodType<TokenGrant, unknown> = z
-  .object({ client_id: clientId, user_id: userId, scopes })
-  .transform((row) => ({ clientId: row.client_id, userId: row.user_id, scopes: row.scopes }));
+  .object({ client_id: clientId, user_id: userId, scopes, code_hash: z.string() })
+  .transform((row) => ({
+    clientId: row.client_id,
+    userId: row.user_id,
+    scopes: row.scopes,
+    codeHash: row.code_hash,
+  }));
+
+export const refreshRowSchema: z.ZodType<RefreshGrant, unknown> = z
+  .object({
+    client_id: clientId,
+    user_id: userId,
+    scopes,
+    auth_time: z.number(),
+    code_hash: z.string(),
+  })
+  .transform((row) => ({
+    clientId: row.client_id,
+    userId: row.user_id,
+    scopes: row.scopes,
+    authTime: row.auth_time,
+    codeHash: row.code_hash,
+  }));

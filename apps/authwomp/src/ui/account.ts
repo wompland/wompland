@@ -1,4 +1,5 @@
 import { html } from 'hono/html';
+import type { MenuApp } from '../core/access.ts';
 import type { Identity, Passkey, ProviderId, User } from '../core/account.ts';
 import { DISPLAY_NAME_MAX } from '../core/account.ts';
 import type { Html } from './layout.ts';
@@ -10,6 +11,7 @@ export interface AccountPageProps {
   identities: Identity[];
   passkeys: Passkey[];
   providers: SignInOption[];
+  apps: MenuApp[];
   emailEnabled: boolean;
   /** False when the user has one way to sign in left, so it cannot be removed. */
   canRemove: boolean;
@@ -56,8 +58,40 @@ export function accountPage(props: AccountPageProps): Html {
           </p>
         </div>
       </section>
-      ${nameCard(user)} ${signInsCard(props)} ${passkeysCard(props.passkeys, props.canRemove)}`,
+      ${appsCard(props.apps)} ${nameCard(user)} ${signInsCard(props)}
+      ${passkeysCard(props.passkeys, props.canRemove)}`,
   );
+}
+
+function appsCard(apps: MenuApp[]): Html {
+  if (apps.length === 0) return html``;
+  return html`<section class="card bg-base-100 border-base-300 border-2">
+    <div class="card-body gap-4">
+      <h2 class="text-h3 font-bold">Your apps</h2>
+      <ul class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        ${apps.map(
+          (app) =>
+            html`<li>
+              <a
+                class="hover:bg-base-200 flex flex-col items-center gap-2 p-3 text-center text-small"
+                href="${app.url}"
+              >
+                ${
+                  app.logo === undefined
+                    ? html`<span
+                        class="bg-neutral text-neutral-content flex h-12 w-12 items-center justify-center text-h3 font-bold"
+                        aria-hidden="true"
+                        >${app.name.slice(0, 1).toUpperCase()}</span
+                      >`
+                    : html`<img class="h-12 w-12" src="${app.logo}" alt="" />`
+                }
+                <span class="break-words">${app.name}</span>
+              </a>
+            </li>`,
+        )}
+      </ul>
+    </div>
+  </section>`;
 }
 
 function nameCard(user: User): Html {

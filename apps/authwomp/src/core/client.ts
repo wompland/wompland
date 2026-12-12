@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import type { AppAccess } from './access.ts';
 import { OAuthError } from './errors.ts';
 import type { ClientId, UserId } from './ids.ts';
 import { hashToken } from './ids.ts';
@@ -10,11 +11,17 @@ export interface Client {
   redirectUris: string[];
   /** null for a public client, which authenticates with PKCE alone. */
   secretHash: string | null;
+  access: AppAccess;
+  /** Where the app menu sends people. The menu leaves the app out when this is unset. */
+  homeUrl?: string;
+  /** A square image for the app menu. */
+  logoUrl?: string;
   createdBy: UserId;
   createdAt: string;
 }
 
 export class InvalidRedirectUriError extends Error {}
+export class InvalidAppUrlError extends Error {}
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -49,14 +56,29 @@ export function parseRedirectUris(text: string): string[] {
   return [...new Set(uris)];
 }
 
+/** Parses an optional URL an admin typed for the app menu: https, or http on localhost. */
+export function parseAppUrl(label: string, text: string): string | undefined {
+  const value = text.trim();
+  if (value === '') return undefined;
+  if (!URL.canParse(value)) throw new InvalidAppUrlError(`${label} is not an absolute URL.`);
+  const url = new URL(value);
+  if (url.protocol !== 'https:' && !isLoopbackHttp(url)) {
+    throw new InvalidAppUrlError(`${label} must use https, or http on localhost.`);
+  }
+  return url.href;
+}
+
+function isLoopbackHttp(url: URL): boolean {
+  return url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
+}
+
 function assertRedirectUri(uri: string): void {
   if (!URL.canParse(uri)) throw new InvalidRedirectUriError(`${uri} is not an absolute URL.`);
   const url = new URL(uri);
   if (url.hash !== '' || uri.includes('#')) {
     throw new InvalidRedirectUriError(`${uri} has a fragment, which redirect URIs may not have.`);
   }
-  const isLoopback = url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
-  if (url.protocol !== 'https:' && !isLoopback) {
+  if (url.protocol !== 'https:' && !isLoopbackHttp(url)) {
     throw new InvalidRedirectUriError(`${uri} must use https, or http on localhost.`);
   }
 }

@@ -11,13 +11,17 @@ const ISSUER = 'https://auth.example';
 const APP_URL = 'https://app.example';
 const ADA = { sub: 'user-ada', name: 'Ada', email: 'ada@example.com' };
 
+const APPS = [
+  { name: 'Account', url: `${ISSUER}/account`, logo: `${ISSUER}/mark.svg` },
+  { name: 'App', url: `${APP_URL}/` },
+];
+
 const config: OidcConfig = {
   issuer: ISSUER,
   clientId: 'app',
   clientSecret: 'app-secret',
   appUrl: APP_URL,
   sessionSecret: 'a session secret of at least 32 chars',
-  allowedUsers: new Set([ADA.sub]),
 };
 
 /** AuthWomp as the client sees it: discovery, JWKS, and a token endpoint for one code. */
@@ -25,6 +29,13 @@ class FakeProvider {
   readonly keys = generateKeyPair('RS256');
   claims: JWTPayload = ADA;
   endSession = true;
+  refreshToken: string | undefined = 'refresh-1';
+  /** How the provider answers a recheck. */
+  recheck: 'allow' | 'refuse' | 'down' = 'allow';
+  rechecks = 0;
+  /** When set, a recheck waits for it before it answers. */
+  hold: Promise<void> | undefined;
+  listsApps = true;
   lastIdToken = '';
   codeChallenge = '';
   nonce = '';
@@ -37,6 +48,7 @@ class FakeProvider {
         authorization_endpoint: `${ISSUER}/authorize`,
         token_endpoint: `${ISSUER}/token`,
         jwks_uri: `${ISSUER}/jwks`,
+        ...(this.listsApps ? { wompland_apps_endpoint: `${ISSUER}/apps` } : {}),
         ...(this.endSession ? { end_session_endpoint: `${ISSUER}/end-session` } : {}),
       });
     }
@@ -45,11 +57,16 @@ class FakeProvider {
       return Response.json({ keys: [{ ...jwk, alg: 'RS256', kid: 'k1' }] });
     }
     if (url === `${ISSUER}/token`) return this.#token(new Headers(init?.headers), init?.body);
+    if (url === `${ISSUER}/apps`) {
+      const allowed = new Headers(init?.headers).get('authorization') === 'Bearer opaque';
+      return allowed ? Response.json({ apps: APPS }) : new Response('no', { status: 401 });
+    }
     return new Response('not found', { status: 404 });
   };
 
   async #token(headers: Headers, body: RequestInit['body']): Promise<Response> {
     const form = body instanceof URLSearchParams ? body : new URLSearchParams();
+    if (form.get('grant_type') === 'refresh_token') return this.#refresh(headers, form);
     const verifierHash = await crypto.subtle.digest(
       'SHA-256',
       new TextEncoder().encode(form.get('code_verifier') ?? ''),
@@ -66,7 +83,25 @@ class FakeProvider {
     ) {
       return Response.json({ error: 'invalid_grant' }, { status: 400 });
     }
-    const idToken = await new SignJWT({ ...this.claims, nonce: this.nonce })
+    return this.#tokens({ ...this.claims, nonce: this.nonce });
+  }
+
+  async #refresh(headers: Headers, form: URLSearchParams): Promise<Response> {
+    this.rechecks++;
+    await this.hold;
+    if (this.recheck === 'down') return new Response('restarting', { status: 502 });
+    if (
+      this.recheck === 'refuse' ||
+      headers.get('authorization') !== `Basic ${btoa('app:app-secret')}` ||
+      form.get('refresh_token') !== 'refresh-1'
+    ) {
+      return Response.json({ error: 'invalid_grant' }, { status: 400 });
+    }
+    return this.#tokens(this.claims);
+  }
+
+  async #tokens(claims: JWTPayload): Promise<Response> {
+    const idToken = await new SignJWT(claims)
       .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
       .setIssuer(ISSUER)
       .setAudience('app')
@@ -74,7 +109,12 @@ class FakeProvider {
       .setExpirationTime('1h')
       .sign((await this.keys).privateKey);
     this.lastIdToken = idToken;
-    return Response.json({ id_token: idToken, access_token: 'opaque', token_type: 'Bearer' });
+    return Response.json({
+      id_token: idToken,
+      access_token: 'opaque',
+      token_type: 'Bearer',
+      ...(this.refreshToken === undefined ? {} : { refresh_token: this.refreshToken }),
+    });
   }
 }
 
@@ -125,6 +165,130 @@ async function signIn(returnTo = '/') {
   const { state, cookie } = await startSignIn(returnTo);
   return app.request(`/auth/callback?code=the-code&state=${state}`, { headers: { cookie } });
 }
+
+const MINUTE = 60;
+const DAY = 24 * 60 * MINUTE;
+
+/** Moves the clock on by `seconds`. */
+function pass(seconds: number): void {
+  now = new Date(now.getTime() + seconds * 1000);
+}
+
+describe('rechecking a sign-in', () => {
+  let cookie: string;
+
+  beforeEach(async () => {
+    cookie = cookiesFrom(await signIn());
+  });
+
+  const secret = async () => app.request('/api/secret', { headers: { cookie } });
+
+  it('waits 15 minutes before asking the provider', async () => {
+    pass(15 * MINUTE - 1);
+    assert.equal((await secret()).status, 200);
+    assert.equal(provider.rechecks, 0);
+  });
+
+  it('asks once, then trusts the answer for another 15 minutes, with fresh claims', async () => {
+    pass(15 * MINUTE);
+    provider.claims = { ...ADA, name: 'Ada Lovelace' };
+    provider.refreshToken = undefined; // A provider may leave out a refresh token that has not changed.
+    const me = await app.request('/auth/me', { headers: { cookie } });
+    assert.equal(((await me.json()) as { name: string }).name, 'Ada Lovelace');
+    pass(15 * MINUTE - 1);
+    assert.equal((await secret()).status, 200);
+    assert.equal(provider.rechecks, 1);
+    pass(1);
+    assert.equal((await secret()).status, 200);
+    assert.equal(provider.rechecks, 2);
+  });
+
+  it('ends the session when the person may no longer use the app', async () => {
+    pass(15 * MINUTE);
+    provider.recheck = 'refuse';
+    const response = await secret();
+    assert.equal(response.status, 401);
+    provider.recheck = 'allow';
+    assert.equal((await secret()).status, 401);
+    assert.equal(provider.rechecks, 1);
+  });
+
+  it('never sets a cookie, so a late answer cannot undo a sign-out', async () => {
+    pass(15 * MINUTE);
+    for (const answer of ['allow', 'down', 'refuse'] as const) {
+      provider.recheck = answer;
+      assert.deepEqual((await secret()).headers.getSetCookie(), []);
+      pass(15 * MINUTE);
+    }
+  });
+
+  it('asks once for requests that arrive together', async () => {
+    pass(15 * MINUTE);
+    let release = () => {};
+    provider.hold = new Promise((resolve) => (release = resolve));
+    const responses = [secret(), secret(), secret()];
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
+    assert.deepEqual(
+      (await Promise.all(responses)).map(({ status }) => status),
+      [200, 200, 200],
+    );
+    assert.equal(provider.rechecks, 1);
+  });
+
+  it('waits a minute before asking a provider that gave no answer again', async () => {
+    provider.recheck = 'down';
+    pass(15 * MINUTE);
+    await secret();
+    pass(MINUTE - 1);
+    assert.equal((await secret()).status, 200);
+    assert.equal(provider.rechecks, 1);
+    provider.recheck = 'refuse';
+    pass(1);
+    assert.equal((await secret()).status, 401);
+  });
+
+  it('keeps the session for an hour while the provider is down, and no longer', async () => {
+    provider.recheck = 'down';
+    pass(59 * MINUTE);
+    assert.equal((await secret()).status, 200);
+    pass(MINUTE);
+    assert.equal((await secret()).status, 401);
+  });
+
+  it('ends the session when the provider answers for someone else', async () => {
+    pass(15 * MINUTE);
+    provider.claims = { sub: 'user-eve' };
+    assert.equal((await secret()).status, 401);
+  });
+
+  it('asks the person to sign in again when the provider gave no refresh token', async () => {
+    provider.refreshToken = undefined;
+    cookie = cookiesFrom(await signIn());
+    assert.equal((await secret()).status, 200);
+    pass(15 * MINUTE);
+    assert.equal((await secret()).status, 401);
+  });
+});
+
+describe('GET /auth/apps', () => {
+  it('lists the apps the person may use', async () => {
+    const cookie = cookiesFrom(await signIn());
+    const response = await app.request('/auth/apps', { headers: { cookie } });
+    assert.deepEqual(await response.json(), { apps: APPS });
+  });
+
+  it('is empty when the provider keeps no list', async () => {
+    provider.listsApps = false;
+    const cookie = cookiesFrom(await signIn());
+    const response = await app.request('/auth/apps', { headers: { cookie } });
+    assert.deepEqual(await response.json(), { apps: [] });
+  });
+
+  it('needs a session', async () => {
+    assert.equal((await app.request('/auth/apps')).status, 401);
+  });
+});
 
 describe('OidcClient', () => {
   it('sends a page request with no session to sign in, keeping where it was going', async () => {
@@ -182,13 +346,25 @@ describe('OidcClient', () => {
     assert.equal(response.status, 400);
   });
 
-  it('shows the error the provider sent back', async () => {
+  it('says so when the provider does not let the account use the app', async () => {
     const { state, cookie } = await startSignIn();
     const response = await app.request(`/auth/callback?error=access_denied&state=${state}`, {
       headers: { cookie },
     });
+    assert.equal(response.status, 403);
+    const page = await response.text();
+    assert.match(page, /does not have access to this app/);
+    assert.match(page, /use another account/);
+    assert.equal(cookiesFrom(response), '');
+  });
+
+  it('shows any other error the provider sent back', async () => {
+    const { state, cookie } = await startSignIn();
+    const response = await app.request(`/auth/callback?error=invalid_scope&state=${state}`, {
+      headers: { cookie },
+    });
     assert.equal(response.status, 400);
-    assert.match(await response.text(), /access_denied/);
+    assert.match(await response.text(), /invalid_scope/);
   });
 
   it('refuses an ID token minted for another sign-in', async () => {
@@ -211,18 +387,13 @@ describe('OidcClient', () => {
     assert.match(await response.text(), /Sign in again/);
   });
 
-  it('turns away an account that is not on the list, naming its id', async () => {
-    provider.claims = { sub: 'user-eve', name: 'Eve' };
+  it('forgets a session after seven days, however often it was rechecked', async () => {
     const cookie = cookiesFrom(await signIn());
-    const response = await app.request('/api/secret', { headers: { cookie } });
-    assert.equal(response.status, 403);
-    assert.match(((await response.json()) as { error: string }).error, /user-eve/);
-  });
-
-  it('forgets a session after seven days', async () => {
-    const cookie = cookiesFrom(await signIn());
-    now = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000 + 1000);
+    pass(4 * DAY);
+    assert.equal((await app.request('/api/secret', { headers: { cookie } })).status, 200);
+    pass(3 * DAY + 1);
     assert.equal((await app.request('/api/secret', { headers: { cookie } })).status, 401);
+    assert.equal(provider.rechecks, 1);
   });
 
   it('ignores a sign-in cookie passed off as a session', async () => {

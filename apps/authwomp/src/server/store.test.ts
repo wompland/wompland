@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import type { ClientId, UserId } from '../core/ids.ts';
+import { hashToken } from '../core/ids.ts';
 import type { CodeGrant } from './store.ts';
 import { ACCESS_TOKEN_LIFETIME_MS, CODE_LIFETIME_MS, SESSION_LIFETIME_MS, Store } from './store.ts';
 import { TestClock } from './testing.ts';
@@ -38,7 +39,7 @@ describe('Store', () => {
   it('redeems a code once', () => {
     const user = store.createUser({ name: 'Ada', isAdmin: false });
     const code = store.createCode(grant(user.id));
-    assert.deepEqual(store.takeCode(code), grant(user.id));
+    assert.deepEqual(store.takeCode(code), { ...grant(user.id), codeHash: hashToken(code) });
     assert.equal(store.takeCode(code), undefined);
   });
 
@@ -51,12 +52,12 @@ describe('Store', () => {
 
   it('accepts an access token until it expires', () => {
     const user = store.createUser({ name: 'Ada', isAdmin: false });
-    const code = store.createCode(grant(user.id));
-    store.takeCode(code);
-    const token = store.createAccessToken(
-      { clientId: 'c' as ClientId, userId: user.id, scopes: ['openid'] },
-      code,
-    );
+    const token = store.createAccessToken({
+      clientId: 'c' as ClientId,
+      userId: user.id,
+      scopes: ['openid'],
+      codeHash: '',
+    });
     assert.equal(store.findAccessToken(token)?.userId, user.id);
     clock.advance(ACCESS_TOKEN_LIFETIME_MS);
     assert.equal(store.findAccessToken(token), undefined);
