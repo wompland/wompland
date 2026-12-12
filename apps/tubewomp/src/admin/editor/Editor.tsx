@@ -36,6 +36,8 @@ import { useAnalysis } from './useAnalysis.ts';
 
 const NODE_TYPES: NodeTypes = { block: BlockNodeView };
 const FIT_OPTIONS: FitViewOptions = { maxZoom: 1 };
+/** Low enough to fit a whole pipe on a phone. */
+const MIN_ZOOM = 0.2;
 const EDGE_OPTIONS: DefaultEdgeOptions = { type: 'smoothstep', style: { strokeWidth: 2 } };
 
 interface EditorProps {
@@ -160,10 +162,10 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
 
   return (
     <EditorContext.Provider value={editorState}>
-      <div className="flex items-center gap-3 border-b-2 border-base-content px-4 py-2">
+      <div className="flex flex-wrap items-center gap-3 border-b-2 border-base-content px-4 py-2">
         <input
           aria-label="Pipe name"
-          className="input input-sm w-72 font-semibold"
+          className="input input-sm w-full font-semibold md:w-72"
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -223,7 +225,7 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
           </span>
         )}
       </div>
-      <div className="flex min-h-0 flex-1">
+      <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
         <PipeSidebar
           transformers={transformers}
           triggers={triggers}
@@ -231,7 +233,7 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
           onAdd={addBlock}
           onTriggersChange={setTriggers}
         />
-        <div className="min-h-[600px] flex-1" data-testid="canvas">
+        <div className="h-[50dvh] lg:h-auto lg:min-h-[600px] lg:flex-1" data-testid="canvas">
           <ReactFlow
             nodes={nodes}
             edges={shownEdges}
@@ -241,6 +243,7 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
             onEdgesChange={onEdgesChange}
             onConnect={connect}
             isValidConnection={isValidConnection}
+            minZoom={MIN_ZOOM}
             fitView
             fitViewOptions={FIT_OPTIONS}
           >
@@ -249,7 +252,7 @@ export function Editor({ pipe, lastRun: initialRun, transformers }: EditorProps)
           </ReactFlow>
         </div>
         {selected && (
-          <aside className="w-96 overflow-y-auto border-l-2 border-base-content p-4">
+          <aside className="border-t-2 border-base-content p-4 lg:w-96 lg:overflow-y-auto lg:border-t-0 lg:border-l-2">
             <BlockPanel
               key={selected.id}
               block={selected.data.block}

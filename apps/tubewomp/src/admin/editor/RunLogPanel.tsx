@@ -66,7 +66,7 @@ export function RunLogPanel({ pipeId, running }: RunLogPanelProps) {
   return (
     <section
       aria-label="Run log"
-      className="run-log sticky bottom-0 z-10 flex h-72 flex-col border-t-2 border-base-content bg-base-100"
+      className="run-log sticky bottom-0 z-10 flex h-72 max-h-[40dvh] flex-col border-t-2 border-base-content bg-base-100"
     >
       <socklog-controls ref={controls} />
       <div className="min-h-0 flex-1 overflow-y-auto">

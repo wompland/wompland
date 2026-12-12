@@ -75,6 +75,31 @@
   letter-spacing: 0.05em;
 }
 
+/* A table too wide for a phone shows each row as a stack of labeled cells there. */
+@media (width < 48rem) {
+  .stacked-on-phone,
+  .stacked-on-phone :is(tbody, tr, td) {
+    display: block;
+  }
+  .stacked-on-phone thead {
+    display: none;
+  }
+  .stacked-on-phone td {
+    padding-block: 0.5rem;
+    border: 0;
+  }
+  .stacked-on-phone tbody tr:not(:last-child) {
+    border-bottom: 2px solid var(--color-base-content);
+  }
+  .stacked-on-phone td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-label);
+    font-weight: 600;
+  }
+}
+
 /* socklog draws the run log. Its colors and type come from the theme. */
 .run-log {
   --socklog-font-family: var(--font-mono);
