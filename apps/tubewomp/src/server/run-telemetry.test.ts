@@ -8,6 +8,7 @@ import {
   TracerProvider,
 } from '@opentelemetry/sdk-trace';
 import { blogrollPipe, chain, publish, source, transform } from '../core/pipe-fixtures.ts';
+import type { PipeDraft } from '../core/pipe.ts';
 import { fixture, stubContext } from '../core/testing.ts';
 import { Runner } from './runner.ts';
 import { LOCAL_OWNER, Store } from './store.ts';
@@ -98,5 +99,24 @@ describe('run telemetry', () => {
     const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
     await runner.request(pipe.id, 'manual');
     assert.equal(await runsCounted({ cause: 'manual', status: 'succeeded' }), before + 1);
+  });
+
+  it('logs each run: a warning when it dropped items, an error when it failed', async (test) => {
+    const lines: string[] = [];
+    for (const level of ['info', 'warn', 'error'] as const) {
+      test.mock.method(console, level, (line: string) => lines.push(`${level}: ${line}`));
+    }
+    const run = async (draft: PipeDraft, served: Record<string, string>) => {
+      const pipe = store.createPipe(LOCAL_OWNER, draft);
+      await new Runner({ store, fetch: stubContext(served).fetch }).request(pipe.id, 'manual');
+    };
+    const plain = chain(source('src', 'https://blogroll.example/'), transform('fetch', 'fetch'));
+    await run(plain, pages);
+    await run(blogrollPipe(), pages); // one of its sites is not in pages
+    await run(plain, {});
+    assert.equal(lines.length, 3);
+    assert.match(lines[0] ?? '', /^info: Run of pipe \S+ \(manual\) succeeded in [\d.]+ s$/);
+    assert.match(lines[1] ?? '', /^warn: .* succeeded in [\d.]+ s; 1 item dropped$/);
+    assert.match(lines[2] ?? '', /^error: .* failed in [\d.]+ s; block fetch: .*returned 404/);
   });
 });

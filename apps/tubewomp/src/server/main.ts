@@ -2,7 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { OidcClient } from '@wompland/oidc-client';
-import { startTelemetry } from '@wompland/telemetry';
+import { log, startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { cachingFetch } from './http-cache.ts';
@@ -35,7 +35,7 @@ const stopScheduler = startScheduler(store, runner, SCHEDULER_TICK_MS);
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   const signIn =
     config.signIn === undefined ? 'open to anyone' : `signing in with ${config.signIn.issuer}`;
-  console.log(
+  log.info(
     `TubeWomp listening on http://localhost:${info.port} (database ${config.databasePath}), ${signIn}${stopTelemetry === undefined ? '' : ', sending telemetry'}`,
   );
 });
