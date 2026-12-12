@@ -396,10 +396,10 @@ leave them open. Published URLs under
 `/p/` are always public.
 
 The admin's header has a menu of every womp the person may use, from
-`/auth/apps`. It shows who is signed in, from `/auth/me`, with a sign-out
-button that signs the person out of WompLand too. When the session ends, a load sends the browser to sign in again and
-comes back to the same page. A change answers with an error instead, so an
-unsaved pipe is not lost.
+`/auth/apps`. Below them it shows who is signed in, from `/auth/me`, with a
+sign-out button that signs the person out of WompLand too. When the session
+ends, a load sends the browser to sign in again and comes back to the same
+page. A change answers with an error instead, so an unsaved pipe is not lost.
 
 ## Telemetry
 

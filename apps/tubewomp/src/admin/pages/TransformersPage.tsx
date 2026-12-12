@@ -7,7 +7,7 @@ import { useLoad } from '../useLoad.ts';
 export function TransformersPage() {
   const transformers = useLoad(api.listTransformers, 'transformers');
   return (
-    <section className="mx-auto w-full max-w-5xl p-6">
+    <section className="mx-auto w-full max-w-5xl p-4 md:p-6">
       <h1 className="mb-2 text-h1 font-bold tracking-tight">Transformers</h1>
       <p className="mb-6 text-[var(--muted)]">
         The operations a transform or map block can run. Ports shown are for the default config.

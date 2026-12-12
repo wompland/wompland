@@ -25,11 +25,11 @@ export function RunsPage({ pipeId }: { pipeId: string }) {
   });
 
   return (
-    <section className="mx-auto w-full max-w-5xl p-6">
+    <section className="mx-auto w-full max-w-5xl p-4 md:p-6">
       <PageState load={page}>
         {({ pipe, runs }) => (
           <>
-            <div className="mb-6 flex items-center justify-between">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
               <h1 className="text-h1 font-bold tracking-tight">Runs of {pipe.name}</h1>
               <div className="flex gap-2">
                 <a
@@ -69,7 +69,7 @@ export function RunsPage({ pipeId }: { pipeId: string }) {
 
 function RunTable({ runs }: { runs: Run[] }) {
   return (
-    <table className="table border-2 border-base-content">
+    <table className="table stacked-on-phone border-2 border-base-content">
       <thead>
         <tr className="caps-label">
           <th>Started</th>
@@ -82,15 +82,19 @@ function RunTable({ runs }: { runs: Run[] }) {
       <tbody>
         {runs.map((run) => (
           <tr key={run.id} className="align-top">
-            <td className="text-small">{formatTime(run.startedAt)}</td>
-            <td className="text-small">{run.cause}</td>
-            <td>
+            <td className="text-small" data-label="Started">
+              {formatTime(run.startedAt)}
+            </td>
+            <td className="text-small" data-label="Cause">
+              {run.cause}
+            </td>
+            <td data-label="Status">
               <StatusBadge status={run.status} />
             </td>
-            <td className="whitespace-nowrap text-small">
+            <td className="whitespace-nowrap text-small" data-label="Took">
               {duration(run.startedAt, run.finishedAt)}
             </td>
-            <td className="text-small">
+            <td className="text-small" data-label="Blocks">
               {run.error && <p className="text-error">{run.error}</p>}
               <ul>
                 {Object.entries(run.blocks).map(([blockId, result]) => (

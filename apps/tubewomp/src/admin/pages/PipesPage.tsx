@@ -26,7 +26,7 @@ export function PipesPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-5xl p-6">
+    <section className="mx-auto w-full max-w-5xl p-4 md:p-6">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-h1 font-bold tracking-tight">Pipes</h1>
         <button type="button" className="btn btn-primary" onClick={() => void createPipe()}>
@@ -54,7 +54,7 @@ function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: ()
     onDelete();
   }
   return (
-    <table className="table border-2 border-base-content">
+    <table className="table stacked-on-phone border-2 border-base-content">
       <thead>
         <tr className="caps-label">
           <th>Name</th>
@@ -74,20 +74,20 @@ function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: ()
                 {pipe.name}
               </a>
             </td>
-            <td className="text-small">
+            <td className="text-small" data-label="Publishes">
               {pipe.blocks.flatMap((block) =>
                 block.type === 'publish'
                   ? [
                       <PublishedLink
                         key={block.id}
-                        className="link link-primary mr-2 font-mono"
+                        className="link link-primary mr-2 font-mono max-lg:break-all"
                         slug={block.slug}
                       />,
                     ]
                   : [],
               )}
             </td>
-            <td className="text-small">
+            <td className="text-small" data-label="Last run">
               {pipe.lastRun ? (
                 <span className="flex items-center gap-2">
                   <StatusBadge status={pipe.lastRun.status} /> {formatTime(pipe.lastRun.startedAt)}
@@ -96,20 +96,22 @@ function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: ()
                 <span className="text-[var(--muted)]">never</span>
               )}
             </td>
-            <td className="flex justify-end gap-2">
-              <a
-                className="btn btn-sm btn-outline border-base-content"
-                href={href({ page: 'runs', pipeId: pipe.id })}
-              >
-                Runs
-              </a>
-              <button
-                type="button"
-                className="btn btn-sm btn-outline btn-error"
-                onClick={() => void deletePipe(pipe)}
-              >
-                Delete
-              </button>
+            <td>
+              <div className="flex gap-2 md:justify-end">
+                <a
+                  className="btn btn-sm btn-outline border-base-content"
+                  href={href({ page: 'runs', pipeId: pipe.id })}
+                >
+                  Runs
+                </a>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline btn-error"
+                  onClick={() => void deletePipe(pipe)}
+                >
+                  Delete
+                </button>
+              </div>
             </td>
           </tr>
         ))}

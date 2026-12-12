@@ -21,7 +21,7 @@ export function PipeSidebar({
   onTriggersChange,
 }: PipeSidebarProps) {
   return (
-    <aside className="flex w-72 flex-col gap-6 overflow-y-auto border-r-2 border-base-content p-4">
+    <aside className="order-last flex flex-col gap-6 border-t-2 border-base-content p-4 lg:order-none lg:w-72 lg:overflow-y-auto lg:border-t-0 lg:border-r-2">
       <Section title="Add a block">
         <Palette transformers={transformers} onAdd={onAdd} />
       </Section>
