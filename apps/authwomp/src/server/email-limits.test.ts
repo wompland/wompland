@@ -53,6 +53,19 @@ describe('limits on email links', () => {
     assert.equal(mailer.sent.length, 21);
   });
 
+  it('does not count a link that could not be sent', async () => {
+    mailer.failing = true;
+    const failed = await t.app.request('/login/email', {
+      method: 'POST',
+      headers: formHeaders(),
+      body: new URLSearchParams({ email: 'ada@example.com' }),
+    });
+    assert.equal(failed.status, 502);
+    mailer.failing = false;
+    await requestLink('ada@example.com');
+    assert.equal(mailer.sent.length, 1);
+  });
+
   it('limits links that add an address from /account too', async () => {
     const bob = signIn(t, { name: 'Bob' });
     for (let i = 0; i < 2; i += 1) {

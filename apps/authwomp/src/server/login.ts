@@ -242,7 +242,7 @@ export async function sendEmailLink(
     );
     return 'limited';
   }
-  deps.store.recordEmailSend({ email, ip });
+  const sendId = deps.store.recordEmailSend({ email, ip });
   const token = deps.store.createTicket('email', {
     ...target,
     email,
@@ -255,7 +255,10 @@ export async function sendEmailLink(
     return 'sent';
   } catch (error) {
     if (!(error instanceof MailError)) throw error;
-    console.error(error);
+    const cause = error.cause instanceof Error ? ` (${error.cause.message})` : '';
+    console.error(`Email link to ${email} not sent: ${error.message}${cause}`);
+    deps.store.forgetEmailSend(sendId);
+    deps.store.takeTicket('email', token);
     return 'failed';
   }
 }

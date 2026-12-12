@@ -147,6 +147,17 @@ describe('signing in with an email link', () => {
 });
 
 describe('adding an email address from /account', () => {
+  it('says so on /account when the email cannot be sent', async () => {
+    const bob = signIn(t, { name: 'Bob' });
+    mailer.failing = true;
+    const response = await post('/account/link/email', { email: 'bob@example.com' }, bob.cookie);
+    assert.equal(response.headers.get('location'), '/account?notice=email-failed');
+    const page = await t.app.request('/account?notice=email-failed', {
+      headers: formHeaders(bob.cookie),
+    });
+    assert.match(await page.text(), /could not send the email/);
+  });
+
   it('attaches the address once the signed-in user follows the link', async () => {
     const bob = signIn(t, { name: 'Bob' });
     const response = await post('/account/link/email', { email: 'bob@example.com' }, bob.cookie);
