@@ -1,5 +1,5 @@
 import { serveStatic } from '@hono/node-server/serve-static';
-import type { OidcClient, OidcEnv } from '@wompland/oidc-client';
+import type { OidcClient, OidcEnv, SignedInUser } from '@wompland/oidc-client';
 import { requestSpans } from '@wompland/telemetry';
 import { Hono } from 'hono';
 import type { ApiEnv } from './api.ts';
@@ -7,7 +7,7 @@ import { apiRoutes } from './api.ts';
 import { errorResponse } from './errors.ts';
 import { publishedRoutes } from './published.ts';
 import type { Runner } from './runner.ts';
-import type { Store } from './store.ts';
+import type { OwnerId, Store } from './store.ts';
 import { LOCAL_OWNER, ownerId } from './store.ts';
 
 export interface AppOptions {
@@ -36,10 +36,17 @@ export function createApp(options: AppOptions): Hono<OidcEnv & ApiEnv> {
     app.use('*', signIn.requireUser);
   }
   app.use('/api/*', async (c, next) => {
-    c.set('owner', signIn === undefined ? LOCAL_OWNER : ownerId(c.var.user.sub));
+    c.set('owner', signIn === undefined ? LOCAL_OWNER : signedInOwner(options.store, c.var.user));
     await next();
   });
   app.route('/api', apiRoutes(options.store, options.runner));
   if (admin !== undefined) app.use('*', admin);
   return app;
+}
+
+/** Who is asking. Their username comes along with each request, which is how renames reach TubeWomp. */
+function signedInOwner(store: Store, user: SignedInUser): OwnerId {
+  const owner = ownerId(user.sub);
+  if (user.username !== undefined) store.recordUsername(owner, user.username, user.confirmedAt);
+  return owner;
 }

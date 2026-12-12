@@ -85,10 +85,10 @@ export default tseslint.config(
         {
           patterns: [
             {
-              regex: String.raw`/core/(?!ports\.ts$|formats/index\.ts$)`,
+              regex: String.raw`/core/(?!ports\.ts$|published-path\.ts$|formats/index\.ts$)`,
               allowTypeImports: true,
               message:
-                'The admin may load only core/ports.ts and core/formats/index.ts at runtime.',
+                'The admin may load only core/ports.ts, core/published-path.ts and core/formats/index.ts at runtime.',
             },
           ],
         },

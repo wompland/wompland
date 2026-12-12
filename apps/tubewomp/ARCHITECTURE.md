@@ -6,7 +6,7 @@ blocks through transformer blocks to publish blocks, and each publish block
 serves its result at a stable URL.
 
 Example pipe: a blogroll page URL → scrape links → discover each site's feed →
-build an OPML subscription list → publish at `/p/<owner>/my-blogroll.opml`.
+build an OPML subscription list → publish at `/p/<username>/my-blogroll.opml`.
 
 ## Formats
 
@@ -227,8 +227,17 @@ first.
 
 A publish slug is unique among one owner's pipes. `GET /p/:owner/:slug`
 serves the last successful result with its format's content type, where
-`:owner` is the account id of the pipe's owner. Two people can publish the
-same slug.
+`:owner` is the username of the pipe's owner, or their account id until they
+pick one. Two people can publish the same slug.
+
+**Usernames change.** AuthWomp owns usernames and lets people change them, so
+pipes belong to account ids and the `usernames` table only maps names to them.
+Each signed-in request brings the person's username and when AuthWomp confirmed
+it, so a rename arrives when they next open TubeWomp, at most 15 minutes after
+they made it. Their newest name is the current one. Their account id and their
+earlier names answer 301 to it, until someone else is confirmed later as the
+holder of an earlier name. Redirects may be cached for a day only, since a name
+can change hands.
 
 ## Triggers and runs
 
@@ -350,7 +359,7 @@ pipe's issues, and applies the edge rule itself.
 
 SQLite through `node:sqlite`: tables `pipes` (blocks, edges and triggers as
 JSON, and the owner), `runs` (with the pipe fingerprint), `published` (pipe, slug, content
-type, body, run, updated time), and `http_cache`. The store creates missing
+type, body, run, updated time), `usernames`, and `http_cache`. The store creates missing
 tables and adds missing columns when it opens a database, and parses runs
 stored before fingerprints existed by computing them from their outputs.
 Pipes stored before owners existed belong to `local`.
@@ -378,8 +387,8 @@ work.
 Each pipe has an owner, the `sub` of the account that made it. `/api/*`
 shows and changes only the signed-in person's pipes, and answers 404 for
 someone else's, so a pipe id reveals nothing. Schedules still see every pipe.
-Published URLs carry the owner's account id, `/p/<owner>/<slug>`, so each
-person's slugs are their own and `GET /api/me` tells the admin which id to
+Published URLs carry the owner's username, `/p/<username>/<slug>`, so each
+person's slugs are their own and `GET /api/me` tells the admin which name to
 use. In open mode everyone is the one owner `local`. Without the
 settings, TubeWomp refuses to start unless `TUBEWOMP_OPEN=1` opens the admin
 and `/api/*` to anyone, for local use, so a lost `.env` on the server cannot

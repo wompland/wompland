@@ -94,21 +94,16 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-/** Where a publish block's output is served: under its owner's account id, so slugs never collide across people. */
-export function publishedPath(owner: string, slug: string): string {
-  return `/p/${encodeURIComponent(owner)}/${encodeURIComponent(slug)}`;
-}
+let publicName: Promise<string> | undefined;
 
-let owner: Promise<string> | undefined;
-
-/** The signed-in person's account id, asked for once. */
-function currentOwner(): Promise<string> {
-  owner ??= request<{ owner: string }>('/me').then((me) => me.owner);
-  return owner;
+/** What stands for the signed-in person in published URLs, asked for once. */
+function currentPublicName(): Promise<string> {
+  publicName ??= request<{ publicName: string }>('/me').then((me) => me.publicName);
+  return publicName;
 }
 
 export const api = {
-  currentOwner,
+  currentPublicName,
   listPipes: () => request<PipeWithLastRun[]>('/pipes'),
   getPipe: (id: string) => request<Pipe>(`/pipes/${id}`),
   createPipe: (draft: PipeDraft) => request<Pipe>('/pipes', json('POST', draft)),
