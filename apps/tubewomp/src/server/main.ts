@@ -6,6 +6,7 @@ import { startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { cachingFetch } from './http-cache.ts';
+import { publicFetch } from './public-fetch.ts';
 import { Runner } from './runner.ts';
 import { startScheduler } from './scheduler.ts';
 import { Store } from './store.ts';
@@ -20,7 +21,7 @@ const adminDir = resolve(import.meta.dirname, '../../dist/admin');
 
 mkdirSync(dirname(config.databasePath), { recursive: true });
 const store = new Store(config.databasePath);
-const runner = new Runner({ store, fetch: cachingFetch(store, fetch) });
+const runner = new Runner({ store, fetch: cachingFetch(store, publicFetch()) });
 const app = createApp({
   store,
   runner,
