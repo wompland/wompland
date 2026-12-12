@@ -6,7 +6,6 @@ const complete = {
   OIDC_ISSUER: 'https://auth.example/',
   OIDC_CLIENT_ID: 'client',
   OIDC_CLIENT_SECRET: 'secret',
-  OIDC_ALLOWED_USERS: 'user-1, user-2',
   APP_URL: 'https://app.example',
   SESSION_SECRET: 'x'.repeat(32),
 };
@@ -19,17 +18,13 @@ describe('loadOidcConfig', () => {
   it('reads every setting, without trailing slashes', () => {
     const config = loadOidcConfig(complete);
     assert.equal(config?.issuer, 'https://auth.example');
-    assert.deepEqual(config.allowedUsers, new Set(['user-1', 'user-2']));
-  });
-
-  it('lets any account in when the allowed users are *', () => {
-    assert.equal(loadOidcConfig({ ...complete, OIDC_ALLOWED_USERS: '*' })?.allowedUsers, 'anyone');
+    assert.equal(config.appUrl, 'https://app.example');
   });
 
   it('names what is missing when only some variables are set', () => {
     assert.throws(
-      () => loadOidcConfig({ ...complete, OIDC_ALLOWED_USERS: undefined }),
-      /OIDC_ALLOWED_USERS/,
+      () => loadOidcConfig({ ...complete, OIDC_CLIENT_SECRET: undefined }),
+      /OIDC_CLIENT_SECRET/,
     );
   });
 

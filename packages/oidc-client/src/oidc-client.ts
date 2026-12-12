@@ -4,10 +4,13 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { csrf } from 'hono/csrf';
 import type { JWTPayload } from 'jose';
 import { decodeJwt } from 'jose';
+import { z } from 'zod';
 import type { OidcConfig } from './config.ts';
 import { problemPage, signOutForm, signInAgainLink } from './pages.ts';
-import type { CodeRedemption, VerifiedIdToken } from './provider.ts';
+import type { CodeRedemption, VerifiedTokens } from './provider.ts';
 import { Provider } from './provider.ts';
+import type { Session } from './rechecker.ts';
+import { Rechecker, sessionFrom } from './rechecker.ts';
 import { safeReturnTo } from './return-to.ts';
 import { Sealer } from './sealed.ts';
 
@@ -36,6 +39,14 @@ export interface OidcClientOptions {
   now?: () => Date;
 }
 
+const sessionSchema: z.ZodType<Session, unknown> = z.object({
+  idToken: z.string(),
+  accessToken: z.string(),
+  refreshToken: z.string().exactOptional(),
+  checkedAt: z.number(),
+  expiresAt: z.number(),
+});
+
 interface SignInAttempt {
   state: string;
   nonce: string;
@@ -52,15 +63,19 @@ export class OidcClient {
   readonly routes: Hono<OidcEnv>;
   readonly #config: OidcConfig;
   readonly #provider: Provider;
+  readonly #rechecker: Rechecker;
   readonly #sealer: Sealer;
   readonly #sessionCookie: string;
   readonly #signInCookie: string;
   readonly #secure: boolean;
+  readonly #now: () => Date;
 
   constructor(options: OidcClientOptions) {
     this.#config = options.config;
     this.#provider = new Provider(options.config, options.fetch ?? fetch);
-    this.#sealer = new Sealer(options.config.sessionSecret, options.now ?? (() => new Date()));
+    this.#now = options.now ?? (() => new Date());
+    this.#rechecker = new Rechecker(this.#provider, () => this.#seconds());
+    this.#sealer = new Sealer(options.config.sessionSecret, this.#now);
     this.#sessionCookie = `${options.cookiePrefix}_session`;
     this.#signInCookie = `${options.cookiePrefix}_sign_in`;
     this.#secure = options.config.appUrl.startsWith('https:');
@@ -68,18 +83,18 @@ export class OidcClient {
   }
 
   /**
-   * Lets a signed-in, allowed user through and sets `c.var.user`. Sends a
-   * page request to sign in, and answers any other request 401.
+   * Lets a signed-in user through and sets `c.var.user`. Sends a page request
+   * to sign in, and answers any other request 401. The provider decides who
+   * may use the womp, at sign-in and at every recheck.
    */
   readonly requireUser: MiddlewareHandler<OidcEnv> = async (c, next) => {
-    const user = await this.#currentUser(c);
-    if (user === undefined) {
+    const session = await this.#currentSession(c);
+    if (session === undefined) {
       if (!wantsPage(c)) return c.json({ error: 'Sign in to continue' }, 401);
       const returnTo = new URL(c.req.url).pathname + new URL(c.req.url).search;
       return c.redirect(`/auth/login?return_to=${encodeURIComponent(returnTo)}`);
     }
-    if (!this.#allows(user)) return forbidden(c, user);
-    c.set('user', user);
+    c.set('user', userFrom(decodeJwt(session.idToken)));
     await next();
   };
 
@@ -89,6 +104,7 @@ export class OidcClient {
     routes.get('/auth/callback', (c) => this.#finishSignIn(c));
     routes.post('/auth/logout', csrf({ origin: this.#config.appUrl }), (c) => this.#signOut(c));
     routes.get('/auth/me', this.requireUser, (c) => c.json(c.var.user));
+    routes.get('/auth/apps', (c) => this.#apps(c));
     routes.get('/auth/signed-out', (c) =>
       c.html(
         problemPage({
@@ -139,6 +155,16 @@ export class OidcClient {
         400,
       );
     }
+    if (error === 'access_denied') {
+      return c.html(
+        problemPage({
+          title: 'No access',
+          message: 'Your WompLand account does not have access to this app.',
+          action: signOutForm(),
+        }),
+        403,
+      );
+    }
     if (code === undefined) {
       return c.html(
         problemPage({
@@ -149,12 +175,12 @@ export class OidcClient {
         400,
       );
     }
-    const verified = await this.#redeem({
+    const tokens = await this.#redeem({
       code,
       codeVerifier: attempt.codeVerifier,
       nonce: attempt.nonce,
     });
-    if (verified === undefined) {
+    if (tokens === undefined) {
       return c.html(
         problemPage({
           title: 'Sign-in failed',
@@ -164,20 +190,19 @@ export class OidcClient {
         502,
       );
     }
+    const now = this.#seconds();
+    const session = sessionFrom(tokens, now, now + SESSION_LIFETIME_SECONDS);
     setCookie(
       c,
       this.#sessionCookie,
-      await this.#sealer.seal({ idToken: verified.idToken }, SESSION_LIFETIME_SECONDS),
-      {
-        ...this.#cookieOptions('/'),
-        maxAge: SESSION_LIFETIME_SECONDS,
-      },
+      await this.#sealer.seal({ ...session }, SESSION_LIFETIME_SECONDS),
+      { ...this.#cookieOptions('/'), maxAge: SESSION_LIFETIME_SECONDS },
     );
     return c.redirect(attempt.returnTo);
   }
 
-  /** The ID token for the code, or undefined when the provider or its ID token fails us. */
-  async #redeem(redemption: CodeRedemption): Promise<VerifiedIdToken | undefined> {
+  /** The tokens for the code, or undefined when the provider or its ID token fails us. */
+  async #redeem(redemption: CodeRedemption): Promise<VerifiedTokens | undefined> {
     try {
       return await this.#provider.redeem(redemption);
     } catch (error) {
@@ -192,7 +217,7 @@ export class OidcClient {
    * provider would sign them straight back in.
    */
   async #signOut(c: Context): Promise<Response> {
-    const idToken = await this.#sessionIdToken(c);
+    const idToken = (await this.#storedSession(c))?.idToken;
     deleteCookie(c, this.#sessionCookie, this.#cookieOptions('/'));
     return c.redirect((await this.#endSessionUrl(idToken)) ?? '/auth/signed-out');
   }
@@ -207,34 +232,35 @@ export class OidcClient {
     }
   }
 
-  async #currentUser(c: Context): Promise<SignedInUser | undefined> {
-    const idToken = await this.#sessionIdToken(c);
-    return idToken === undefined ? undefined : userFrom(decodeJwt(idToken));
+  /** The apps the person may use, for a menu. */
+  async #apps(c: Context): Promise<Response> {
+    const session = await this.#currentSession(c);
+    if (session === undefined) return c.json({ error: 'Sign in to continue' }, 401);
+    try {
+      return c.json({ apps: await this.#provider.apps(session.accessToken) });
+    } catch (error) {
+      console.error('Could not get the list of apps', error);
+      return c.json({ error: 'Could not get your apps' }, 502);
+    }
   }
 
-  /**
-   * The session holds only the ID token, verified when the person signed in:
-   * it names the user, and it is the hint the provider wants at sign-out.
-   */
-  async #sessionIdToken(c: Context): Promise<string | undefined> {
-    const session = await this.#sealer.unseal(getCookie(c, this.#sessionCookie));
-    return typeof session?.idToken === 'string' ? session.idToken : undefined;
+  /** The session, while the provider still lets the person use the womp. */
+  async #currentSession(c: Context): Promise<Session | undefined> {
+    const stored = await this.#storedSession(c);
+    return stored === undefined ? undefined : this.#rechecker.current(stored);
   }
 
-  #allows(user: SignedInUser): boolean {
-    const allowed = this.#config.allowedUsers;
-    return allowed === 'anyone' || allowed.has(user.sub);
+  async #storedSession(c: Context): Promise<Session | undefined> {
+    return parseSession(await this.#sealer.unseal(getCookie(c, this.#sessionCookie)));
+  }
+
+  #seconds(): number {
+    return Math.floor(this.#now().getTime() / 1000);
   }
 
   #cookieOptions(path: string) {
     return { httpOnly: true, sameSite: 'Lax', secure: this.#secure, path } as const;
   }
-}
-
-function forbidden(c: Context, user: SignedInUser): Response | Promise<Response> {
-  const message = `${user.name ?? 'This account'} (account id ${user.sub}) is not on this app's list of users.`;
-  if (!wantsPage(c)) return c.json({ error: message }, 403);
-  return c.html(problemPage({ title: 'Not allowed', message, action: signOutForm() }), 403);
 }
 
 /** Browsers ask for HTML when they load a page; fetch calls from scripts do not. */
@@ -250,6 +276,11 @@ function userFrom(claims: JWTPayload): SignedInUser {
     if (typeof value === 'string') user[key] = value;
   }
   return user;
+}
+
+function parseSession(payload: JWTPayload | undefined): Session | undefined {
+  const result = sessionSchema.safeParse(payload);
+  return result.success ? result.data : undefined;
 }
 
 function parseAttempt(payload: JWTPayload | undefined): SignInAttempt | undefined {

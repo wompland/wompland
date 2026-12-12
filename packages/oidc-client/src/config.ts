@@ -9,15 +9,12 @@ export interface OidcConfig {
   appUrl: string;
   /** The key that seals the session cookie. */
   sessionSecret: string;
-  /** The `sub` of each account that may use the womp, or `'anyone'` for every account. */
-  allowedUsers: ReadonlySet<string> | 'anyone';
 }
 
 const VARIABLES = [
   'OIDC_ISSUER',
   'OIDC_CLIENT_ID',
   'OIDC_CLIENT_SECRET',
-  'OIDC_ALLOWED_USERS',
   'APP_URL',
   'SESSION_SECRET',
 ] as const;
@@ -28,11 +25,6 @@ const environmentSchema = z.object({
   OIDC_ISSUER: baseUrl,
   OIDC_CLIENT_ID: z.string().min(1),
   OIDC_CLIENT_SECRET: z.string().min(1),
-  OIDC_ALLOWED_USERS: z
-    .string()
-    .trim()
-    .min(1)
-    .transform((value) => (value === '*' ? 'anyone' : new Set(value.split(/[\s,]+/)))),
   APP_URL: baseUrl,
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET needs at least 32 characters'),
 });
@@ -55,6 +47,5 @@ export function loadOidcConfig(env: Record<string, string | undefined>): OidcCon
     clientSecret: vars.OIDC_CLIENT_SECRET,
     appUrl: vars.APP_URL,
     sessionSecret: vars.SESSION_SECRET,
-    allowedUsers: vars.OIDC_ALLOWED_USERS,
   };
 }
