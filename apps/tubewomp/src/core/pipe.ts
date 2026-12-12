@@ -8,7 +8,7 @@ import type { TransformerId } from './transformers/index.ts';
 export type PipeId = string;
 export type BlockId = string;
 export type EdgeId = string;
-/** The last part of a published URL, `/p/<slug>`. Unique across all pipes. */
+/** The last part of a published URL, `/p/<owner>/<slug>`. Unique among one owner's pipes. */
 export type Slug = string;
 
 export interface XY {

@@ -4,7 +4,7 @@ import { blogrollPipe } from '../core/pipe-fixtures.ts';
 import type { Pipe, PipeDraft } from '../core/pipe.ts';
 import { fixture, stubContext } from '../core/testing.ts';
 import { Runner } from './runner.ts';
-import { Store } from './store.ts';
+import { LOCAL_OWNER, Store } from './store.ts';
 
 const pages = {
   'https://blogroll.example/': fixture('blogroll.html'),
@@ -46,7 +46,7 @@ function withOpmlTitle(pipe: Pipe, title: string): Pipe {
 
 describe('Runner', () => {
   it('halts a scheduled run whose stopping block did not change', async () => {
-    const pipe = store.createPipe(stoppingPipe());
+    const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
     await runner.request(pipe.id, 'schedule');
     const second = await runner.request(pipe.id, 'schedule');
     assert.equal(second.status, 'succeeded');
@@ -55,14 +55,14 @@ describe('Runner', () => {
   });
 
   it('keeps the last published body when the publish block halted', async () => {
-    const pipe = store.createPipe(stoppingPipe());
+    const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
     const first = await runner.request(pipe.id, 'schedule');
     await runner.request(pipe.id, 'schedule');
-    assert.equal(store.findPublished('blogroll.opml')?.runId, first.id);
+    assert.equal(store.findPublished(pipe.id, 'blogroll.opml')?.runId, first.id);
   });
 
   it('halts a manual run when nothing changed', async () => {
-    const pipe = store.createPipe(stoppingPipe());
+    const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
     await runner.request(pipe.id, 'manual');
     const manual = await runner.request(pipe.id, 'manual');
     assert.equal(manual.blocks.fetch?.status, 'unchanged');
@@ -70,7 +70,7 @@ describe('Runner', () => {
   });
 
   it('runs every block of a run-all run', async () => {
-    const pipe = store.createPipe(stoppingPipe());
+    const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
     await runner.request(pipe.id, 'schedule');
     const all = await runner.request(pipe.id, 'run-all');
     assert.equal(all.blocks.fetch?.status, 'succeeded');
@@ -78,19 +78,19 @@ describe('Runner', () => {
   });
 
   it('does not halt on a run of the pipe from before it was edited', async () => {
-    const pipe = store.createPipe(stoppingPipe());
+    const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
     await runner.request(pipe.id, 'schedule');
-    store.updatePipe(withOpmlTitle(pipe, 'Renamed'));
+    store.updatePipe(LOCAL_OWNER, withOpmlTitle(pipe, 'Renamed'));
     const edited = await runner.request(pipe.id, 'schedule');
     assert.equal(edited.blocks.fetch?.status, 'succeeded');
     assert.equal(edited.blocks.pub?.status, 'succeeded');
   });
 
   it('halts after the pipe was only moved on the canvas', async () => {
-    const pipe = store.createPipe(stoppingPipe());
+    const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
     await runner.request(pipe.id, 'schedule');
     const moved = pipe.blocks.map((block) => ({ ...block, position: { x: 9, y: 9 } }));
-    store.updatePipe({ ...pipe, blocks: moved });
+    store.updatePipe(LOCAL_OWNER, { ...pipe, blocks: moved });
     const second = await runner.request(pipe.id, 'schedule');
     assert.equal(second.blocks.pub?.status, 'halted');
   });

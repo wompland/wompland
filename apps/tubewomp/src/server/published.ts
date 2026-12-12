@@ -2,22 +2,23 @@ import { Hono } from 'hono';
 import { fingerprintOf } from '../core/fingerprint.ts';
 import type { Pipe } from '../core/pipe.ts';
 import type { Published, Store } from './store.ts';
+import { ownerId } from './store.ts';
 import type { Runner } from './runner.ts';
 
 /**
- * Serves published bodies at /p/:slug and answers conditional requests. It is
+ * Serves published bodies at /p/:owner/:slug and answers conditional requests. It is
  * also the request trigger dispatcher: a stale body is rerun before it is
  * served.
  */
 export function publishedRoutes(store: Store, runner: Runner): Hono {
-  return new Hono().get('/:slug', async (c) => {
+  return new Hono().get('/:owner/:slug', async (c) => {
     const slug = c.req.param('slug');
-    const pipe = store.findPipeBySlug(slug);
+    const pipe = store.findPipeBySlug(ownerId(c.req.param('owner')), slug);
     if (pipe === undefined) return c.text(`Nothing is published at ${slug}`, 404);
     if (isStale(pipe, lastRunAt(store, pipe, slug), new Date())) {
       await runner.request(pipe.id, 'request');
     }
-    const published = store.findPublished(slug);
+    const published = store.findPublished(pipe.id, slug);
     if (published === undefined) return c.text(`${slug} has not been published yet`, 404);
     const validators = validatorsOf(published);
     const conditions = {
@@ -35,7 +36,7 @@ export function publishedRoutes(store: Store, runner: Runner): Hono {
  * never run, so the first request runs the pipe.
  */
 function lastRunAt(store: Store, pipe: Pipe, slug: string): string | undefined {
-  if (store.findPublished(slug) === undefined) return undefined;
+  if (store.findPublished(pipe.id, slug) === undefined) return undefined;
   return store.findLastFinishedAt(pipe.id);
 }
 

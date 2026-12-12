@@ -33,7 +33,8 @@ Do this once, before the first deploy.
 
    Copy `compose.yaml` and `env.example` from this folder into it, rename
    `env.example` to `.env`, fill it in and run `chmod 600 .env`. For
-   `OIDC_ALLOWED_USERS`, leave a placeholder such as `none` until step 6.
+   `OIDC_ALLOWED_USERS`, use `*` to let every WompLand account in, each with
+   their own pipes, or a placeholder such as `none` until step 6.
    TubeWomp refuses to start without its sign-in settings, so a lost `.env`
    cannot leave the admin open. The `telemetry` network must exist already;
    AuthWomp's setup creates it.
@@ -44,9 +45,9 @@ Do this once, before the first deploy.
 
 5. **Deploy.** Run `scripts/deploy-app` with the release tag.
 
-6. **Let yourself in.** Open https://tube.wompland.com and sign in. TubeWomp
-   says your account is not on its list and shows your account id. Put it in
-   `OIDC_ALLOWED_USERS` in `.env` and restart the stack.
+6. **Let yourself in**, if you did not use `*`. Open https://tube.wompland.com
+   and sign in. TubeWomp says your account is not on its list and shows your
+   account id. Put it in `OIDC_ALLOWED_USERS` in `.env` and restart the stack.
 
 ## Backups
 

@@ -44,7 +44,7 @@ describe('the TubeWomp server', () => {
     const run = await runPipe(pipe.id);
     assert.equal(run.status, 'succeeded');
 
-    const response = await app.request('/p/blogroll.opml');
+    const response = await app.request('/p/local/blogroll.opml');
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'text/x-opml; charset=utf-8');
     const body = await response.text();
@@ -76,8 +76,8 @@ describe('the TubeWomp server', () => {
       ...blogrollPipe(),
       triggers: [{ type: 'request', maxAgeSeconds: 0 }],
     });
-    assert.equal((await app.request('/p/blogroll.opml')).status, 200);
-    assert.equal((await app.request('/p/blogroll.opml')).status, 200);
+    assert.equal((await app.request('/p/local/blogroll.opml')).status, 200);
+    assert.equal((await app.request('/p/local/blogroll.opml')).status, 200);
     const runs = (await (await app.request(`/api/pipes/${pipe.id}/runs`)).json()) as Run[];
     assert.deepEqual(
       runs.map((run) => run.cause),
@@ -90,10 +90,10 @@ describe('the TubeWomp server', () => {
       ...blogrollPipe(),
       triggers: [{ type: 'request', maxAgeSeconds: 3600 }],
     });
-    await app.request('/p/blogroll.opml');
-    const published = store.findPublished('blogroll.opml')!;
+    await app.request('/p/local/blogroll.opml');
+    const published = store.findPublished(pipe.id, 'blogroll.opml')!;
     store.publish({ ...published, updatedAt: '2020-01-01T00:00:00.000Z' });
-    await app.request('/p/blogroll.opml');
+    await app.request('/p/local/blogroll.opml');
     const runs = (await (await app.request(`/api/pipes/${pipe.id}/runs`)).json()) as Run[];
     assert.equal(runs.length, 1);
   });
@@ -101,24 +101,28 @@ describe('the TubeWomp server', () => {
   it('answers a request for a published body the client already has with 304', async () => {
     const pipe = await createPipe(blogrollPipe());
     await runPipe(pipe.id);
-    const first = await app.request('/p/blogroll.opml');
+    const first = await app.request('/p/local/blogroll.opml');
     const etag = first.headers.get('etag')!;
     const lastModified = first.headers.get('last-modified')!;
 
-    const byEtag = await app.request('/p/blogroll.opml', { headers: { 'if-none-match': etag } });
+    const byEtag = await app.request('/p/local/blogroll.opml', {
+      headers: { 'if-none-match': etag },
+    });
     assert.equal(byEtag.status, 304);
     assert.equal(await byEtag.text(), '');
-    const byDate = await app.request('/p/blogroll.opml', {
+    const byDate = await app.request('/p/local/blogroll.opml', {
       headers: { 'if-modified-since': lastModified },
     });
     assert.equal(byDate.status, 304);
-    const stale = await app.request('/p/blogroll.opml', { headers: { 'if-none-match': '"old"' } });
+    const stale = await app.request('/p/local/blogroll.opml', {
+      headers: { 'if-none-match': '"old"' },
+    });
     assert.equal(stale.status, 200);
   });
 
   it('serves nothing for a slug before the first run', async () => {
     await createPipe(blogrollPipe());
-    assert.equal((await app.request('/p/blogroll.opml')).status, 404);
+    assert.equal((await app.request('/p/local/blogroll.opml')).status, 404);
   });
 
   it('refuses a slug another pipe already publishes', async () => {
@@ -176,7 +180,7 @@ describe('the TubeWomp server', () => {
     assert.equal((await locked.request('/api/pipes')).status, 401);
     const page = await locked.request('/', { headers: { accept: 'text/html' } });
     assert.equal(page.headers.get('location'), '/auth/login?return_to=%2F');
-    assert.equal((await locked.request('/p/missing')).status, 404);
+    assert.equal((await locked.request('/p/local/missing')).status, 404);
     assert.equal((await locked.request('/health')).status, 200);
   });
 });

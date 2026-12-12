@@ -6,7 +6,7 @@ blocks through transformer blocks to publish blocks, and each publish block
 serves its result at a stable URL.
 
 Example pipe: a blogroll page URL → scrape links → discover each site's feed →
-build an OPML subscription list → publish at `/p/my-blogroll.opml`.
+build an OPML subscription list → publish at `/p/<owner>/my-blogroll.opml`.
 
 ## Formats
 
@@ -204,8 +204,10 @@ step fails is dropped, and the block's result lists it in `warnings`. `filter` a
 `reduce` blocks join the union later; `filter` needs predicate transformers
 first.
 
-A publish slug is unique across all pipes. `GET /p/:slug` serves the last
-successful result with its format's content type.
+A publish slug is unique among one owner's pipes. `GET /p/:owner/:slug`
+serves the last successful result with its format's content type, where
+`:owner` is the account id of the pipe's owner. Two people can publish the
+same slug.
 
 ## Triggers and runs
 
@@ -215,7 +217,7 @@ admin, so manual runs need no trigger entry.
 ```ts
 type Trigger =
   | { type: 'schedule'; everyMinutes: number }
-  | { type: 'request'; maxAgeSeconds: number }; // GET /p/:slug reruns when the last run is older
+  | { type: 'request'; maxAgeSeconds: number }; // GET /p/:owner/:slug reruns when the last run is older
 // Later: { type: 'rsscloud'; feedUrl: Url }, run when the feed's cloud pings us.
 
 type RunCause = 'manual' | 'run-all' | Trigger['type']; // run-all: the editor's Run all button
@@ -271,7 +273,7 @@ up the previous fingerprints and passes them in.
 **Freshness.** A request trigger compares `maxAgeSeconds` with the pipe's last
 finished run, not with the published body's updated time, since a halted run
 leaves the body as it was. A slug that has never been published always runs.
-`GET /p/:slug` sends an `ETag` (a hash of the body) and `Last-Modified` (when
+`GET /p/:owner/:slug` sends an `ETag` (a hash of the body) and `Last-Modified` (when
 the body last changed), and answers `If-None-Match` and `If-Modified-Since`
 with 304.
 
@@ -281,7 +283,7 @@ with 304.
 packages/domain/src/       format value types (Url, HtmlDocument, Rss2Feed, ...)
 apps/tubewomp/src/
   core/                    pure: formats, transformers, pipe validation, engine
-  server/                  Hono API, node:sqlite store, trigger dispatchers, /p/:slug
+  server/                  Hono API, node:sqlite store, trigger dispatchers, /p/:owner/:slug
   admin/                   Vite + React + React Flow + daisyUI (wompland-tubewomp theme)
 ```
 
@@ -297,10 +299,11 @@ pipe's issues, and applies the edge rule itself.
 ## Storage
 
 SQLite through `node:sqlite`: tables `pipes` (blocks, edges and triggers as
-JSON), `runs` (with the pipe fingerprint), `published` (slug, pipe, content
+JSON, and the owner), `runs` (with the pipe fingerprint), `published` (pipe, slug, content
 type, body, run, updated time), and `http_cache`. The store creates missing
 tables and adds missing columns when it opens a database, and parses runs
 stored before fingerprints existed by computing them from their outputs.
+Pipes stored before owners existed belong to `local`.
 
 ## HTTP caching
 
@@ -315,9 +318,16 @@ and discover-feed both read pages and feeds this way.
 ## Admin access
 
 The admin and `/api/*` sign in with AuthWomp through `@wompland/oidc-client`,
-when its settings are present. TubeWomp keeps no users of its own: one
-instance belongs to the accounts listed in `OIDC_ALLOWED_USERS`, and every
-other WompLand account is turned away with its account id. Without the
+when its settings are present. TubeWomp keeps no users of its own. The
+accounts in `OIDC_ALLOWED_USERS`, or every WompLand account when it is `*`,
+may use it, and any other account is turned away with its account id.
+
+Each pipe has an owner, the `sub` of the account that made it. `/api/*`
+shows and changes only the signed-in person's pipes, and answers 404 for
+someone else's, so a pipe id reveals nothing. Schedules still see every pipe.
+Published URLs carry the owner's account id, `/p/<owner>/<slug>`, so each
+person's slugs are their own and `GET /api/me` tells the admin which id to
+use. In open mode everyone is the one owner `local`. Without the
 settings, TubeWomp refuses to start unless `TUBEWOMP_OPEN=1` opens the admin
 and `/api/*` to anyone, for local use, so a lost `.env` on the server cannot
 leave them open. Published URLs under

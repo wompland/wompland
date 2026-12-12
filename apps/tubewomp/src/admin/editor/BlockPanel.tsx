@@ -7,6 +7,7 @@ import type { TransformerInfo } from '../api.ts';
 import { ConfigForm } from './ConfigForm.tsx';
 import { useEditor } from './EditorContext.ts';
 import { BLOCK_LABELS, isMappable, stepFor } from './graph.ts';
+import { PublishedLink } from '../PublishedLink.tsx';
 import { ResultPreview } from './ValuePreview.tsx';
 
 interface BlockPanelProps {
@@ -66,14 +67,7 @@ function BlockSettings({ block, onChange }: { block: Block; onChange: (block: Bl
             value={block.slug}
             onChange={(event) => onChange({ ...block, slug: event.target.value })}
           />
-          <a
-            className="link link-primary font-mono text-small"
-            href={`/p/${block.slug}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            /p/{block.slug}
-          </a>
+          <PublishedLink className="link link-primary font-mono text-small" slug={block.slug} />
         </label>
       );
   }

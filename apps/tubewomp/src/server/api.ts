@@ -5,47 +5,56 @@ import { analyzePipe } from '../core/analyze.ts';
 import { pipeDraftSchema } from '../core/pipe.ts';
 import { transformerById, transformerIds } from '../core/transformers/index.ts';
 import type { Runner } from './runner.ts';
-import type { Store } from './store.ts';
+import type { OwnerId, Store } from './store.ts';
+
+/** The Hono environment of the API: who is asking, set before these routes run. */
+export interface ApiEnv {
+  Variables: { owner: OwnerId };
+}
 
 const runQuerySchema = z.object({ all: z.stringbool().default(false) });
 const runsQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) });
 
-export function apiRoutes(store: Store, runner: Runner): Hono {
-  return new Hono()
+/** The admin's API. Each person sees and changes only the pipes they own. */
+export function apiRoutes(store: Store, runner: Runner): Hono<ApiEnv> {
+  return new Hono<ApiEnv>()
+    .get('/me', (c) => c.json({ owner: c.var.owner }))
     .get('/transformers', (c) => c.json(transformerIds.map(describeTransformer)))
     .get('/pipes', (c) =>
       c.json(
         store
-          .listPipes()
+          .listPipes(c.var.owner)
           .map((pipe) => ({ ...pipe, lastRun: store.listRuns(pipe.id, 1)[0] ?? null })),
       ),
     )
-    .post('/pipes', async (c) => c.json(store.createPipe(await parseBody(c, pipeDraftSchema)), 201))
-    .get('/pipes/:id', (c) => c.json(store.getPipe(c.req.param('id'))))
+    .post('/pipes', async (c) =>
+      c.json(store.createPipe(c.var.owner, await parseBody(c, pipeDraftSchema)), 201),
+    )
+    .get('/pipes/:id', (c) => c.json(store.getOwnedPipe(c.var.owner, c.req.param('id'))))
     .put('/pipes/:id', async (c) => {
       const draft = await parseBody(c, pipeDraftSchema);
-      return c.json(store.updatePipe({ id: c.req.param('id'), ...draft }));
+      return c.json(store.updatePipe(c.var.owner, { id: c.req.param('id'), ...draft }));
     })
     .delete('/pipes/:id', (c) => {
-      store.deletePipe(c.req.param('id'));
+      store.deletePipe(c.var.owner, c.req.param('id'));
       return c.body(null, 204);
     })
     .post('/pipes/:id/runs', async (c) => {
       const id = c.req.param('id');
-      store.getPipe(id);
+      store.getOwnedPipe(c.var.owner, id);
       const { all } = runQuerySchema.parse(c.req.query());
       return c.json(await runner.request(id, all ? 'run-all' : 'manual'));
     })
     .get('/pipes/:id/runs', (c) => {
       const id = c.req.param('id');
-      store.getPipe(id);
+      store.getOwnedPipe(c.var.owner, id);
       const { limit } = runsQuerySchema.parse(c.req.query());
       return c.json(store.listRuns(id, limit));
     })
     .post('/analyze', async (c) => c.json(analyzePipe(await parseBody(c, pipeDraftSchema))));
 }
 
-async function parseBody<T>(c: Context, schema: z.ZodType<T, unknown>): Promise<T> {
+async function parseBody<T>(c: Context<ApiEnv>, schema: z.ZodType<T, unknown>): Promise<T> {
   return schema.parse(await c.req.json());
 }
 

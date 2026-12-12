@@ -79,7 +79,7 @@ function blockTitle(block: Block, editor: EditorState): string {
     case 'map':
       return editor.transformers[block.step.transformer]?.label ?? block.step.transformer;
     case 'publish':
-      return `/p/${block.slug}`;
+      return block.slug;
   }
 }
 
