@@ -22,7 +22,11 @@ const SIGN_IN_LIFETIME_SECONDS = 10 * 60;
 export interface SignedInUser {
   /** The account id: the only claim to key on. */
   sub: string;
+  /** When the provider last confirmed these claims, in seconds since the epoch. */
+  confirmedAt: number;
   name?: string;
+  /** Unique to this person, but they can change it, and someone else may then take it. */
+  username?: string;
   email?: string;
   picture?: string;
 }
@@ -271,11 +275,14 @@ function wantsPage(c: Context): boolean {
 
 function userFrom(claims: JWTPayload): SignedInUser {
   if (claims.sub === undefined) throw new Error('The claims have no sub');
-  const user: SignedInUser = { sub: claims.sub };
+  if (claims.iat === undefined) throw new Error('The claims have no iat');
+  const user: SignedInUser = { sub: claims.sub, confirmedAt: claims.iat };
   for (const key of ['name', 'email', 'picture'] as const) {
     const value = claims[key];
     if (typeof value === 'string') user[key] = value;
   }
+  const username = claims['preferred_username'];
+  if (typeof username === 'string') user.username = username;
   return user;
 }
 

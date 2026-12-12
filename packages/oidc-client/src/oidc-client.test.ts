@@ -4,12 +4,17 @@ import { Hono } from 'hono';
 import type { JWTPayload } from 'jose';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { OidcConfig } from './config.ts';
-import type { OidcEnv } from './oidc-client.ts';
+import type { OidcEnv, SignedInUser } from './oidc-client.ts';
 import { OidcClient } from './oidc-client.ts';
 
 const ISSUER = 'https://auth.example';
 const APP_URL = 'https://app.example';
-const ADA = { sub: 'user-ada', name: 'Ada', email: 'ada@example.com' };
+const ADA = {
+  sub: 'user-ada',
+  name: 'Ada',
+  preferred_username: 'ada',
+  email: 'ada@example.com',
+};
 
 const APPS = [
   { name: 'Account', url: `${ISSUER}/account`, logo: `${ISSUER}/mark.svg` },
@@ -191,10 +196,12 @@ describe('rechecking a sign-in', () => {
 
   it('asks once, then trusts the answer for another 15 minutes, with fresh claims', async () => {
     pass(15 * MINUTE);
-    provider.claims = { ...ADA, name: 'Ada Lovelace' };
+    provider.claims = { ...ADA, name: 'Ada Lovelace', preferred_username: 'countess' };
     provider.refreshToken = undefined; // A provider may leave out a refresh token that has not changed.
     const me = await app.request('/auth/me', { headers: { cookie } });
-    assert.equal(((await me.json()) as { name: string }).name, 'Ada Lovelace');
+    const user = (await me.json()) as SignedInUser;
+    assert.equal(user.name, 'Ada Lovelace');
+    assert.equal(user.username, 'countess');
     pass(15 * MINUTE - 1);
     assert.equal((await secret()).status, 200);
     assert.equal(provider.rechecks, 1);
@@ -318,7 +325,14 @@ describe('OidcClient', () => {
     assert.equal(callback.headers.get('location'), '/#/pipes/1');
     const cookie = cookiesFrom(callback);
     const me = await app.request('/auth/me', { headers: { cookie } });
-    assert.deepEqual(await me.json(), ADA);
+    const { confirmedAt, ...user } = (await me.json()) as SignedInUser;
+    assert.deepEqual(user, {
+      sub: 'user-ada',
+      name: 'Ada',
+      username: 'ada',
+      email: 'ada@example.com',
+    });
+    assert.ok(Math.abs(confirmedAt - Date.now() / 1000) < 60);
     const secret = await app.request('/api/secret', { headers: { cookie } });
     assert.deepEqual(await secret.json(), { for: ADA.sub });
   });
