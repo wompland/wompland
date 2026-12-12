@@ -1,11 +1,18 @@
 # Dockge stack for /opt/stacks/authwomp/compose.yaml on web01.
 # scripts/deploy-app rewrites the image line to the release it deploys.
+# The telemetry network reaches OpenObserve (docker network create telemetry).
 services:
   authwomp:
-    image: ghcr.io/wompland/authwomp:1.0.0
+    image: ghcr.io/wompland/authwomp:1.1.0
     restart: unless-stopped
     ports:
       - '127.0.0.1:8788:8788'
     env_file: .env
     volumes:
       - ./data:/data
+    networks:
+      - default
+      - telemetry
+networks:
+  telemetry:
+    external: true

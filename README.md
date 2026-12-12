@@ -61,7 +61,7 @@ logs.
 | `BREVO_API_KEY`                                             | With `brevo`.                                                                                                                                 |
 | `AUTHWOMP_MAIL_FROM`                                        | Sender address, such as `AuthWomp <auth@wompland.com>`, with `smtp` or `brevo`.                                                               |
 | `AUTHWOMP_TRUST_PROXY`                                      | `1` behind a reverse proxy such as Caddy, to read the client address from the last `X-Forwarded-For` entry. Default `0`.                      |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | Turn on traces and metrics over OTLP, such as to OpenObserve at `https://telemetry.wompland.com/api/default`. Off when the endpoint is unset. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | Turn on traces and metrics over OTLP, such as `http://openobserve:5080/api/default` for OpenObserve on web01. Off when the endpoint is unset. |
 
 Passkeys work only on the issuer's own origin, so open AuthWomp at the issuer
 URL. `apps/authwomp/Dockerfile` builds an image from the repository root; it
