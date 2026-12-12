@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/wompland/wompland/compare/tubewomp-v1.2.0...tubewomp-v1.2.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **tubewomp:** fetch only public addresses ([7ff434c](https://github.com/wompland/wompland/commit/7ff434c450dac78c3d71ed547b1c5fbc6a40a030))
+* **tubewomp:** fetch only public addresses ([789501c](https://github.com/wompland/wompland/commit/789501c8c12b5c260ce070621ba6bd7a0c5eddac))
+
 ## [1.2.0](https://github.com/wompland/wompland/compare/tubewomp-v1.1.0...tubewomp-v1.2.0) (2026-12-12)
 
 

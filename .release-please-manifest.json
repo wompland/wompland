@@ -1,6 +1,6 @@
 {
   "apps/authwomp": "1.2.0",
-  "apps/tubewomp": "1.2.0",
+  "apps/tubewomp": "1.2.1",
   "packages/domain": "1.0.0",
   "packages/oidc-client": "0.3.0",
   "packages/telemetry": "0.2.0",
