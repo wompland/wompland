@@ -1,5 +1,6 @@
 import { planPipe } from './analyze.ts';
 import { runBlock } from './blocks.ts';
+import { describeValue } from './describe.ts';
 import { errorMessage } from './errors.ts';
 import { fingerprintOf } from './fingerprint.ts';
 import type { Fingerprint } from './fingerprint.ts';
@@ -15,8 +16,15 @@ export type BlockResults = Record<BlockId, BlockResult>;
 /** The fingerprint each block gave in the previous comparable run. */
 export type PreviousFingerprints = Record<BlockId, Fingerprint>;
 
-/** Told each time a block starts, gets through an item of its list, or ends. */
-export type OnProgress = (block: BlockId, progress: BlockProgress) => void;
+/** Follows a run as it happens. */
+export interface RunWatcher {
+  /** Told each time a block starts, gets through an item of its list, or ends. */
+  onProgress(block: BlockId, progress: BlockProgress): void;
+  /** Told what happened, in words. */
+  onLog(text: string): void;
+}
+
+const UNWATCHED: RunWatcher = { onProgress: () => undefined, onLog: () => undefined };
 
 /**
  * Runs every block in topological order and records each block's result. A
@@ -30,16 +38,17 @@ export async function runPipe(
   pipe: PipeDraft,
   context: RunContext,
   previous: PreviousFingerprints,
-  onProgress: OnProgress = () => undefined,
+  watcher: RunWatcher = UNWATCHED,
 ): Promise<BlockResults> {
   const plan = planPipe(pipe);
   const results: BlockResults = {};
   for (const id of plan.order) {
     const block = pipe.blocks.find((candidate) => candidate.id === id)!;
-    const state = { pipe, ports: plan.ports[id]!, results, context, onProgress };
+    const state = { pipe, ports: plan.ports[id]!, results, context, watcher };
     const result = withStop(block, await runInPipe(block, state), previous[id]);
     results[id] = result;
-    onProgress(id, { status: result.status });
+    watcher.onProgress(id, { status: result.status });
+    watcher.onLog(`${id}: ${describeResult(result)}`);
   }
   return results;
 }
@@ -49,7 +58,14 @@ interface PipeState {
   ports: Ports;
   results: BlockResults;
   context: RunContext;
-  onProgress: OnProgress;
+  watcher: RunWatcher;
+}
+
+function describeResult(result: BlockResult): string {
+  if (result.status === 'failed') return `failed: ${result.error}`;
+  if (result.status === 'skipped' || result.status === 'halted') return result.status;
+  const outputs = Object.values(result.outputs).map(describeValue).join(', ');
+  return outputs === '' ? result.status : `${result.status}: ${outputs}`;
 }
 
 /** What an upstream block's status means for the blocks after it. */
@@ -86,7 +102,9 @@ async function runInPipe(block: Block, state: PipeState): Promise<BlockResult> {
   );
   if (upstream !== 'run') return { status: upstream };
   if (state.context.signal.aborted) return { status: 'skipped' };
-  state.onProgress(block.id, { status: 'running' });
+  const { watcher } = state;
+  watcher.onProgress(block.id, { status: 'running' });
+  watcher.onLog(`${block.id}: started`);
   try {
     const inputs = Object.fromEntries(
       incoming.map((edge) => {
@@ -100,9 +118,10 @@ async function runInPipe(block: Block, state: PipeState): Promise<BlockResult> {
         return [edge.to.port, convertValue(value, state.ports.inputs[edge.to.port]!)];
       }),
     ) as Record<PortName, Value>;
-    const { outputs, warnings } = await runBlock(block, inputs, state.context, (items) =>
-      state.onProgress(block.id, { status: 'running', items }),
-    );
+    const { outputs, warnings } = await runBlock(block, inputs, state.context, {
+      onItems: (items) => watcher.onProgress(block.id, { status: 'running', items }),
+      onLog: (text) => watcher.onLog(`${block.id}: ${text}`),
+    });
     const fingerprint = fingerprintOf(outputs);
     return warnings.length > 0
       ? { status: 'succeeded', outputs, fingerprint, warnings }

@@ -298,6 +298,13 @@ null when the pipe is not running. The runner keeps progress in memory, and the
 admin polls it every second while a run is under way. A page opened during a
 run picks it up, whatever started it.
 
+**Run log.** `GET /api/pipes/:id/run-log?after=:seq` gives what the pipe's newest
+run did, line by line: each block's start and result, and what became of each
+item of a map block. The runner keeps the newest 1,000 lines of each pipe in
+memory, until the next run or a restart. They can hold whole URLs, so only the
+pipe's owner sees them and they are not sent to OpenTelemetry. The editor shows
+them with socklog's viewer and controls, fed by polling.
+
 **Ending early.** `POST /api/pipes/:id/stop` stops a run, and one that takes 30
 minutes fails. Either way the running block fails, saying how far it got, and
 the blocks after it are skipped, so a partial list is never published over a

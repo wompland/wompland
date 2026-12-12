@@ -74,3 +74,26 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+
+/* socklog draws the run log. Its colors and type come from the theme. */
+.run-log {
+  --socklog-font-family: var(--font-mono);
+  --socklog-ui-font-family: var(--font-sans);
+  --socklog-font-size: var(--text-label);
+  --socklog-bg: var(--color-base-100);
+  --socklog-color: var(--color-base-content);
+  --socklog-border-color: var(--color-base-300);
+  --socklog-timestamp-color: var(--muted);
+  --socklog-muted-color: var(--muted);
+  --socklog-toggle-color: var(--muted);
+  --socklog-toggle-hover-color: var(--color-base-content);
+  --socklog-highlight-bg: color-mix(in oklab, var(--color-warning) 45%, transparent);
+  --socklog-controls-bg: var(--color-base-200);
+  --socklog-input-bg: var(--color-base-100);
+  --socklog-input-border: var(--color-base-content);
+  --socklog-input-color: var(--color-base-content);
+  --socklog-focus-color: var(--color-primary);
+  --socklog-hover-bg: var(--color-base-300);
+  --socklog-pause-bg: var(--color-warning);
+  --socklog-pause-color: var(--color-warning-content);
+}

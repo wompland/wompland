@@ -15,6 +15,8 @@ import {
 } from '../core/run.ts';
 import type { BlockProgress, Run, RunCause, RunProgress } from '../core/run.ts';
 import type { DiscoveredFeeds, RunContext } from '../core/transformers/index.ts';
+import type { RunLogLine } from './run-log.ts';
+import { RunLog } from './run-log.ts';
 import { RunTelemetry } from './run-telemetry.ts';
 import type { Store } from './store.ts';
 
@@ -43,6 +45,8 @@ export class Runner {
   readonly #options: Required<RunnerOptions>;
   readonly #running = new Map<PipeId, Promise<Run>>();
   readonly #underWay = new Map<PipeId, RunUnderWay>();
+  /** Each pipe's newest run, also after it has ended. */
+  readonly #logs = new Map<PipeId, RunLog>();
   readonly #telemetry = new RunTelemetry();
 
   constructor(options: RunnerOptions) {
@@ -75,6 +79,11 @@ export class Runner {
     };
   }
 
+  /** What the pipe's newest run did, after line number `seq`. Empty after a restart. */
+  logAfter(pipeId: PipeId, seq: number): RunLogLine[] {
+    return this.#logs.get(pipeId)?.after(seq) ?? [];
+  }
+
   /** Ends the pipe's run early, if it is running. What the run had not published stays as it was. */
   stop(pipeId: PipeId): void {
     this.#underWay.get(pipeId)?.stop.abort(new Error('The run was stopped'));
@@ -87,13 +96,17 @@ export class Runner {
     store.saveRun(queued);
     const started = startedRun(queued, now());
     store.saveRun(started);
-    const finished = await this.#execute(pipe, started);
+    const log = new RunLog();
+    this.#logs.set(pipeId, log);
+    log.add(`Run started (${cause})`);
+    const finished = await this.#execute(pipe, started, log);
     store.saveRun(finished);
     this.#publish(pipe, finished);
+    log.add(`Run ${finished.status}${finished.error === undefined ? '' : `: ${finished.error}`}`);
     return finished;
   }
 
-  async #execute(pipe: Pipe, run: Run): Promise<Run> {
+  async #execute(pipe: Pipe, run: Run, log: RunLog): Promise<Run> {
     const blocks: Record<BlockId, BlockProgress> = Object.fromEntries(
       pipe.blocks.map((block) => [block.id, { status: 'waiting' }]),
     );
@@ -106,14 +119,12 @@ export class Runner {
       discoveredFeeds: this.#discoveredFeeds(run.cause),
     };
     try {
-      const results = await runPipe(
-        pipe,
-        context,
-        this.#previousFingerprints(run),
-        (block, progress) => {
+      const results = await runPipe(pipe, context, this.#previousFingerprints(run), {
+        onProgress: (block, progress) => {
           blocks[block] = progress;
         },
-      );
+        onLog: (text) => log.add(text),
+      });
       const ended = finishedRun(run, results, now());
       // One that got through every block before it noticed the signal was not cut short.
       if (ended.status === 'succeeded' || !context.signal.aborted) return ended;
