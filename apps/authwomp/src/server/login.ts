@@ -112,8 +112,10 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
       sessions.start(c, await passkeys.signIn(posted.data));
     } catch (error) {
       if (!(error instanceof PasskeyError)) throw error;
+      deps.metrics.signIn('passkey', 'failed');
       return c.json({ error: error.message }, 400);
     }
+    deps.metrics.signIn('passkey', 'signIn');
     return c.json({ redirect: safeReturnTo(posted.data.returnTo) });
   });
 
@@ -159,6 +161,7 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
     } catch (error) {
       if (!(error instanceof UpstreamError)) throw error;
       console.error(error);
+      deps.metrics.signIn(provider.id, 'failed');
       return signInFailed(
         c,
         `${provider.label} could not confirm who you are. Please try again.`,
@@ -240,6 +243,7 @@ export async function sendEmailLink(
     console.warn(
       `Email link to ${email} from ${ip} not sent: over ${limit.max} per ${limit.per} in ${limit.withinMs / MINUTE} min`,
     );
+    deps.metrics.emailLink('limited');
     return 'limited';
   }
   const sendId = deps.store.recordEmailSend({ email, ip });
@@ -252,6 +256,7 @@ export async function sendEmailLink(
   const purpose = target.linkingUserId === undefined ? 'sign-in' : 'link';
   try {
     await deps.mailer.send(await signInLinkEmail(email, link, purpose));
+    deps.metrics.emailLink('sent');
     return 'sent';
   } catch (error) {
     if (!(error instanceof MailError)) throw error;
@@ -259,6 +264,7 @@ export async function sendEmailLink(
     console.error(`Email link to ${email} not sent: ${error.message}${cause}`);
     deps.store.forgetEmailSend(sendId);
     deps.store.takeTicket('email', token);
+    deps.metrics.emailLink('failed');
     return 'failed';
   }
 }
@@ -316,6 +322,7 @@ export function completeSignIn(
     verifiedEmailOwners: store.findVerifiedEmailOwners(profile.verifiedEmails),
     userCount: store.countUsers(),
   });
+  deps.metrics.signIn(profile.provider, decision.kind);
   let userId: UserId;
   switch (decision.kind) {
     case 'conflict':

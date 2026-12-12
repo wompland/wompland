@@ -147,6 +147,15 @@ describe('signing in with a passkey', () => {
     assert.equal((await signInWithPasskey()).status, 400);
   });
 
+  it('counts passkey sign-ins and refusals', async () => {
+    await addPasskey();
+    await signInWithPasskey();
+    authenticator.userVerified = false;
+    await signInWithPasskey();
+    assert.equal(await t.counted('authwomp.sign_ins', { method: 'passkey', result: 'signIn' }), 1);
+    assert.equal(await t.counted('authwomp.sign_ins', { method: 'passkey', result: 'failed' }), 1);
+  });
+
   it('refuses a challenge ticket the second time', async () => {
     await addPasskey();
     const { ticket, options: request } = await options<SignInOptions>('/login/passkey/options');

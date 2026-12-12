@@ -216,6 +216,13 @@ describe('signing in with a sign-in service', () => {
     assert.equal(github.verified, true);
   });
 
+  it('counts sign-ins by method and result', async () => {
+    await signInWith(ada);
+    await signInWith(ada);
+    assert.equal(await t.counted('authwomp.sign_ins', { method: 'github', result: 'create' }), 1);
+    assert.equal(await t.counted('authwomp.sign_ins', { method: 'github', result: 'signIn' }), 1);
+  });
+
   it('shows an error when the sign-in service fails', async () => {
     const started = await start('/login/github');
     const response = await t.app.request(
@@ -224,6 +231,7 @@ describe('signing in with a sign-in service', () => {
     );
     assert.equal(response.status, 502);
     assert.equal(t.store.countUsers(), 0);
+    assert.equal(await t.counted('authwomp.sign_ins', { method: 'github', result: 'failed' }), 1);
   });
 
   it('signs out', async () => {

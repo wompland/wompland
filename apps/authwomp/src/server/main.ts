@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
+import { metrics } from '@opentelemetry/api';
 import { createApp } from './app.ts';
 import { clientIpResolver } from './client-ip.ts';
 import type { Config, MailConfig } from './config.ts';
@@ -10,12 +11,15 @@ import { brevoMailer } from './mail/brevo.ts';
 import { consoleMailer } from './mail/console.ts';
 import type { Mailer } from './mail/mailer.ts';
 import { smtpMailer } from './mail/smtp.ts';
+import { AuthMetrics } from './metrics.ts';
 import { gitHubProvider } from './providers/github.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { wordPressProvider } from './providers/wordpress.ts';
 import { Store } from './store.ts';
+import { startTelemetry } from './telemetry.ts';
 
 const config = loadConfig();
+const stopTelemetry = config.telemetry ? startTelemetry() : undefined;
 const assetsDir = resolve(import.meta.dirname, '../../dist');
 
 mkdirSync(dirname(config.databasePath), { recursive: true });
@@ -28,13 +32,23 @@ const app = createApp({
   clientIp: clientIpResolver(config.trustProxy),
   providers: providersOf(config),
   mailer: config.mail === undefined ? undefined : mailerOf(config.mail),
+  metrics: new AuthMetrics(metrics.getMeter('authwomp')),
   assetsDir: existsSync(assetsDir) ? assetsDir : undefined,
 });
-serve({ fetch: app.fetch, port: config.port }, (info) => {
+const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(
-    `AuthWomp listening on http://localhost:${info.port} as ${config.issuer} (database ${config.databasePath})`,
+    `AuthWomp listening on http://localhost:${info.port} as ${config.issuer} (database ${config.databasePath})${stopTelemetry === undefined ? '' : ', sending telemetry'}`,
   );
 });
+
+// Docker stops the container with SIGTERM; finish open requests and send pending telemetry first.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    server.close(() => {
+      void (stopTelemetry?.() ?? Promise.resolve()).finally(() => process.exit(0));
+    });
+  });
+}
 
 function providersOf(config: Config): OAuthProvider[] {
   const providers: OAuthProvider[] = [];

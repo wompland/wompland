@@ -197,6 +197,14 @@ describe('the authorization code flow', () => {
     assert.equal(response.status, 200);
   });
 
+  it('counts tokens issued to each client and refusals by error', async () => {
+    const code = await codeFor();
+    assert.equal((await redeem(code)).status, 200);
+    assert.equal((await redeem(code)).status, 400);
+    assert.equal(await t.counted('authwomp.tokens', { result: 'issued', client_id: client.id }), 1);
+    assert.equal(await t.counted('authwomp.tokens', { result: 'invalid_grant' }), 1);
+  });
+
   it('refuses a wrong client secret', async () => {
     const response = await redeem(await codeFor(), {}, basic(client.id, 'wrong'));
     assert.equal(response.status, 401);

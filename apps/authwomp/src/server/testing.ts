@@ -1,3 +1,5 @@
+import type { Attributes } from '@opentelemetry/api';
+import { DataPointType, MeterProvider, MetricReader } from '@opentelemetry/sdk-metrics';
 import type { Hono } from 'hono';
 import type { UpstreamProfile, User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
@@ -7,6 +9,7 @@ import { createApp } from './app.ts';
 import { SigningKey } from './keys.ts';
 import type { Mailer, MailMessage } from './mail/mailer.ts';
 import { MailError } from './mail/mailer.ts';
+import { AuthMetrics } from './metrics.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { UpstreamError } from './providers/provider.ts';
 import { SESSION_COOKIE } from './session.ts';
@@ -31,11 +34,14 @@ export interface TestApp {
   signingKey: SigningKey;
   /** The address every request comes from; a test may change it. */
   client: { ip: string };
+  /** The total a counter has recorded with exactly these attributes. */
+  counted: (name: string, attributes: Attributes) => Promise<number>;
 }
 
 export interface TestAppOptions {
   providers?: OAuthProvider[];
   mailer?: Mailer;
+  assetsDir?: string;
 }
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
@@ -43,6 +49,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const store = new Store(':memory:', clock.now);
   const signingKey = await SigningKey.loadOrCreate(store);
   const client = { ip: '192.0.2.1' };
+  const reader = new TestMetricReader();
   const app = createApp({
     issuer: ISSUER,
     store,
@@ -51,8 +58,45 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     clientIp: () => client.ip,
     providers: options.providers ?? [],
     mailer: options.mailer,
+    assetsDir: options.assetsDir,
+    metrics: new AuthMetrics(new MeterProvider({ readers: [reader] }).getMeter('authwomp')),
   });
-  return { app, store, clock, signingKey, client };
+  return {
+    app,
+    store,
+    clock,
+    signingKey,
+    client,
+    counted: (name, attributes) => counted(reader, name, attributes),
+  };
+}
+
+/** Collects on demand, so a test reads its counters without waiting for an export. */
+class TestMetricReader extends MetricReader {
+  protected onForceFlush(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  protected onShutdown(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+async function counted(
+  reader: MetricReader,
+  name: string,
+  attributes: Attributes,
+): Promise<number> {
+  const { resourceMetrics } = await reader.collect();
+  const wanted = JSON.stringify(Object.entries(attributes).sort());
+  for (const metric of resourceMetrics.scopeMetrics.flatMap((scope) => scope.metrics)) {
+    if (metric.descriptor.name !== name || metric.dataPointType !== DataPointType.SUM) continue;
+    const point = metric.dataPoints.find(
+      ({ attributes: actual }) => JSON.stringify(Object.entries(actual).sort()) === wanted,
+    );
+    if (point !== undefined) return point.value;
+  }
+  return 0;
 }
 
 /**

@@ -33,6 +33,13 @@ describe('loadConfig', () => {
     assert.deepEqual(loadConfig(local).mail, { kind: 'console' });
   });
 
+  it('turns on telemetry only when an OTLP endpoint is set', () => {
+    assert.equal(loadConfig(issuer).telemetry, false);
+    assert.equal(loadConfig({ ...issuer, OTEL_EXPORTER_OTLP_ENDPOINT: '' }).telemetry, false);
+    const endpoint = { ...issuer, OTEL_EXPORTER_OTLP_ENDPOINT: 'https://telemetry.example' };
+    assert.equal(loadConfig(endpoint).telemetry, true);
+  });
+
   it('allows the console mailer only for a localhost issuer', () => {
     const consoleMail = { AUTHWOMP_MAIL: 'console' };
     assert.throws(
