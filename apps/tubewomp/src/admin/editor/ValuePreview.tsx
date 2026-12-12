@@ -93,6 +93,7 @@ function ItemPreview({ format, data }: { format: Value['format']; data: unknown 
       </>
     );
   }
+  if (format === 'text') return <Code text={(data as { text: string }).text} />;
   return <Code text={JSON.stringify(data, null, 2)} />;
 }
 

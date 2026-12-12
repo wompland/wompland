@@ -6,6 +6,7 @@ import type {
   OpmlSubscriptionList,
   Rss2Feed,
   Subscription,
+  TextDocument,
   Url,
   XmlDocument,
 } from '@wompland/domain';
@@ -23,6 +24,11 @@ export const htmlDocumentSchema: z.ZodType<HtmlDocument> = z.object({
 export const markdownDocumentSchema: z.ZodType<MarkdownDocument> = z.object({
   url: urlSchema.exactOptional(),
   markdown: z.string(),
+});
+
+export const textDocumentSchema: z.ZodType<TextDocument> = z.object({
+  url: urlSchema.exactOptional(),
+  text: z.string(),
 });
 
 export const xmlDocumentSchema: z.ZodType<XmlDocument> = z.object({
