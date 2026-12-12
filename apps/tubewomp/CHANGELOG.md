@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/wompland/wompland/compare/tubewomp-v1.3.0...tubewomp-v1.4.0) (2026-12-12)
+
+
+### Features
+
+* send logs to OpenTelemetry ([f558865](https://github.com/wompland/wompland/commit/f558865c599b763d660dad79ab95d59c5d5ef962))
+* **tubewomp:** log each pipe run and send logs to OpenTelemetry ([8739edb](https://github.com/wompland/wompland/commit/8739edb41b28286c16ec2488f463f7e50c2f3deb))
+
+
+### Bug Fixes
+
+* **telemetry:** keep query strings out of fetch spans ([838c736](https://github.com/wompland/wompland/commit/838c7360b6976ae3405db5e981e718f7dab66a92))
+
 ## [1.3.0](https://github.com/wompland/wompland/compare/tubewomp-v1.2.1...tubewomp-v1.3.0) (2026-12-12)
 
 
