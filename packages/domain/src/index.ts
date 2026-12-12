@@ -13,6 +13,11 @@ export interface MarkdownDocument {
   markdown: string;
 }
 
+export interface TextDocument {
+  url?: Url;
+  text: string;
+}
+
 export interface XmlDocument {
   url?: Url;
   xml: string;
