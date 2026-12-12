@@ -84,6 +84,12 @@ export interface ClientSettings {
   logoUrl?: string | undefined;
 }
 
+export interface UserDraft {
+  name: string;
+  picture?: string | undefined;
+  isAdmin: boolean;
+}
+
 export interface ClientDraft extends ClientSettings {
   secretHash: string | null;
   createdBy: UserId;
@@ -264,8 +270,8 @@ export class Store {
     return Number(row?.['count']);
   }
 
-  /** Creates a user in the default group. */
-  createUser(draft: { name: string; picture?: string | undefined; isAdmin: boolean }): User {
+  /** Creates a user in the default group, with no way to sign in yet. */
+  createUser(draft: UserDraft): User {
     const user: User = {
       id: newUserId(),
       name: draft.name,
@@ -273,20 +279,17 @@ export class Store {
       createdAt: this.#timestamp(),
     };
     if (draft.picture !== undefined) user.picture = draft.picture;
-    this.#transaction(() => {
-      this.#db
-        .prepare(
-          'INSERT INTO users (id, name, picture, is_admin, created_at) VALUES (?, ?, ?, ?, ?)',
-        )
-        .run(user.id, user.name, user.picture ?? null, user.isAdmin ? 1 : 0, user.createdAt);
-      this.#db
-        .prepare(
-          `INSERT INTO group_members (group_id, user_id)
-           SELECT id, ? FROM user_groups WHERE is_default = 1`,
-        )
-        .run(user.id);
-    });
+    this.#transaction(() => this.#insertUser(user));
     return user;
+  }
+
+  /** Creates the user and the identity they signed up with together, so no account is left without a sign-in. */
+  signUp(draft: UserDraft, profile: UpstreamProfile): User {
+    return this.#transaction(() => {
+      const user = this.createUser(draft);
+      this.recordIdentity(user.id, profile);
+      return user;
+    });
   }
 
   getUser(id: UserId): User {
@@ -582,10 +585,12 @@ export class Store {
   /** Deletes the client with its unredeemed codes and live tokens. */
   deleteClient(id: ClientId): void {
     this.getClient(id);
-    this.#db.prepare('DELETE FROM codes WHERE client_id = ?').run(id);
-    this.#db.prepare('DELETE FROM access_tokens WHERE client_id = ?').run(id);
-    this.#db.prepare('DELETE FROM refresh_tokens WHERE client_id = ?').run(id);
-    this.#db.prepare('DELETE FROM clients WHERE id = ?').run(id);
+    this.#transaction(() => {
+      this.#db.prepare('DELETE FROM codes WHERE client_id = ?').run(id);
+      this.#db.prepare('DELETE FROM access_tokens WHERE client_id = ?').run(id);
+      this.#db.prepare('DELETE FROM refresh_tokens WHERE client_id = ?').run(id);
+      this.#db.prepare('DELETE FROM clients WHERE id = ?').run(id);
+    });
   }
 
   // Signing keys
@@ -740,7 +745,6 @@ export class Store {
 
   // Email sends
 
-  /** Remembers that an email link was sent to `email` at the request of `ip`. */
   /** Counts a send toward the limits and returns its id, for forgetEmailSend if the send fails. */
   recordEmailSend(send: { email: string; ip: string }): number {
     this.#deleteExpired();
@@ -826,12 +830,26 @@ export class Store {
     });
   }
 
-  /** Runs `work` so that all of its writes happen, or none. Does not nest. */
-  #transaction(work: () => void): void {
+  #insertUser(user: User): void {
+    this.#db
+      .prepare('INSERT INTO users (id, name, picture, is_admin, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(user.id, user.name, user.picture ?? null, user.isAdmin ? 1 : 0, user.createdAt);
+    this.#db
+      .prepare(
+        `INSERT INTO group_members (group_id, user_id)
+         SELECT id, ? FROM user_groups WHERE is_default = 1`,
+      )
+      .run(user.id);
+  }
+
+  /** Runs `work` so that all of its writes happen, or none. Inside another transaction it is part of that one. */
+  #transaction<T>(work: () => T): T {
+    if (this.#db.isTransaction) return work();
     this.#db.exec('BEGIN IMMEDIATE');
     try {
-      work();
+      const result = work();
       this.#db.exec('COMMIT');
+      return result;
     } catch (error) {
       this.#db.exec('ROLLBACK');
       throw error;
