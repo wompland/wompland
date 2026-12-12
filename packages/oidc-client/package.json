@@ -1,0 +1,23 @@
+{
+  "name": "@wompland/oidc-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sign people in to a womp with AuthWomp, the WompLand OpenID Connect provider.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "hono": "^5.0.1",
+    "jose": "^6.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}
