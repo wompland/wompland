@@ -23,6 +23,18 @@ export function isRegisteredRedirect(client: Client, redirectUri: string): boole
 }
 
 /**
+ * Where a client may send a person back to after they sign out: anywhere on
+ * the origin of one of its redirect URIs. Clients are first-party and
+ * registered by admins, so the origin already says what belongs to the app,
+ * and no second list of URIs needs registering.
+ */
+export function isPostLogoutRedirect(client: Client, uri: string): boolean {
+  if (!URL.canParse(uri) || uri.includes('#')) return false;
+  const origin = new URL(uri).origin;
+  return client.redirectUris.some((redirectUri) => new URL(redirectUri).origin === origin);
+}
+
+/**
  * Parses the redirect URIs an admin typed, one per line. Each must be an
  * absolute https URL without a fragment, or http on a loopback host for local
  * development.

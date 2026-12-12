@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { messagePage } from '../ui/layout.ts';
 import { accountRoutes } from './account.ts';
 import { adminRoutes } from './admin.ts';
+import { endSessionRoutes } from './end-session.ts';
 import { NotFoundError } from './errors.ts';
 import type { SigningKey } from './keys.ts';
 import { loginRoutes } from './login.ts';
@@ -77,6 +78,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   app.get('/', (c) => c.redirect('/account'));
   app.route('/', oidcRoutes(deps, sessions));
+  app.route('/', endSessionRoutes(deps, sessions));
   app.route('/', loginRoutes(deps, sessions, passkeys));
   app.route('/account', accountRoutes(deps, sessions, passkeys));
   app.route('/admin', adminRoutes(deps, sessions));
