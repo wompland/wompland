@@ -50,13 +50,22 @@ src/
                           sessions, grants, tickets, email sends, signing keys
     keys.ts               signing key: load or create, sign, publish JWKS
     session.ts            browser session cookie for AuthWomp itself
-    oidc.ts               /.well-known/openid-configuration, /jwks,
-                          /authorize, /token, /userinfo, /apps
-    apps.ts               appsFor(): the app menu for a person
+    oidc.ts               /.well-known/openid-configuration, /jwks, and the
+                          routes of the next three
+    authorize.ts          /authorize
+    token.ts              /token
+    bearer.ts             /userinfo and /apps, for an access token
+    apps.ts               userMayUse(), and appsFor(): a person's app menu
     end-session.ts        /end-session: RP-initiated logout
-    login.ts              /login, upstream OAuth, email links, passkey sign-in
+    login.ts              /login, /logout, passkey sign-in, and the routes of
+                          the next two
+    email-login.ts        sign-in by email link
+    provider-login.ts     sign-in with GitHub or WordPress.com
+    complete-sign-in.ts   completeSignIn(): where both of those end
     account.ts            /account: profile, linked sign-ins, passkeys
-    admin.ts              /admin: clients, groups and users
+    notices.ts            the messages /account shows after a change
+    admin.ts              /admin, for admins only; its parts are
+                          admin-clients.ts, admin-groups.ts, admin-people.ts
     providers/            github.ts, wordpress.ts: OAuthProvider
     mail/                 mailer.ts, smtp.ts, brevo.ts, console.ts
   ui/                     hono/html pages and the Layout

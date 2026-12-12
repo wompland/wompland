@@ -116,14 +116,16 @@ export interface ClientFormValues {
   logoUrl: string;
 }
 
-/** The form that registers an app, or edits one when `client` is set. */
-export function clientFormPage(props: {
+export interface ClientFormProps {
   user: User;
   values: ClientFormValues;
   groups: Group[];
   client?: Client | undefined;
   error?: string | undefined;
-}): Html {
+}
+
+/** The form that registers an app, or edits one when `client` is set. */
+export function clientFormPage(props: ClientFormProps): Html {
   const { client, values } = props;
   const title = client === undefined ? 'Register an app' : client.name;
   return layout(
