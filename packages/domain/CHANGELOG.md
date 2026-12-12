@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/wompland/wompland/compare/domain-v1.0.0...domain-v1.1.0) (2026-12-12)
+
+
+### Features
+
+* **domain:** add TextDocument ([073c63f](https://github.com/wompland/wompland/commit/073c63fc5f66e051807ae97af449383407ad4711))
+* **tubewomp:** list the URLs in a column of a table ([2d5d70d](https://github.com/wompland/wompland/commit/2d5d70dd2550be75a1cfa95de167394a6371dc6c))
+
 ## 1.0.0 (2026-12-11)
 
 

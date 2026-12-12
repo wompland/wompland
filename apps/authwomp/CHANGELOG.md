@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/wompland/wompland/compare/authwomp-v1.2.0...authwomp-v1.3.0) (2026-12-12)
+
+
+### Features
+
+* **authwomp:** choose who may use each app with groups ([b3e7c80](https://github.com/wompland/wompland/commit/b3e7c800ee913aa248327f50bc08f2a6db8331e6))
+* choose who may use each app with groups, and add an app menu ([233c735](https://github.com/wompland/wompland/commit/233c73571af0fc0bf4e2c10e8233a4b97304ec29))
+
 ## [1.2.0](https://github.com/wompland/wompland/compare/authwomp-v1.1.0...authwomp-v1.2.0) (2026-12-12)
 
 
