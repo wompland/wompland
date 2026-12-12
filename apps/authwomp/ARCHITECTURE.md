@@ -44,7 +44,10 @@ src/
                           (the OpenTelemetry SDK reads its own OTEL_* variables)
     metrics.ts            AuthMetrics: the counters AuthWomp records
     app.ts                createApp(deps): middleware and route groups
-    store.ts              node:sqlite; the only owner of persisted state
+    store/                node:sqlite; the only owner of persisted state.
+                          store.ts opens the database and holds one class for
+                          each kind of data: accounts, groups, clients,
+                          sessions, grants, tickets, email sends, signing keys
     keys.ts               signing key: load or create, sign, publish JWKS
     session.ts            browser session cookie for AuthWomp itself
     oidc.ts               /.well-known/openid-configuration, /jwks,

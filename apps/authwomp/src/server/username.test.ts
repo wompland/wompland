@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, it } from 'node:test';
 import type { UserId } from '../core/ids.ts';
-import { Store } from './store.ts';
+import { Store } from './store/store.ts';
 import type { SignedIn, TestApp } from './testing.ts';
 import { createTestApp, formHeaders, signIn } from './testing.ts';
 
@@ -37,7 +37,7 @@ async function accountPage(person: SignedIn): Promise<string> {
 }
 
 function usernameOf(person: SignedIn): string | undefined {
-  return t.store.getUser(person.user.id).username;
+  return t.store.accounts.get(person.user.id).username;
 }
 
 describe('usernames', () => {
@@ -94,10 +94,10 @@ describe('usernames', () => {
     );
     old.close();
     const store = new Store(path);
-    assert.equal(store.getUser('u1' as UserId).username, undefined);
-    store.setUsername('u1' as UserId, 'ada');
-    assert.equal(store.findUserByUsername('ada')?.id, 'u1');
-    assert.throws(() => store.setUsername('u2' as UserId, 'ada'), /UNIQUE/);
+    assert.equal(store.accounts.get('u1' as UserId).username, undefined);
+    store.accounts.setUsername('u1' as UserId, 'ada');
+    assert.equal(store.accounts.findByUsername('ada')?.id, 'u1');
+    assert.throws(() => store.accounts.setUsername('u2' as UserId, 'ada'), /UNIQUE/);
     store.close();
   });
 });

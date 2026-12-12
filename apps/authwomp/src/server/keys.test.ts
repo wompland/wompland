@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createLocalJWKSet, jwtVerify } from 'jose';
 import { SigningKey } from './keys.ts';
-import { Store } from './store.ts';
+import { Store } from './store/store.ts';
 
 describe('SigningKey', () => {
   it('signs tokens that verify against its published JWKS', async () => {

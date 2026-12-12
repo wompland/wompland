@@ -38,13 +38,13 @@ function removeIdentity(cookie: string, profile: UpstreamProfile): Promise<Respo
 }
 
 function providersOf(signedIn: SignedIn): string[] {
-  return t.store.listIdentities(signedIn.user.id).map(({ provider }) => provider);
+  return t.store.accounts.listIdentities(signedIn.user.id).map(({ provider }) => provider);
 }
 
 describe('removing a way to sign in', () => {
   it('removes one of several sign-ins', async () => {
-    t.store.recordIdentity(ada.user.id, github);
-    t.store.recordIdentity(ada.user.id, email);
+    t.store.accounts.recordIdentity(ada.user.id, github);
+    t.store.accounts.recordIdentity(ada.user.id, email);
     const response = await removeIdentity(ada.cookie, github);
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), '/account?notice=identity-removed');
@@ -52,22 +52,22 @@ describe('removing a way to sign in', () => {
   });
 
   it('lets the removed sign-in start a new account next time', async () => {
-    t.store.recordIdentity(ada.user.id, github);
-    t.store.recordIdentity(ada.user.id, email);
+    t.store.accounts.recordIdentity(ada.user.id, github);
+    t.store.accounts.recordIdentity(ada.user.id, email);
     await removeIdentity(ada.cookie, github);
-    assert.equal(t.store.findIdentityOwner('github', '42'), undefined);
+    assert.equal(t.store.accounts.findIdentityOwner('github', '42'), undefined);
   });
 
   it('keeps the only sign-in', async () => {
-    t.store.recordIdentity(ada.user.id, github);
+    t.store.accounts.recordIdentity(ada.user.id, github);
     const response = await removeIdentity(ada.cookie, github);
     assert.equal(response.headers.get('location'), '/account?notice=last-sign-in');
     assert.deepEqual(providersOf(ada), ['github']);
   });
 
   it('counts passkeys as ways to sign in', async () => {
-    t.store.recordIdentity(ada.user.id, github);
-    t.store.addPasskey({
+    t.store.accounts.recordIdentity(ada.user.id, github);
+    t.store.accounts.addPasskey({
       credentialId: 'cred-1',
       userId: ada.user.id,
       publicKey: new Uint8Array([1]),
@@ -81,21 +81,21 @@ describe('removing a way to sign in', () => {
 
   it("cannot remove someone else's sign-in", async () => {
     const grace = signIn(t, { name: 'Grace' });
-    t.store.recordIdentity(grace.user.id, github);
-    t.store.recordIdentity(grace.user.id, email);
-    t.store.recordIdentity(ada.user.id, { ...email, subject: 'ada@other.example' });
-    t.store.recordIdentity(ada.user.id, { ...github, subject: '7' });
+    t.store.accounts.recordIdentity(grace.user.id, github);
+    t.store.accounts.recordIdentity(grace.user.id, email);
+    t.store.accounts.recordIdentity(ada.user.id, { ...email, subject: 'ada@other.example' });
+    t.store.accounts.recordIdentity(ada.user.id, { ...github, subject: '7' });
     await removeIdentity(ada.cookie, github);
     assert.deepEqual(providersOf(grace), ['github', 'email']);
   });
 
   it('shows a remove button only when another sign-in remains', async () => {
-    t.store.recordIdentity(ada.user.id, github);
+    t.store.accounts.recordIdentity(ada.user.id, github);
     const page = async (): Promise<string> =>
       (await t.app.request('/account', { headers: { cookie: ada.cookie } })).text();
     const removeForm = 'action="/account/identities/delete"';
     assert.equal((await page()).includes(removeForm), false);
-    t.store.recordIdentity(ada.user.id, email);
+    t.store.accounts.recordIdentity(ada.user.id, email);
     assert.equal((await page()).includes(removeForm), true);
   });
 
@@ -109,7 +109,7 @@ describe('removing a way to sign in', () => {
 
 describe('removing a passkey', () => {
   it('keeps a passkey that is the only way to sign in', async () => {
-    t.store.addPasskey({
+    t.store.accounts.addPasskey({
       credentialId: 'cred-1',
       userId: ada.user.id,
       publicKey: new Uint8Array([1]),
@@ -122,6 +122,6 @@ describe('removing a passkey', () => {
       headers: formHeaders(ada.cookie),
     });
     assert.equal(response.headers.get('location'), '/account?notice=last-sign-in');
-    assert.equal(t.store.listPasskeys(ada.user.id).length, 1);
+    assert.equal(t.store.accounts.listPasskeys(ada.user.id).length, 1);
   });
 });

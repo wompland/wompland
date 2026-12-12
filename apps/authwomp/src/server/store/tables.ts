@@ -1,0 +1,141 @@
+export const TABLES = `
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    username TEXT,
+    picture TEXT,
+    is_admin INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS identities (
+    provider TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users (id),
+    verified_emails TEXT NOT NULL,
+    username TEXT,
+    profile_url TEXT,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT NOT NULL,
+    PRIMARY KEY (provider, subject)
+  );
+  CREATE INDEX IF NOT EXISTS identities_by_user ON identities (user_id);
+  CREATE TABLE IF NOT EXISTS passkeys (
+    credential_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id),
+    public_key BLOB NOT NULL,
+    counter INTEGER NOT NULL,
+    transports TEXT NOT NULL,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS clients (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    redirect_uris TEXT NOT NULL,
+    secret_hash TEXT,
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    access TEXT NOT NULL DEFAULT 'everyone',
+    home_url TEXT,
+    logo_url TEXT
+  );
+  CREATE TABLE IF NOT EXISTS user_groups (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    is_default INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS user_groups_one_default ON user_groups (is_default)
+    WHERE is_default = 1;
+  CREATE TABLE IF NOT EXISTS group_members (
+    group_id TEXT NOT NULL REFERENCES user_groups (id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, group_id)
+  );
+  CREATE TABLE IF NOT EXISTS client_groups (
+    client_id TEXT NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+    group_id TEXT NOT NULL REFERENCES user_groups (id) ON DELETE CASCADE,
+    PRIMARY KEY (client_id, group_id)
+  );
+  CREATE TABLE IF NOT EXISTS signing_keys (
+    kid TEXT PRIMARY KEY,
+    private_jwk TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    id_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    auth_time INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS codes (
+    code_hash TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    scopes TEXT NOT NULL,
+    nonce TEXT,
+    code_challenge TEXT NOT NULL,
+    auth_time INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS redeemed_codes (
+    code_hash TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS access_tokens (
+    token_hash TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    scopes TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    code_hash TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE IF NOT EXISTS refresh_tokens (
+    token_hash TEXT PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    scopes TEXT NOT NULL,
+    auth_time INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    code_hash TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS email_sends (
+    email TEXT NOT NULL,
+    ip TEXT NOT NULL,
+    sent_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS email_sends_by_email ON email_sends (email);
+  CREATE INDEX IF NOT EXISTS email_sends_by_ip ON email_sends (ip);
+  CREATE TABLE IF NOT EXISTS tickets (
+    id_hash TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    data TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+`;
+
+/** Columns added since a table was first released, for databases made before them. */
+export const ADDED_COLUMNS = [
+  ['users', 'username', 'TEXT'],
+  ['clients', 'access', "TEXT NOT NULL DEFAULT 'everyone'"],
+  ['clients', 'home_url', 'TEXT'],
+  ['clients', 'logo_url', 'TEXT'],
+  ['access_tokens', 'code_hash', "TEXT NOT NULL DEFAULT ''"],
+] as const;
+
+/** Indexes on added columns, made once the columns are there. */
+export const ADDED_INDEXES = `
+  CREATE UNIQUE INDEX IF NOT EXISTS users_by_username ON users (username);
+`;
+
+/** Tables whose rows are deleted once their `expires_at` passes. */
+export const EXPIRING_TABLES = [
+  'sessions',
+  'codes',
+  'redeemed_codes',
+  'access_tokens',
+  'refresh_tokens',
+  'email_sends',
+  'tickets',
+] as const;

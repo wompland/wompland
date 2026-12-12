@@ -20,7 +20,8 @@ import { groupPage, userGroupsPage } from '../ui/groups.ts';
 import { messagePage } from '../ui/layout.ts';
 import type { AppDeps } from './app.ts';
 import type { CurrentSession, Sessions } from './session.ts';
-import type { ClientSettings, Store } from './store.ts';
+import type { ClientSettings } from './store/clients.ts';
+import type { Store } from './store/store.ts';
 
 type AdminEnv = { Variables: { session: CurrentSession } };
 
@@ -68,10 +69,10 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
     c.html(
       adminPage({
         user: c.var.session.user,
-        clients: store.listClients(),
-        users: store.listUsers(),
-        groups: store.listGroups(),
-        groupIdsByUser: store.groupIdsByUser(),
+        clients: store.clients.list(),
+        users: store.accounts.list(),
+        groups: store.groups.list(),
+        groupIdsByUser: store.groups.idsByUser(),
       }),
     ),
   );
@@ -80,7 +81,7 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
     c.html(
       clientFormPage({
         user: c.var.session.user,
-        groups: store.listGroups(),
+        groups: store.groups.list(),
         values: {
           name: '',
           redirectUris: '',
@@ -99,12 +100,12 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
     const parsed = parseClientForm(values);
     if (typeof parsed === 'string') {
       return c.html(
-        clientFormPage({ user, groups: store.listGroups(), values, error: parsed }),
+        clientFormPage({ user, groups: store.groups.list(), values, error: parsed }),
         400,
       );
     }
     const secret = values.kind === 'confidential' ? randomToken() : undefined;
-    const client = store.createClient({
+    const client = store.clients.create({
       ...parsed,
       secretHash: secret === undefined ? null : hashToken(secret),
       createdBy: user.id,
@@ -113,19 +114,19 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
   });
 
   routes.get('/clients/:id', (c) => {
-    const client = store.getClient(c.req.param('id'));
+    const client = store.clients.get(c.req.param('id'));
     return c.html(
       clientFormPage({
         user: c.var.session.user,
         client,
-        groups: store.listGroups(),
+        groups: store.groups.list(),
         values: formValuesOf(client),
       }),
     );
   });
 
   routes.post('/clients/:id', async (c) => {
-    const client = store.getClient(c.req.param('id'));
+    const client = store.clients.get(c.req.param('id'));
     const values = { ...(await clientForm(c, store)), kind: formValuesOf(client).kind };
     const parsed = parseClientForm(values);
     if (typeof parsed === 'string') {
@@ -133,55 +134,55 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
         clientFormPage({
           user: c.var.session.user,
           client,
-          groups: store.listGroups(),
+          groups: store.groups.list(),
           values,
           error: parsed,
         }),
         400,
       );
     }
-    store.updateClient(client.id, parsed);
+    store.clients.update(client.id, parsed);
     return c.redirect('/admin');
   });
 
   routes.post('/clients/:id/secret', (c) => {
-    const client = store.getClient(c.req.param('id'));
+    const client = store.clients.get(c.req.param('id'));
     const secret = randomToken();
-    store.setClientSecretHash(client.id, hashToken(secret));
+    store.clients.setSecretHash(client.id, hashToken(secret));
     return showSecretOnce(c, c.var.session.user, client, secret);
   });
 
   routes.post('/clients/:id/delete', (c) => {
-    store.deleteClient(store.getClient(c.req.param('id')).id);
+    store.clients.delete(store.clients.get(c.req.param('id')).id);
     return c.redirect('/admin');
   });
 
   routes.post('/groups', async (c) => {
     const name = await groupName(c, store);
     if (name instanceof Response) return name;
-    store.createGroup(name);
+    store.groups.create(name);
     return c.redirect('/admin');
   });
 
   routes.get('/groups/:id', (c) =>
-    c.html(groupPage({ user: c.var.session.user, group: store.getGroup(c.req.param('id')) })),
+    c.html(groupPage({ user: c.var.session.user, group: store.groups.get(c.req.param('id')) })),
   );
 
   routes.post('/groups/:id', async (c) => {
-    const group = store.getGroup(c.req.param('id'));
+    const group = store.groups.get(c.req.param('id'));
     const name = await groupName(c, store, group.id);
     if (name instanceof Response) return name;
-    store.renameGroup(group.id, name);
+    store.groups.rename(group.id, name);
     return c.redirect('/admin');
   });
 
   routes.post('/groups/:id/default', (c) => {
-    store.setDefaultGroup(store.getGroup(c.req.param('id')).id);
+    store.groups.setDefault(store.groups.get(c.req.param('id')).id);
     return c.redirect('/admin');
   });
 
   routes.post('/groups/:id/delete', (c) => {
-    const group = store.getGroup(c.req.param('id'));
+    const group = store.groups.get(c.req.param('id'));
     if (group.isDefault) {
       return groupProblem(
         c,
@@ -189,32 +190,32 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
         'Make another group the default before you delete this one.',
       );
     }
-    store.deleteGroup(group.id);
+    store.groups.delete(group.id);
     return c.redirect('/admin');
   });
 
   routes.get('/users/:id', (c) => {
-    const person = store.getUser(c.req.param('id') as UserId);
+    const person = store.accounts.get(c.req.param('id') as UserId);
     return c.html(
       userGroupsPage({
         user: c.var.session.user,
         person,
-        groups: store.listGroups(),
-        memberOf: store.listGroupIds(person.id),
+        groups: store.groups.list(),
+        memberOf: store.groups.idsOf(person.id),
       }),
     );
   });
 
   routes.post('/users/:id/groups', async (c) => {
-    const person = store.getUser(c.req.param('id') as UserId);
+    const person = store.accounts.get(c.req.param('id') as UserId);
     const form = z.object({ groups: groupIdsField }).parse(await c.req.parseBody({ all: true }));
-    store.setUserGroups(person.id, knownGroups(store, form.groups));
+    store.groups.setFor(person.id, knownGroups(store, form.groups));
     return c.redirect('/admin');
   });
 
   routes.post('/users/:id/admin', async (c) => {
     const { user } = c.var.session;
-    const target = store.getUser(c.req.param('id') as UserId);
+    const target = store.accounts.get(c.req.param('id') as UserId);
     const makeAdmin = (await c.req.parseBody())['admin'] === 'on';
     if (target.id === user.id && !makeAdmin) {
       return c.html(
@@ -227,7 +228,7 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
         400,
       );
     }
-    store.setAdmin(target.id, makeAdmin);
+    store.accounts.setAdmin(target.id, makeAdmin);
     return c.redirect('/admin');
   });
 
@@ -245,7 +246,7 @@ async function groupName(
   if (name === undefined) {
     return groupProblem(c, renaming, `Group names need 1 to ${GROUP_NAME_MAX} characters.`);
   }
-  const holder = store.findGroupByName(name);
+  const holder = store.groups.findByName(name);
   if (holder !== undefined && holder.id !== renaming) {
     return groupProblem(c, renaming, `There is already a group named ${holder.name}.`);
   }
@@ -265,8 +266,8 @@ function groupProblem(c: Context<AdminEnv>, group: GroupId | undefined, message:
 
 /** Drops ids of groups that were deleted while the form was open. */
 function knownGroups(store: Store, ids: string[]): GroupId[] {
-  return store
-    .listGroups()
+  return store.groups
+    .list()
     .map((group) => group.id)
     .filter((id) => ids.includes(id));
 }

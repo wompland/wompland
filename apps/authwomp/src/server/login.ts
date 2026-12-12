@@ -20,8 +20,8 @@ import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { UpstreamError } from './providers/provider.ts';
 import type { Sessions } from './session.ts';
-import type { Store } from './store.ts';
-import { EMAIL_SEND_MEMORY_MS } from './store.ts';
+import type { Store } from './store/store.ts';
+import { EMAIL_SEND_MEMORY_MS } from './store/email-sends.ts';
 
 /** Where a sign-in goes once the person has proved who they are. */
 export interface SignInTarget {
@@ -81,7 +81,7 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
   // Email links must work on another device, so the binding only changes what the page says.
   routes.get('/login/email/verify', (c) => {
     const token = c.req.query('token') ?? '';
-    const ticket = emailTicketSchema.safeParse(deps.store.findTicket('email', token));
+    const ticket = emailTicketSchema.safeParse(deps.store.tickets.find('email', token));
     if (!ticket.success) return emailLinkExpired(c);
     return c.html(
       emailConfirmPage({
@@ -96,7 +96,7 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
   routes.post('/login/email/verify', async (c) => {
     const form = await c.req.parseBody();
     const ticket = emailTicketSchema.safeParse(
-      deps.store.takeTicket('email', stringField(form, 'token') ?? ''),
+      deps.store.tickets.take('email', stringField(form, 'token') ?? ''),
     );
     if (!ticket.success) return emailLinkExpired(c);
     new BrowserBinding(deps.issuer).release(c, 'email');
@@ -133,7 +133,7 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
     const provider = findProvider(deps, c.req.param('provider'));
     if (provider === undefined) return c.notFound();
     const ticket = oauthTicketSchema.safeParse(
-      deps.store.takeTicket('oauth', c.req.query('state') ?? ''),
+      deps.store.tickets.take('oauth', c.req.query('state') ?? ''),
     );
     const binding = new BrowserBinding(deps.issuer);
     const startedHere = ticket.success && binding.holds(c, 'oauth', ticket.data.browser);
@@ -197,7 +197,7 @@ export function startUpstreamSignIn(
   { provider, ...target }: UpstreamSignIn,
 ): Response {
   const codeVerifier = randomToken();
-  const state = deps.store.createTicket('oauth', {
+  const state = deps.store.tickets.create('oauth', {
     ...target,
     provider: provider.id,
     browser: new BrowserBinding(deps.issuer).bind(c, 'oauth'),
@@ -237,7 +237,7 @@ export async function sendEmailLink(
   const ip = deps.clientIp(c);
   const limit = EMAIL_SEND_LIMITS.find(
     ({ per, max, withinMs }) =>
-      deps.store.countEmailSends(per === 'email' ? { email } : { ip }, withinMs) >= max,
+      deps.store.emailSends.count(per === 'email' ? { email } : { ip }, withinMs) >= max,
   );
   if (limit !== undefined) {
     log.warn(
@@ -246,8 +246,8 @@ export async function sendEmailLink(
     deps.metrics.emailLink('limited');
     return 'limited';
   }
-  const sendId = deps.store.recordEmailSend({ email, ip });
-  const token = deps.store.createTicket('email', {
+  const sendId = deps.store.emailSends.record({ email, ip });
+  const token = deps.store.tickets.create('email', {
     ...target,
     email,
     browser: new BrowserBinding(deps.issuer).bind(c, 'email'),
@@ -261,8 +261,8 @@ export async function sendEmailLink(
   } catch (error) {
     if (!(error instanceof MailError)) throw error;
     log.error('Email link not sent', error);
-    deps.store.forgetEmailSend(sendId);
-    deps.store.takeTicket('email', token);
+    deps.store.emailSends.forget(sendId);
+    deps.store.tickets.take('email', token);
     deps.metrics.emailLink('failed');
     return 'failed';
   }
@@ -316,10 +316,10 @@ export function completeSignIn(
   }
   const decision = resolveAccount({
     profile,
-    identityOwner: store.findIdentityOwner(profile.provider, profile.subject),
+    identityOwner: store.accounts.findIdentityOwner(profile.provider, profile.subject),
     linkingUser: linkingUserId,
-    verifiedEmailOwners: store.findVerifiedEmailOwners(profile.verifiedEmails),
-    userCount: store.countUsers(),
+    verifiedEmailOwners: store.accounts.findVerifiedEmailOwners(profile.verifiedEmails),
+    userCount: store.accounts.count(),
   });
   deps.metrics.signIn(profile.provider, decision.kind);
   if (decision.kind === 'conflict') return alreadyLinked(c, current?.user);
@@ -336,10 +336,12 @@ function recordSignIn(
 ): UserId {
   if (decision.kind === 'create') {
     const { isAdmin } = decision;
-    return store.signUp({ name: displayName(profile), picture: profile.picture, isAdmin }, profile)
-      .id;
+    return store.accounts.signUp(
+      { name: displayName(profile), picture: profile.picture, isAdmin },
+      profile,
+    ).id;
   }
-  store.recordIdentity(decision.userId, profile);
+  store.accounts.recordIdentity(decision.userId, profile);
   return decision.userId;
 }
 

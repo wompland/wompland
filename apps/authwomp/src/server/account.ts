@@ -79,8 +79,8 @@ export function accountRoutes(
     return c.html(
       accountPage({
         user,
-        identities: deps.store.listIdentities(user.id),
-        passkeys: deps.store.listPasskeys(user.id),
+        identities: deps.store.accounts.listIdentities(user.id),
+        passkeys: deps.store.accounts.listPasskeys(user.id),
         canRemove: canRemoveSignIn(signInMethods(deps, user.id)),
         providers: deps.providers.map(({ id, label }) => ({ id, label })),
         apps: appsFor(deps.store, user),
@@ -93,7 +93,7 @@ export function accountRoutes(
   routes.post('/name', async (c) => {
     const name = parseDisplayName(stringField(await c.req.parseBody(), 'name') ?? '');
     if (name === undefined) return c.redirect('/account?notice=bad-name');
-    deps.store.renameUser(c.var.session.user.id, name);
+    deps.store.accounts.rename(c.var.session.user.id, name);
     return c.redirect('/account?notice=renamed');
   });
 
@@ -101,11 +101,11 @@ export function accountRoutes(
     const { user } = c.var.session;
     const username = parseUsername(stringField(await c.req.parseBody(), 'username') ?? '');
     if (username === undefined) return c.redirect('/account?notice=bad-username');
-    const holder = deps.store.findUserByUsername(username);
+    const holder = deps.store.accounts.findByUsername(username);
     if (holder !== undefined && holder.id !== user.id) {
       return c.redirect('/account?notice=username-taken');
     }
-    deps.store.setUsername(user.id, username);
+    deps.store.accounts.setUsername(user.id, username);
     return c.redirect('/account?notice=username-saved');
   });
 
@@ -127,7 +127,7 @@ export function accountRoutes(
 
   routes.post('/passkeys/:id/delete', (c) =>
     removeSignIn(c, deps, 'passkey-removed', (userId) =>
-      deps.store.deletePasskey(userId, c.req.param('id')),
+      deps.store.accounts.deletePasskey(userId, c.req.param('id')),
     ),
   );
 
@@ -137,7 +137,7 @@ export function accountRoutes(
     const subject = stringField(body, 'subject');
     if (provider === undefined || subject === undefined) return c.text('Bad request', 400);
     return removeSignIn(c, deps, 'identity-removed', (userId) =>
-      deps.store.deleteIdentity(userId, provider, subject),
+      deps.store.accounts.deleteIdentity(userId, provider, subject),
     );
   });
 
@@ -168,8 +168,8 @@ export function accountRoutes(
 
 function signInMethods(deps: AppDeps, userId: UserId): SignInMethods {
   return {
-    identities: deps.store.listIdentities(userId).length,
-    passkeys: deps.store.listPasskeys(userId).length,
+    identities: deps.store.accounts.listIdentities(userId).length,
+    passkeys: deps.store.accounts.listPasskeys(userId).length,
   };
 }
 

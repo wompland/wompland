@@ -3,7 +3,7 @@ import { beforeEach, describe, it } from 'node:test';
 import type { JSONWebKeySet } from 'jose';
 import { createLocalJWKSet, jwtVerify } from 'jose';
 import type { Client } from '../core/client.ts';
-import { ACCESS_TOKEN_LIFETIME_MS, CODE_LIFETIME_MS } from './store.ts';
+import { ACCESS_TOKEN_LIFETIME_MS, CODE_LIFETIME_MS } from './store/grants.ts';
 import type { SignedIn, TestApp } from './testing.ts';
 import {
   CLIENT_SECRET,
@@ -24,7 +24,7 @@ beforeEach(async () => {
   t = await createTestApp();
   client = registerClient(t, 'confidential');
   ada = signIn(t, { name: 'Ada Lovelace' });
-  t.store.recordIdentity(ada.user.id, {
+  t.store.accounts.recordIdentity(ada.user.id, {
     provider: 'github',
     subject: '42',
     username: 'ada',

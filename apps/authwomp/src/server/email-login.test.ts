@@ -62,23 +62,24 @@ describe('signing in with an email link', () => {
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), '/authorize?x=1');
     sessionCookieOf(response);
-    const [user] = t.store.listUsers();
+    const [user] = t.store.accounts.list();
     assert.equal(user?.name, 'ada');
-    assert.deepEqual(t.store.listIdentities(user?.id ?? assert.fail())[0]?.verifiedEmails, [
-      'ada@example.com',
-    ]);
+    assert.deepEqual(
+      t.store.accounts.listIdentities(user?.id ?? assert.fail())[0]?.verifiedEmails,
+      ['ada@example.com'],
+    );
   });
 
   it('signs in the user who already holds that verified email', async () => {
     const ada = signIn(t, { name: 'Ada' });
-    t.store.recordIdentity(ada.user.id, {
+    t.store.accounts.recordIdentity(ada.user.id, {
       provider: 'github',
       subject: '1',
       verifiedEmails: ['ada@example.com'],
     });
     await post('/login/email', { email: 'ada@example.com' });
     await followLink();
-    assert.equal(t.store.findIdentityOwner('email', 'ada@example.com'), ada.user.id);
+    assert.equal(t.store.accounts.findIdentityOwner('email', 'ada@example.com'), ada.user.id);
   });
 
   it('works once', async () => {
@@ -93,13 +94,13 @@ describe('signing in with an email link', () => {
     await post('/login/email', { email: 'ada@example.com' });
     t.clock.advance(15 * 60_000);
     assert.equal((await openLink()).status, 400);
-    assert.equal(t.store.countUsers(), 0);
+    assert.equal(t.store.accounts.count(), 0);
   });
 
   it('does not sign in when the link is only opened', async () => {
     await post('/login/email', { email: 'ada@example.com' });
     await t.app.request(mailer.lastLink());
-    assert.equal(t.store.countUsers(), 0);
+    assert.equal(t.store.accounts.count(), 0);
     assert.equal((await followLink()).status, 302);
   });
 
@@ -166,19 +167,19 @@ describe('adding an email address from /account', () => {
 
     const linked = await followLink(bob.cookie);
     assert.equal(linked.headers.get('location'), '/account?notice=linked');
-    assert.equal(t.store.findIdentityOwner('email', 'bob@example.com'), bob.user.id);
+    assert.equal(t.store.accounts.findIdentityOwner('email', 'bob@example.com'), bob.user.id);
   });
 
   it('refuses the link in a browser where that user is not signed in', async () => {
     const bob = signIn(t, { name: 'Bob' });
     await post('/account/link/email', { email: 'bob@example.com' }, bob.cookie);
     assert.equal((await followLink()).status, 403);
-    assert.equal(t.store.findIdentityOwner('email', 'bob@example.com'), undefined);
+    assert.equal(t.store.accounts.findIdentityOwner('email', 'bob@example.com'), undefined);
   });
 
   it('refuses an address another user already signs in with', async () => {
     const owner = signIn(t, { name: 'Owner' });
-    t.store.recordIdentity(owner.user.id, {
+    t.store.accounts.recordIdentity(owner.user.id, {
       provider: 'email',
       subject: 'shared@example.com',
       verifiedEmails: ['shared@example.com'],

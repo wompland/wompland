@@ -52,7 +52,7 @@ describe('registering an app', () => {
     assert.equal(response.headers.get('cache-control'), 'no-store');
     const secret = secretOn(await response.text());
     assert.ok(secret);
-    const [client] = t.store.listClients();
+    const [client] = t.store.clients.list();
     assert.deepEqual(client?.redirectUris, [
       'https://tube.example/callback',
       'http://localhost:8787/callback',
@@ -72,7 +72,7 @@ describe('registering an app', () => {
       kind: 'public',
     });
     assert.equal(secretOn(await response.text()), undefined);
-    assert.equal(t.store.listClients()[0]?.secretHash, null);
+    assert.equal(t.store.clients.list()[0]?.secretHash, null);
   });
 
   it('refuses a redirect URI that is not https, and keeps what was typed', async () => {
@@ -85,7 +85,7 @@ describe('registering an app', () => {
     const page = await response.text();
     assert.match(page, /must use https/);
     assert.match(page, /http:\/\/app\.example\/cb/);
-    assert.deepEqual(t.store.listClients(), []);
+    assert.deepEqual(t.store.clients.list(), []);
   });
 
   it('refuses a form posted from another site', async () => {
@@ -106,7 +106,7 @@ describe('managing an app', () => {
       kind: 'confidential',
     });
     return {
-      client: t.store.listClients()[0] ?? assert.fail(),
+      client: t.store.clients.list()[0] ?? assert.fail(),
       secret: secretOn(await response.text()),
     };
   }
@@ -117,7 +117,7 @@ describe('managing an app', () => {
       name: 'Renamed',
       redirect_uris: 'https://app.example/new',
     });
-    const updated = t.store.getClient(client.id);
+    const updated = t.store.clients.get(client.id);
     assert.equal(updated.name, 'Renamed');
     assert.deepEqual(updated.redirectUris, ['https://app.example/new']);
     assert.equal(updated.secretHash, client.secretHash);
@@ -129,13 +129,13 @@ describe('managing an app', () => {
     const replaced = secretOn(await response.text());
     assert.ok(replaced);
     assert.notEqual(replaced, secret);
-    assert.notEqual(t.store.getClient(client.id).secretHash, client.secretHash);
+    assert.notEqual(t.store.clients.get(client.id).secretHash, client.secretHash);
   });
 
   it('deletes an app', async () => {
     const { client } = await register();
     await post(`/admin/clients/${client.id}/delete`, {});
-    assert.equal(t.store.findClient(client.id), undefined);
+    assert.equal(t.store.clients.find(client.id), undefined);
   });
 
   it('answers 404 for an unknown app', async () => {
@@ -150,14 +150,14 @@ describe('admin rights', () => {
   it('lets an admin grant and revoke admin', async () => {
     const bob = signIn(t, { name: 'Bob' });
     await post(`/admin/users/${bob.user.id}/admin`, { admin: 'on' });
-    assert.equal(t.store.getUser(bob.user.id).isAdmin, true);
+    assert.equal(t.store.accounts.get(bob.user.id).isAdmin, true);
     await post(`/admin/users/${bob.user.id}/admin`, { admin: 'off' });
-    assert.equal(t.store.getUser(bob.user.id).isAdmin, false);
+    assert.equal(t.store.accounts.get(bob.user.id).isAdmin, false);
   });
 
   it('does not let an admin remove their own admin rights', async () => {
     const response = await post(`/admin/users/${admin.user.id}/admin`, { admin: 'off' });
     assert.equal(response.status, 400);
-    assert.equal(t.store.getUser(admin.user.id).isAdmin, true);
+    assert.equal(t.store.accounts.get(admin.user.id).isAdmin, true);
   });
 });

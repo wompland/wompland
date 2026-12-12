@@ -16,8 +16,8 @@ import { messagePage } from '../ui/layout.ts';
 import type { AppDeps } from './app.ts';
 import { appsFor } from './apps.ts';
 import type { CurrentSession, Sessions } from './session.ts';
-import type { RefreshGrant, TokenGrant } from './store.ts';
-import { ACCESS_TOKEN_LIFETIME_MS } from './store.ts';
+import type { RefreshGrant, TokenGrant } from './store/grants.ts';
+import { ACCESS_TOKEN_LIFETIME_MS } from './store/grants.ts';
 
 const ID_TOKEN_LIFETIME_SECONDS = 60 * 60;
 
@@ -81,7 +81,7 @@ function authorize(c: Context, deps: AppDeps, sessions: Sessions): Response | Pr
   try {
     request = parseAuthorizationRequest(
       params,
-      deps.store.findClient(params.get('client_id') ?? ''),
+      deps.store.clients.find(params.get('client_id') ?? ''),
     );
   } catch (error) {
     if (!(error instanceof OAuthError)) throw error;
@@ -105,7 +105,7 @@ function authorize(c: Context, deps: AppDeps, sessions: Sessions): Response | Pr
 }
 
 function userMayUse(deps: AppDeps, user: User, client: Client): boolean {
-  return mayUse(user, deps.store.listGroupIds(user.id), client.access);
+  return mayUse(user, deps.store.groups.idsOf(user.id), client.access);
 }
 
 /** Only called for a redirectable error, whose redirect_uri is registered. */
@@ -126,7 +126,7 @@ function issueCode(deps: AppDeps, request: AuthorizationRequest, session: Curren
     codeChallenge: request.codeChallenge,
     authTime: session.authTime,
   };
-  const code = deps.store.createCode(
+  const code = deps.store.grants.createCode(
     request.nonce === undefined ? grant : { ...grant, nonce: request.nonce },
   );
   return withParams(request.redirectUri, { code, state: request.state });
@@ -178,7 +178,7 @@ async function redeemCode(
   form: TokenForm,
 ): Promise<Response> {
   if (form.code === undefined) throw new OAuthError('invalid_request', 'code is required.');
-  const grant = deps.store.takeCode(form.code);
+  const grant = deps.store.grants.redeemCode(form.code);
   if (
     grant === undefined ||
     grant.clientId !== client.id ||
@@ -191,9 +191,9 @@ async function redeemCode(
   // The tokens are stored before anything is awaited, so that the code cannot
   // be used again before there is something to revoke. A public client would
   // need each refresh token replaced on use (RFC 9700), so it gets none.
-  const accessToken = deps.store.createAccessToken(grant);
+  const accessToken = deps.store.grants.createAccessToken(grant);
   const refreshToken =
-    client.secretHash === null ? undefined : deps.store.createRefreshToken(grant);
+    client.secretHash === null ? undefined : deps.store.grants.createRefreshToken(grant);
   const tokens = await tokensFor(deps, client, user, grant, accessToken, grant.nonce);
   return sendTokens(
     c,
@@ -215,18 +215,18 @@ async function refresh(
   if (form.refresh_token === undefined) {
     throw new OAuthError('invalid_request', 'refresh_token is required.');
   }
-  const grant = deps.store.findRefreshToken(form.refresh_token);
+  const grant = deps.store.grants.findRefreshToken(form.refresh_token);
   if (grant === undefined || grant.clientId !== client.id) {
     throw new OAuthError('invalid_grant', 'The refresh token is invalid, expired or not yours.');
   }
   const user = authorizedUser(deps, client, grant);
-  const accessToken = deps.store.createAccessToken(grant);
+  const accessToken = deps.store.grants.createAccessToken(grant);
   return sendTokens(c, await tokensFor(deps, client, user, grant, accessToken, undefined));
 }
 
 /** The person a grant is for, if they may still use the app. */
 function authorizedUser(deps: AppDeps, client: Client, grant: RefreshGrant): User {
-  const user = deps.store.getUser(grant.userId);
+  const user = deps.store.accounts.get(grant.userId);
   if (!userMayUse(deps, user, client)) {
     throw new OAuthError('invalid_grant', `This account may not use ${client.name}.`);
   }
@@ -281,7 +281,7 @@ function authenticatedClient(
     throw new OAuthError('invalid_request', 'client_id does not match the Basic credentials.');
   }
   const clientId = basic?.clientId ?? form.client_id;
-  const client = clientId === undefined ? undefined : deps.store.findClient(clientId);
+  const client = clientId === undefined ? undefined : deps.store.clients.find(clientId);
   if (client === undefined) throw new OAuthError('invalid_client', 'Unknown client.');
   authenticateClient(client, basic?.secret ?? form.client_secret);
   return client;
@@ -353,10 +353,12 @@ function appMenu(c: Context, deps: AppDeps): Response {
 /** The person an access token stands for, or undefined when it is no good or they lost the app. */
 function bearerOf(c: Context, deps: AppDeps): { user: User; grant: TokenGrant } | undefined {
   const match = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '');
-  const grant = match?.[1] === undefined ? undefined : deps.store.findAccessToken(match[1]);
+  const grant = match?.[1] === undefined ? undefined : deps.store.grants.findAccessToken(match[1]);
   if (grant === undefined) return undefined;
-  const user = deps.store.getUser(grant.userId);
-  return userMayUse(deps, user, deps.store.getClient(grant.clientId)) ? { user, grant } : undefined;
+  const user = deps.store.accounts.get(grant.userId);
+  return userMayUse(deps, user, deps.store.clients.get(grant.clientId))
+    ? { user, grant }
+    : undefined;
 }
 
 function invalidToken(c: Context): Response {
@@ -365,5 +367,5 @@ function invalidToken(c: Context): Response {
 }
 
 function claimsOf(deps: AppDeps, user: User, scopes: Scope[]) {
-  return claimsFor(user, deps.store.listIdentities(user.id), scopes);
+  return claimsFor(user, deps.store.accounts.listIdentities(user.id), scopes);
 }

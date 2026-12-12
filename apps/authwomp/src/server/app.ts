@@ -18,7 +18,7 @@ import { Passkeys } from './passkeys.ts';
 import { oidcRoutes } from './oidc.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { Sessions } from './session.ts';
-import type { Store } from './store.ts';
+import type { Store } from './store/store.ts';
 
 export interface AppDeps {
   /** Public base URL with no trailing slash. */

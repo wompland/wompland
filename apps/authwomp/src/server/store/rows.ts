@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import type { Group } from '../core/access.ts';
-import type { Identity, Passkey, User } from '../core/account.ts';
-import { PROVIDER_IDS } from '../core/account.ts';
-import { SCOPES } from '../core/claims.ts';
-import type { Client } from '../core/client.ts';
-import type { ClientId, GroupId, UserId } from '../core/ids.ts';
-import type { CodeGrant, RefreshGrant, TokenGrant } from './store.ts';
+import type { Group } from '../../core/access.ts';
+import type { Identity, Passkey, User } from '../../core/account.ts';
+import { PROVIDER_IDS } from '../../core/account.ts';
+import { SCOPES } from '../../core/claims.ts';
+import type { Client } from '../../core/client.ts';
+import type { ClientId, GroupId, UserId } from '../../core/ids.ts';
+import type { CodeGrant, RefreshGrant, TokenGrant } from './grants.ts';
 
 /** A TEXT column holding JSON that must match `schema`. */
 function jsonColumn<T>(schema: z.ZodType<T, unknown>) {

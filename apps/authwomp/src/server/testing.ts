@@ -13,7 +13,7 @@ import { AuthMetrics } from './metrics.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { UpstreamError } from './providers/provider.ts';
 import { SESSION_COOKIE } from './session.ts';
-import { Store } from './store.ts';
+import { Store } from './store/store.ts';
 
 export const ISSUER = 'https://auth.example';
 
@@ -136,20 +136,23 @@ export interface SignedIn {
 
 /** Creates a user with a session, as if they had just signed in. */
 export function signIn(t: TestApp, user: { name?: string; isAdmin?: boolean } = {}): SignedIn {
-  const created = t.store.createUser({ name: user.name ?? 'Ada', isAdmin: user.isAdmin ?? false });
-  return { user: created, cookie: `${SESSION_COOKIE}=${t.store.createSession(created.id)}` };
+  const created = t.store.accounts.create({
+    name: user.name ?? 'Ada',
+    isAdmin: user.isAdmin ?? false,
+  });
+  return { user: created, cookie: `${SESSION_COOKIE}=${t.store.sessions.create(created.id)}` };
 }
 
 export const CLIENT_SECRET = 'client-secret';
 export const REDIRECT_URI = 'https://app.example/callback';
 
 export function registerClient(t: TestApp, kind: 'confidential' | 'public'): Client {
-  return t.store.createClient({
+  return t.store.clients.create({
     name: 'App',
     redirectUris: [REDIRECT_URI],
     secretHash: kind === 'confidential' ? hashToken(CLIENT_SECRET) : null,
     access: { kind: 'everyone' },
-    createdBy: t.store.createUser({ name: 'Admin', isAdmin: true }).id,
+    createdBy: t.store.accounts.create({ name: 'Admin', isAdmin: true }).id,
   });
 }
 

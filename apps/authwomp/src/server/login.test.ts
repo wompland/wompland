@@ -111,7 +111,7 @@ describe('signing in with a sign-in service', () => {
     const response = await signInWith(ada, '/authorize?client_id=x');
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), '/authorize?client_id=x');
-    const [user] = t.store.listUsers();
+    const [user] = t.store.accounts.list();
     assert.equal(user?.name, 'Ada Lovelace');
     assert.equal(user?.isAdmin, true);
     assert.match(await whoIs(sessionCookieOf(response)), /Ada Lovelace/);
@@ -120,37 +120,40 @@ describe('signing in with a sign-in service', () => {
   it('creates later users without admin rights', async () => {
     signIn(t, { name: 'First' });
     await signInWith(ada);
-    assert.equal(t.store.listUsers().find((user) => user.name === 'Ada Lovelace')?.isAdmin, false);
+    assert.equal(
+      t.store.accounts.list().find((user) => user.name === 'Ada Lovelace')?.isAdmin,
+      false,
+    );
   });
 
   it('signs a known identity in as its owner', async () => {
     await signInWith(ada);
     const again = await signInWith({ ...ada, verifiedEmails: [] });
-    assert.equal(t.store.countUsers(), 1);
+    assert.equal(t.store.accounts.count(), 1);
     assert.match(await whoIs(sessionCookieOf(again)), /Ada Lovelace/);
   });
 
   it('attaches a new identity to the user who holds its verified email', async () => {
     const owner = signIn(t, { name: 'Owner' });
-    t.store.recordIdentity(owner.user.id, {
+    t.store.accounts.recordIdentity(owner.user.id, {
       provider: 'email',
       subject: 'ada@example.com',
       verifiedEmails: ['ada@example.com'],
     });
     const response = await signInWith(ada);
-    assert.equal(t.store.findIdentityOwner('github', '1'), owner.user.id);
+    assert.equal(t.store.accounts.findIdentityOwner('github', '1'), owner.user.id);
     assert.match(await whoIs(sessionCookieOf(response)), /Owner/);
   });
 
   it('never matches an account on an unverified email', async () => {
     const owner = signIn(t, { name: 'Owner' });
-    t.store.recordIdentity(owner.user.id, {
+    t.store.accounts.recordIdentity(owner.user.id, {
       provider: 'email',
       subject: 'ada@example.com',
       verifiedEmails: ['ada@example.com'],
     });
     await signInWith({ ...ada, verifiedEmails: [] });
-    assert.notEqual(t.store.findIdentityOwner('github', '1'), owner.user.id);
+    assert.notEqual(t.store.accounts.findIdentityOwner('github', '1'), owner.user.id);
   });
 
   it('never returns to another site', async () => {
@@ -177,7 +180,7 @@ describe('signing in with a sign-in service', () => {
     assert.equal(response.status, 403);
     assert.doesNotMatch(response.headers.get('set-cookie') ?? '', /authwomp_session=[^;]/);
     assert.match(await whoIs(victim.cookie), /Victim/);
-    assert.equal(t.store.findIdentityOwner('github', '1'), undefined);
+    assert.equal(t.store.accounts.findIdentityOwner('github', '1'), undefined);
   });
 
   it('keeps the binding when a callback it did not start arrives', async () => {
@@ -192,7 +195,7 @@ describe('signing in with a sign-in service', () => {
     const victim = await start('/login/github');
     const response = await finish({ state: mallory.state, binding: victim.binding }, ada);
     assert.equal(response.status, 403);
-    assert.equal(t.store.countUsers(), 0);
+    assert.equal(t.store.accounts.count(), 0);
   });
 
   it('binds the sign-in with a short-lived, script-proof cookie and clears it after', async () => {
@@ -230,7 +233,7 @@ describe('signing in with a sign-in service', () => {
       { headers: { cookie: started.binding } },
     );
     assert.equal(response.status, 502);
-    assert.equal(t.store.countUsers(), 0);
+    assert.equal(t.store.accounts.count(), 0);
     assert.equal(await t.counted('authwomp.sign_ins', { method: 'github', result: 'failed' }), 1);
   });
 
@@ -255,26 +258,26 @@ describe('linking a sign-in from /account', () => {
     const response = await finish(started, ada, bob.cookie);
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), '/account?notice=linked');
-    assert.equal(t.store.findIdentityOwner('github', '1'), bob.user.id);
+    assert.equal(t.store.accounts.findIdentityOwner('github', '1'), bob.user.id);
     const page = await t.app.request('/account?notice=linked', { headers: { cookie: bob.cookie } });
     assert.match(await page.text(), /Sign-in added/);
   });
 
   it('links even when the email belongs to someone else', async () => {
     const other = signIn(t, { name: 'Other' });
-    t.store.recordIdentity(other.user.id, {
+    t.store.accounts.recordIdentity(other.user.id, {
       provider: 'email',
       subject: 'ada@example.com',
       verifiedEmails: ['ada@example.com'],
     });
     const bob = signIn(t, { name: 'Bob' });
     await finish(await start('/account/link/github', {}, bob.cookie), ada, bob.cookie);
-    assert.equal(t.store.findIdentityOwner('github', '1'), bob.user.id);
+    assert.equal(t.store.accounts.findIdentityOwner('github', '1'), bob.user.id);
   });
 
   it('refuses an identity that another user owns', async () => {
     const owner = signIn(t, { name: 'Owner' });
-    t.store.recordIdentity(owner.user.id, ada);
+    t.store.accounts.recordIdentity(owner.user.id, ada);
     const bob = signIn(t, { name: 'Bob' });
     const response = await finish(
       await start('/account/link/github', {}, bob.cookie),
@@ -283,7 +286,7 @@ describe('linking a sign-in from /account', () => {
     );
     assert.equal(response.status, 409);
     assert.match(await response.text(), /belongs to another WompLand account/);
-    assert.equal(t.store.findIdentityOwner('github', '1'), owner.user.id);
+    assert.equal(t.store.accounts.findIdentityOwner('github', '1'), owner.user.id);
   });
 
   it('refuses to finish in a browser where the linking user is not signed in', async () => {
@@ -291,6 +294,6 @@ describe('linking a sign-in from /account', () => {
     const started = await start('/account/link/github', {}, bob.cookie);
     const response = await finish(started, ada);
     assert.equal(response.status, 403);
-    assert.equal(t.store.findIdentityOwner('github', '1'), undefined);
+    assert.equal(t.store.accounts.findIdentityOwner('github', '1'), undefined);
   });
 });
