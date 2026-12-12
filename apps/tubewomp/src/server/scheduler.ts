@@ -15,7 +15,7 @@ export function isScheduleDue(pipe: Pipe, lastRun: Run | undefined, now: Date): 
 /** The schedule trigger dispatcher. Returns a function that stops it. */
 export function startScheduler(store: Store, runner: Runner, intervalMs: number): () => void {
   const tick = () => {
-    for (const pipe of store.listPipes()) {
+    for (const pipe of store.listAllPipes()) {
       const [lastRun] = store.listRuns(pipe.id, 1);
       if (isScheduleDue(pipe, lastRun, new Date())) {
         runner.request(pipe.id, 'schedule').catch((error: unknown) => {

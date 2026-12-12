@@ -72,12 +72,17 @@ export class Runner {
     return previous === undefined ? {} : blockFingerprints(previous);
   }
 
-  /** Stores the body of every publish block that succeeded. A halted one keeps its last body. */
+  /**
+   * Stores the body of every publish block that succeeded. A halted one keeps
+   * its last body. `pipe` is the pipe as it was when the run started, so a
+   * slug it has since given up, which another pipe may now hold, is skipped.
+   */
   #publish(pipe: Pipe, run: Run): void {
     for (const block of pipe.blocks) {
       const result = run.blocks[block.id];
       const value = result?.status === 'succeeded' ? result.outputs.in : undefined;
       if (block.type !== 'publish' || value === undefined || value.list) continue;
+      if (this.#options.store.findPipeBySlug(block.slug)?.id !== pipe.id) continue;
       const spec = formats[value.format] as FormatSpec<FormatId>;
       this.#options.store.publish({
         slug: block.slug,

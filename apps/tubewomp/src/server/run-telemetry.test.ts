@@ -10,7 +10,7 @@ import {
 import { blogrollPipe, chain, publish, source, transform } from '../core/pipe-fixtures.ts';
 import { fixture, stubContext } from '../core/testing.ts';
 import { Runner } from './runner.ts';
-import { Store } from './store.ts';
+import { LOCAL_OWNER, Store } from './store.ts';
 
 class TestMetricReader extends MetricReader {
   protected onForceFlush(): Promise<void> {
@@ -72,7 +72,7 @@ async function runsCounted(attributes: Record<string, string>): Promise<number> 
 
 describe('run telemetry', () => {
   it('traces a run with its pipe, cause and status', async () => {
-    const pipe = store.createPipe(blogrollPipe());
+    const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
     await runner.request(pipe.id, 'schedule');
     const [span] = await runSpans();
     assert.deepEqual(span?.attributes, {
@@ -84,6 +84,7 @@ describe('run telemetry', () => {
 
   it('marks the span of a failed run as an error', async () => {
     const pipe = store.createPipe(
+      LOCAL_OWNER,
       chain(source('s', 'https://a.example/'), transform('l', 'links'), publish('p', 'x')),
     );
     await runner.request(pipe.id, 'manual');
@@ -94,7 +95,7 @@ describe('run telemetry', () => {
 
   it('counts runs by cause and status', async () => {
     const before = await runsCounted({ cause: 'manual', status: 'succeeded' });
-    const pipe = store.createPipe(blogrollPipe());
+    const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
     await runner.request(pipe.id, 'manual');
     assert.equal(await runsCounted({ cause: 'manual', status: 'succeeded' }), before + 1);
   });

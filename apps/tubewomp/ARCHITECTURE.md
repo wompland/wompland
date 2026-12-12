@@ -297,10 +297,11 @@ pipe's issues, and applies the edge rule itself.
 ## Storage
 
 SQLite through `node:sqlite`: tables `pipes` (blocks, edges and triggers as
-JSON), `runs` (with the pipe fingerprint), `published` (slug, pipe, content
+JSON, and the owner), `runs` (with the pipe fingerprint), `published` (slug, pipe, content
 type, body, run, updated time), and `http_cache`. The store creates missing
 tables and adds missing columns when it opens a database, and parses runs
 stored before fingerprints existed by computing them from their outputs.
+Pipes stored before owners existed belong to `local`.
 
 ## HTTP caching
 
@@ -315,9 +316,17 @@ and discover-feed both read pages and feeds this way.
 ## Admin access
 
 The admin and `/api/*` sign in with AuthWomp through `@wompland/oidc-client`,
-when its settings are present. TubeWomp keeps no users of its own: one
-instance belongs to the accounts listed in `OIDC_ALLOWED_USERS`, and every
-other WompLand account is turned away with its account id. Without the
+when its settings are present. TubeWomp keeps no users of its own. The
+accounts in `OIDC_ALLOWED_USERS`, or every WompLand account when it is `*`,
+may use it, and any other account is turned away with its account id.
+
+Each pipe has an owner, the `sub` of the account that made it. `/api/*`
+shows and changes only the signed-in person's pipes, and answers 404 for
+someone else's, so a pipe id reveals nothing. Schedules and published URLs
+still see every pipe. Publish slugs are one namespace for everyone, first come
+first served, so a published URL never changes; a slug someone else holds is
+refused as taken without naming their pipe. In open mode everyone is the one
+owner `local`. Without the
 settings, TubeWomp refuses to start unless `TUBEWOMP_OPEN=1` opens the admin
 and `/api/*` to anyone, for local use, so a lost `.env` on the server cannot
 leave them open. Published URLs under

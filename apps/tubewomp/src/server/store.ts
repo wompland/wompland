@@ -12,6 +12,16 @@ import {
   runRowSchema,
 } from './schemas.ts';
 
+/** Who a pipe belongs to: the AuthWomp account id (`sub`) of the person who made it. */
+export type OwnerId = string & { readonly __brand: 'OwnerId' };
+
+export function ownerId(sub: string): OwnerId {
+  return sub as OwnerId;
+}
+
+/** The one owner when TubeWomp runs open, without sign-in, and of pipes made before owners existed. */
+export const LOCAL_OWNER = ownerId('local');
+
 /** The body a publish block last served, with the run that made it. */
 export interface Published {
   slug: Slug;
@@ -28,7 +38,8 @@ const SCHEMA = `
     name TEXT NOT NULL,
     blocks TEXT NOT NULL,
     edges TEXT NOT NULL,
-    triggers TEXT NOT NULL
+    triggers TEXT NOT NULL,
+    owner TEXT NOT NULL DEFAULT 'local'
   );
   CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY,
@@ -75,35 +86,53 @@ export class Store {
     this.#db.close();
   }
 
-  listPipes(): Pipe[] {
+  /** Every pipe, whoever owns it, for the work TubeWomp does on its own: schedules and published URLs. */
+  listAllPipes(): Pipe[] {
     return this.#db
       .prepare('SELECT * FROM pipes ORDER BY name')
       .all()
       .map((row) => pipeRowSchema.parse(row));
   }
 
+  listPipes(owner: OwnerId): Pipe[] {
+    return this.#db
+      .prepare('SELECT * FROM pipes WHERE owner = ? ORDER BY name')
+      .all(owner)
+      .map((row) => pipeRowSchema.parse(row));
+  }
+
+  /** The pipe, whoever owns it. */
   getPipe(id: PipeId): Pipe {
     const row = this.#db.prepare('SELECT * FROM pipes WHERE id = ?').get(id);
     if (row === undefined) throw new NotFoundError(`No pipe with id ${id}`);
     return pipeRowSchema.parse(row);
   }
 
-  findPipeBySlug(slug: Slug): Pipe | undefined {
-    return this.listPipes().find((pipe) => publishSlugs(pipe).includes(slug));
+  /** The pipe, if `owner` owns it. Someone else's pipe is not found, so its id reveals nothing. */
+  getOwnedPipe(owner: OwnerId, id: PipeId): Pipe {
+    const row = this.#db.prepare('SELECT * FROM pipes WHERE id = ? AND owner = ?').get(id, owner);
+    if (row === undefined) throw new NotFoundError(`No pipe with id ${id}`);
+    return pipeRowSchema.parse(row);
   }
 
-  createPipe(draft: PipeDraft): Pipe {
+  findPipeBySlug(slug: Slug): Pipe | undefined {
+    return this.listAllPipes().find((pipe) => publishSlugs(pipe).includes(slug));
+  }
+
+  createPipe(owner: OwnerId, draft: PipeDraft): Pipe {
     const pipe = { id: crypto.randomUUID(), ...draft };
-    this.#assertSlugsFree(pipe);
+    this.#assertSlugsFree(owner, pipe);
     this.#db
-      .prepare('INSERT INTO pipes (id, name, blocks, edges, triggers) VALUES (?, ?, ?, ?, ?)')
-      .run(pipe.id, pipe.name, ...pipeJson(pipe));
+      .prepare(
+        'INSERT INTO pipes (id, name, blocks, edges, triggers, owner) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(pipe.id, pipe.name, ...pipeJson(pipe), owner);
     return pipe;
   }
 
-  updatePipe(pipe: Pipe): Pipe {
-    this.getPipe(pipe.id);
-    this.#assertSlugsFree(pipe);
+  updatePipe(owner: OwnerId, pipe: Pipe): Pipe {
+    this.getOwnedPipe(owner, pipe.id);
+    this.#assertSlugsFree(owner, pipe);
     this.#db
       .prepare('UPDATE pipes SET name = ?, blocks = ?, edges = ?, triggers = ? WHERE id = ?')
       .run(pipe.name, ...pipeJson(pipe), pipe.id);
@@ -111,8 +140,8 @@ export class Store {
     return pipe;
   }
 
-  deletePipe(id: PipeId): void {
-    this.getPipe(id);
+  deletePipe(owner: OwnerId, id: PipeId): void {
+    this.getOwnedPipe(owner, id);
     this.#db.prepare('DELETE FROM published WHERE pipe_id = ?').run(id);
     this.#db.prepare('DELETE FROM runs WHERE pipe_id = ?').run(id);
     this.#db.prepare('DELETE FROM pipes WHERE id = ?').run(id);
@@ -217,18 +246,28 @@ export class Store {
 
   /** Brings a database made by an older TubeWomp up to the current columns. */
   #addMissingColumns(): void {
-    const columns = this.#db.prepare('PRAGMA table_info(runs)').all() as { name: string }[];
-    if (!columns.some((column) => column.name === 'pipe_fingerprint')) {
-      this.#db.exec('ALTER TABLE runs ADD COLUMN pipe_fingerprint TEXT');
+    this.#addMissingColumn('runs', 'pipe_fingerprint', 'TEXT');
+    this.#addMissingColumn('pipes', 'owner', "TEXT NOT NULL DEFAULT 'local'");
+  }
+
+  #addMissingColumn(table: string, column: string, definition: string): void {
+    const columns = this.#db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!columns.some(({ name }) => name === column)) {
+      this.#db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
     }
   }
 
-  #assertSlugsFree(pipe: Pipe): void {
+  /** Slugs are one namespace for everyone, so a published URL never changes. */
+  #assertSlugsFree(owner: OwnerId, pipe: Pipe): void {
     for (const slug of publishSlugs(pipe)) {
-      const owner = this.findPipeBySlug(slug);
-      if (owner !== undefined && owner.id !== pipe.id) {
-        throw new ConflictError(`Slug "${slug}" is already published by pipe "${owner.name}"`);
-      }
+      const holder = this.findPipeBySlug(slug);
+      if (holder === undefined || holder.id === pipe.id) continue;
+      const mine = this.listPipes(owner).some(({ id }) => id === holder.id);
+      throw new ConflictError(
+        mine
+          ? `Slug "${slug}" is already published by your pipe "${holder.name}"`
+          : `Slug "${slug}" is already taken`,
+      );
     }
   }
 
