@@ -78,7 +78,7 @@ const NEXT_STATUSES: Record<RunStatus, RunStatus[]> = {
   stopped: [],
 };
 
-function moveTo(run: Run, status: RunStatus): void {
+function assertCanBecome(run: Run, status: RunStatus): void {
   if (!NEXT_STATUSES[run.status].includes(status)) {
     throw new Error(`Run ${run.id} cannot go from ${run.status} to ${status}`);
   }
@@ -96,7 +96,7 @@ export function queuedRun(id: RunId, pipe: Pipe, cause: RunCause): Run {
 }
 
 export function startedRun(run: Run, at: string): Run {
-  moveTo(run, 'running');
+  assertCanBecome(run, 'running');
   return { ...run, status: 'running', startedAt: at };
 }
 
@@ -106,7 +106,7 @@ export function finishedRun(run: Run, blocks: Record<BlockId, BlockResult>, at: 
     SUCCESSFUL_STATUSES.includes(result.status),
   );
   const status = allSucceeded ? 'succeeded' : 'failed';
-  moveTo(run, status);
+  assertCanBecome(run, status);
   return { ...run, status, blocks, finishedAt: at };
 }
 
@@ -118,13 +118,13 @@ export function cutShortRun(
   error?: string,
 ): Run {
   const status = error === undefined ? 'stopped' : 'failed';
-  moveTo(run, status);
+  assertCanBecome(run, status);
   const ended: Run = { ...run, status, blocks, finishedAt: at };
   return error === undefined ? ended : { ...ended, error };
 }
 
 export function abortedRun(run: Run, error: string, at: string): Run {
-  moveTo(run, 'failed');
+  assertCanBecome(run, 'failed');
   return { ...run, status: 'failed', error, finishedAt: at };
 }
 

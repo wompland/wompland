@@ -12,7 +12,8 @@ export interface CachedResponse {
 }
 
 export interface HttpCache {
-  findCachedResponse(url: string): CachedResponse | undefined;
+  /** The page kept for `url`, if there is one, which counts as using it. */
+  reuseCachedResponse(url: string): CachedResponse | undefined;
   cacheResponse(cached: CachedResponse): void;
 }
 
@@ -31,7 +32,7 @@ export function cachingFetch(
     if (request.method !== 'GET') return fetch(request);
     // Sent as an ordinary request: fetch would tell servers not to use their caches either.
     if (request.cache === 'no-store') return fetch(new Request(request, { cache: 'default' }));
-    const cached = cache.findCachedResponse(request.url);
+    const cached = cache.reuseCachedResponse(request.url);
     const response = await fetch(withValidators(request, cached));
     if (response.status === 304 && cached !== undefined) return cachedBody(cached);
     if (response.status === 200) await remember(cache, request.url, response);

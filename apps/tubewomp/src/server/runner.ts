@@ -146,9 +146,10 @@ export class Runner {
   }
 
   /**
-   * A run-all run gets none, so every block runs. Only a run of the same pipe definition is comparable, so an
-   * edited pipe never halts on state from before the edit. A failed run is
-   * not comparable either, since what it failed to publish would stay stale.
+   * A run-all run gets none, so every block runs. Only a run of the same pipe
+   * definition is comparable, so an edited pipe never halts on state from
+   * before the edit. A failed run is not comparable either, since what it
+   * failed to publish would stay stale.
    */
   #previousFingerprints(run: Run): PreviousFingerprints {
     if (run.cause === 'run-all' || run.pipeFingerprint === undefined) return {};

@@ -34,3 +34,24 @@ export function canConnect(output: PortType, input: InputPortType): boolean {
 export function describePort(port: InputPortType): string {
   return port.list ? `${port.format} list` : port.format;
 }
+
+/** The one input and one output of a step that a map block can run on each item of a list. */
+export interface MappedPorts {
+  inputName: PortName;
+  input: PortType;
+  outputName: PortName;
+  output: PortType;
+}
+
+/** Undefined when the step cannot be mapped: it must turn one value into one value. */
+export function mappedPorts(ports: {
+  inputs: Record<PortName, PortType>;
+  outputs: Record<PortName, PortType>;
+}): MappedPorts | undefined {
+  const [input, ...otherInputs] = Object.entries(ports.inputs);
+  const [output, ...otherOutputs] = Object.entries(ports.outputs);
+  if (input === undefined || output === undefined) return undefined;
+  if (otherInputs.length > 0 || otherOutputs.length > 0) return undefined;
+  if (input[1].list || output[1].list) return undefined;
+  return { inputName: input[0], input: input[1], outputName: output[0], output: output[1] };
+}

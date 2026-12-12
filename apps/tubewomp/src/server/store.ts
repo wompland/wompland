@@ -303,7 +303,8 @@ export class Store {
     return row === undefined ? undefined : publishedRowSchema.parse(row);
   }
 
-  findCachedResponse(url: string): CachedResponse | undefined {
+  /** Finds the cached page and marks it used, so `deleteStale` keeps it. */
+  reuseCachedResponse(url: string): CachedResponse | undefined {
     const row = this.#db
       .prepare('UPDATE http_cache SET used_at = ? WHERE url = ? RETURNING *')
       .get(new Date().toISOString(), url);
