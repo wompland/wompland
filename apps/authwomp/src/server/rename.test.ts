@@ -22,7 +22,7 @@ function rename(name: string, cookie = ada.cookie): Promise<Response> {
 }
 
 function storedName(): string {
-  return t.store.getUser(ada.user.id).name;
+  return t.store.accounts.get(ada.user.id).name;
 }
 
 describe('changing the display name', () => {

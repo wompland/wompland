@@ -14,7 +14,7 @@ import {
 import { z } from 'zod';
 import type { User } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
-import type { Store } from './store.ts';
+import type { Store } from './store/store.ts';
 
 /** A passkey ceremony failed: a stale ticket, an unknown passkey or a bad signature. */
 export class PasskeyError extends Error {}
@@ -52,14 +52,14 @@ export class Passkeys {
       userName: user.name,
       userID: new TextEncoder().encode(user.id),
       attestationType: 'none',
-      excludeCredentials: this.#store.listPasskeys(user.id).map((passkey) => ({
+      excludeCredentials: this.#store.accounts.listPasskeys(user.id).map((passkey) => ({
         id: passkey.credentialId,
         transports: passkey.transports as AuthenticatorTransport[],
       })),
       // A discoverable credential lets sign-in start without a username.
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
     });
-    const ticket = this.#store.createTicket('passkey-register', {
+    const ticket = this.#store.tickets.create('passkey-register', {
       challenge: options.challenge,
       userId: user.id,
     });
@@ -68,7 +68,7 @@ export class Passkeys {
 
   async register(user: User, posted: PasskeyResponse): Promise<void> {
     const ticket = registerTicketSchema.safeParse(
-      this.#store.takeTicket('passkey-register', posted.ticket),
+      this.#store.tickets.take('passkey-register', posted.ticket),
     );
     if (!ticket.success || ticket.data.userId !== user.id) {
       throw new PasskeyError('This passkey request has expired. Please try again.');
@@ -84,7 +84,7 @@ export class Passkeys {
     });
     if (!result.verified) throw new PasskeyError('The passkey could not be verified.');
     const { credential } = result.registrationInfo;
-    this.#store.addPasskey({
+    this.#store.accounts.addPasskey({
       credentialId: credential.id,
       userId: user.id,
       publicKey: credential.publicKey,
@@ -102,17 +102,17 @@ export class Passkeys {
       rpID: this.#rpID,
       userVerification: 'required',
     });
-    const ticket = this.#store.createTicket('passkey-signin', { challenge: options.challenge });
+    const ticket = this.#store.tickets.create('passkey-signin', { challenge: options.challenge });
     return { ticket, options };
   }
 
   /** Verifies a passkey sign-in and returns the passkey's owner. */
   async signIn(posted: PasskeyResponse): Promise<UserId> {
     const ticket = signInTicketSchema.safeParse(
-      this.#store.takeTicket('passkey-signin', posted.ticket),
+      this.#store.tickets.take('passkey-signin', posted.ticket),
     );
     if (!ticket.success) throw new PasskeyError('This sign-in has expired. Please try again.');
-    const passkey = this.#store.findPasskey(posted.response.id);
+    const passkey = this.#store.accounts.findPasskey(posted.response.id);
     if (passkey === undefined) throw new PasskeyError('That passkey is not registered here.');
     const result = await verifyAuthenticationResponse({
       response: posted.response as unknown as AuthenticationResponseJSON,
@@ -130,7 +130,10 @@ export class Passkeys {
       throw new PasskeyError('The passkey could not be verified.', { cause: error });
     });
     if (!result.verified) throw new PasskeyError('The passkey could not be verified.');
-    this.#store.updatePasskeyCounter(passkey.credentialId, result.authenticationInfo.newCounter);
+    this.#store.accounts.updatePasskeyCounter(
+      passkey.credentialId,
+      result.authenticationInfo.newCounter,
+    );
     return passkey.userId;
   }
 }

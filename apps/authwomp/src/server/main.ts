@@ -16,7 +16,7 @@ import { AuthMetrics } from './metrics.ts';
 import { gitHubProvider } from './providers/github.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { wordPressProvider } from './providers/wordpress.ts';
-import { Store } from './store.ts';
+import { Store } from './store/store.ts';
 
 const config = loadConfig();
 const stopTelemetry = config.telemetry

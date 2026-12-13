@@ -67,7 +67,7 @@ function afterSignOut(deps: AppDeps, request: EndSessionRequest): string | undef
   const uri = request.postLogoutRedirectUri;
   if (uri === undefined) return '/login';
   const { clientId } = request;
-  const client = clientId === undefined ? undefined : deps.store.findClient(clientId);
+  const client = clientId === undefined ? undefined : deps.store.clients.find(clientId);
   if (client === undefined || !isPostLogoutRedirect(client, uri)) return undefined;
   const url = new URL(uri);
   if (request.state !== undefined) url.searchParams.set('state', request.state);

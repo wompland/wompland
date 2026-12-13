@@ -2,8 +2,8 @@ import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { User } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
-import type { Store } from './store.ts';
-import { SESSION_LIFETIME_MS } from './store.ts';
+import type { Store } from './store/store.ts';
+import { SESSION_LIFETIME_MS } from './store/sessions.ts';
 
 export const SESSION_COOKIE = 'authwomp_session';
 
@@ -26,15 +26,15 @@ export class Sessions {
 
   current(c: Context): CurrentSession | undefined {
     const id = getCookie(c, SESSION_COOKIE);
-    const session = id === undefined ? undefined : this.#store.findSession(id);
+    const session = id === undefined ? undefined : this.#store.sessions.find(id);
     if (session === undefined) return undefined;
-    return { user: this.#store.getUser(session.userId), authTime: session.authTime };
+    return { user: this.#store.accounts.get(session.userId), authTime: session.authTime };
   }
 
   /** Signs the browser in as `userId`, replacing any session it had. */
   start(c: Context, userId: UserId): void {
     this.end(c);
-    setCookie(c, SESSION_COOKIE, this.#store.createSession(userId), {
+    setCookie(c, SESSION_COOKIE, this.#store.sessions.create(userId), {
       httpOnly: true,
       sameSite: 'Lax',
       secure: this.#secure,
@@ -46,7 +46,7 @@ export class Sessions {
   end(c: Context): void {
     const id = getCookie(c, SESSION_COOKIE);
     if (id === undefined) return;
-    this.#store.deleteSession(id);
+    this.#store.sessions.delete(id);
     deleteCookie(c, SESSION_COOKIE, { path: '/', secure: this.#secure });
   }
 }

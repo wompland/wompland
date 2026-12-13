@@ -20,8 +20,8 @@ export interface Client {
   createdAt: string;
 }
 
-export class InvalidRedirectUriError extends Error {}
-export class InvalidAppUrlError extends Error {}
+/** What an admin typed about an app cannot be used. The message says why. */
+export class InvalidClientError extends Error {}
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -51,7 +51,7 @@ export function parseRedirectUris(text: string): string[] {
     .split(/\s+/)
     .map((line) => line.trim())
     .filter((line) => line !== '');
-  if (uris.length === 0) throw new InvalidRedirectUriError('Add at least one redirect URI.');
+  if (uris.length === 0) throw new InvalidClientError('Add at least one redirect URI.');
   for (const uri of uris) assertRedirectUri(uri);
   return [...new Set(uris)];
 }
@@ -60,10 +60,10 @@ export function parseRedirectUris(text: string): string[] {
 export function parseAppUrl(label: string, text: string): string | undefined {
   const value = text.trim();
   if (value === '') return undefined;
-  if (!URL.canParse(value)) throw new InvalidAppUrlError(`${label} is not an absolute URL.`);
+  if (!URL.canParse(value)) throw new InvalidClientError(`${label} is not an absolute URL.`);
   const url = new URL(value);
   if (url.protocol !== 'https:' && !isLoopbackHttp(url)) {
-    throw new InvalidAppUrlError(`${label} must use https, or http on localhost.`);
+    throw new InvalidClientError(`${label} must use https, or http on localhost.`);
   }
   return url.href;
 }
@@ -73,13 +73,13 @@ function isLoopbackHttp(url: URL): boolean {
 }
 
 function assertRedirectUri(uri: string): void {
-  if (!URL.canParse(uri)) throw new InvalidRedirectUriError(`${uri} is not an absolute URL.`);
+  if (!URL.canParse(uri)) throw new InvalidClientError(`${uri} is not an absolute URL.`);
   const url = new URL(uri);
   if (url.hash !== '' || uri.includes('#')) {
-    throw new InvalidRedirectUriError(`${uri} has a fragment, which redirect URIs may not have.`);
+    throw new InvalidClientError(`${uri} has a fragment, which redirect URIs may not have.`);
   }
   if (url.protocol !== 'https:' && !isLoopbackHttp(url)) {
-    throw new InvalidRedirectUriError(`${uri} must use https, or http on localhost.`);
+    throw new InvalidClientError(`${uri} must use https, or http on localhost.`);
   }
 }
 

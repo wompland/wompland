@@ -8,7 +8,7 @@ import {
   importJWK,
   SignJWT,
 } from 'jose';
-import type { Store } from './store.ts';
+import type { Store } from './store/store.ts';
 
 const ALGORITHM = 'RS256';
 
@@ -28,13 +28,13 @@ export class SigningKey {
 
   /** Loads the stored key, creating and storing one on first start. */
   static async loadOrCreate(store: Store): Promise<SigningKey> {
-    const stored = store.findSigningKey();
+    const stored = store.signingKeys.find();
     if (stored !== undefined)
       return SigningKey.#fromPrivateJwk(stored.kid, JSON.parse(stored.privateJwk) as JWK);
     const { privateKey } = await generateKeyPair(ALGORITHM, { extractable: true });
     const privateJwk = await exportJWK(privateKey);
     const kid = await calculateJwkThumbprint(privateJwk);
-    store.saveSigningKey({ kid, privateJwk: JSON.stringify(privateJwk) });
+    store.signingKeys.save({ kid, privateJwk: JSON.stringify(privateJwk) });
     return SigningKey.#fromPrivateJwk(kid, privateJwk);
   }
 

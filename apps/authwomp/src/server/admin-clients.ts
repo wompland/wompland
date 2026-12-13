@@ -1,0 +1,161 @@
+import type { Context } from 'hono';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { AppAccess } from '../core/access.ts';
+import type { Client } from '../core/client.ts';
+import { InvalidClientError, parseAppUrl, parseRedirectUris } from '../core/client.ts';
+import { hashToken, randomToken } from '../core/ids.ts';
+import type { ClientFormProps, ClientFormValues } from '../ui/admin.ts';
+import { clientFormPage, clientSecretPage } from '../ui/admin.ts';
+import type { AdminEnv } from './admin-form.ts';
+import { groupIdsField, knownGroups } from './admin-form.ts';
+import type { ClientSettings } from './store/clients.ts';
+import type { Store } from './store/store.ts';
+
+const clientFormSchema = z.object({
+  name: z.string().trim().default(''),
+  redirect_uris: z.string().default(''),
+  kind: z.enum(['confidential', 'public']).default('confidential'),
+  access: z.enum(['everyone', 'groups']).default('groups'),
+  groups: groupIdsField,
+  home_url: z.string().trim().default(''),
+  logo_url: z.string().trim().default(''),
+});
+
+const NEW_CLIENT: ClientFormValues = {
+  name: '',
+  redirectUris: '',
+  kind: 'confidential',
+  access: { kind: 'groups', groupIds: [] },
+  homeUrl: '',
+  logoUrl: '',
+};
+
+export function adminClientRoutes(store: Store): Hono<AdminEnv> {
+  const routes = new Hono<AdminEnv>();
+
+  routes.get('/new', (c) =>
+    c.html(
+      clientFormPage({
+        user: c.var.session.user,
+        groups: store.groups.list(),
+        values: NEW_CLIENT,
+      }),
+    ),
+  );
+
+  routes.post('/', async (c) => {
+    const { user } = c.var.session;
+    const values = await clientForm(c, store);
+    return saveOrShowAgain(c, { user, groups: store.groups.list(), values }, (settings) => {
+      const secret = values.kind === 'confidential' ? randomToken() : undefined;
+      const client = store.clients.create({
+        ...settings,
+        secretHash: secret === undefined ? null : hashToken(secret),
+        createdBy: user.id,
+      });
+      return showSecretOnce(c, client, secret);
+    });
+  });
+
+  routes.get('/:id', (c) => {
+    const client = store.clients.get(c.req.param('id'));
+    return c.html(
+      clientFormPage({
+        user: c.var.session.user,
+        client,
+        groups: store.groups.list(),
+        values: formValuesOf(client),
+      }),
+    );
+  });
+
+  routes.post('/:id', async (c) => {
+    const { user } = c.var.session;
+    const client = store.clients.get(c.req.param('id'));
+    const values = { ...(await clientForm(c, store)), kind: formValuesOf(client).kind };
+    return saveOrShowAgain(c, { user, client, groups: store.groups.list(), values }, (settings) => {
+      store.clients.update(client.id, settings);
+      return c.redirect('/admin');
+    });
+  });
+
+  routes.post('/:id/secret', (c) => {
+    const client = store.clients.get(c.req.param('id'));
+    const secret = randomToken();
+    store.clients.setSecretHash(client.id, hashToken(secret));
+    return showSecretOnce(c, client, secret);
+  });
+
+  routes.post('/:id/delete', (c) => {
+    store.clients.delete(store.clients.get(c.req.param('id')).id);
+    return c.redirect('/admin');
+  });
+
+  return routes;
+}
+
+/** Saves what the form holds, or shows the form again with what is wrong with it. */
+function saveOrShowAgain(
+  c: Context<AdminEnv>,
+  form: ClientFormProps,
+  save: (settings: ClientSettings) => Response | Promise<Response>,
+): Response | Promise<Response> {
+  let settings: ClientSettings;
+  try {
+    settings = parseClientForm(form.values);
+  } catch (error) {
+    if (!(error instanceof InvalidClientError)) throw error;
+    return c.html(clientFormPage({ ...form, error: error.message }), 400);
+  }
+  return save(settings);
+}
+
+async function clientForm(c: Context, store: Store): Promise<ClientFormValues> {
+  const form = clientFormSchema.parse(await c.req.parseBody({ all: true }));
+  const access: AppAccess =
+    form.access === 'everyone'
+      ? { kind: 'everyone' }
+      : { kind: 'groups', groupIds: knownGroups(store, form.groups) };
+  return {
+    name: form.name,
+    redirectUris: form.redirect_uris,
+    kind: form.kind,
+    access,
+    homeUrl: form.home_url,
+    logoUrl: form.logo_url,
+  };
+}
+
+/** The app's settings. Throws an InvalidClientError that says what is wrong with the form. */
+function parseClientForm(values: ClientFormValues): ClientSettings {
+  if (values.name === '' || values.name.length > 80) {
+    throw new InvalidClientError('Give the app a name.');
+  }
+  return {
+    name: values.name,
+    redirectUris: parseRedirectUris(values.redirectUris),
+    access: values.access,
+    homeUrl: parseAppUrl('App URL', values.homeUrl),
+    logoUrl: parseAppUrl('Logo URL', values.logoUrl),
+  };
+}
+
+function formValuesOf(client: Client): ClientFormValues {
+  return {
+    name: client.name,
+    redirectUris: client.redirectUris.join('\n'),
+    kind: client.secretHash === null ? 'public' : 'confidential',
+    access: client.access,
+    homeUrl: client.homeUrl ?? '',
+    logoUrl: client.logoUrl ?? '',
+  };
+}
+
+function showSecretOnce(c: Context<AdminEnv>, client: Client, secret: string | undefined) {
+  const { user } = c.var.session;
+  c.header('Cache-Control', 'no-store');
+  return c.html(
+    clientSecretPage(secret === undefined ? { user, client } : { user, client, secret }),
+  );
+}

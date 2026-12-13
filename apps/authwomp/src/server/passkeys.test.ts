@@ -52,7 +52,7 @@ describe('adding a passkey from /account', () => {
   it('stores the passkey for the signed-in user', async () => {
     const response = await addPasskey();
     assert.equal(response.status, 200);
-    const [passkey] = t.store.listPasskeys(ada.user.id);
+    const [passkey] = t.store.accounts.listPasskeys(ada.user.id);
     assert.equal(passkey?.credentialId, authenticator.credentialId);
     assert.equal(passkey?.name, 'My laptop');
   });
@@ -70,13 +70,13 @@ describe('adding a passkey from /account', () => {
   it('refuses a passkey that did not verify the user', async () => {
     authenticator.userVerified = false;
     assert.equal((await addPasskey()).status, 400);
-    assert.deepEqual(t.store.listPasskeys(ada.user.id), []);
+    assert.deepEqual(t.store.accounts.listPasskeys(ada.user.id), []);
   });
 
   it('refuses a response made for another origin', async () => {
     authenticator = new TestAuthenticator('https://evil.example');
     assert.equal((await addPasskey()).status, 400);
-    assert.deepEqual(t.store.listPasskeys(ada.user.id), []);
+    assert.deepEqual(t.store.accounts.listPasskeys(ada.user.id), []);
   });
 
   it('refuses a challenge ticket issued to another user', async () => {
@@ -91,13 +91,17 @@ describe('adding a passkey from /account', () => {
   });
 
   it('removes a passkey when another way to sign in remains', async () => {
-    t.store.recordIdentity(ada.user.id, { provider: 'github', subject: '42', verifiedEmails: [] });
+    t.store.accounts.recordIdentity(ada.user.id, {
+      provider: 'github',
+      subject: '42',
+      verifiedEmails: [],
+    });
     await addPasskey();
     await t.app.request(`/account/passkeys/${authenticator.credentialId}/delete`, {
       method: 'POST',
       headers: formHeaders(ada.cookie),
     });
-    assert.deepEqual(t.store.listPasskeys(ada.user.id), []);
+    assert.deepEqual(t.store.accounts.listPasskeys(ada.user.id), []);
   });
 
   it('needs a session', async () => {
@@ -121,7 +125,7 @@ describe('signing in with a passkey', () => {
   it('records the new signature counter', async () => {
     await addPasskey();
     await signInWithPasskey();
-    assert.equal(t.store.listPasskeys(ada.user.id)[0]?.counter, 1);
+    assert.equal(t.store.accounts.listPasskeys(ada.user.id)[0]?.counter, 1);
   });
 
   it('never returns to another site', async () => {

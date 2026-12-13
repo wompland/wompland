@@ -4,54 +4,18 @@ import { csrf } from 'hono/csrf';
 import type { ProviderId, SignInMethods } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
 import { canRemoveSignIn, parseDisplayName, parseUsername, PROVIDER_IDS } from '../core/account.ts';
-import type { Notice } from '../ui/account.ts';
 import { accountPage } from '../ui/account.ts';
 import type { AppDeps } from './app.ts';
 import { appsFor } from './apps.ts';
-import {
-  parseEmail,
-  sendEmailLink,
-  signInFailed,
-  stringField,
-  startUpstreamSignIn,
-} from './login.ts';
+import { signInFailed } from './complete-sign-in.ts';
+import { sendEmailLink } from './email-login.ts';
+import { parseEmail, stringField } from './form.ts';
+import type { NoticeName } from './notices.ts';
+import { accountWith, findNotice } from './notices.ts';
 import type { Passkeys } from './passkeys.ts';
 import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
+import { startUpstreamSignIn } from './provider-login.ts';
 import type { CurrentSession, Sessions } from './session.ts';
-
-/** Messages that a redirect asks /account to show, by name, so a link cannot inject text. */
-const NOTICES: Record<string, Notice> = {
-  linked: { tone: 'success', text: 'Sign-in added. You can now use it to sign in to WompLand.' },
-  'identity-removed': { tone: 'success', text: 'Sign-in removed.' },
-  renamed: { tone: 'success', text: 'Name saved. Womps see it within 15 minutes.' },
-  'bad-name': {
-    tone: 'warning',
-    text: 'Names need 1 to 80 characters, with no control characters. Your name is unchanged.',
-  },
-  'username-saved': { tone: 'success', text: 'Username saved. Womps see it within 15 minutes.' },
-  'bad-username': {
-    tone: 'warning',
-    text: 'Usernames need 2 to 30 letters and digits, with single hyphens between them if you like. A few names are reserved. Your username is unchanged.',
-  },
-  'username-taken': {
-    tone: 'warning',
-    text: 'Someone else has that username. Your username is unchanged.',
-  },
-  'passkey-added': { tone: 'success', text: 'Passkey added. You can now sign in with it.' },
-  'passkey-removed': { tone: 'success', text: 'Passkey removed.' },
-  'email-sent': {
-    tone: 'success',
-    text: 'We sent a link to that address. Open it in this browser to add it.',
-  },
-  'email-failed': {
-    tone: 'warning',
-    text: 'We could not send the email. Please try again in a moment.',
-  },
-  'last-sign-in': {
-    tone: 'warning',
-    text: 'That is your only way to sign in, so it stays. Add another one first.',
-  },
-};
 
 type AccountEnv = { Variables: { session: CurrentSession } };
 
@@ -79,34 +43,34 @@ export function accountRoutes(
     return c.html(
       accountPage({
         user,
-        identities: deps.store.listIdentities(user.id),
-        passkeys: deps.store.listPasskeys(user.id),
+        identities: deps.store.accounts.listIdentities(user.id),
+        passkeys: deps.store.accounts.listPasskeys(user.id),
         canRemove: canRemoveSignIn(signInMethods(deps, user.id)),
         providers: deps.providers.map(({ id, label }) => ({ id, label })),
         apps: appsFor(deps.store, user),
         emailEnabled: deps.mailer !== undefined,
-        notice: NOTICES[c.req.query('notice') ?? ''],
+        notice: findNotice(c.req.query('notice')),
       }),
     );
   });
 
   routes.post('/name', async (c) => {
     const name = parseDisplayName(stringField(await c.req.parseBody(), 'name') ?? '');
-    if (name === undefined) return c.redirect('/account?notice=bad-name');
-    deps.store.renameUser(c.var.session.user.id, name);
-    return c.redirect('/account?notice=renamed');
+    if (name === undefined) return c.redirect(accountWith('bad-name'));
+    deps.store.accounts.rename(c.var.session.user.id, name);
+    return c.redirect(accountWith('renamed'));
   });
 
   routes.post('/username', async (c) => {
     const { user } = c.var.session;
     const username = parseUsername(stringField(await c.req.parseBody(), 'username') ?? '');
-    if (username === undefined) return c.redirect('/account?notice=bad-username');
-    const holder = deps.store.findUserByUsername(username);
+    if (username === undefined) return c.redirect(accountWith('bad-username'));
+    const holder = deps.store.accounts.findByUsername(username);
     if (holder !== undefined && holder.id !== user.id) {
-      return c.redirect('/account?notice=username-taken');
+      return c.redirect(accountWith('username-taken'));
     }
-    deps.store.setUsername(user.id, username);
-    return c.redirect('/account?notice=username-saved');
+    deps.store.accounts.setUsername(user.id, username);
+    return c.redirect(accountWith('username-saved'));
   });
 
   routes.post('/passkeys/options', async (c) =>
@@ -122,12 +86,12 @@ export function accountRoutes(
       if (!(error instanceof PasskeyError)) throw error;
       return c.json({ error: error.message }, 400);
     }
-    return c.json({ redirect: '/account?notice=passkey-added' });
+    return c.json({ redirect: accountWith('passkey-added') });
   });
 
   routes.post('/passkeys/:id/delete', (c) =>
     removeSignIn(c, deps, 'passkey-removed', (userId) =>
-      deps.store.deletePasskey(userId, c.req.param('id')),
+      deps.store.accounts.deletePasskey(userId, c.req.param('id')),
     ),
   );
 
@@ -137,7 +101,7 @@ export function accountRoutes(
     const subject = stringField(body, 'subject');
     if (provider === undefined || subject === undefined) return c.text('Bad request', 400);
     return removeSignIn(c, deps, 'identity-removed', (userId) =>
-      deps.store.deleteIdentity(userId, provider, subject),
+      deps.store.accounts.deleteIdentity(userId, provider, subject),
     );
   });
 
@@ -147,10 +111,10 @@ export function accountRoutes(
     if (email === undefined) return signInFailed(c, 'Enter a valid email address.');
     const result = await sendEmailLink(c, deps, {
       email,
-      returnTo: '/account?notice=linked',
+      returnTo: accountWith('linked'),
       linkingUserId: c.var.session.user.id,
     });
-    return c.redirect(`/account?notice=${result === 'failed' ? 'email-failed' : 'email-sent'}`);
+    return c.redirect(accountWith(result === 'failed' ? 'email-failed' : 'email-sent'));
   });
 
   routes.post('/link/:provider', (c) => {
@@ -158,7 +122,7 @@ export function accountRoutes(
     if (provider === undefined) return c.notFound();
     return startUpstreamSignIn(c, deps, {
       provider,
-      returnTo: '/account?notice=linked',
+      returnTo: accountWith('linked'),
       linkingUserId: c.var.session.user.id,
     });
   });
@@ -168,8 +132,8 @@ export function accountRoutes(
 
 function signInMethods(deps: AppDeps, userId: UserId): SignInMethods {
   return {
-    identities: deps.store.listIdentities(userId).length,
-    passkeys: deps.store.listPasskeys(userId).length,
+    identities: deps.store.accounts.listIdentities(userId).length,
+    passkeys: deps.store.accounts.listPasskeys(userId).length,
   };
 }
 
@@ -177,15 +141,15 @@ function signInMethods(deps: AppDeps, userId: UserId): SignInMethods {
 function removeSignIn(
   c: Context<AccountEnv>,
   deps: AppDeps,
-  notice: string,
+  notice: NoticeName,
   remove: (userId: UserId) => void,
 ): Response {
   const userId = c.var.session.user.id;
   if (!canRemoveSignIn(signInMethods(deps, userId))) {
-    return c.redirect('/account?notice=last-sign-in');
+    return c.redirect(accountWith('last-sign-in'));
   }
   remove(userId);
-  return c.redirect(`/account?notice=${notice}`);
+  return c.redirect(accountWith(notice));
 }
 
 function parseProviderId(value: string | undefined): ProviderId | undefined {

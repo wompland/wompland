@@ -8,7 +8,8 @@ import type { AppAccess } from '../core/access.ts';
 import type { Scope } from '../core/claims.ts';
 import type { Client } from '../core/client.ts';
 import type { GroupId } from '../core/ids.ts';
-import { ACCESS_TOKEN_LIFETIME_MS, REFRESH_TOKEN_LIFETIME_MS, Store } from './store.ts';
+import { ACCESS_TOKEN_LIFETIME_MS, REFRESH_TOKEN_LIFETIME_MS } from './store/grants.ts';
+import { Store } from './store/store.ts';
 import type { SignedIn, TestApp } from './testing.ts';
 import {
   CLIENT_SECRET,
@@ -33,11 +34,11 @@ beforeEach(async () => {
 });
 
 function group(name: string): GroupId {
-  return t.store.findGroupByName(name)?.id ?? assert.fail(`no group ${name}`);
+  return t.store.groups.findByName(name)?.id ?? assert.fail(`no group ${name}`);
 }
 
 function groupNamesOf(person: SignedIn): string[] {
-  return t.store.listGroupIds(person.user.id).map((id) => t.store.getGroup(id).name);
+  return t.store.groups.idsOf(person.user.id).map((id) => t.store.groups.get(id).name);
 }
 
 function post(path: string, form: Record<string, string> | [string, string][]) {
@@ -53,13 +54,13 @@ async function page(path: string, cookie = admin.cookie): Promise<string> {
 }
 
 function setAccess(client: Client, access: AppAccess): void {
-  t.store.updateClient(client.id, { ...t.store.getClient(client.id), access });
+  t.store.clients.update(client.id, { ...t.store.clients.get(client.id), access });
 }
 
 describe('groups', () => {
   it('start as Guest, Standard and Premium, with new accounts in Guest', () => {
     assert.deepEqual(
-      t.store.listGroups().map(({ name, isDefault }) => [name, isDefault]),
+      t.store.groups.list().map(({ name, isDefault }) => [name, isDefault]),
       [
         ['Guest', true],
         ['Standard', false],
@@ -73,17 +74,17 @@ describe('groups', () => {
     await post(`/admin/groups/${group('Standard')}/default`, {});
     assert.deepEqual(groupNamesOf(signIn(t, { name: 'Bob' })), ['Standard']);
     assert.deepEqual(groupNamesOf(ada), ['Guest']);
-    assert.equal(t.store.listGroups().filter(({ isDefault }) => isDefault).length, 1);
+    assert.equal(t.store.groups.list().filter(({ isDefault }) => isDefault).length, 1);
   });
 
   it('can be added, renamed and deleted', async () => {
     await post('/admin/groups', { name: ' Beta  testers ' });
     const id = group('Beta testers');
     await post(`/admin/groups/${id}`, { name: 'BETA testers' });
-    assert.equal(t.store.getGroup(id).name, 'BETA testers');
-    t.store.setUserGroups(ada.user.id, [id]);
+    assert.equal(t.store.groups.get(id).name, 'BETA testers');
+    t.store.groups.setFor(ada.user.id, [id]);
     await post(`/admin/groups/${id}/delete`, {});
-    assert.equal(t.store.findGroupByName('BETA testers'), undefined);
+    assert.equal(t.store.groups.findByName('BETA testers'), undefined);
     assert.deepEqual(groupNamesOf(ada), []);
   });
 
@@ -93,12 +94,12 @@ describe('groups', () => {
       (await post(`/admin/groups/${group('Premium')}`, { name: 'Standard' })).status,
       400,
     );
-    assert.equal(t.store.listGroups().length, 3);
+    assert.equal(t.store.groups.list().length, 3);
   });
 
   it('keep the default group', async () => {
     assert.equal((await post(`/admin/groups/${group('Guest')}/delete`, {})).status, 400);
-    assert.ok(t.store.findGroupByName('Guest'));
+    assert.ok(t.store.groups.findByName('Guest'));
   });
 
   it('are set for a person from their page', async () => {
@@ -130,7 +131,7 @@ describe('who may use an app', () => {
   it('is only admins until someone chooses', async () => {
     assert.match(await page('/admin/clients/new'), /value="groups"\s+checked/);
     await post('/admin/clients', form);
-    assert.deepEqual(t.store.listClients()[0]?.access, { kind: 'groups', groupIds: [] });
+    assert.deepEqual(t.store.clients.list()[0]?.access, { kind: 'groups', groupIds: [] });
     assert.match(await page('/admin'), /Admins only/);
   });
 
@@ -143,13 +144,13 @@ describe('who may use an app', () => {
       home_url: 'https://app.example',
       logo_url: 'https://app.example/logo.svg',
     });
-    const updated = t.store.getClient(client.id);
+    const updated = t.store.clients.get(client.id);
     assert.deepEqual(updated.access, { kind: 'groups', groupIds: [group('Premium')] });
     assert.equal(updated.homeUrl, 'https://app.example/');
     assert.equal(updated.logoUrl, 'https://app.example/logo.svg');
     await post(`/admin/clients/${client.id}`, { ...form, access: 'everyone' });
-    assert.deepEqual(t.store.getClient(client.id).access, { kind: 'everyone' });
-    assert.equal(t.store.getClient(client.id).homeUrl, undefined);
+    assert.deepEqual(t.store.clients.get(client.id).access, { kind: 'everyone' });
+    assert.equal(t.store.clients.get(client.id).homeUrl, undefined);
   });
 
   it('refuses an app URL that is not a web address, and keeps what was typed', async () => {
@@ -162,7 +163,7 @@ describe('who may use an app', () => {
     const text = await response.text();
     assert.match(text, /App URL must use https/);
     assert.match(text, /value="everyone"\s+checked/);
-    assert.deepEqual(t.store.listClients(), []);
+    assert.deepEqual(t.store.clients.list(), []);
   });
 });
 
@@ -218,7 +219,7 @@ describe('signing in to an app that only some groups may use', () => {
   }
 
   async function signInToApp(person: SignedIn): Promise<Tokens> {
-    t.store.setUserGroups(person.user.id, [group('Premium')]);
+    t.store.groups.setFor(person.user.id, [group('Premium')]);
     const code = (await authorize(person)).get('code') ?? assert.fail('no code');
     return (await (await redeem(code)).json()) as Tokens;
   }
@@ -237,15 +238,15 @@ describe('signing in to an app that only some groups may use', () => {
   });
 
   it('lets in members, and admins whatever their groups', async () => {
-    t.store.setUserGroups(ada.user.id, [group('Premium')]);
+    t.store.groups.setFor(ada.user.id, [group('Premium')]);
     assert.ok((await authorize(ada)).get('code'));
     assert.ok((await authorize(admin)).get('code'));
   });
 
   it('refuses a code whose person lost access before it was redeemed', async () => {
-    t.store.setUserGroups(ada.user.id, [group('Premium')]);
+    t.store.groups.setFor(ada.user.id, [group('Premium')]);
     const code = (await authorize(ada)).get('code') ?? assert.fail();
-    t.store.setUserGroups(ada.user.id, []);
+    t.store.groups.setFor(ada.user.id, []);
     const response = await redeem(code);
     assert.equal(response.status, 400);
     assert.equal(((await response.json()) as { error: string }).error, 'invalid_grant');
@@ -253,7 +254,7 @@ describe('signing in to an app that only some groups may use', () => {
 
   it('lets the app recheck a sign-in, with fresh claims and the original sign-in time', async () => {
     const tokens = await signInToApp(ada);
-    t.store.renameUser(ada.user.id, 'Ada Lovelace');
+    t.store.accounts.rename(ada.user.id, 'Ada Lovelace');
     t.clock.advance(60_000);
     const response = await refresh(tokens.refresh_token);
     assert.equal(response.status, 200);
@@ -270,7 +271,7 @@ describe('signing in to an app that only some groups may use', () => {
 
   it('refuses the recheck and its tokens once the person loses access', async () => {
     const tokens = await signInToApp(ada);
-    t.store.setUserGroups(ada.user.id, [group('Guest')]);
+    t.store.groups.setFor(ada.user.id, [group('Guest')]);
     assert.equal((await refresh(tokens.refresh_token)).status, 400);
     assert.equal((await bearer('/userinfo', tokens.access_token)).status, 401);
     assert.equal((await bearer('/apps', tokens.access_token)).status, 401);
@@ -288,7 +289,7 @@ describe('signing in to an app that only some groups may use', () => {
   });
 
   it('revokes every token a code led to when it is used again, even much later', async () => {
-    t.store.setUserGroups(ada.user.id, [group('Premium')]);
+    t.store.groups.setFor(ada.user.id, [group('Premium')]);
     const code = (await authorize(ada)).get('code') ?? assert.fail();
     const tokens = (await (await redeem(code)).json()) as Tokens;
     t.clock.advance(2 * ACCESS_TOKEN_LIFETIME_MS);
@@ -300,7 +301,7 @@ describe('signing in to an app that only some groups may use', () => {
   });
 
   it('revokes the tokens of a code redeemed twice at the same moment', async () => {
-    t.store.setUserGroups(ada.user.id, [group('Premium')]);
+    t.store.groups.setFor(ada.user.id, [group('Premium')]);
     const code = (await authorize(ada)).get('code') ?? assert.fail();
     const [first, second] = await Promise.all([redeem(code), redeem(code)]);
     const winner = first.status === 200 ? first : second;
@@ -329,21 +330,21 @@ describe('signing in to an app that only some groups may use', () => {
   it('lists the account, then the apps the person may use that have a URL', async () => {
     const draft = { redirectUris: [REDIRECT_URI], secretHash: null, createdBy: admin.user.id };
     const everyone: AppAccess = { kind: 'everyone' };
-    t.store.createClient({
+    t.store.clients.create({
       ...draft,
       name: 'tube',
       access: everyone,
       homeUrl: 'https://tube.example/',
       logoUrl: 'https://tube.example/icon.svg',
     });
-    t.store.createClient({ ...draft, name: 'No URL', access: everyone });
-    t.store.createClient({
+    t.store.clients.create({ ...draft, name: 'No URL', access: everyone });
+    t.store.clients.create({
       ...draft,
       name: 'Closed',
       access: { kind: 'groups', groupIds: [] },
       homeUrl: 'https://closed.example/',
     });
-    t.store.createClient({
+    t.store.clients.create({
       ...draft,
       name: 'Perks',
       access: { kind: 'groups', groupIds: [group('Premium')] },
@@ -358,14 +359,14 @@ describe('signing in to an app that only some groups may use', () => {
       ],
     });
     // Only the profile scope gives out the person's picture.
-    const pictured = t.store.createUser({
+    const pictured = t.store.accounts.create({
       name: 'Pic',
       picture: 'https://pic.example/1',
       isAdmin: true,
     });
     const logoFor = async (scopes: Scope[]) => {
       const grant = { clientId: client.id, userId: pictured.id, scopes, codeHash: '' };
-      const response = await bearer('/apps', t.store.createAccessToken(grant));
+      const response = await bearer('/apps', t.store.grants.createAccessToken(grant));
       return ((await response.json()) as { apps: { logo: string }[] }).apps[0]?.logo;
     };
     assert.equal(await logoFor(['openid', 'profile']), 'https://pic.example/1');
@@ -393,14 +394,14 @@ describe('a database from before groups', () => {
     old.close();
     for (let opened = 0; opened < 2; opened++) {
       const store = new Store(path);
-      assert.deepEqual(store.getClient('c1').access, { kind: 'everyone' });
-      const [ada] = store.listUsers();
-      const ids = store.listGroupIds(ada?.id ?? assert.fail());
+      assert.deepEqual(store.clients.get('c1').access, { kind: 'everyone' });
+      const [ada] = store.accounts.list();
+      const ids = store.groups.idsOf(ada?.id ?? assert.fail());
       assert.deepEqual(
-        ids.map((id) => store.getGroup(id).name),
+        ids.map((id) => store.groups.get(id).name),
         ['Guest'],
       );
-      assert.equal(store.listGroups().length, 3);
+      assert.equal(store.groups.list().length, 3);
       store.close();
     }
   });

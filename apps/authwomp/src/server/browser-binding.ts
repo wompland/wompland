@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { hashToken, randomToken } from '../core/ids.ts';
-import { TICKET_LIFETIME_MS } from './store.ts';
+import { TICKET_LIFETIME_MS } from './store/tickets.ts';
 
 /** The sign-ins whose ticket is tied to the browser that asked for it. */
 export type BoundSignIn = 'oauth' | 'email';
