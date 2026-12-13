@@ -1,5 +1,5 @@
 import { DAY, HOUR, MINUTE } from '../time.ts';
-import type { Whitelist } from '../whitelist.ts';
+import type { ListRow } from '../db/store.ts';
 import type { PollContext } from './context.ts';
 import { FeedChecker } from './feed-checker.ts';
 import { KeyedLimiter } from './limiter.ts';
@@ -16,21 +16,19 @@ const TOMBSTONE_RETENTION_MS = 365 * DAY;
 
 /**
  * Decides when lists and feeds are fetched: on a timer, on push notifications, and
- * when the whitelist changes. Each has a next check in the database, which the timer
+ * when the rivers change. Each has a next check in the database, which the timer
  * acts on. Fetching itself is delegated.
  */
 export class Poller {
   private readonly ctx: PollContext;
-  private readonly whitelist: () => Whitelist;
   private readonly limiter: KeyedLimiter;
   private readonly lists: ListRefresher;
   private readonly feeds: FeedChecker;
   private readonly timers: NodeJS.Timeout[] = [];
   private readonly stopping = new AbortController();
 
-  constructor(ctx: PollContext, whitelist: () => Whitelist) {
+  constructor(ctx: PollContext) {
     this.ctx = ctx;
-    this.whitelist = whitelist;
     this.limiter = new KeyedLimiter(ctx.config.fetchConcurrency, (key, err) =>
       ctx.log(`poller: ${key}: ${(err as Error).stack ?? String(err)}`),
     );
@@ -65,20 +63,21 @@ export class Poller {
    * cooldown it is scheduled for when the cooldown ends.
    */
   notify(resourceUrl: string): void {
-    if (this.whitelist().byUrl.has(resourceUrl)) this.notifyList(resourceUrl);
+    const list = this.ctx.store.lists.get(resourceUrl);
+    if (list) this.notifyList(list);
     else this.notifyFeed(resourceUrl);
   }
 
-  /** The whitelist changed: match the lists table, then fetch every list. */
-  syncWhitelist(whitelist: Whitelist): void {
-    const before = this.ctx.store.lists.all().map((list) => list.opmlUrl);
-    this.ctx.store.lists.sync(
-      whitelist.lists.map((list) => list.url),
-      this.ctx.clock.iso(),
-    );
-    for (const url of before) {
-      if (!whitelist.byUrl.has(url)) void this.ctx.push.drop(url);
-    }
+  /**
+   * Makes the lists match what the rivers name, drops push for the lists no river
+   * names any more, and fetches the new ones. Call it after any change to a river.
+   */
+  syncLists(): void {
+    const { store, push, clock } = this.ctx;
+    const named = store.rivers.opmlUrls();
+    const dropped = new Set(store.lists.urls()).difference(new Set(named));
+    store.lists.sync(named, clock.iso());
+    for (const opmlUrl of dropped) void push.drop(opmlUrl);
     this.refreshDueLists();
   }
 
@@ -104,11 +103,9 @@ export class Poller {
   }
 
   /** A refresh already running may have fetched the list already, so it is due anyway. */
-  private notifyList(opmlUrl: string): void {
-    const list = this.ctx.store.lists.get(opmlUrl);
-    if (!list) return;
+  private notifyList({ opmlUrl, whenChecked }: ListRow): void {
     const now = this.ctx.clock.nowMs();
-    const at = Math.max(this.cooldownEnd(list.whenChecked), now);
+    const at = Math.max(this.cooldownEnd(whenChecked), now);
     this.ctx.store.lists.checkSoon(opmlUrl, new Date(at).toISOString());
     if (at === now) void this.refreshList(opmlUrl);
   }

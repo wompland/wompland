@@ -1,13 +1,6 @@
 /** ISO 8601 timestamp, the only date format stored in the database. */
 export type IsoDate = string;
 
-export interface ListConfig {
-  url: string;
-  slug: string;
-  title?: string;
-  description?: string;
-}
-
 export interface OpmlOutline {
   xmlUrl: string;
   title: string;

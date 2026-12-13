@@ -8,7 +8,6 @@ export interface Config {
   port: number;
   host: string;
   dbPath: string;
-  whitelistPath: string;
   /** Sign-in with AuthWomp. When undefined, anyone can manage the rivers, which RIVERWOMP_OPEN=1 allows. */
   signIn: OidcConfig | undefined;
   /** TubeWomp's base URL with no trailing slash, to offer people the lists they publish there. */
@@ -42,7 +41,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: int(env, 'PORT', 8789),
     host: env.HOST ?? '0.0.0.0',
     dbPath: resolve(env.RIVERWOMP_DB || 'data/riverwomp.db'),
-    whitelistPath: resolve('data/whitelist.json'),
     signIn: loadSignIn(env),
     tubewompUrl: baseUrl(env, 'TUBEWOMP_URL'),
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),

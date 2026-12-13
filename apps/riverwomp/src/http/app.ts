@@ -13,16 +13,16 @@ import type { Config } from '../config.ts';
 import type { Store } from '../db/store.ts';
 import type { Push } from '../push/index.ts';
 import type { FeedRecord } from '../types.ts';
-import type { Whitelist } from '../whitelist.ts';
 import { apiRoutes } from './api.ts';
-import { pageRoutes } from './pages.ts';
+import { publicRoutes } from './public.ts';
 import { createSocketHub, MAX_FRAME_BYTES } from './socket.ts';
 
 export interface AppDeps {
   store: Store;
   config: Config;
   push: Push;
-  whitelist: () => Whitelist;
+  /** The built style sheet, script and brand files, served at /. */
+  assetsDir?: string;
   /** How many `/_ws/` clients may be open at once. Defaults to `MAX_SOCKETS`. */
   maxSockets?: number;
 }
@@ -86,7 +86,8 @@ export function createApp(deps: AppDeps): {
   app.use('*', revalidation);
   mountStatic(app);
   app.route('/', apiRoutes(deps));
-  app.route('/', pageRoutes(deps));
+  app.route('/', publicRoutes(deps));
+  if (deps.assetsDir !== undefined) app.use('*', serveStatic({ root: deps.assetsDir }));
   app.onError((err, c) => {
     // A deliberate refusal, such as the 413 from a body limit, carries its own response.
     if (err instanceof HTTPException) return err.getResponse();

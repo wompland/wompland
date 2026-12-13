@@ -2,8 +2,8 @@ import { Hono } from 'hono';
 
 import { openStore } from '../../src/db/store.ts';
 import { createApp, type AppDeps } from '../../src/http/app.ts';
+import { LOCAL_OWNER } from '../../src/owner.ts';
 import type { ParsedItem } from '../../src/types.ts';
-import { parseWhitelist } from '../../src/whitelist.ts';
 import { openConfig } from './config.ts';
 
 export const LIST = 'https://example.com/list.opml';
@@ -18,7 +18,19 @@ export const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOS
 
 export function seed() {
   const store = openStore(':memory:');
-  store.lists.sync([LIST], '2026-11-01T00:00:00.000Z');
+  store.rivers.create(LOCAL_OWNER, {
+    opmlUrl: LIST,
+    slug: 'example',
+    title: 'Example <list>',
+    description: 'Ours',
+  });
+  store.rivers.create(LOCAL_OWNER, {
+    opmlUrl: OTHER,
+    slug: 'other',
+    title: null,
+    description: null,
+  });
+  store.lists.sync(store.rivers.opmlUrls(), '2026-11-01T00:00:00.000Z');
   store.lists.recordFetched(
     LIST,
     {
@@ -53,12 +65,6 @@ export function seed() {
 
 export function setup(overrides: Partial<AppDeps> = {}) {
   const store = seed();
-  const whitelist = parseWhitelist(
-    JSON.stringify([
-      { url: LIST, slug: 'example', title: 'Example <list>', description: 'Ours' },
-      { url: OTHER, slug: 'other' },
-    ]),
-  );
   const push = new Hono().post('/rsscloud', (c) => c.text('pushed'));
   const deps: AppDeps = {
     store,
@@ -70,7 +76,6 @@ export function setup(overrides: Partial<AppDeps> = {}) {
       drop: async () => {},
       renewDue: async () => {},
     },
-    whitelist: () => whitelist,
     ...overrides,
   };
   return { ...createApp(deps), deps };

@@ -42,22 +42,24 @@ export class ListRepository {
   }
 
   /**
-   * Makes the lists table match the whitelist, and makes every list due. A dropped
-   * list loses its feed links, and its feeds count as listed until `now`, so their
-   * retention starts here.
+   * Makes the lists table match the lists that rivers name. Only a list that is new
+   * becomes due. A dropped list loses its feed links, and its feeds count as listed
+   * until `now`, so their retention starts here.
    */
   sync(opmlUrls: string[], now: IsoDate): void {
     const keep = new Set(opmlUrls);
     this.db.transaction(() => {
-      for (const row of this.db.all('SELECT opml_url FROM lists')) {
-        const opmlUrl = row.opml_url as string;
+      for (const opmlUrl of this.urls()) {
         if (keep.has(opmlUrl)) continue;
         this.stampMembersListed(opmlUrl, now);
         this.db.run('DELETE FROM lists WHERE opml_url = ?', opmlUrl);
       }
       for (const url of opmlUrls)
-        this.db.run('INSERT OR IGNORE INTO lists (opml_url) VALUES (?)', url);
-      this.db.run('UPDATE lists SET next_check_at = ?', now);
+        this.db.run(
+          'INSERT OR IGNORE INTO lists (opml_url, next_check_at) VALUES (?, ?)',
+          url,
+          now,
+        );
     });
   }
 
@@ -94,8 +96,10 @@ export class ListRepository {
     return row && toListRow(row);
   }
 
-  all(): ListRow[] {
-    return this.db.all('SELECT * FROM lists ORDER BY opml_url').map(toListRow);
+  urls(): string[] {
+    return this.db
+      .all('SELECT opml_url FROM lists ORDER BY opml_url')
+      .map((r) => r.opml_url as string);
   }
 
   feedUrls(opmlUrl: string): string[] {

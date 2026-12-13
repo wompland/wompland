@@ -125,7 +125,7 @@ describe('store', () => {
     expect(sweepFeeds('2026-11-06T00:00:00.000Z')).toBe(1);
   });
 
-  it('counts feed retention from when the whitelist dropped their list', () => {
+  it('counts feed retention from when the last river naming their list went', () => {
     const store = setup();
     store.lists.sync([], '2026-12-15T00:00:00.000Z');
     const sweepFeeds = (feedsBefore: string) =>

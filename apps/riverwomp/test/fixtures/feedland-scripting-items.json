@@ -1,463 +1,463 @@
 [
- {
-  "guid": "http://scripting.com/2026/11/12.html#a153848",
-  "markdowntext": "For reference, some links: Kim Parker's [blog home](http://fargo.io/kim/), and the [github repo](https://github.com/scripting/kimParker) for the project, which uses HTML. It's been 13 years since it was updated. I can only imagine what the superstar tech evangelist Kim Parker is doing now.",
-  "outline": {
-   "text": "For reference, some links: Kim Parker's <a href=\"http://fargo.io/kim/\">blog home</a>, and the <a href=\"https://github.com/scripting/kimParker\">github repo</a> for the project, which uses HTML. It's been 13 years since it was updated. I can only imagine what the superstar tech evangelist Kim Parker is doing now.",
-   "created": "Thu, 12 Nov 2026 15:38:48 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/12.html#a153848"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/12.html#a151841",
-  "markdowntext": "![](https://imgs.scripting.com/2026/09/06/reallySimpleSpaghetti.png)We're doing a demo site for BonBon, as part of the docs, and as I was planning it out I remembered we did one for a \"newly hired senior evangelist\" at a ficitious Silicon Valley startup. This is what I love about AI tools. I couldn't remember her name or the name of the company but i remembered it was funny. So I [explained](https://claude.ai/share/3bf56cf7-a158-4a82-932b-21b5f57710bf) the problem to Claude, and it gave me what I want. The new hire is Kim Parker, and she was hired by Bloatware. This is where having kept good records on the web comes in handy. A search engine wouldn't be much help because I didn't remember her name or the name of the company. And I wrote too much about Fargo for that to be a good search term. Instead my prompt was: \"i wrote an app called fargo a few years ago and it had a demo site that was from a new hire at the company called Bloatware. can you find it for me on the web?\" Got me what I wanted, and cited all the relevant links. It seems that Claude cares about the archives on the web more than the browser vendors do. There are important records there, not just notes about my latest creation in 2013.",
-  "outline": {
-   "text": "We're doing a demo site for BonBon, as part of the docs, and as I was planning it out I remembered we did one for a \"newly hired senior evangelist\" at a ficitious Silicon Valley startup. This is what I love about AI tools. I couldn't remember her name or the name of the company but i remembered it was funny. So I <a href=\"https://claude.ai/share/3bf56cf7-a158-4a82-932b-21b5f57710bf\">explained</a> the problem to Claude, and it gave me what I want. The new hire is Kim Parker, and she was hired by Bloatware. This is where having kept good records on the web comes in handy. A search engine wouldn't be much help because I didn't remember her name or the name of the company. And I wrote too much about Fargo for that to be a good search term. Instead my prompt was: \"i wrote an app called fargo a few years ago and it had a demo site that was from a new hire at the company called Bloatware. can you find it for me on the web?\" Got me what I wanted, and cited all the relevant links. It seems that Claude cares about the archives on the web more than the browser vendors do. There are important records there, not just notes about my latest creation in 2013.",
-   "created": "Thu, 12 Nov 2026 15:18:41 GMT",
-   "type": "outline",
-   "image": "https://imgs.scripting.com/2026/09/06/reallySimpleSpaghetti.png",
-   "permalink": "http://scripting.com/2026/11/12.html#a151841"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/12.html#a145117",
-  "markdowntext": "Yesterday's [braintrust query](https://mastodon.social/@davew/117599300901987751) got lots of responses on Mastodon, and some interesting combinations of products. But none of them streamlined for writers who want to publish.",
-  "outline": {
-   "text": "Yesterday's <a href=\"https://mastodon.social/@davew/117599300901987751\">braintrust query</a> got lots of responses on Mastodon, and some interesting combinations of products. But none of them streamlined for writers who want to publish.",
-   "created": "Thu, 12 Nov 2026 14:51:17 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/12.html#a145117"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/12/144522.html",
-  "title": "What to do with billions of dollars?",
-  "markdowntext": "The founders of tech companies, no matter how rich they get, are still human with human limits, issues and fantasies. Which is great until they get it into their heads that they are our bosses and get to run our lives instead of focusing on their own.\n\nI was in Silicon Valley for 31 freaking years. And saw it go round and round, and no one ever answered the question -- what the fuck am I supposed to do with all this money?\n\nThe better path, imho, which I chose, is to accept your good fortune, but never assume it's because you are a better human than the rest of humanity. There is no such thing.",
-  "outline": {
-   "text": "What to do with billions of dollars?",
-   "created": "Thu, 12 Nov 2026 14:45:22 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/12/144522.html",
-   "subs": [
-    {
-     "text": "The founders of tech companies, no matter how rich they get, are still human with human limits, issues and fantasies. Which is great until they get it into their heads that they are our bosses and get to run our lives instead of focusing on their own.",
-     "created": "Thu, 12 Nov 2026 14:45:32 GMT",
-     "permalink": "http://scripting.com/2026/11/12/144522.html#a144532"
-    },
-    {
-     "text": "I was in Silicon Valley for 31 freaking years. And saw it go round and round, and no one ever answered the question -- what the fuck am I supposed to do with all this money?",
-     "permalink": "http://scripting.com/2026/11/12/144522.html#aNaNNaNNaN"
-    },
-    {
-     "text": "The better path, imho, which I chose, is to accept your good fortune, but never assume it's because you are a better human than the rest of humanity. There is no such thing.",
-     "permalink": "http://scripting.com/2026/11/12/144522.html#aNaNNaNNaN"
+  {
+    "guid": "http://scripting.com/2026/11/12.html#a153848",
+    "markdowntext": "For reference, some links: Kim Parker's [blog home](http://fargo.io/kim/), and the [github repo](https://github.com/scripting/kimParker) for the project, which uses HTML. It's been 13 years since it was updated. I can only imagine what the superstar tech evangelist Kim Parker is doing now.",
+    "outline": {
+      "text": "For reference, some links: Kim Parker's <a href=\"http://fargo.io/kim/\">blog home</a>, and the <a href=\"https://github.com/scripting/kimParker\">github repo</a> for the project, which uses HTML. It's been 13 years since it was updated. I can only imagine what the superstar tech evangelist Kim Parker is doing now.",
+      "created": "Thu, 12 Nov 2026 15:38:48 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/12.html#a153848"
     }
-   ]
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/11.html#a185507",
-  "markdowntext": "[Braintrust query](https://mastodon.social/@davew/117599300901987751): If you're a writer, but not a techie, do you like Markdown? If so, what do you use to write your MD text? Is any of it public? If so how do you get it on the web? Where do you store it? How much does it cost, if anything? Also on [Bluesky](https://bsky.app/profile/scripting.com/post/3n22lfsxyz225) and [Twitter](https://x.com/davewiner/status/2120584239145959707).",
-  "outline": {
-   "text": "<a href=\"https://mastodon.social/@davew/117599300901987751\">Braintrust query</a>: If you're a writer, but not a techie, do you like Markdown? If so, what do you use to write your MD text? Is any of it public? If so how do you get it on the web? Where do you store it? How much does it cost, if anything? Also on <a href=\"https://bsky.app/profile/scripting.com/post/3n22lfsxyz225\">Bluesky</a> and <a href=\"https://x.com/davewiner/status/2120584239145959707\">Twitter</a>.",
-   "created": "Wed, 11 Nov 2026 18:55:07 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/11.html#a185507"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/11/140535.html",
-  "title": "Listen to Bernie",
-  "markdowntext": "Whoever leads the Democratic majority in the Senate must have the support of Bernie Sanders.\n\nAt the beginning of Sanders' running for president, I didn't like him. I thought HRC was a much better choice.\n\nMaybe the electorate wasn't ready for him. I sure wasn't. But now, last week's election was his validation.\n\nThis is our second chance to get past the toxic combination of the Repub leadership and the Dem leadership. If we're going to have a war it has to come from our strength. Ideally there will be no war because the American people, believe it or not, are willing to give Bernie a chance now.\n\nWe all voted for that. Schumer thinks we voted for him.\n\nTwo old Jewish men, one who defined our future and one who history has passed by, who doesn't know it yet.",
-  "outline": {
-   "text": "Listen to Bernie",
-   "created": "Wed, 11 Nov 2026 14:05:35 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/11/140535.html",
-   "subs": [
-    {
-     "text": "Whoever leads the Democratic majority in the Senate must have the support of Bernie Sanders.",
-     "created": "Wed, 11 Nov 2026 14:05:40 GMT",
-     "permalink": "http://scripting.com/2026/11/11/140535.html#a140540"
-    },
-    {
-     "text": "At the beginning of Sanders' running for president, I didn't like him. I thought HRC was a much better choice.",
-     "created": "Wed, 11 Nov 2026 14:06:07 GMT",
-     "permalink": "http://scripting.com/2026/11/11/140535.html#a140607"
-    },
-    {
-     "text": "Maybe the electorate wasn't ready for him. I sure wasn't. But now, last week's election was his validation.",
-     "created": "Wed, 11 Nov 2026 14:06:18 GMT",
-     "permalink": "http://scripting.com/2026/11/11/140535.html#a140618"
-    },
-    {
-     "text": "This is our second chance to get past the toxic combination of the Repub leadership and the Dem leadership. If we're going to have a war it has to come from our strength. Ideally there will be no war because the American people, believe it or not, are willing to give Bernie a chance now.",
-     "created": "Wed, 11 Nov 2026 14:06:33 GMT",
-     "permalink": "http://scripting.com/2026/11/11/140535.html#a140633"
-    },
-    {
-     "text": "We all voted for that. Schumer thinks we voted for him.",
-     "permalink": "http://scripting.com/2026/11/11/140535.html#aNaNNaNNaN"
-    },
-    {
-     "text": "Two old Jewish men, one who defined our future and one who history has passed by, who doesn't know it yet.",
-     "created": "Wed, 11 Nov 2026 14:07:14 GMT",
-     "permalink": "http://scripting.com/2026/11/11/140535.html#a140714"
+  },
+  {
+    "guid": "http://scripting.com/2026/11/12.html#a151841",
+    "markdowntext": "![](https://imgs.scripting.com/2026/09/06/reallySimpleSpaghetti.png)We're doing a demo site for BonBon, as part of the docs, and as I was planning it out I remembered we did one for a \"newly hired senior evangelist\" at a ficitious Silicon Valley startup. This is what I love about AI tools. I couldn't remember her name or the name of the company but i remembered it was funny. So I [explained](https://claude.ai/share/3bf56cf7-a158-4a82-932b-21b5f57710bf) the problem to Claude, and it gave me what I want. The new hire is Kim Parker, and she was hired by Bloatware. This is where having kept good records on the web comes in handy. A search engine wouldn't be much help because I didn't remember her name or the name of the company. And I wrote too much about Fargo for that to be a good search term. Instead my prompt was: \"i wrote an app called fargo a few years ago and it had a demo site that was from a new hire at the company called Bloatware. can you find it for me on the web?\" Got me what I wanted, and cited all the relevant links. It seems that Claude cares about the archives on the web more than the browser vendors do. There are important records there, not just notes about my latest creation in 2013.",
+    "outline": {
+      "text": "We're doing a demo site for BonBon, as part of the docs, and as I was planning it out I remembered we did one for a \"newly hired senior evangelist\" at a ficitious Silicon Valley startup. This is what I love about AI tools. I couldn't remember her name or the name of the company but i remembered it was funny. So I <a href=\"https://claude.ai/share/3bf56cf7-a158-4a82-932b-21b5f57710bf\">explained</a> the problem to Claude, and it gave me what I want. The new hire is Kim Parker, and she was hired by Bloatware. This is where having kept good records on the web comes in handy. A search engine wouldn't be much help because I didn't remember her name or the name of the company. And I wrote too much about Fargo for that to be a good search term. Instead my prompt was: \"i wrote an app called fargo a few years ago and it had a demo site that was from a new hire at the company called Bloatware. can you find it for me on the web?\" Got me what I wanted, and cited all the relevant links. It seems that Claude cares about the archives on the web more than the browser vendors do. There are important records there, not just notes about my latest creation in 2013.",
+      "created": "Thu, 12 Nov 2026 15:18:41 GMT",
+      "type": "outline",
+      "image": "https://imgs.scripting.com/2026/09/06/reallySimpleSpaghetti.png",
+      "permalink": "http://scripting.com/2026/11/12.html#a151841"
     }
-   ]
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/10/221443.html",
-  "title": "A parable from the West Wing",
-  "markdowntext": "[President Bartlet](http://westwing.bewarne.com/pres.html) is the president we all wish we could have but can't. He's a rich chocolate cake with ice cream and hot fudge topped with whipped cream and nuts and a cherry. A cookie on the side.\n\nHe sees a Republican consultant on a political show clean the clock of bright [Sam Seaborn](http://westwing.bewarne.com/sam.html), one of the leading minds of his generation, and insists that Leo McGarry, the grizzled chief of staff with the big heart, hire her. Leo protests that he'll change his mind in the morning, but the President assures him he won't.\n\nThe Republican [consultant](http://westwing.bewarne.com/ainsley.html) gets the job, and becomes less snotty but not much. She's assigned to work on a case with her former nemesis Sam Seaborn, the bright guy who helps a hooker because he's got a big dumb streak in him (but we love him even more because of it). She's given the task of summarizing a memo that Sam wrote about helping small business people, but in doing so, changes Sam's opinion to something very Republican. At first Sam is pissed, but then he stops and says \"Wait a minute she's right.\" So he presents her idea to [Leo McGarry](http://westwing.bewarne.com/leo.html), at the end of a long day with the lights turned down low, he's sipping a cup of coffee, with a stack of work waiting for him, but he has time for Sam and his Republican consultant assistant.\n\n\"I thought we were going the other way,\" Leo says to Sam, lowering his eyeglasses so we can tell he's surprised, but thoughtful,. \"Yes, we were but this spunky and sassy Republican consultant you hired convinced me to go the other way.\" Leo puts down his coffee, pauses for a moment, says Okay and signs the memo and moves it to his out box. Sam and his young consultant friend are whisked out of the room so Leo can resume dealing with other important affairs at the end of a long but satisfying day at the White House.\n\nAs they're walking away, the consultant is shrill. \"But but you weren't supposed to do what I told you to do!\" she shouts. You can tell she's panicked because she didn't think anything would come of her having a contrary opinion and being so sassy about it. Sam says \"But you were right,\" and walks off stage.\n\nShe's left standing in the middle of the White House offices, with people whirring by purposefully, all doing important things that change our lives, because they work in the best place in the world and can do powerful things.\n\nThe point of this story, I feel like the Republican consultant. You guys weren't supposed to do what I told you to do! I was just having an opinion.\n\n[![I'm trying to think but nothing happens!](https://imgs.scripting.com/2023/11/30/curly.png)](http://scripting.com/wavs/curly1.wav)\n\n_I wrote this on 5/2/2005. I was looking for something else and tripped over this piece and thought it was worth sharing. Then I noticed the date. It was my 50th birthday. ;-)_",
-  "outline": {
-   "text": "A parable from the West Wing",
-   "created": "Tue, 10 Nov 2026 22:14:43 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/10/221443.html",
-   "subs": [
-    {
-     "text": "<a href=\"http://westwing.bewarne.com/pres.html\">President Bartlet</a> is the president we all wish we could have but can't. He's a rich chocolate cake with ice cream and hot fudge topped with whipped cream and nuts and a cherry. A cookie on the side.",
-     "created": "Tue, 10 Nov 2026 22:14:52 GMT",
-     "permalink": "http://scripting.com/2026/11/10/221443.html#a221452"
-    },
-    {
-     "text": "He sees a Republican consultant on a political show clean the clock of bright <a href=\"http://westwing.bewarne.com/sam.html\">Sam Seaborn</a>, one of the leading minds of his generation, and insists that Leo McGarry, the grizzled chief of staff with the big heart, hire her. Leo protests that he'll change his mind in the morning, but the President assures him he won't.",
-     "created": "Tue, 10 Nov 2026 22:16:36 GMT",
-     "permalink": "http://scripting.com/2026/11/10/221443.html#a221636"
-    },
-    {
-     "text": "The Republican <a href=\"http://westwing.bewarne.com/ainsley.html\">consultant</a> gets the job, and becomes less snotty but not much. She's assigned to work on a case with her former nemesis Sam Seaborn, the bright guy who helps a hooker because he's got a big dumb streak in him (but we love him even more because of it). She's given the task of summarizing a memo that Sam wrote about helping small business people, but in doing so, changes Sam's opinion to something very Republican. At first Sam is pissed, but then he stops and says \"Wait a minute she's right.\" So he presents her idea to <a href=\"http://westwing.bewarne.com/leo.html\">Leo McGarry</a>, at the end of a long day with the lights turned down low, he's sipping a cup of coffee, with a stack of work waiting for him, but he has time for Sam and his Republican consultant assistant.",
-     "created": "Tue, 10 Nov 2026 22:16:48 GMT",
-     "permalink": "http://scripting.com/2026/11/10/221443.html#a221648"
-    },
-    {
-     "text": "\"I thought we were going the other way,\" Leo says to Sam, lowering his eyeglasses so we can tell he's surprised, but thoughtful,. \"Yes, we were but this spunky and sassy Republican consultant you hired convinced me to go the other way.\" Leo puts down his coffee, pauses for a moment, says Okay and signs the memo and moves it to his out box. Sam and his young consultant friend are whisked out of the room so Leo can resume dealing with other important affairs at the end of a long but satisfying day at the White House.",
-     "permalink": "http://scripting.com/2026/11/10/221443.html#aNaNNaNNaN"
-    },
-    {
-     "text": "As they're walking away, the consultant is shrill. \"But but you weren't supposed to do what I told you to do!\" she shouts. You can tell she's panicked because she didn't think anything would come of her having a contrary opinion and being so sassy about it. Sam says \"But you were right,\" and walks off stage.",
-     "permalink": "http://scripting.com/2026/11/10/221443.html#aNaNNaNNaN"
-    },
-    {
-     "text": "She's left standing in the middle of the White House offices, with people whirring by purposefully, all doing important things that change our lives, because they work in the best place in the world and can do powerful things.",
-     "permalink": "http://scripting.com/2026/11/10/221443.html#aNaNNaNNaN"
-    },
-    {
-     "text": "The point of this story, I feel like the Republican consultant. You guys weren't supposed to do what I told you to do! I was just having an opinion.",
-     "created": "Tue, 10 Nov 2026 22:15:45 GMT",
-     "permalink": "http://scripting.com/2026/11/10/221443.html#a221545"
-    },
-    {
-     "text": "<a href=\"http://scripting.com/wavs/curly1.wav\"><img src=\"https://imgs.scripting.com/2023/11/30/curly.png\" width=\"53\" height=\"63\" border=\"0\" alt=\"I'm trying to think but nothing happens!\"></a>",
-     "created": "Tue, 10 Nov 2026 22:17:23 GMT",
-     "permalink": "http://scripting.com/2026/11/10/221443.html#a221723"
-    },
-    {
-     "text": "<i>I wrote this on 5/2/2005. I was looking for something else and tripped over this piece and thought it was worth sharing. Then I noticed the date. It was my 50th birthday. ;-)</i>",
-     "created": "Tue, 10 Nov 2026 22:15:46 GMT",
-     "permalink": "http://scripting.com/2026/11/10/221443.html#a221546"
+  },
+  {
+    "guid": "http://scripting.com/2026/11/12.html#a145117",
+    "markdowntext": "Yesterday's [braintrust query](https://mastodon.social/@davew/117599300901987751) got lots of responses on Mastodon, and some interesting combinations of products. But none of them streamlined for writers who want to publish.",
+    "outline": {
+      "text": "Yesterday's <a href=\"https://mastodon.social/@davew/117599300901987751\">braintrust query</a> got lots of responses on Mastodon, and some interesting combinations of products. But none of them streamlined for writers who want to publish.",
+      "created": "Thu, 12 Nov 2026 14:51:17 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/12.html#a145117"
     }
-   ]
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/10.html#a221128",
-  "markdowntext": "Google's web is falling apart in front of us. It's objecting to sites that support HTTPS as if they were those oldfashioned HTTP pages. I'm sorry I wrote them so long ago, but some of them are funny, like the one I wrote on my birthday in 2005, a story about the TV show The West Wing. By 2005 we were ready to live in that world instead of the one we lived in. We've been back there dreaming of the West Wing ever since. Anyway if Google is going to desert the web I hope they don't mind if we rebuild it? And if I have to fix my archives up, let's do it up really well. Anyway here's a link to the original story, good luck reading it [through Google](http://scripting.com/2005/05.html), and here's story in Markdown, where you can read it in BonBonWeb.",
-  "outline": {
-   "text": "Google's web is falling apart in front of us. It's objecting to sites that support HTTPS as if they were those oldfashioned HTTP pages. I'm sorry I wrote them so long ago, but some of them are funny, like the one I wrote on my birthday in 2005, a story about the TV show The West Wing. By 2005 we were ready to live in that world instead of the one we lived in. We've been back there dreaming of the West Wing ever since. Anyway if Google is going to desert the web I hope they don't mind if we rebuild it? And if I have to fix my archives up, let's do it up really well. Anyway here's a link to the original story, good luck reading it <a href=\"http://scripting.com/2005/05.html\">through Google</a>, and here's story in Markdown, where you can read it in BonBonWeb.",
-   "created": "Tue, 10 Nov 2026 22:11:28 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/10.html#a221128"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/10.html#a163012",
-  "markdowntext": "Next frontier in AI? Communicate with eyes. So Claude would know I haven't finished asking questions or providing instructions. If I can turn on my camera and have that be part of the conversation, and if the software was well tuned, it could be great.",
-  "outline": {
-   "text": "Next frontier in AI? Communicate with eyes. So Claude would know I haven't finished asking questions or providing instructions. If I can turn on my camera and have that be part of the conversation, and if the software was well tuned, it could be great.",
-   "created": "Tue, 10 Nov 2026 16:30:12 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/10.html#a163012"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/10.html#a143303",
-  "markdowntext": "I am working on a new bit of functionality in BonBonWeb. If all goes well we'll have something to show for it later today or tomorrow. (Update: Things you think are quick, never are. We have the basic stuff working but still have work to do on the demo.)",
-  "outline": {
-   "text": "I am working on a new bit of functionality in BonBonWeb. If all goes well we'll have something to show for it later today or tomorrow. (Update: Things you think are quick, never are. We have the basic stuff working but still have work to do on the demo.)",
-   "created": "Tue, 10 Nov 2026 14:33:03 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/10.html#a143303"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/09.html#a021900",
-  "markdowntext": "What they don’t say about corruption, when you take a payoff you’re selling out the people.",
-  "outline": {
-   "text": "What they don’t say about corruption, when you take a payoff you’re selling out the people.",
-   "created": "Tue, 10 Nov 2026 02:19:00 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/09.html#a021900"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/09.html#a020947",
-  "markdowntext": "Same thing has been happening in tech for decades. Technology gets captured by a bigco, they kill all the inspiration, in order to lock it down it for ROI. There are developers inside these companies who believe in open systems, as lawyers believe in the rule of law, and if we support them from outside, we can probably change the behavior, make them aware of the cost when they destroy something of value they don't own, as they are doing with the web as it was defined by Netscape and Microsoft before. None of these companies were restrained, not by public opinion or court decisions. Now we may have the political power to be heard, and we know how to protect the web where we don't have a good idea of how to do it for AI yet. We can start with the web, and make sure they don't act like owners of the tech, redefining the web via a browser monopoly. In the antitrust case against Microsoft in the 1990's they were looking at the wrong pairing, they saw the problem between Windows and Office, when the real thing that needed to be separated from MS, as with Google, is the web browser.",
-  "outline": {
-   "text": "Same thing has been happening in tech for decades. Technology gets captured by a bigco, they kill all the inspiration, in order to lock it down it for ROI. There are developers inside these companies who believe in open systems, as lawyers believe in the rule of law, and if we support them from outside, we can probably change the behavior, make them aware of the cost when they destroy something of value they don't own, as they are doing with the web as it was defined by Netscape and Microsoft before. None of these companies were restrained, not by public opinion or court decisions. Now we may have the political power to be heard, and we know how to protect the web where we don't have a good idea of how to do it for AI yet. We can start with the web, and make sure they don't act like owners of the tech, redefining the web via a browser monopoly. In the antitrust case against Microsoft in the 1990's they were looking at the wrong pairing, they saw the problem between Windows and Office, when the real thing that needed to be separated from MS, as with Google, is the web browser.",
-   "created": "Tue, 10 Nov 2026 02:09:47 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/09.html#a020947"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/09.html#a164659",
-  "markdowntext": "How to [follow](https://demo.bonbonweb.org/) this blog in BonBon-land and more.",
-  "outline": {
-   "text": "How to <a href=\"https://demo.bonbonweb.org/\">follow</a> this blog in BonBon-land and more.",
-   "created": "Mon, 09 Nov 2026 16:46:59 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/09.html#a164659"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/09.html#a162009",
-  "markdowntext": "[John Palfrey](https://daytona.scripting.com/search?q=%22john%20palfrey%22), a friend and former colleague from Berkman wrote a [fantastic post](https://jpalfrey.blog/2026/11/08/whats-it-like-inside-those-law-firms/) about people at the lawfirms who caved to Trump.",
-  "outline": {
-   "text": "<a href=\"https://daytona.scripting.com/search?q=%22john%20palfrey%22\">John Palfrey</a>, a friend and former colleague from Berkman wrote a <a href=\"https://jpalfrey.blog/2026/11/08/whats-it-like-inside-those-law-firms/\">fantastic post</a> about people at the lawfirms who caved to Trump.",
-   "created": "Mon, 09 Nov 2026 16:20:09 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/09.html#a162009"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/09.html#a153244",
-  "markdowntext": "This is a test. How HTML links are supposed to work in BonBon -- they open the link in your current browser, based on the OS. What they are actually doing, as [reported](https://github.com/scripting/markdownWeb/issues/1#issuecomment-6743935117), is show it as a broken URL. We never intended this to reach users, it was a loose-end, but we might not have tested it in the Demo version of BB. I am now going to link to an [HTML page](https://www.nba.com/schedule), and open it over on the other side, and see what it does with it. (Update: That post didn't reveal the problem, it was a diff in the way Safari and Chrome handle links. It works now.)",
-  "outline": {
-   "text": "This is a test. How HTML links are supposed to work in BonBon -- they open the link in your current browser, based on the OS. What they are actually doing, as <a href=\"https://github.com/scripting/markdownWeb/issues/1#issuecomment-6743935117\">reported</a>, is show it as a broken URL. We never intended this to reach users, it was a loose-end, but we might not have tested it in the Demo version of BB. I am now going to link to an <a href=\"https://www.nba.com/schedule\">HTML page</a>, and open it over on the other side, and see what it does with it. (Update: That post didn't reveal the problem, it was a diff in the way Safari and Chrome handle links. It works now.)",
-   "created": "Mon, 09 Nov 2026 15:32:44 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/09.html#a153244"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/09.html#a145112",
-  "markdowntext": "[To Phil Windley](https://x.com/davewiner/status/2119473759035801674): \"We both remember what the web was like before it became a CSS and JavaScript platform.\" But most young users and developers have no memory of how powerful it was to make interop so damned easy.",
-  "outline": {
-   "text": "<a href=\"https://x.com/davewiner/status/2119473759035801674\">To Phil Windley</a>: \"We both remember what the web was like before it became a CSS and JavaScript platform.\" But most young users and developers have no memory of how powerful it was to make interop so damned easy.",
-   "created": "Mon, 09 Nov 2026 14:51:12 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/09.html#a145112"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/09.html#a143754",
-  "markdowntext": "[The Markdown version](https://demo.bonbonweb.org/?url=https%3A%2F%2Fdave.writersweb.org%2Fscripting%2F) of my blog is getting more traffic than the HTML version. So much so that I'm getting complaints about all the political stuff. I love this, and I even love that some people are saying what they used to say, they didn't come to my blog for the politics. That probably will influence me a little, but it still is my main way I talk to the world, so I'm not likely to back off too often.",
-  "outline": {
-   "text": "<a href=\"https://demo.bonbonweb.org/?url=https%3A%2F%2Fdave.writersweb.org%2Fscripting%2F\">The Markdown version</a> of my blog is getting more traffic than the HTML version. So much so that I'm getting complaints about all the political stuff. I love this, and I even love that some people are saying what they used to say, they didn't come to my blog for the politics. That probably will influence me a little, but it still is my main way I talk to the world, so I'm not likely to back off too often.",
-   "created": "Mon, 09 Nov 2026 14:37:54 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/09.html#a143754"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/09/142759.html",
-  "title": "Dems: the campaign never ends",
-  "markdowntext": "Urgent note to Dems. Keep your campaign websites going.\n\nThis is the mistake Dems _always_ make. When you have news to get out, the MSM will mangle or ignore it. Go direct to your supporters, not just the people who voted for you, the people you represent. Let us help support the work you're doing.\n\nSpeeches on the floor of Congress hold very little interest.\n\nSend some of the new stars of the party out in the flyover territory (where they come from!) to keep everyone in the loop. Look at all the power that was locked up in places like the North and South Carolina, Georgia, Texas, Kansas, Michigan, Iowa. Arizona, Mississippi and Alaska. (Who did I miss?)\n\nRemember this dear member of Congress, you were elected to represent us, not to make deals with anyone else. We are the power. Y'all always forget that once the election has happened, but that's just the beginning. You may be very surprised if you have a 365-day-a-year connection to the people.\n\nThe news industry is pretty freaking useless, and we know it. The landslide wasn't manufactured on Maddow or Meet the Press. Don't look to podcasters. The _people_ of the United States are driving now.\n\nAlso even though he doesn't have a job, bring Pete Butttigieg in to the campaign.\n\nAnd to the news networks, host some of your shows from studios in the new states, or move your hosts around from Atlanta to Dallas and Des Moines and Detroit, Phoenix and Charlotte. I think you'll be surprised at the difference it makes in the perspective of your super boring talking heads who always say the same bullshit, and the pride of the people who live in those states. Remember they feel no one pays attention to them -- and that includes journalism, not just politicians.\n\nThe current Dem leaders can't do this -- too much change for them, to little time. Start with people who have been freshly educated in what the electorate is capable of. You're at best the coaches, not of the reps, but the people. Sometimes people are too old for the job, and that's true in this case. Someone, an elder like Bernie Sanders or Elizabeth Warren should be out looking for the next leaders. Whoever they are, they must be young and eloquent and able to talk back to bullshit, not try to skate around it.\n\nAnd remember this -- the campaign never ends.\n\nPS: I'd love to see [Jasmine Crockett](https://en.wikipedia.org/wiki/Jasmine_Crockett) sitting behind Trump at the next State of the Union. A sharp woman judging a smelly old man is really appealing. Focus group that, against Jeffries in the same seat.\n\nPPS: The new leadership has to be photogenic, intelligent, doesn't yield to bullshit, doesn't try to skate around it either. When they go on SNL they have to kill it.",
-  "outline": {
-   "text": "Dems: the campaign never ends",
-   "created": "Mon, 09 Nov 2026 14:27:59 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/09/142759.html",
-   "subs": [
-    {
-     "text": "Urgent note to Dems. Keep your campaign websites going.",
-     "created": "Mon, 09 Nov 2026 14:19:21 GMT",
-     "type": "outline",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a141921"
-    },
-    {
-     "text": "This is the mistake Dems <i>always</i> make. When you have news to get out, the MSM will mangle or ignore it. Go direct to your supporters, not just the people who voted for you, the people you represent. Let us help support the work you're doing.",
-     "created": "Mon, 09 Nov 2026 14:36:21 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a143621"
-    },
-    {
-     "text": "Speeches on the floor of Congress hold very little interest.",
-     "created": "Mon, 09 Nov 2026 14:29:12 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a142912"
-    },
-    {
-     "text": "Send some of the new stars of the party out in the flyover territory (where they come from!) to keep everyone in the loop. Look at all the power that was locked up in places like the North and South Carolina, Georgia, Texas, Kansas, Michigan, Iowa. Arizona, Mississippi and Alaska. (Who did I miss?)",
-     "created": "Mon, 09 Nov 2026 14:36:51 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a143651"
-    },
-    {
-     "text": "Remember this dear member of Congress, you were elected to represent us, not to make deals with anyone else. We are the power. Y'all always forget that once the election has happened, but that's just the beginning. You may be very surprised if you have a 365-day-a-year connection to the people.",
-     "created": "Mon, 09 Nov 2026 14:30:13 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a143013"
-    },
-    {
-     "text": "The news industry is pretty freaking useless, and we know it. The landslide wasn't manufactured on Maddow or Meet the Press. Don't look to podcasters. The <i>people</i> of the United States are driving now.",
-     "created": "Mon, 09 Nov 2026 14:30:57 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a143057"
-    },
-    {
-     "text": "Also even though he doesn't have a job, bring Pete Butttigieg in to the campaign.",
-     "created": "Mon, 09 Nov 2026 14:31:10 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a143110"
-    },
-    {
-     "text": "And to the news networks, host some of your shows from studios in the new states, or move your hosts around from Atlanta to Dallas and Des Moines and Detroit, Phoenix and Charlotte. I think you'll be surprised at the difference it makes in the perspective of your super boring talking heads who always say the same bullshit, and the pride of the people who live in those states. Remember they feel no one pays attention to them -- and that includes journalism, not just politicians.",
-     "created": "Mon, 09 Nov 2026 14:31:27 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a143127"
-    },
-    {
-     "text": "The current Dem leaders can't do this -- too much change for them, to little time. Start with people who have been freshly educated in what the electorate is capable of. You're at best the coaches, not of the reps, but the people. Sometimes people are too old for the job, and that's true in this case. Someone, an elder like Bernie Sanders or Elizabeth Warren should be out looking for the next leaders. Whoever they are, they must be young and eloquent and able to talk back to bullshit, not try to skate around it.",
-     "created": "Mon, 09 Nov 2026 14:33:08 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a143308"
-    },
-    {
-     "text": "And remember this -- the campaign never ends.",
-     "created": "Mon, 09 Nov 2026 14:35:03 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a143503"
-    },
-    {
-     "text": "PS: I'd love to see <a href=\"https://en.wikipedia.org/wiki/Jasmine_Crockett\">Jasmine Crockett</a> sitting behind Trump at the next State of the Union. A sharp woman judging a smelly old man is really appealing. Focus group that, against Jeffries in the same seat.",
-     "created": "Mon, 09 Nov 2026 14:37:04 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a143704"
-    },
-    {
-     "text": "PPS: The new leadership has to be photogenic, intelligent, doesn't yield to bullshit, doesn't try to skate around it either. When they go on SNL they have to kill it.",
-     "created": "Mon, 09 Nov 2026 14:43:01 GMT",
-     "permalink": "http://scripting.com/2026/11/09/142759.html#a144301"
+  },
+  {
+    "guid": "http://scripting.com/2026/11/12/144522.html",
+    "title": "What to do with billions of dollars?",
+    "markdowntext": "The founders of tech companies, no matter how rich they get, are still human with human limits, issues and fantasies. Which is great until they get it into their heads that they are our bosses and get to run our lives instead of focusing on their own.\n\nI was in Silicon Valley for 31 freaking years. And saw it go round and round, and no one ever answered the question -- what the fuck am I supposed to do with all this money?\n\nThe better path, imho, which I chose, is to accept your good fortune, but never assume it's because you are a better human than the rest of humanity. There is no such thing.",
+    "outline": {
+      "text": "What to do with billions of dollars?",
+      "created": "Thu, 12 Nov 2026 14:45:22 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/12/144522.html",
+      "subs": [
+        {
+          "text": "The founders of tech companies, no matter how rich they get, are still human with human limits, issues and fantasies. Which is great until they get it into their heads that they are our bosses and get to run our lives instead of focusing on their own.",
+          "created": "Thu, 12 Nov 2026 14:45:32 GMT",
+          "permalink": "http://scripting.com/2026/11/12/144522.html#a144532"
+        },
+        {
+          "text": "I was in Silicon Valley for 31 freaking years. And saw it go round and round, and no one ever answered the question -- what the fuck am I supposed to do with all this money?",
+          "permalink": "http://scripting.com/2026/11/12/144522.html#aNaNNaNNaN"
+        },
+        {
+          "text": "The better path, imho, which I chose, is to accept your good fortune, but never assume it's because you are a better human than the rest of humanity. There is no such thing.",
+          "permalink": "http://scripting.com/2026/11/12/144522.html#aNaNNaNNaN"
+        }
+      ]
     }
-   ]
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/09.html#a141627",
-  "markdowntext": "The sound on my TV is a fraction of a second faster than the picture. Just enough of a delay so I know a shot is going in before I see it go in.",
-  "outline": {
-   "text": "The sound on my TV is a fraction of a second faster than the picture. Just enough of a delay so I know a shot is going in before I see it go in.",
-   "created": "Mon, 09 Nov 2026 14:16:27 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/09.html#a141627"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/08.html#a191134",
-  "markdowntext": "A while back I must have read a review of [JBL Tune Flex earbuds](https://www.jbl.com/TUNE-FLEX.html) and bought a pair. The sound was awful, almost no bass, flat, low volume. I have always been looking for earbuds that get loud. So I put them away and forgot I had them, still looking for the holy grail of earbuds. Now, a few years later, I was looking around in a drawer, pulled them out, and when I had some time to mess around I found out the problem had something to do with how I placed them in my ears. Properly placed the volume was ample and the bass was inspiring. Just took a walk with them on and I love them. I wonder which other buds I tried and gave up on too quickly?",
-  "outline": {
-   "text": "A while back I must have read a review of <a href=\"https://www.jbl.com/TUNE-FLEX.html\">JBL Tune Flex earbuds</a> and bought a pair. The sound was awful, almost no bass, flat, low volume. I have always been looking for earbuds that get loud. So I put them away and forgot I had them, still looking for the holy grail of earbuds. Now, a few years later, I was looking around in a drawer, pulled them out, and when I had some time to mess around I found out the problem had something to do with how I placed them in my ears. Properly placed the volume was ample and the bass was inspiring. Just took a walk with them on and I love them. I wonder which other buds I tried and gave up on too quickly?",
-   "created": "Sun, 08 Nov 2026 19:11:34 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/08.html#a191134"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/08.html#a165547",
-  "markdowntext": "[John Gruber](https://x.com/gruber/status/2119465900826918992): \"Markdown is my sole creation. Aaron Swartz was my best, by far, beta tester and the first person other than me to get excited about it.\" I am glad to get a concise statement about this from Gruber. And from what I recall of Aaron that sounds about right too.",
-  "outline": {
-   "text": "<a href=\"https://x.com/gruber/status/2119465900826918992\">John Gruber</a>: \"Markdown is my sole creation. Aaron Swartz was my best, by far, beta tester and the first person other than me to get excited about it.\" I am glad to get a concise statement about this from Gruber. And from what I recall of Aaron that sounds about right too.",
-   "created": "Sun, 08 Nov 2026 16:55:47 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/08.html#a165547"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/07.html#a183637",
-  "markdowntext": "And this is what my [long-form Markdown-based posts](https://demo.bonbonweb.org/?url=https%3A%2F%2Fdave.writersweb.org%2Fscripting%2F2026%2F11%2F07%2F181537.md&fbclid=IwY2xjawVcTb9leHRuA2FlbQIxMABwZG9mBWJyaWQRMVEwcDRTWlBWb1RKR0dhQ1ZzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEfhUGKUrpim5I-fZ4Zmxqo9TGFMOQb6WeBKlgzvGnI_60ovwLAm7x1QqgGBcg_aem_kc_8lec8YL7GIociDxlv2Q) look like.",
-  "outline": {
-   "text": "And this is what my <a href=\"https://demo.bonbonweb.org/?url=https%3A%2F%2Fdave.writersweb.org%2Fscripting%2F2026%2F11%2F07%2F181537.md&fbclid=IwY2xjawVcTb9leHRuA2FlbQIxMABwZG9mBWJyaWQRMVEwcDRTWlBWb1RKR0dhQ1ZzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEfhUGKUrpim5I-fZ4Zmxqo9TGFMOQb6WeBKlgzvGnI_60ovwLAm7x1QqgGBcg_aem_kc_8lec8YL7GIociDxlv2Q\">long-form Markdown-based posts</a> look like.",
-   "created": "Sat, 07 Nov 2026 18:36:37 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/07.html#a183637"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/07/181537.html",
-  "title": "Flushing is a cultural center!??",
-  "markdowntext": "![](https://imgs.scripting.com/2026/11/07/abdulElSayed.png)[This is so heartening](https://x.com/Taniel/status/2118879907040411772). America never disappeared, it just was asleep, lulled into naivete by the dashing figure Trump cast on his TV show, and he said some of the right things in his 2016 campaign. Truthful things people had never heard from a candidate and wanted to hear and wanted to believe something would be done to make it better. I got this perspective listening to Dave Chappelle explain it. And Trump helped us buy straight talk from candidates. We're getting it now from the new crop of inspiring senators and governors. Remarkable times we live in, such highs and lows.\n\nPeople from NY, such as myself, saw right through him. A typical bully -- we knew these people in grade school. There are people in my freaking family who are like Trump on a personality level. They push people around, but if you stand your ground they fade away.\n\nWell now we've gotten together -- that's all we ever had to do -- work with each other -- and remember the greatness of the country that gave a home to us or our ancestors. We have not only got a big heart but we're also collectively smart enough to know that we always need to be growing, and for that we need fresh new citizens from around the world to keep things interesting.\n\nI grew up in Flushing, NY -- part of NYC -- which was a sleepy Queens neighborhood made up of mostly Catholic and Jewish families when I was a child. Over the years, it became more Chinese and Korean. And it now has one of the best bagel places in the city. Everything is more alive there now. Main Street is both familiar and foreign.\n\n(Utopia Bagels, on Utopia Parkway, technically in Whitestone.)\n\nMy mother, a refugee from the German Nazis as a child, didn't like that the neighborhood was changing, but I think it's fine, it's what makes the US and NY in particular so great. And while I still love a NYC diner breakfast or deli lunch, the Chinese and Korean food in Flushing is world-renowned and very tasty.\n\nIt still freaks me out that Flushing is famous for something so totally un-Flushing!\n\n**This election was like the 2008 election on steroids**. We saw the election of Obama as a turning point. It was, but after his term was over, we snapped back to our slavery roots in reaction. This year, we re-asserted our love of country, not wanting to deprive the US of the fresh inspiration of immigrants of all races and genders, faiths, and and beliefs both religious and political. And once we, collectively, saw the aftermath of our turn toward fascism said, passionately -- no way, not here. The US is a melting pot. And we're _good_ at it.\n\nNo one knew until Tuesday whether the old America of our parents and grandparents was still here, thankfully it is.\n\nNow we have to continue to work together, to acknowledge our differences but also celebrate what we agree on. We are a democracy. We elect leaders but it is _our_ country. The Trumps are still struggling with that, but don't ever forget it. This is the country that works, going through a really rough period.",
-  "outline": {
-   "text": "Flushing is a cultural center!??",
-   "created": "Sat, 07 Nov 2026 18:15:37 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/07/181537.html",
-   "subs": [
-    {
-     "text": "<a href=\"https://x.com/Taniel/status/2118879907040411772\">This is so heartening</a>. America never disappeared, it just was asleep, lulled into naivete by the dashing figure Trump cast on his TV show, and he said some of the right things in his 2016 campaign. Truthful things people had never heard from a candidate and wanted to hear and wanted to believe something would be done to make it better. I got this perspective listening to Dave Chappelle explain it. And Trump helped us buy straight talk from candidates. We're getting it now from the new crop of inspiring senators and governors. Remarkable times we live in, such highs and lows.",
-     "created": "Sat, 07 Nov 2026 18:22:46 GMT",
-     "image": "https://imgs.scripting.com/2026/11/07/abdulElSayed.png",
-     "permalink": "http://scripting.com/2026/11/07/181537.html#a182246"
-    },
-    {
-     "text": "People from NY, such as myself, saw right through him. A typical bully -- we knew these people in grade school. There are people in my freaking family who are like Trump on a personality level. They push people around, but if you stand your ground they fade away.",
-     "created": "Sat, 07 Nov 2026 18:16:13 GMT",
-     "permalink": "http://scripting.com/2026/11/07/181537.html#a181613"
-    },
-    {
-     "text": "Well now we've gotten together -- that's all we ever had to do -- work with each other -- and remember the greatness of the country that gave a home to us or our ancestors. We have not only got a big heart but we're also collectively smart enough to know that we always need to be growing, and for that we need fresh new citizens from around the world to keep things interesting.",
-     "created": "Sat, 07 Nov 2026 18:16:50 GMT",
-     "permalink": "http://scripting.com/2026/11/07/181537.html#a181650"
-    },
-    {
-     "text": "I grew up in Flushing, NY -- part of NYC -- which was a sleepy Queens neighborhood made up of mostly Catholic and Jewish families when I was a child. Over the years, it became more Chinese and Korean. And it now has one of the best bagel places in the city. Everything is more alive there now. Main Street is both familiar and foreign.",
-     "created": "Sat, 07 Nov 2026 18:17:08 GMT",
-     "permalink": "http://scripting.com/2026/11/07/181537.html#a181708"
-    },
-    {
-     "text": "(Utopia Bagels, on Utopia Parkway, technically in Whitestone.)",
-     "permalink": "http://scripting.com/2026/11/07/181537.html#aNaNNaNNaN"
-    },
-    {
-     "text": "My mother, a refugee from the German Nazis as a child, didn't like that the neighborhood was changing, but I think it's fine, it's what makes the US and NY in particular so great. And while I still love a NYC diner breakfast or deli lunch, the Chinese and Korean food in Flushing is world-renowned and very tasty.",
-     "created": "Sat, 07 Nov 2026 18:18:23 GMT",
-     "permalink": "http://scripting.com/2026/11/07/181537.html#a181823"
-    },
-    {
-     "text": "It still freaks me out that Flushing is famous for something so totally un-Flushing!",
-     "created": "Sat, 07 Nov 2026 18:18:47 GMT",
-     "permalink": "http://scripting.com/2026/11/07/181537.html#a181847"
-    },
-    {
-     "text": "<b>This election was like the 2008 election on steroids</b>. We saw the election of Obama as a turning point. It was, but after his term was over, we snapped back to our slavery roots in reaction. This year, we re-asserted our love of country, not wanting to deprive the US of the fresh inspiration of immigrants of all races and genders, faiths, and and beliefs both religious and political. And once we, collectively, saw the aftermath of our turn toward fascism said, passionately -- no way, not here. The US is a melting pot. And we're <i>good</i> at it.",
-     "created": "Sat, 07 Nov 2026 18:18:57 GMT",
-     "permalink": "http://scripting.com/2026/11/07/181537.html#a181857"
-    },
-    {
-     "text": "No one knew until Tuesday whether the old America of our parents and grandparents was still here, thankfully it is.",
-     "created": "Sat, 07 Nov 2026 18:35:19 GMT",
-     "permalink": "http://scripting.com/2026/11/07/181537.html#a183519"
-    },
-    {
-     "text": "Now we have to continue to work together, to acknowledge our differences but also celebrate what we agree on. We are a democracy. We elect leaders but it is <i>our</i> country. The Trumps are still struggling with that, but don't ever forget it. This is the country that works, going through a really rough period.",
-     "created": "Sat, 07 Nov 2026 18:20:48 GMT",
-     "permalink": "http://scripting.com/2026/11/07/181537.html#a182048"
+  },
+  {
+    "guid": "http://scripting.com/2026/11/11.html#a185507",
+    "markdowntext": "[Braintrust query](https://mastodon.social/@davew/117599300901987751): If you're a writer, but not a techie, do you like Markdown? If so, what do you use to write your MD text? Is any of it public? If so how do you get it on the web? Where do you store it? How much does it cost, if anything? Also on [Bluesky](https://bsky.app/profile/scripting.com/post/3n22lfsxyz225) and [Twitter](https://x.com/davewiner/status/2120584239145959707).",
+    "outline": {
+      "text": "<a href=\"https://mastodon.social/@davew/117599300901987751\">Braintrust query</a>: If you're a writer, but not a techie, do you like Markdown? If so, what do you use to write your MD text? Is any of it public? If so how do you get it on the web? Where do you store it? How much does it cost, if anything? Also on <a href=\"https://bsky.app/profile/scripting.com/post/3n22lfsxyz225\">Bluesky</a> and <a href=\"https://x.com/davewiner/status/2120584239145959707\">Twitter</a>.",
+      "created": "Wed, 11 Nov 2026 18:55:07 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/11.html#a185507"
     }
-   ]
+  },
+  {
+    "guid": "http://scripting.com/2026/11/11/140535.html",
+    "title": "Listen to Bernie",
+    "markdowntext": "Whoever leads the Democratic majority in the Senate must have the support of Bernie Sanders.\n\nAt the beginning of Sanders' running for president, I didn't like him. I thought HRC was a much better choice.\n\nMaybe the electorate wasn't ready for him. I sure wasn't. But now, last week's election was his validation.\n\nThis is our second chance to get past the toxic combination of the Repub leadership and the Dem leadership. If we're going to have a war it has to come from our strength. Ideally there will be no war because the American people, believe it or not, are willing to give Bernie a chance now.\n\nWe all voted for that. Schumer thinks we voted for him.\n\nTwo old Jewish men, one who defined our future and one who history has passed by, who doesn't know it yet.",
+    "outline": {
+      "text": "Listen to Bernie",
+      "created": "Wed, 11 Nov 2026 14:05:35 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/11/140535.html",
+      "subs": [
+        {
+          "text": "Whoever leads the Democratic majority in the Senate must have the support of Bernie Sanders.",
+          "created": "Wed, 11 Nov 2026 14:05:40 GMT",
+          "permalink": "http://scripting.com/2026/11/11/140535.html#a140540"
+        },
+        {
+          "text": "At the beginning of Sanders' running for president, I didn't like him. I thought HRC was a much better choice.",
+          "created": "Wed, 11 Nov 2026 14:06:07 GMT",
+          "permalink": "http://scripting.com/2026/11/11/140535.html#a140607"
+        },
+        {
+          "text": "Maybe the electorate wasn't ready for him. I sure wasn't. But now, last week's election was his validation.",
+          "created": "Wed, 11 Nov 2026 14:06:18 GMT",
+          "permalink": "http://scripting.com/2026/11/11/140535.html#a140618"
+        },
+        {
+          "text": "This is our second chance to get past the toxic combination of the Repub leadership and the Dem leadership. If we're going to have a war it has to come from our strength. Ideally there will be no war because the American people, believe it or not, are willing to give Bernie a chance now.",
+          "created": "Wed, 11 Nov 2026 14:06:33 GMT",
+          "permalink": "http://scripting.com/2026/11/11/140535.html#a140633"
+        },
+        {
+          "text": "We all voted for that. Schumer thinks we voted for him.",
+          "permalink": "http://scripting.com/2026/11/11/140535.html#aNaNNaNNaN"
+        },
+        {
+          "text": "Two old Jewish men, one who defined our future and one who history has passed by, who doesn't know it yet.",
+          "created": "Wed, 11 Nov 2026 14:07:14 GMT",
+          "permalink": "http://scripting.com/2026/11/11/140535.html#a140714"
+        }
+      ]
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/10/221443.html",
+    "title": "A parable from the West Wing",
+    "markdowntext": "[President Bartlet](http://westwing.bewarne.com/pres.html) is the president we all wish we could have but can't. He's a rich chocolate cake with ice cream and hot fudge topped with whipped cream and nuts and a cherry. A cookie on the side.\n\nHe sees a Republican consultant on a political show clean the clock of bright [Sam Seaborn](http://westwing.bewarne.com/sam.html), one of the leading minds of his generation, and insists that Leo McGarry, the grizzled chief of staff with the big heart, hire her. Leo protests that he'll change his mind in the morning, but the President assures him he won't.\n\nThe Republican [consultant](http://westwing.bewarne.com/ainsley.html) gets the job, and becomes less snotty but not much. She's assigned to work on a case with her former nemesis Sam Seaborn, the bright guy who helps a hooker because he's got a big dumb streak in him (but we love him even more because of it). She's given the task of summarizing a memo that Sam wrote about helping small business people, but in doing so, changes Sam's opinion to something very Republican. At first Sam is pissed, but then he stops and says \"Wait a minute she's right.\" So he presents her idea to [Leo McGarry](http://westwing.bewarne.com/leo.html), at the end of a long day with the lights turned down low, he's sipping a cup of coffee, with a stack of work waiting for him, but he has time for Sam and his Republican consultant assistant.\n\n\"I thought we were going the other way,\" Leo says to Sam, lowering his eyeglasses so we can tell he's surprised, but thoughtful,. \"Yes, we were but this spunky and sassy Republican consultant you hired convinced me to go the other way.\" Leo puts down his coffee, pauses for a moment, says Okay and signs the memo and moves it to his out box. Sam and his young consultant friend are whisked out of the room so Leo can resume dealing with other important affairs at the end of a long but satisfying day at the White House.\n\nAs they're walking away, the consultant is shrill. \"But but you weren't supposed to do what I told you to do!\" she shouts. You can tell she's panicked because she didn't think anything would come of her having a contrary opinion and being so sassy about it. Sam says \"But you were right,\" and walks off stage.\n\nShe's left standing in the middle of the White House offices, with people whirring by purposefully, all doing important things that change our lives, because they work in the best place in the world and can do powerful things.\n\nThe point of this story, I feel like the Republican consultant. You guys weren't supposed to do what I told you to do! I was just having an opinion.\n\n[![I'm trying to think but nothing happens!](https://imgs.scripting.com/2023/11/30/curly.png)](http://scripting.com/wavs/curly1.wav)\n\n_I wrote this on 5/2/2005. I was looking for something else and tripped over this piece and thought it was worth sharing. Then I noticed the date. It was my 50th birthday. ;-)_",
+    "outline": {
+      "text": "A parable from the West Wing",
+      "created": "Tue, 10 Nov 2026 22:14:43 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/10/221443.html",
+      "subs": [
+        {
+          "text": "<a href=\"http://westwing.bewarne.com/pres.html\">President Bartlet</a> is the president we all wish we could have but can't. He's a rich chocolate cake with ice cream and hot fudge topped with whipped cream and nuts and a cherry. A cookie on the side.",
+          "created": "Tue, 10 Nov 2026 22:14:52 GMT",
+          "permalink": "http://scripting.com/2026/11/10/221443.html#a221452"
+        },
+        {
+          "text": "He sees a Republican consultant on a political show clean the clock of bright <a href=\"http://westwing.bewarne.com/sam.html\">Sam Seaborn</a>, one of the leading minds of his generation, and insists that Leo McGarry, the grizzled chief of staff with the big heart, hire her. Leo protests that he'll change his mind in the morning, but the President assures him he won't.",
+          "created": "Tue, 10 Nov 2026 22:16:36 GMT",
+          "permalink": "http://scripting.com/2026/11/10/221443.html#a221636"
+        },
+        {
+          "text": "The Republican <a href=\"http://westwing.bewarne.com/ainsley.html\">consultant</a> gets the job, and becomes less snotty but not much. She's assigned to work on a case with her former nemesis Sam Seaborn, the bright guy who helps a hooker because he's got a big dumb streak in him (but we love him even more because of it). She's given the task of summarizing a memo that Sam wrote about helping small business people, but in doing so, changes Sam's opinion to something very Republican. At first Sam is pissed, but then he stops and says \"Wait a minute she's right.\" So he presents her idea to <a href=\"http://westwing.bewarne.com/leo.html\">Leo McGarry</a>, at the end of a long day with the lights turned down low, he's sipping a cup of coffee, with a stack of work waiting for him, but he has time for Sam and his Republican consultant assistant.",
+          "created": "Tue, 10 Nov 2026 22:16:48 GMT",
+          "permalink": "http://scripting.com/2026/11/10/221443.html#a221648"
+        },
+        {
+          "text": "\"I thought we were going the other way,\" Leo says to Sam, lowering his eyeglasses so we can tell he's surprised, but thoughtful,. \"Yes, we were but this spunky and sassy Republican consultant you hired convinced me to go the other way.\" Leo puts down his coffee, pauses for a moment, says Okay and signs the memo and moves it to his out box. Sam and his young consultant friend are whisked out of the room so Leo can resume dealing with other important affairs at the end of a long but satisfying day at the White House.",
+          "permalink": "http://scripting.com/2026/11/10/221443.html#aNaNNaNNaN"
+        },
+        {
+          "text": "As they're walking away, the consultant is shrill. \"But but you weren't supposed to do what I told you to do!\" she shouts. You can tell she's panicked because she didn't think anything would come of her having a contrary opinion and being so sassy about it. Sam says \"But you were right,\" and walks off stage.",
+          "permalink": "http://scripting.com/2026/11/10/221443.html#aNaNNaNNaN"
+        },
+        {
+          "text": "She's left standing in the middle of the White House offices, with people whirring by purposefully, all doing important things that change our lives, because they work in the best place in the world and can do powerful things.",
+          "permalink": "http://scripting.com/2026/11/10/221443.html#aNaNNaNNaN"
+        },
+        {
+          "text": "The point of this story, I feel like the Republican consultant. You guys weren't supposed to do what I told you to do! I was just having an opinion.",
+          "created": "Tue, 10 Nov 2026 22:15:45 GMT",
+          "permalink": "http://scripting.com/2026/11/10/221443.html#a221545"
+        },
+        {
+          "text": "<a href=\"http://scripting.com/wavs/curly1.wav\"><img src=\"https://imgs.scripting.com/2023/11/30/curly.png\" width=\"53\" height=\"63\" border=\"0\" alt=\"I'm trying to think but nothing happens!\"></a>",
+          "created": "Tue, 10 Nov 2026 22:17:23 GMT",
+          "permalink": "http://scripting.com/2026/11/10/221443.html#a221723"
+        },
+        {
+          "text": "<i>I wrote this on 5/2/2005. I was looking for something else and tripped over this piece and thought it was worth sharing. Then I noticed the date. It was my 50th birthday. ;-)</i>",
+          "created": "Tue, 10 Nov 2026 22:15:46 GMT",
+          "permalink": "http://scripting.com/2026/11/10/221443.html#a221546"
+        }
+      ]
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/10.html#a221128",
+    "markdowntext": "Google's web is falling apart in front of us. It's objecting to sites that support HTTPS as if they were those oldfashioned HTTP pages. I'm sorry I wrote them so long ago, but some of them are funny, like the one I wrote on my birthday in 2005, a story about the TV show The West Wing. By 2005 we were ready to live in that world instead of the one we lived in. We've been back there dreaming of the West Wing ever since. Anyway if Google is going to desert the web I hope they don't mind if we rebuild it? And if I have to fix my archives up, let's do it up really well. Anyway here's a link to the original story, good luck reading it [through Google](http://scripting.com/2005/05.html), and here's story in Markdown, where you can read it in BonBonWeb.",
+    "outline": {
+      "text": "Google's web is falling apart in front of us. It's objecting to sites that support HTTPS as if they were those oldfashioned HTTP pages. I'm sorry I wrote them so long ago, but some of them are funny, like the one I wrote on my birthday in 2005, a story about the TV show The West Wing. By 2005 we were ready to live in that world instead of the one we lived in. We've been back there dreaming of the West Wing ever since. Anyway if Google is going to desert the web I hope they don't mind if we rebuild it? And if I have to fix my archives up, let's do it up really well. Anyway here's a link to the original story, good luck reading it <a href=\"http://scripting.com/2005/05.html\">through Google</a>, and here's story in Markdown, where you can read it in BonBonWeb.",
+      "created": "Tue, 10 Nov 2026 22:11:28 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/10.html#a221128"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/10.html#a163012",
+    "markdowntext": "Next frontier in AI? Communicate with eyes. So Claude would know I haven't finished asking questions or providing instructions. If I can turn on my camera and have that be part of the conversation, and if the software was well tuned, it could be great.",
+    "outline": {
+      "text": "Next frontier in AI? Communicate with eyes. So Claude would know I haven't finished asking questions or providing instructions. If I can turn on my camera and have that be part of the conversation, and if the software was well tuned, it could be great.",
+      "created": "Tue, 10 Nov 2026 16:30:12 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/10.html#a163012"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/10.html#a143303",
+    "markdowntext": "I am working on a new bit of functionality in BonBonWeb. If all goes well we'll have something to show for it later today or tomorrow. (Update: Things you think are quick, never are. We have the basic stuff working but still have work to do on the demo.)",
+    "outline": {
+      "text": "I am working on a new bit of functionality in BonBonWeb. If all goes well we'll have something to show for it later today or tomorrow. (Update: Things you think are quick, never are. We have the basic stuff working but still have work to do on the demo.)",
+      "created": "Tue, 10 Nov 2026 14:33:03 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/10.html#a143303"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/09.html#a021900",
+    "markdowntext": "What they don’t say about corruption, when you take a payoff you’re selling out the people.",
+    "outline": {
+      "text": "What they don’t say about corruption, when you take a payoff you’re selling out the people.",
+      "created": "Tue, 10 Nov 2026 02:19:00 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/09.html#a021900"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/09.html#a020947",
+    "markdowntext": "Same thing has been happening in tech for decades. Technology gets captured by a bigco, they kill all the inspiration, in order to lock it down it for ROI. There are developers inside these companies who believe in open systems, as lawyers believe in the rule of law, and if we support them from outside, we can probably change the behavior, make them aware of the cost when they destroy something of value they don't own, as they are doing with the web as it was defined by Netscape and Microsoft before. None of these companies were restrained, not by public opinion or court decisions. Now we may have the political power to be heard, and we know how to protect the web where we don't have a good idea of how to do it for AI yet. We can start with the web, and make sure they don't act like owners of the tech, redefining the web via a browser monopoly. In the antitrust case against Microsoft in the 1990's they were looking at the wrong pairing, they saw the problem between Windows and Office, when the real thing that needed to be separated from MS, as with Google, is the web browser.",
+    "outline": {
+      "text": "Same thing has been happening in tech for decades. Technology gets captured by a bigco, they kill all the inspiration, in order to lock it down it for ROI. There are developers inside these companies who believe in open systems, as lawyers believe in the rule of law, and if we support them from outside, we can probably change the behavior, make them aware of the cost when they destroy something of value they don't own, as they are doing with the web as it was defined by Netscape and Microsoft before. None of these companies were restrained, not by public opinion or court decisions. Now we may have the political power to be heard, and we know how to protect the web where we don't have a good idea of how to do it for AI yet. We can start with the web, and make sure they don't act like owners of the tech, redefining the web via a browser monopoly. In the antitrust case against Microsoft in the 1990's they were looking at the wrong pairing, they saw the problem between Windows and Office, when the real thing that needed to be separated from MS, as with Google, is the web browser.",
+      "created": "Tue, 10 Nov 2026 02:09:47 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/09.html#a020947"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/09.html#a164659",
+    "markdowntext": "How to [follow](https://demo.bonbonweb.org/) this blog in BonBon-land and more.",
+    "outline": {
+      "text": "How to <a href=\"https://demo.bonbonweb.org/\">follow</a> this blog in BonBon-land and more.",
+      "created": "Mon, 09 Nov 2026 16:46:59 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/09.html#a164659"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/09.html#a162009",
+    "markdowntext": "[John Palfrey](https://daytona.scripting.com/search?q=%22john%20palfrey%22), a friend and former colleague from Berkman wrote a [fantastic post](https://jpalfrey.blog/2026/11/08/whats-it-like-inside-those-law-firms/) about people at the lawfirms who caved to Trump.",
+    "outline": {
+      "text": "<a href=\"https://daytona.scripting.com/search?q=%22john%20palfrey%22\">John Palfrey</a>, a friend and former colleague from Berkman wrote a <a href=\"https://jpalfrey.blog/2026/11/08/whats-it-like-inside-those-law-firms/\">fantastic post</a> about people at the lawfirms who caved to Trump.",
+      "created": "Mon, 09 Nov 2026 16:20:09 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/09.html#a162009"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/09.html#a153244",
+    "markdowntext": "This is a test. How HTML links are supposed to work in BonBon -- they open the link in your current browser, based on the OS. What they are actually doing, as [reported](https://github.com/scripting/markdownWeb/issues/1#issuecomment-6743935117), is show it as a broken URL. We never intended this to reach users, it was a loose-end, but we might not have tested it in the Demo version of BB. I am now going to link to an [HTML page](https://www.nba.com/schedule), and open it over on the other side, and see what it does with it. (Update: That post didn't reveal the problem, it was a diff in the way Safari and Chrome handle links. It works now.)",
+    "outline": {
+      "text": "This is a test. How HTML links are supposed to work in BonBon -- they open the link in your current browser, based on the OS. What they are actually doing, as <a href=\"https://github.com/scripting/markdownWeb/issues/1#issuecomment-6743935117\">reported</a>, is show it as a broken URL. We never intended this to reach users, it was a loose-end, but we might not have tested it in the Demo version of BB. I am now going to link to an <a href=\"https://www.nba.com/schedule\">HTML page</a>, and open it over on the other side, and see what it does with it. (Update: That post didn't reveal the problem, it was a diff in the way Safari and Chrome handle links. It works now.)",
+      "created": "Mon, 09 Nov 2026 15:32:44 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/09.html#a153244"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/09.html#a145112",
+    "markdowntext": "[To Phil Windley](https://x.com/davewiner/status/2119473759035801674): \"We both remember what the web was like before it became a CSS and JavaScript platform.\" But most young users and developers have no memory of how powerful it was to make interop so damned easy.",
+    "outline": {
+      "text": "<a href=\"https://x.com/davewiner/status/2119473759035801674\">To Phil Windley</a>: \"We both remember what the web was like before it became a CSS and JavaScript platform.\" But most young users and developers have no memory of how powerful it was to make interop so damned easy.",
+      "created": "Mon, 09 Nov 2026 14:51:12 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/09.html#a145112"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/09.html#a143754",
+    "markdowntext": "[The Markdown version](https://demo.bonbonweb.org/?url=https%3A%2F%2Fdave.writersweb.org%2Fscripting%2F) of my blog is getting more traffic than the HTML version. So much so that I'm getting complaints about all the political stuff. I love this, and I even love that some people are saying what they used to say, they didn't come to my blog for the politics. That probably will influence me a little, but it still is my main way I talk to the world, so I'm not likely to back off too often.",
+    "outline": {
+      "text": "<a href=\"https://demo.bonbonweb.org/?url=https%3A%2F%2Fdave.writersweb.org%2Fscripting%2F\">The Markdown version</a> of my blog is getting more traffic than the HTML version. So much so that I'm getting complaints about all the political stuff. I love this, and I even love that some people are saying what they used to say, they didn't come to my blog for the politics. That probably will influence me a little, but it still is my main way I talk to the world, so I'm not likely to back off too often.",
+      "created": "Mon, 09 Nov 2026 14:37:54 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/09.html#a143754"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/09/142759.html",
+    "title": "Dems: the campaign never ends",
+    "markdowntext": "Urgent note to Dems. Keep your campaign websites going.\n\nThis is the mistake Dems _always_ make. When you have news to get out, the MSM will mangle or ignore it. Go direct to your supporters, not just the people who voted for you, the people you represent. Let us help support the work you're doing.\n\nSpeeches on the floor of Congress hold very little interest.\n\nSend some of the new stars of the party out in the flyover territory (where they come from!) to keep everyone in the loop. Look at all the power that was locked up in places like the North and South Carolina, Georgia, Texas, Kansas, Michigan, Iowa. Arizona, Mississippi and Alaska. (Who did I miss?)\n\nRemember this dear member of Congress, you were elected to represent us, not to make deals with anyone else. We are the power. Y'all always forget that once the election has happened, but that's just the beginning. You may be very surprised if you have a 365-day-a-year connection to the people.\n\nThe news industry is pretty freaking useless, and we know it. The landslide wasn't manufactured on Maddow or Meet the Press. Don't look to podcasters. The _people_ of the United States are driving now.\n\nAlso even though he doesn't have a job, bring Pete Butttigieg in to the campaign.\n\nAnd to the news networks, host some of your shows from studios in the new states, or move your hosts around from Atlanta to Dallas and Des Moines and Detroit, Phoenix and Charlotte. I think you'll be surprised at the difference it makes in the perspective of your super boring talking heads who always say the same bullshit, and the pride of the people who live in those states. Remember they feel no one pays attention to them -- and that includes journalism, not just politicians.\n\nThe current Dem leaders can't do this -- too much change for them, to little time. Start with people who have been freshly educated in what the electorate is capable of. You're at best the coaches, not of the reps, but the people. Sometimes people are too old for the job, and that's true in this case. Someone, an elder like Bernie Sanders or Elizabeth Warren should be out looking for the next leaders. Whoever they are, they must be young and eloquent and able to talk back to bullshit, not try to skate around it.\n\nAnd remember this -- the campaign never ends.\n\nPS: I'd love to see [Jasmine Crockett](https://en.wikipedia.org/wiki/Jasmine_Crockett) sitting behind Trump at the next State of the Union. A sharp woman judging a smelly old man is really appealing. Focus group that, against Jeffries in the same seat.\n\nPPS: The new leadership has to be photogenic, intelligent, doesn't yield to bullshit, doesn't try to skate around it either. When they go on SNL they have to kill it.",
+    "outline": {
+      "text": "Dems: the campaign never ends",
+      "created": "Mon, 09 Nov 2026 14:27:59 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/09/142759.html",
+      "subs": [
+        {
+          "text": "Urgent note to Dems. Keep your campaign websites going.",
+          "created": "Mon, 09 Nov 2026 14:19:21 GMT",
+          "type": "outline",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a141921"
+        },
+        {
+          "text": "This is the mistake Dems <i>always</i> make. When you have news to get out, the MSM will mangle or ignore it. Go direct to your supporters, not just the people who voted for you, the people you represent. Let us help support the work you're doing.",
+          "created": "Mon, 09 Nov 2026 14:36:21 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a143621"
+        },
+        {
+          "text": "Speeches on the floor of Congress hold very little interest.",
+          "created": "Mon, 09 Nov 2026 14:29:12 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a142912"
+        },
+        {
+          "text": "Send some of the new stars of the party out in the flyover territory (where they come from!) to keep everyone in the loop. Look at all the power that was locked up in places like the North and South Carolina, Georgia, Texas, Kansas, Michigan, Iowa. Arizona, Mississippi and Alaska. (Who did I miss?)",
+          "created": "Mon, 09 Nov 2026 14:36:51 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a143651"
+        },
+        {
+          "text": "Remember this dear member of Congress, you were elected to represent us, not to make deals with anyone else. We are the power. Y'all always forget that once the election has happened, but that's just the beginning. You may be very surprised if you have a 365-day-a-year connection to the people.",
+          "created": "Mon, 09 Nov 2026 14:30:13 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a143013"
+        },
+        {
+          "text": "The news industry is pretty freaking useless, and we know it. The landslide wasn't manufactured on Maddow or Meet the Press. Don't look to podcasters. The <i>people</i> of the United States are driving now.",
+          "created": "Mon, 09 Nov 2026 14:30:57 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a143057"
+        },
+        {
+          "text": "Also even though he doesn't have a job, bring Pete Butttigieg in to the campaign.",
+          "created": "Mon, 09 Nov 2026 14:31:10 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a143110"
+        },
+        {
+          "text": "And to the news networks, host some of your shows from studios in the new states, or move your hosts around from Atlanta to Dallas and Des Moines and Detroit, Phoenix and Charlotte. I think you'll be surprised at the difference it makes in the perspective of your super boring talking heads who always say the same bullshit, and the pride of the people who live in those states. Remember they feel no one pays attention to them -- and that includes journalism, not just politicians.",
+          "created": "Mon, 09 Nov 2026 14:31:27 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a143127"
+        },
+        {
+          "text": "The current Dem leaders can't do this -- too much change for them, to little time. Start with people who have been freshly educated in what the electorate is capable of. You're at best the coaches, not of the reps, but the people. Sometimes people are too old for the job, and that's true in this case. Someone, an elder like Bernie Sanders or Elizabeth Warren should be out looking for the next leaders. Whoever they are, they must be young and eloquent and able to talk back to bullshit, not try to skate around it.",
+          "created": "Mon, 09 Nov 2026 14:33:08 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a143308"
+        },
+        {
+          "text": "And remember this -- the campaign never ends.",
+          "created": "Mon, 09 Nov 2026 14:35:03 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a143503"
+        },
+        {
+          "text": "PS: I'd love to see <a href=\"https://en.wikipedia.org/wiki/Jasmine_Crockett\">Jasmine Crockett</a> sitting behind Trump at the next State of the Union. A sharp woman judging a smelly old man is really appealing. Focus group that, against Jeffries in the same seat.",
+          "created": "Mon, 09 Nov 2026 14:37:04 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a143704"
+        },
+        {
+          "text": "PPS: The new leadership has to be photogenic, intelligent, doesn't yield to bullshit, doesn't try to skate around it either. When they go on SNL they have to kill it.",
+          "created": "Mon, 09 Nov 2026 14:43:01 GMT",
+          "permalink": "http://scripting.com/2026/11/09/142759.html#a144301"
+        }
+      ]
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/09.html#a141627",
+    "markdowntext": "The sound on my TV is a fraction of a second faster than the picture. Just enough of a delay so I know a shot is going in before I see it go in.",
+    "outline": {
+      "text": "The sound on my TV is a fraction of a second faster than the picture. Just enough of a delay so I know a shot is going in before I see it go in.",
+      "created": "Mon, 09 Nov 2026 14:16:27 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/09.html#a141627"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/08.html#a191134",
+    "markdowntext": "A while back I must have read a review of [JBL Tune Flex earbuds](https://www.jbl.com/TUNE-FLEX.html) and bought a pair. The sound was awful, almost no bass, flat, low volume. I have always been looking for earbuds that get loud. So I put them away and forgot I had them, still looking for the holy grail of earbuds. Now, a few years later, I was looking around in a drawer, pulled them out, and when I had some time to mess around I found out the problem had something to do with how I placed them in my ears. Properly placed the volume was ample and the bass was inspiring. Just took a walk with them on and I love them. I wonder which other buds I tried and gave up on too quickly?",
+    "outline": {
+      "text": "A while back I must have read a review of <a href=\"https://www.jbl.com/TUNE-FLEX.html\">JBL Tune Flex earbuds</a> and bought a pair. The sound was awful, almost no bass, flat, low volume. I have always been looking for earbuds that get loud. So I put them away and forgot I had them, still looking for the holy grail of earbuds. Now, a few years later, I was looking around in a drawer, pulled them out, and when I had some time to mess around I found out the problem had something to do with how I placed them in my ears. Properly placed the volume was ample and the bass was inspiring. Just took a walk with them on and I love them. I wonder which other buds I tried and gave up on too quickly?",
+      "created": "Sun, 08 Nov 2026 19:11:34 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/08.html#a191134"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/08.html#a165547",
+    "markdowntext": "[John Gruber](https://x.com/gruber/status/2119465900826918992): \"Markdown is my sole creation. Aaron Swartz was my best, by far, beta tester and the first person other than me to get excited about it.\" I am glad to get a concise statement about this from Gruber. And from what I recall of Aaron that sounds about right too.",
+    "outline": {
+      "text": "<a href=\"https://x.com/gruber/status/2119465900826918992\">John Gruber</a>: \"Markdown is my sole creation. Aaron Swartz was my best, by far, beta tester and the first person other than me to get excited about it.\" I am glad to get a concise statement about this from Gruber. And from what I recall of Aaron that sounds about right too.",
+      "created": "Sun, 08 Nov 2026 16:55:47 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/08.html#a165547"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/07.html#a183637",
+    "markdowntext": "And this is what my [long-form Markdown-based posts](https://demo.bonbonweb.org/?url=https%3A%2F%2Fdave.writersweb.org%2Fscripting%2F2026%2F11%2F07%2F181537.md&fbclid=IwY2xjawVcTb9leHRuA2FlbQIxMABwZG9mBWJyaWQRMVEwcDRTWlBWb1RKR0dhQ1ZzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEfhUGKUrpim5I-fZ4Zmxqo9TGFMOQb6WeBKlgzvGnI_60ovwLAm7x1QqgGBcg_aem_kc_8lec8YL7GIociDxlv2Q) look like.",
+    "outline": {
+      "text": "And this is what my <a href=\"https://demo.bonbonweb.org/?url=https%3A%2F%2Fdave.writersweb.org%2Fscripting%2F2026%2F11%2F07%2F181537.md&fbclid=IwY2xjawVcTb9leHRuA2FlbQIxMABwZG9mBWJyaWQRMVEwcDRTWlBWb1RKR0dhQ1ZzcnRjBmFwcF9pZBAyMjIwMzkxNzg4MjAwODkyAAEfhUGKUrpim5I-fZ4Zmxqo9TGFMOQb6WeBKlgzvGnI_60ovwLAm7x1QqgGBcg_aem_kc_8lec8YL7GIociDxlv2Q\">long-form Markdown-based posts</a> look like.",
+      "created": "Sat, 07 Nov 2026 18:36:37 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/07.html#a183637"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/07/181537.html",
+    "title": "Flushing is a cultural center!??",
+    "markdowntext": "![](https://imgs.scripting.com/2026/11/07/abdulElSayed.png)[This is so heartening](https://x.com/Taniel/status/2118879907040411772). America never disappeared, it just was asleep, lulled into naivete by the dashing figure Trump cast on his TV show, and he said some of the right things in his 2016 campaign. Truthful things people had never heard from a candidate and wanted to hear and wanted to believe something would be done to make it better. I got this perspective listening to Dave Chappelle explain it. And Trump helped us buy straight talk from candidates. We're getting it now from the new crop of inspiring senators and governors. Remarkable times we live in, such highs and lows.\n\nPeople from NY, such as myself, saw right through him. A typical bully -- we knew these people in grade school. There are people in my freaking family who are like Trump on a personality level. They push people around, but if you stand your ground they fade away.\n\nWell now we've gotten together -- that's all we ever had to do -- work with each other -- and remember the greatness of the country that gave a home to us or our ancestors. We have not only got a big heart but we're also collectively smart enough to know that we always need to be growing, and for that we need fresh new citizens from around the world to keep things interesting.\n\nI grew up in Flushing, NY -- part of NYC -- which was a sleepy Queens neighborhood made up of mostly Catholic and Jewish families when I was a child. Over the years, it became more Chinese and Korean. And it now has one of the best bagel places in the city. Everything is more alive there now. Main Street is both familiar and foreign.\n\n(Utopia Bagels, on Utopia Parkway, technically in Whitestone.)\n\nMy mother, a refugee from the German Nazis as a child, didn't like that the neighborhood was changing, but I think it's fine, it's what makes the US and NY in particular so great. And while I still love a NYC diner breakfast or deli lunch, the Chinese and Korean food in Flushing is world-renowned and very tasty.\n\nIt still freaks me out that Flushing is famous for something so totally un-Flushing!\n\n**This election was like the 2008 election on steroids**. We saw the election of Obama as a turning point. It was, but after his term was over, we snapped back to our slavery roots in reaction. This year, we re-asserted our love of country, not wanting to deprive the US of the fresh inspiration of immigrants of all races and genders, faiths, and and beliefs both religious and political. And once we, collectively, saw the aftermath of our turn toward fascism said, passionately -- no way, not here. The US is a melting pot. And we're _good_ at it.\n\nNo one knew until Tuesday whether the old America of our parents and grandparents was still here, thankfully it is.\n\nNow we have to continue to work together, to acknowledge our differences but also celebrate what we agree on. We are a democracy. We elect leaders but it is _our_ country. The Trumps are still struggling with that, but don't ever forget it. This is the country that works, going through a really rough period.",
+    "outline": {
+      "text": "Flushing is a cultural center!??",
+      "created": "Sat, 07 Nov 2026 18:15:37 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/07/181537.html",
+      "subs": [
+        {
+          "text": "<a href=\"https://x.com/Taniel/status/2118879907040411772\">This is so heartening</a>. America never disappeared, it just was asleep, lulled into naivete by the dashing figure Trump cast on his TV show, and he said some of the right things in his 2016 campaign. Truthful things people had never heard from a candidate and wanted to hear and wanted to believe something would be done to make it better. I got this perspective listening to Dave Chappelle explain it. And Trump helped us buy straight talk from candidates. We're getting it now from the new crop of inspiring senators and governors. Remarkable times we live in, such highs and lows.",
+          "created": "Sat, 07 Nov 2026 18:22:46 GMT",
+          "image": "https://imgs.scripting.com/2026/11/07/abdulElSayed.png",
+          "permalink": "http://scripting.com/2026/11/07/181537.html#a182246"
+        },
+        {
+          "text": "People from NY, such as myself, saw right through him. A typical bully -- we knew these people in grade school. There are people in my freaking family who are like Trump on a personality level. They push people around, but if you stand your ground they fade away.",
+          "created": "Sat, 07 Nov 2026 18:16:13 GMT",
+          "permalink": "http://scripting.com/2026/11/07/181537.html#a181613"
+        },
+        {
+          "text": "Well now we've gotten together -- that's all we ever had to do -- work with each other -- and remember the greatness of the country that gave a home to us or our ancestors. We have not only got a big heart but we're also collectively smart enough to know that we always need to be growing, and for that we need fresh new citizens from around the world to keep things interesting.",
+          "created": "Sat, 07 Nov 2026 18:16:50 GMT",
+          "permalink": "http://scripting.com/2026/11/07/181537.html#a181650"
+        },
+        {
+          "text": "I grew up in Flushing, NY -- part of NYC -- which was a sleepy Queens neighborhood made up of mostly Catholic and Jewish families when I was a child. Over the years, it became more Chinese and Korean. And it now has one of the best bagel places in the city. Everything is more alive there now. Main Street is both familiar and foreign.",
+          "created": "Sat, 07 Nov 2026 18:17:08 GMT",
+          "permalink": "http://scripting.com/2026/11/07/181537.html#a181708"
+        },
+        {
+          "text": "(Utopia Bagels, on Utopia Parkway, technically in Whitestone.)",
+          "permalink": "http://scripting.com/2026/11/07/181537.html#aNaNNaNNaN"
+        },
+        {
+          "text": "My mother, a refugee from the German Nazis as a child, didn't like that the neighborhood was changing, but I think it's fine, it's what makes the US and NY in particular so great. And while I still love a NYC diner breakfast or deli lunch, the Chinese and Korean food in Flushing is world-renowned and very tasty.",
+          "created": "Sat, 07 Nov 2026 18:18:23 GMT",
+          "permalink": "http://scripting.com/2026/11/07/181537.html#a181823"
+        },
+        {
+          "text": "It still freaks me out that Flushing is famous for something so totally un-Flushing!",
+          "created": "Sat, 07 Nov 2026 18:18:47 GMT",
+          "permalink": "http://scripting.com/2026/11/07/181537.html#a181847"
+        },
+        {
+          "text": "<b>This election was like the 2008 election on steroids</b>. We saw the election of Obama as a turning point. It was, but after his term was over, we snapped back to our slavery roots in reaction. This year, we re-asserted our love of country, not wanting to deprive the US of the fresh inspiration of immigrants of all races and genders, faiths, and and beliefs both religious and political. And once we, collectively, saw the aftermath of our turn toward fascism said, passionately -- no way, not here. The US is a melting pot. And we're <i>good</i> at it.",
+          "created": "Sat, 07 Nov 2026 18:18:57 GMT",
+          "permalink": "http://scripting.com/2026/11/07/181537.html#a181857"
+        },
+        {
+          "text": "No one knew until Tuesday whether the old America of our parents and grandparents was still here, thankfully it is.",
+          "created": "Sat, 07 Nov 2026 18:35:19 GMT",
+          "permalink": "http://scripting.com/2026/11/07/181537.html#a183519"
+        },
+        {
+          "text": "Now we have to continue to work together, to acknowledge our differences but also celebrate what we agree on. We are a democracy. We elect leaders but it is <i>our</i> country. The Trumps are still struggling with that, but don't ever forget it. This is the country that works, going through a really rough period.",
+          "created": "Sat, 07 Nov 2026 18:20:48 GMT",
+          "permalink": "http://scripting.com/2026/11/07/181537.html#a182048"
+        }
+      ]
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/07.html#a173030",
+    "markdowntext": "[I wrote a post](https://demo.rss.chat/?id=801) on demo.rss.chat and you can [read it](https://demo.bonbonweb.org/?url=https%3A%2F%2Fdemo.bonbonweb.org%2Fdemo.rss.chat%2Fdave%2F2026%2F11%2F07%2F801.md) on BonBonWeb. Markdown and RSS 2.0. We will provide a user-level way to connect between the two, but we're still a few steps from that. Today we proved that once we have the UI for setting it up, it should \"just work.\" _Small parts loosely joined._",
+    "outline": {
+      "text": "<a href=\"https://demo.rss.chat/?id=801\">I wrote a post</a> on demo.rss.chat and you can <a href=\"https://demo.bonbonweb.org/?url=https%3A%2F%2Fdemo.bonbonweb.org%2Fdemo.rss.chat%2Fdave%2F2026%2F11%2F07%2F801.md\">read it</a> on BonBonWeb. Markdown and RSS 2.0. We will provide a user-level way to connect between the two, but we're still a few steps from that. Today we proved that once we have the UI for setting it up, it should \"just work.\" <i>Small parts loosely joined.</i>",
+      "created": "Sat, 07 Nov 2026 17:30:30 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/07.html#a173030"
+    }
+  },
+  {
+    "guid": "http://scripting.com/2026/11/07.html#a172254",
+    "markdowntext": "What the big tech companies don't get is that independent developers can come up with big ideas and if they put limits in the way of those ideas being done in their world, then they aren't the [petri dish](https://en.wikipedia.org/wiki/Petri_dish) or [coral reef](http://scripting.com/stories/2007/04/28/twitterAsCoralReef.html) they aspire to be.",
+    "outline": {
+      "text": "What the big tech companies don't get is that independent developers can come up with big ideas and if they put limits in the way of those ideas being done in their world, then they aren't the <a href=\"https://en.wikipedia.org/wiki/Petri_dish\">petri dish</a> or <a href=\"http://scripting.com/stories/2007/04/28/twitterAsCoralReef.html\">coral reef</a> they aspire to be.",
+      "created": "Sat, 07 Nov 2026 17:22:54 GMT",
+      "type": "outline",
+      "permalink": "http://scripting.com/2026/11/07.html#a172254"
+    }
   }
- },
- {
-  "guid": "http://scripting.com/2026/11/07.html#a173030",
-  "markdowntext": "[I wrote a post](https://demo.rss.chat/?id=801) on demo.rss.chat and you can [read it](https://demo.bonbonweb.org/?url=https%3A%2F%2Fdemo.bonbonweb.org%2Fdemo.rss.chat%2Fdave%2F2026%2F11%2F07%2F801.md) on BonBonWeb. Markdown and RSS 2.0. We will provide a user-level way to connect between the two, but we're still a few steps from that. Today we proved that once we have the UI for setting it up, it should \"just work.\" _Small parts loosely joined._",
-  "outline": {
-   "text": "<a href=\"https://demo.rss.chat/?id=801\">I wrote a post</a> on demo.rss.chat and you can <a href=\"https://demo.bonbonweb.org/?url=https%3A%2F%2Fdemo.bonbonweb.org%2Fdemo.rss.chat%2Fdave%2F2026%2F11%2F07%2F801.md\">read it</a> on BonBonWeb. Markdown and RSS 2.0. We will provide a user-level way to connect between the two, but we're still a few steps from that. Today we proved that once we have the UI for setting it up, it should \"just work.\" <i>Small parts loosely joined.</i>",
-   "created": "Sat, 07 Nov 2026 17:30:30 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/07.html#a173030"
-  }
- },
- {
-  "guid": "http://scripting.com/2026/11/07.html#a172254",
-  "markdowntext": "What the big tech companies don't get is that independent developers can come up with big ideas and if they put limits in the way of those ideas being done in their world, then they aren't the [petri dish](https://en.wikipedia.org/wiki/Petri_dish) or [coral reef](http://scripting.com/stories/2007/04/28/twitterAsCoralReef.html) they aspire to be.",
-  "outline": {
-   "text": "What the big tech companies don't get is that independent developers can come up with big ideas and if they put limits in the way of those ideas being done in their world, then they aren't the <a href=\"https://en.wikipedia.org/wiki/Petri_dish\">petri dish</a> or <a href=\"http://scripting.com/stories/2007/04/28/twitterAsCoralReef.html\">coral reef</a> they aspire to be.",
-   "created": "Sat, 07 Nov 2026 17:22:54 GMT",
-   "type": "outline",
-   "permalink": "http://scripting.com/2026/11/07.html#a172254"
-  }
- }
 ]

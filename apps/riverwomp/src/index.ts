@@ -1,5 +1,5 @@
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { log, startTelemetry } from '@wompland/telemetry';
 
@@ -9,11 +9,13 @@ import { createApp } from './http/app.ts';
 import { Clock } from './poll/clock.ts';
 import { Poller } from './poll/poller.ts';
 import { createPush } from './push/index.ts';
-import { WhitelistWatcher } from './whitelist.ts';
 
 /** Together below compose's `stop_grace_period`, so the WAL checkpoint in `store.close()` beats SIGKILL. */
 const POLLER_DEADLINE_MS = 10_000;
 const TELEMETRY_DEADLINE_MS = 5_000;
+
+/** Where `pnpm build` puts the style sheet, the app menu script and the brand files. */
+const ASSETS_DIR = resolve(import.meta.dirname, '../dist');
 
 const logInfo = (message: string) => log.info(message);
 
@@ -23,23 +25,25 @@ function main(): void {
     ? startTelemetry(new URL('../package.json', import.meta.url))
     : undefined;
   const store = openStoreIn(config);
-  const whitelist = new WhitelistWatcher({
-    path: config.whitelistPath,
-    settings: store.settings,
-    onChange: (next) => poller.syncWhitelist(next),
-    log: logInfo,
-  });
   const push = createPush({ store, config, log: logInfo, onNotify: (url) => poller.notify(url) });
-  const http = createApp({ store, config, push, whitelist: () => whitelist.current() });
-  const poller = new Poller(
-    { store, config, push, clock: new Clock(), log: logInfo, onFeedUpdated: http.broadcast },
-    () => whitelist.current(),
-  );
+  const http = createApp({
+    store,
+    config,
+    push,
+    assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
+  });
+  const poller = new Poller({
+    store,
+    config,
+    push,
+    clock: new Clock(),
+    log: logInfo,
+    onFeedUpdated: http.broadcast,
+  });
   const server = listen(http, config);
-  whitelist.start();
+  poller.syncLists();
   poller.start();
   onShutdown(async () => {
-    whitelist.close();
     server.close();
     await Promise.race([poller.stop(), delay(POLLER_DEADLINE_MS)]);
     store.close();

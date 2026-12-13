@@ -29,7 +29,7 @@ export class ListRefresher {
 
   /**
    * Returns the feed URLs that joined this list, which the caller should fetch now.
-   * A list that left the whitelist while it was fetched is not written to.
+   * A list that its last river dropped while it was fetched is not written to.
    */
   async refresh(opmlUrl: string): Promise<string[]> {
     const list = this.ctx.store.lists.get(opmlUrl);

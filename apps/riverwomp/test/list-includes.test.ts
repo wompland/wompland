@@ -9,9 +9,9 @@ import { isPrivateAddress } from '../src/net/addresses.ts';
 import { MAX_INCLUDES } from '../src/parse/includes.ts';
 import { Clock } from '../src/poll/clock.ts';
 import { Poller } from '../src/poll/poller.ts';
-import { parseWhitelist, type Whitelist } from '../src/whitelist.ts';
 import { closeConnections } from './support/close-connections.ts';
 import { responseHeaders, RSS, type Reply } from './support/include-server.ts';
+import { follow } from './support/follow.ts';
 import { openConfig } from './support/config.ts';
 
 /**
@@ -38,7 +38,6 @@ let logged: string[];
 let now: number;
 let store: Store;
 let poller: Poller;
-let whitelist: Whitelist;
 let held: (() => void)[];
 
 /** Answers the held requests. */
@@ -101,7 +100,7 @@ beforeEach(async () => {
   for (const name of ['a', 'b', 'c', 'd', 'e']) serve(`/${name}.xml`, { status: 200, body: RSS });
   now = START;
   store = openStore(':memory:');
-  whitelist = parseWhitelist(JSON.stringify([{ url: url('/list.opml') }]));
+  follow(store, [url('/list.opml')]);
   startPoller();
   store.lists.sync([url('/list.opml')], new Date(now).toISOString());
 });
@@ -129,7 +128,7 @@ function startPoller(config: Partial<ReturnType<typeof openConfig>> = {}): void 
     clock: new Clock(() => new Date(now)),
     log: (msg: string) => logged.push(msg),
   };
-  poller = new Poller(ctx, () => whitelist);
+  poller = new Poller(ctx);
 }
 
 describe('a list with includes', () => {
@@ -150,7 +149,6 @@ describe('a list with includes', () => {
       store,
       config: openConfig({}),
       push: { routes: new Hono() } as never,
-      whitelist: () => whitelist,
     });
     const response = await app.request(
       `/getfeedlistfromopml?url=${encodeURIComponent(url('/list.opml'))}`,
@@ -385,10 +383,10 @@ describe('a list refresh in progress', () => {
     expect(dueBy(now + MINUTE)).toEqual([url('/list.opml')]);
   });
 
-  it('writes nothing, and fetches no feed, for a list the whitelist drops', async () => {
+  it('writes nothing, and fetches no feed, for a list its last river drops', async () => {
     const { running } = await refreshHeldAtInclude();
-    whitelist = parseWhitelist('[]');
-    poller.syncWhitelist(whitelist);
+    follow(store, []);
+    poller.syncLists();
     release();
     await running;
     expect(logged.filter((line) => line.startsWith('poller:'))).toEqual([]);

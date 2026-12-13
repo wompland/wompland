@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openStore } from '../src/db/store.ts';
 import { createApp } from '../src/http/app.ts';
 import type { FeedRecord } from '../src/types.ts';
-import { parseWhitelist } from '../src/whitelist.ts';
 import { openConfig } from './support/config.ts';
 
 const KEY = 'dGhlIHNhbXBsZSBub25jZQ==';
@@ -33,7 +32,6 @@ async function listen() {
       drop: noop,
       renewDue: noop,
     },
-    whitelist: () => parseWhitelist('[]'),
   });
   const server = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1', websocket });
   await new Promise((resolve) => server.once('listening', resolve));

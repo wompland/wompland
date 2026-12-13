@@ -74,7 +74,7 @@ export class Store {
   /**
    * Stores one list refresh at once: the list, or a 304 for it, its members, and what
    * was learned about each include. Writes nothing, and returns undefined, when the
-   * list left the whitelist while it was being fetched.
+   * last river naming the list went while it was being fetched.
    */
   recordListRefresh(refresh: ListRefresh, now: IsoDate): MemberChange | undefined {
     const { opmlUrl, fetched, outlines, includes } = refresh;

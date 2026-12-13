@@ -5,28 +5,19 @@ import type { ServerOrigin } from './origin.ts';
 const COMMON = [
   "default-src 'none'",
   "manifest-src 'self'",
+  "style-src 'self'",
+  "font-src 'self'",
   "form-action 'none'",
   "frame-ancestors 'none'",
   "base-uri 'none'",
 ];
 
-/** The index page runs no scripts. */
-export const PLAIN_CSP = [
-  ...COMMON,
-  "style-src 'self'",
-  "img-src 'self'",
-  "connect-src 'self'",
-].join('; ');
+/** A page that runs no scripts. */
+export const PLAIN_CSP = [...COMMON, "img-src 'self'"].join('; ');
 
 /** The blogroll page loads only River's own module and stylesheet. */
 export function blogrollCsp(origin: ServerOrigin): string {
-  return [
-    ...COMMON,
-    "script-src 'self'",
-    "style-src 'self'",
-    "img-src 'self'",
-    connectSrc(origin),
-  ].join('; ');
+  return [...COMMON, "script-src 'self'", "img-src 'self'", connectSrc(origin)].join('; ');
 }
 
 /**
@@ -40,7 +31,6 @@ export function riverCsp(origin: ServerOrigin): string {
   return [
     ...COMMON,
     "script-src 'self'",
-    "style-src 'self'",
     "img-src 'self' https:",
     'media-src https: http:',
     `connect-src 'self' ${new URL(origin.base).origin}`,

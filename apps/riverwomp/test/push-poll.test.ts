@@ -8,7 +8,6 @@ import { openStore } from '../src/db/store.ts';
 import { MIGRATIONS } from '../src/db/schema.ts';
 import { Clock } from '../src/poll/clock.ts';
 import { Poller } from '../src/poll/poller.ts';
-import { parseWhitelist } from '../src/whitelist.ts';
 import {
   etagOf,
   HOUR,
@@ -51,17 +50,14 @@ let poller: Poller | undefined;
 /** One poll of the list and its feed, by a poller running on the current River. */
 async function pollEverything(): Promise<void> {
   await poller?.stop();
-  poller = new Poller(
-    {
-      store: world.store,
-      config: openConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }),
-      onFeedUpdated: () => {},
-      push: world.push,
-      clock: new Clock(() => new Date(world.clock)),
-      log: () => {},
-    },
-    () => parseWhitelist(JSON.stringify([{ url: listUrl() }])),
-  );
+  poller = new Poller({
+    store: world.store,
+    config: openConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }),
+    onFeedUpdated: () => {},
+    push: world.push,
+    clock: new Clock(() => new Date(world.clock)),
+    log: () => {},
+  });
   world.store.lists.sync([listUrl()], iso(0));
   await poller.refreshList(listUrl());
   await poller.checkFeed(feedUrl());

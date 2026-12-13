@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { openStore, type Store } from '../src/db/store.ts';
 import { Clock } from '../src/poll/clock.ts';
+import { ownerId } from '../src/owner.ts';
 import { Poller } from '../src/poll/poller.ts';
 import type { FeedRecord } from '../src/types.ts';
-import { parseWhitelist, type Whitelist } from '../src/whitelist.ts';
 import { closeConnections } from './support/close-connections.ts';
+import { follow } from './support/follow.ts';
 import { openConfig } from './support/config.ts';
 
 type Reply =
@@ -24,7 +25,6 @@ let hits: Map<string, number>;
 let now: number;
 let store: Store;
 let poller: Poller;
-let whitelist: Whitelist;
 
 const opml = (...feeds: string[]) =>
   `<?xml version="1.0"?><opml version="2.0"><head><title>L</title></head><body>${feeds
@@ -63,7 +63,7 @@ function startPoller(config: Partial<ReturnType<typeof openConfig>> = {}): strin
     clock: new Clock(() => new Date(now)),
     log: () => {},
   };
-  poller = new Poller(ctx, () => whitelist);
+  poller = new Poller(ctx);
   return announced;
 }
 
@@ -77,8 +77,11 @@ const feedsChecked = () =>
  */
 const earlierFetchesDone = () => poller.checkFeed(list('/sentinel.xml'));
 const listsDueBy = (offsetMs: number) => store.lists.due(new Date(now + offsetMs).toISOString());
-const listed = (...paths: string[]) =>
-  parseWhitelist(JSON.stringify(paths.map((path) => ({ url: list(path) }))));
+/** Changes the rivers to name these lists, as the app does when someone edits one. */
+const followOnly = (...paths: string[]) => {
+  follow(store, paths.map(list));
+  poller.syncLists();
+};
 const sweep = () =>
   store.sweep({
     now: new Date(now).toISOString(),
@@ -99,12 +102,11 @@ beforeEach(async () => {
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   now = START;
   store = openStore(':memory:');
-  whitelist = listed('/list.opml');
   replies.set('/list.opml', { status: 200, body: opml('/a.xml', '/b.xml') });
   replies.set('/a.xml', { status: 200, body: RSS });
   replies.set('/b.xml', { status: 200, body: RSS });
   startPoller();
-  poller.syncWhitelist(whitelist);
+  followOnly('/list.opml');
   await poller.refreshList(list('/list.opml'));
 });
 
@@ -133,10 +135,9 @@ describe('feed retention across 304s', () => {
     expect(store.feeds.get(list('/b.xml'))).toBeDefined();
   });
 
-  it('keeps the feeds of a list dropped from the whitelist for the retention period', async () => {
+  it('keeps the feeds of a list no river names any more for the retention period', async () => {
     await quietMonth();
-    whitelist = listed();
-    poller.syncWhitelist(whitelist);
+    followOnly();
     now += 1 * DAY;
     sweep();
     expect(store.feeds.get(list('/a.xml'))).toBeDefined();
@@ -196,14 +197,41 @@ describe('a list', () => {
     expect(listsDueBy(TTL)).toEqual([list('/list.opml')]);
   });
 
-  it('is fetched again when the whitelist changes', async () => {
-    await feedsChecked();
-    await poller.stop();
-    startPoller({ fetchConcurrency: 1 });
-    hits.clear();
-    poller.syncWhitelist(whitelist);
-    await earlierFetchesDone();
-    expect(hits.get('/list.opml')).toBe(1);
+  describe('when someone follows another list', () => {
+    beforeEach(async () => {
+      await feedsChecked();
+      await poller.stop();
+      startPoller({ fetchConcurrency: 1 });
+      hits.clear();
+      replies.set('/new.opml', { status: 200, body: opml() });
+      followOnly('/list.opml', '/new.opml');
+      await earlierFetchesDone();
+    });
+
+    it('fetches the new one at once and leaves the schedule of the others alone', () => {
+      expect(hits.get('/new.opml')).toBe(1);
+      expect(hits.get('/list.opml')).toBeUndefined();
+      expect(listsDueBy(TTL - SECOND)).toEqual([]);
+      expect(listsDueBy(TTL)).toContain(list('/list.opml'));
+    });
+
+    it('fetches neither again when a river changes and the lists do not', async () => {
+      hits.clear();
+      poller.syncLists();
+      await earlierFetchesDone();
+      expect([...hits.keys()]).toEqual([]);
+    });
+  });
+
+  it('is still polled while one of the two people who follow it does', () => {
+    const bob = ownerId('bob');
+    follow(store, [list('/list.opml')], bob);
+    followOnly();
+    expect(listsDueBy(TTL)).toEqual([list('/list.opml')]);
+    expect(store.lists.feedUrls(list('/list.opml'))).toHaveLength(2);
+    follow(store, [], bob);
+    poller.syncLists();
+    expect(listsDueBy(TTL)).toEqual([]);
   });
 });
 
@@ -242,8 +270,7 @@ describe('stop', () => {
     replies.set('/queued.opml', { status: 200, body: opml() });
     await poller.stop();
     startPoller({ fetchConcurrency: 1, fetchTimeoutMs: 30 * SECOND });
-    whitelist = listed('/hang.opml', '/queued.opml');
-    poller.syncWhitelist(whitelist);
+    followOnly('/hang.opml', '/queued.opml');
     await vi.waitFor(() => expect(hits.get('/hang.opml')).toBe(1), { timeout: 20_000 });
 
     await poller.stop();

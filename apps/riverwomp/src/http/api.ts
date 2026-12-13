@@ -28,9 +28,9 @@ export function apiRoutes(deps: AppDeps): Hono {
   );
   api.get(
     '/getfeedlistfromopml',
-    listEndpoint(deps, (url) => feedList(deps, url)),
+    listEndpoint(deps, (url) => feedListBody(deps, url)),
   );
-  const riverEndpoint = listEndpoint(deps, (url) => river(deps, url));
+  const riverEndpoint = listEndpoint(deps, (url) => riverBody(deps, url));
   api.get('/getriverfromopml', riverEndpoint);
   // FeedLand's api.js asks for `getriver` instead when the list URL doesn't end in
   // ".opml", adding a screenname and sign-in params, which mean nothing here.
@@ -45,10 +45,10 @@ type Handler = (c: Context) => Promise<Response> | Response;
 function listEndpoint(deps: AppDeps, build: (opmlUrl: string) => unknown): Handler {
   return (c) => {
     const url = c.req.query('url');
-    if (!url) return fail(c, 400, 'The url parameter is required.');
-    if (!deps.whitelist().byUrl.has(url))
-      return fail(c, 403, 'This server does not serve that OPML list.');
-    return ok(c, build(url));
+    if (!url) return sendError(c, 400, 'The url parameter is required.');
+    if (!deps.store.lists.get(url))
+      return sendError(c, 403, 'This server does not serve that OPML list.');
+    return sendJson(c, build(url));
   };
 }
 
@@ -58,12 +58,13 @@ function feedEndpoint(
 ): Handler {
   return (c) => {
     const url = c.req.query('url');
-    if (!url) return fail(c, 400, 'The url parameter is required.');
+    if (!url) return sendError(c, 400, 'The url parameter is required.');
     return handle(deps, c, url);
   };
 }
 
-function feedList(deps: AppDeps, opmlUrl: string) {
+/** What `/getfeedlistfromopml` answers. */
+export function feedListBody(deps: AppDeps, opmlUrl: string) {
   return {
     head: deps.store.lists.get(opmlUrl)?.head ?? {},
     feedlist: deps.store.feeds.forList(opmlUrl).map(withoutNullish),
@@ -77,7 +78,8 @@ function riverItems(deps: AppDeps, opmlUrl: string) {
   return deps.store.items.forRiver(opmlUrl, riverSince(deps), deps.config.riverMaxItems);
 }
 
-function river(deps: AppDeps, opmlUrl: string) {
+/** What `/getriverfromopml` answers. */
+export function riverBody(deps: AppDeps, opmlUrl: string) {
   return {
     feeds: sectionRiver(riverItems(deps, opmlUrl)),
     metadata: { cachekey: opmlUrl, feedUrlList: deps.store.lists.feedUrls(opmlUrl) },
@@ -87,13 +89,13 @@ function river(deps: AppDeps, opmlUrl: string) {
 function getFeed(deps: AppDeps, c: Context, feedUrl: string): Response {
   const feed = deps.store.feeds.get(feedUrl);
   // FeedLand answers an unknown feed with exactly this 500.
-  if (!feed) return fail(c, 500, 'The feed is not in the database.');
-  return ok(c, withoutNullish(feed));
+  if (!feed) return sendError(c, 500, 'The feed is not in the database.');
+  return sendJson(c, withoutNullish(feed));
 }
 
 function getFeedItems(deps: AppDeps, c: Context, feedUrl: string): Response {
-  if (!deps.store.feeds.get(feedUrl)) return fail(c, 404, 'The feed is not in the database.');
-  return ok(c, deps.store.items.forFeed(feedUrl, parseMaxItems(c.req.query('maxItems'))));
+  if (!deps.store.feeds.get(feedUrl)) return sendError(c, 404, 'The feed is not in the database.');
+  return sendJson(c, deps.store.items.forFeed(feedUrl, parseMaxItems(c.req.query('maxItems'))));
 }
 
 function parseMaxItems(raw: string | undefined): number {
@@ -102,12 +104,12 @@ function parseMaxItems(raw: string | undefined): number {
   return Math.min(n, MAX_ITEMS_CAP);
 }
 
-function ok(c: Context, body: unknown): Response {
+export function sendJson(c: Context, body: unknown): Response {
   c.header('Cache-Control', 'public, max-age=60');
   return c.json(body);
 }
 
-function fail(c: Context, status: ContentfulStatusCode, message: string): Response {
+export function sendError(c: Context, status: ContentfulStatusCode, message: string): Response {
   c.header('Cache-Control', 'no-store');
   return c.json({ message }, status);
 }

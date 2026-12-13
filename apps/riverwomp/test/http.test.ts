@@ -16,9 +16,6 @@ import {
   q,
   getJson,
 } from './support/http-app.ts';
-import { openConfig } from './support/config.ts';
-
-const FORWARDED = { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'river.example' };
 
 describe('FeedLand API', () => {
   it('getfeedlistfromopml returns head and feedlist in OPML order', async () => {
@@ -170,10 +167,11 @@ describe('other routes', () => {
 
   it('answers an unexpected error with a logged 500', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const whitelist = () => {
+    const { app, deps } = setup();
+    vi.spyOn(deps.store.lists, 'get').mockImplementation(() => {
       throw new Error('boom');
-    };
-    const res = await setup({ whitelist }).app.request(`/getfeedlistfromopml?url=${q(LIST)}`);
+    });
+    const res = await app.request(`/getfeedlistfromopml?url=${q(LIST)}`);
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ message: 'Internal server error.' });
     expect(logged.mock.calls.join('\n')).toContain('boom');
@@ -182,8 +180,8 @@ describe('other routes', () => {
 
   it.each([
     ['the API', `/getfeedlistfromopml?url=${encodeURIComponent(LIST)}`],
-    ['a page', '/lists/example/'],
-    ['a static file', '/static/site.css'],
+    ['a page', '/r/local/example/'],
+    ['a static file', '/static/client/river.css'],
   ])('answers a repeat request for %s with an empty 304', async (_what, path) => {
     const { app } = setup();
     const first = await app.request(path);
@@ -240,108 +238,5 @@ describe('other routes', () => {
     const res = await setup().app.request('/static/client/api.js');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('cache-control')).toBe('public, max-age=300');
-  });
-});
-
-describe('hosted pages', () => {
-  it('indexes every list with whitelist metadata, falling back to the URL', async () => {
-    const res = await setup().app.request('/');
-    const page = await res.text();
-    expect(res.headers.get('content-type')).toMatch(/^text\/html/);
-    expect(page).toContain('Example &lt;list&gt;');
-    expect(page).not.toContain('Example <list>');
-    expect(page).toContain('href="/lists/example/"');
-    expect(page).toContain('href="/lists/other/river"');
-    expect(page).toContain(`<h2>${OTHER}</h2>`);
-  });
-
-  it('renders the blogroll element pointed at the request origin', async () => {
-    const res = await setup().app.request('/lists/example/');
-    const page = await res.text();
-    expect(page).toContain(`<river-blogroll
-  opml="${LIST}"
-  server="http://localhost/"
-  socket="ws://localhost/_ws/"
-></river-blogroll>`);
-    expect(page).toContain('<script type="module" src="/static/client/river-blogroll.js">');
-    expect(page).toContain('href="/"');
-  });
-
-  it('loads nothing but River’s own files on the blogroll page', async () => {
-    const res = await setup().app.request('/lists/example/');
-    const page = await res.text();
-    expect(page).not.toContain('amazonaws');
-    expect([...page.matchAll(/<script[^>]*>/g)].map(([tag]) => tag)).toEqual([
-      '<script type="module" src="/static/client/river-blogroll.js">',
-    ]);
-    const csp = (res.headers.get('content-security-policy') ?? '').split('; ');
-    expect(csp).toContain("script-src 'self'");
-    expect(csp).toContain("style-src 'self'");
-    expect(csp).toContain("img-src 'self'");
-    expect(csp).toContain("connect-src 'self' http://localhost ws://localhost");
-    expect(csp.join('; ')).not.toMatch(/unsafe|amazonaws|font-src/);
-  });
-
-  it('renders the river element pointed at the request origin', async () => {
-    const page = await (await setup().app.request('/lists/example/river')).text();
-    expect(page).toContain(`<river-river opml="${LIST}" server="http://localhost/"></river-river>`);
-  });
-
-  it('loads nothing but River’s own files on the river page, and takes markup only from its policy', async () => {
-    const res = await setup().app.request('/lists/example/river');
-    const page = await res.text();
-    expect(page).not.toMatch(/amazonaws|jquery|riverviewer|static\/river\.js/);
-    expect([...page.matchAll(/<script[^>]*>/g)].map(([tag]) => tag)).toEqual([
-      '<script type="module" src="/static/client/river-river.js">',
-    ]);
-    expect(page).toContain('<link rel="stylesheet" href="/static/client/river.css">');
-    const csp = (res.headers.get('content-security-policy') ?? '').split('; ');
-    expect(csp).toEqual([
-      "default-src 'none'",
-      "manifest-src 'self'",
-      "form-action 'none'",
-      "frame-ancestors 'none'",
-      "base-uri 'none'",
-      "script-src 'self'",
-      "style-src 'self'",
-      "img-src 'self' https:",
-      'media-src https: http:',
-      "connect-src 'self' http://localhost",
-      "require-trusted-types-for 'script'",
-      'trusted-types river',
-    ]);
-  });
-
-  it('ignores X-Forwarded-Proto and X-Forwarded-Host', async () => {
-    const res = await setup().app.request('/lists/example/', { headers: FORWARDED });
-    expect(await res.text()).toContain(
-      'server="http://localhost/"\n  socket="ws://localhost/_ws/"',
-    );
-    const csp = res.headers.get('content-security-policy') ?? '';
-    expect(csp).toContain("connect-src 'self' http://localhost ws://localhost");
-    expect(csp).not.toContain('river.example');
-  });
-
-  it('prefers APP_URL over the request', async () => {
-    const config = openConfig({ APP_URL: 'https://public.example' });
-    const res = await setup({ config }).app.request('/lists/example/river');
-    const page = await res.text();
-    expect(page).toContain('server="https://public.example/"');
-    const blogroll = await setup({ config }).app.request('/lists/example/');
-    expect(await blogroll.text()).toContain(
-      'server="https://public.example/"\n  socket="wss://public.example/_ws/"',
-    );
-    expect(blogroll.headers.get('content-security-policy')).toContain(
-      "connect-src 'self' https://public.example wss://public.example",
-    );
-  });
-
-  it('redirects the bare slug and 404s an unknown one', async () => {
-    const { app } = setup();
-    const redirect = await app.request('/lists/example');
-    expect(redirect.status).toBe(301);
-    expect(redirect.headers.get('location')).toBe('/lists/example/');
-    for (const path of ['/lists/nope', '/lists/nope/', '/lists/nope/river'])
-      expect((await app.request(path)).status).toBe(404);
   });
 });
