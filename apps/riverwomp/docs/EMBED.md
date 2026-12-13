@@ -1,29 +1,29 @@
 # Embed a blogroll or a river on your site
 
-River serves two custom elements that any page can load from a River server: `<river-blogroll>` and `<river-river>`. They replace Dave Winer's `blogroll.js` and `riverviewer.js` and the scripts those load from S3. They use no framework. They render into the page's own DOM with FeedLand's class names, so CSS written for FeedLand's clients still applies.
+RiverWomp serves two custom elements that any page can load: `<river-blogroll>` and `<river-river>`. They replace Dave Winer's `blogroll.js` and `riverviewer.js` and the scripts those load from S3. They use no framework. They render into the page's own DOM with FeedLand's class names, so CSS written for FeedLand's clients still applies.
 
-The examples use `https://river.geekity.com`. Use the origin of the River server that follows your list.
+The examples use `https://river.wompland.com`. If you run your own RiverWomp, use its origin.
 
 ## Before you start
 
-The River server must follow your OPML list. Add the list's URL to that server's `whitelist.json`. For any other list, the server answers 403, and the element shows the message "This server does not serve that OPML list."
+RiverWomp serves a list to these elements once someone follows it. Sign in at https://river.wompland.com, choose **Add river**, and give the list's URL exactly as you will write it in the `opml` attribute. The list works for as long as at least one person has a river for it. For any other list, the server answers 403, and the element shows the message "This server does not serve that OPML list."
 
 ## Add the elements
 
-1. Load River's stylesheet and the module for each element that you use:
+1. Load RiverWomp's stylesheet and the module for each element that you use:
 
    ```html
    <link
      rel="stylesheet"
-     href="https://river.geekity.com/static/client/river.css"
+     href="https://river.wompland.com/static/client/river.css"
    />
    <script
      type="module"
-     src="https://river.geekity.com/static/client/river-blogroll.js"
+     src="https://river.wompland.com/static/client/river-blogroll.js"
    ></script>
    <script
      type="module"
-     src="https://river.geekity.com/static/client/river-river.js"
+     src="https://river.wompland.com/static/client/river-river.js"
    ></script>
    ```
 
@@ -48,7 +48,7 @@ The elements take these attributes:
 | Attribute          | Element            | Value                                                                                           |
 | ------------------ | ------------------ | ----------------------------------------------------------------------------------------------- |
 | `opml`             | both               | The OPML list's URL. Required.                                                                  |
-| `server`           | both               | The River server. Defaults to the server that the module came from.                             |
+| `server`           | both               | The RiverWomp server. Defaults to the server that the module came from.                         |
 | `socket`           | `<river-blogroll>` | The server's websocket. Defaults to `wss://<server host>/_ws/`, or `ws:` for an `http:` server. |
 | `max-title-length` | `<river-blogroll>` | Feed titles longer than this are cut. Defaults to 60.                                           |
 
@@ -66,7 +66,7 @@ The elements style themselves through classes, not ids. If your CSS selects Feed
 
 ## Style the elements with your own CSS
 
-River's defaults are all in the `river` cascade layer, `@layer river`. A rule that you write outside any layer wins over every rule in that layer, whatever the specificity of either rule. You do not need `!important` or long selectors. If your own CSS uses layers, declare `river` first, so that your layers come after it:
+RiverWomp's defaults are all in the `river` cascade layer, `@layer river`. A rule that you write outside any layer wins over every rule in that layer, whatever the specificity of either rule. You do not need `!important` or long selectors. If your own CSS uses layers, declare `river` first, so that your layers come after it:
 
 ```css
 @layer river, site;
@@ -87,17 +87,17 @@ To change the default colours without writing rules, set these custom properties
 
 The elements use FeedLand's class names, such as `.trBlogrollFeed`, `.divRiverSection` and `.divRiverItem`. They also use these classes of their own:
 
-| Class                        | Marks                                                                                                                                                                                                                                                           |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.river-status`              | A loading message or an empty-list message.                                                                                                                                                                                                                     |
-| `.river-status--error`       | A status message that reports an error.                                                                                                                                                                                                                         |
-| `.river-feed--never-updated` | A blogroll row for a feed that River has no posts from. The row has no time and sorts last by **When**. Its title is muted and its tooltip says why: River has not read the feed yet, could not read it (with the error), or read it and found no recent posts. |
-| `.river-img--broken`         | A picture in a river item that failed to load. River's CSS hides it.                                                                                                                                                                                            |
-| `.river-item--clipped`       | A river item body that is taller than its box.                                                                                                                                                                                                                  |
-| `.river-item--expanded`      | A river item body that the reader opened.                                                                                                                                                                                                                       |
-| `.river-more`                | The **Show more** button under a clipped body.                                                                                                                                                                                                                  |
+| Class                        | Marks                                                                                                                                                                                                                                                                   |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.river-status`              | A loading message or an empty-list message.                                                                                                                                                                                                                             |
+| `.river-status--error`       | A status message that reports an error.                                                                                                                                                                                                                                 |
+| `.river-feed--never-updated` | A blogroll row for a feed that RiverWomp has no posts from. The row has no time and sorts last by **When**. Its title is muted and its tooltip says why: RiverWomp has not read the feed yet, could not read it (with the error), or read it and found no recent posts. |
+| `.river-img--broken`         | A picture in a river item that failed to load. RiverWomp's CSS hides it.                                                                                                                                                                                                |
+| `.river-item--clipped`       | A river item body that is taller than its box.                                                                                                                                                                                                                          |
+| `.river-item--expanded`      | A river item body that the reader opened.                                                                                                                                                                                                                               |
+| `.river-more`                | The **Show more** button under a clipped body.                                                                                                                                                                                                                          |
 
-### Rename the classes from River's first client
+### Rename the classes from the first client
 
 If your CSS was written for the client that came before these elements, as iheartrss.com's was, rename these classes:
 
@@ -108,18 +108,18 @@ If your CSS was written for the client that came before these elements, as ihear
 
 ## Set the Content Security Policy
 
-If your page sends a Content Security Policy, allow River's server in these directives. Keep the sources that your own page needs.
+If your page sends a Content Security Policy, allow RiverWomp's server in these directives. Keep the sources that your own page needs.
 
 ```text
-script-src https://river.geekity.com;
-style-src https://river.geekity.com;
-connect-src https://river.geekity.com wss://river.geekity.com;
+script-src https://river.wompland.com;
+style-src https://river.wompland.com;
+connect-src https://river.wompland.com wss://river.wompland.com;
 img-src https:;
 media-src https: http:;
 ```
 
 - `script-src` and `style-src` load the modules and `river.css`.
-- `connect-src` lets the elements call River's API. The `wss:` source is for the blogroll's websocket. A page with only the river does not need it.
+- `connect-src` lets the elements call RiverWomp's API. The `wss:` source is for the blogroll's websocket. A page with only the river does not need it.
 - `img-src https:` shows pictures in river items and the river's feed icons, which come from `icons.duckduckgo.com`. The blogroll shows no pictures.
 - `media-src https: http:` plays audio and video enclosures in river items. Chrome upgrades an `http:` picture to `https:` on an `https:` page, but it blocks an `http:` medium that `media-src` does not allow.
 
@@ -138,6 +138,6 @@ The blogroll writes no markup, so it needs no policy. The river puts item bodies
 
 ## Set `server` only to a server you trust
 
-Treat the `server` attribute as you treat a script tag. The River server builds each item body from the feed and checks it against an HTML allowlist. The element trusts that check. The `river` policy passes on whatever markup the named server sends, and any script on the page can create the element or import its modules and name a server.
+Treat the `server` attribute as you treat a script tag. The RiverWomp server builds each item body from the feed and checks it against an HTML allowlist. The element trusts that check. The `river` policy passes on whatever markup the named server sends, and any script on the page can create the element or import its modules and name a server.
 
-Set `server` only to a River server that you trust as much as your own scripts. Before a body goes in, the element parses it in an inert document. If the body holds a script, a frame, an event handler or a `javascript:` URL, the element shows the body as plain text. River's server never sends these, so this check catches only a broken server or an impostor. It is not a sanitizer.
+Set `server` only to a RiverWomp server that you trust as much as your own scripts. Before a body goes in, the element parses it in an inert document. If the body holds a script, a frame, an event handler or a `javascript:` URL, the element shows the body as plain text. RiverWomp's server never sends these, so this check catches only a broken server or an impostor. It is not a sanitizer.
