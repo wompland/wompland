@@ -395,6 +395,11 @@ and `/api/*` to anyone, for local use, so a lost `.env` on the server cannot
 leave them open. Published URLs under
 `/p/` are always public.
 
+Other womps can ask for a person's published OPML lists at
+`GET /shared/opml-lists`, as RiverWomp does to offer them as rivers. The asking
+womp sends the person's AuthWomp access token, and TubeWomp asks AuthWomp whose
+it is. The answer holds only titles, slugs and URLs that are public already.
+
 The admin's header has a menu of every womp the person may use, from
 `/auth/apps`. Below them it shows who is signed in, from `/auth/me`, with a
 sign-out button that signs the person out of WompLand too. When the session
