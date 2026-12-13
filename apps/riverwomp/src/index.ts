@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
+import { OidcClient } from '@wompland/oidc-client';
 import { log, startTelemetry } from '@wompland/telemetry';
 
 import { loadConfig, type Config } from './config.ts';
@@ -30,6 +31,8 @@ function main(): void {
     store,
     config,
     push,
+    syncLists: () => poller.syncLists(),
+    signIn: config.signIn && new OidcClient({ config: config.signIn, cookiePrefix: 'riverwomp' }),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   const poller = new Poller({

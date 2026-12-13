@@ -32,6 +32,7 @@ async function listen() {
       drop: noop,
       renewDue: noop,
     },
+    syncLists: () => {},
   });
   const server = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1', websocket });
   await new Promise((resolve) => server.once('listening', resolve));

@@ -2,15 +2,32 @@ import type { Context } from 'hono';
 
 import type { ServerOrigin } from './origin.ts';
 
-const COMMON = [
+const BASE = [
   "default-src 'none'",
   "manifest-src 'self'",
   "style-src 'self'",
   "font-src 'self'",
-  "form-action 'none'",
   "frame-ancestors 'none'",
   "base-uri 'none'",
 ];
+
+/** What every public page allows. None of them has a form. */
+const COMMON = [...BASE, "form-action 'none'"];
+
+/**
+ * The pages behind sign-in. Their app menu shows each womp's logo, from that womp, and
+ * signs out with a form that goes on to the sign-in service at `issuer`.
+ */
+export function managementCsp(issuer: string | undefined): string {
+  const formTargets = issuer === undefined ? [] : [new URL(issuer).origin];
+  return [
+    ...BASE,
+    ['form-action', "'self'", ...formTargets].join(' '),
+    "script-src 'self'",
+    "img-src 'self' https:",
+    "connect-src 'self'",
+  ].join('; ');
+}
 
 /** A page that runs no scripts. */
 export const PLAIN_CSP = [...COMMON, "img-src 'self'"].join('; ');

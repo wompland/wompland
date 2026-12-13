@@ -64,7 +64,7 @@ export function seed() {
 }
 
 export function setup(overrides: Partial<AppDeps> = {}) {
-  const store = seed();
+  const store = overrides.store ?? seed();
   const push = new Hono().post('/rsscloud', (c) => c.text('pushed'));
   const deps: AppDeps = {
     store,
@@ -76,6 +76,7 @@ export function setup(overrides: Partial<AppDeps> = {}) {
       drop: async () => {},
       renewDue: async () => {},
     },
+    syncLists: () => store.lists.sync(store.rivers.opmlUrls(), ago(0)),
     ...overrides,
   };
   return { ...createApp(deps), deps };
