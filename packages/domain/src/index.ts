@@ -57,3 +57,11 @@ export interface OpmlSubscriptionList {
   title: string;
   subscriptions: Subscription[];
 }
+
+/** An OPML list a person has published, as one womp offers it to another. */
+export interface PublishedOpmlList {
+  title: string;
+  /** Unique among the person's published documents, and fit for a URL. */
+  slug: string;
+  url: Url;
+}
