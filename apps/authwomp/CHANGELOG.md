@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/wompland/wompland/compare/authwomp-v1.5.1...authwomp-v1.5.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **authwomp:** reserve the username riverwomp ([7eaa398](https://github.com/wompland/wompland/commit/7eaa3988f8494d51bafb113e3835cfc6a4e1a3da))
+
 ## [1.5.1](https://github.com/wompland/wompland/compare/authwomp-v1.5.0...authwomp-v1.5.1) (2026-12-13)
 
 
