@@ -75,7 +75,7 @@ function listen(http: ReturnType<typeof createApp>, config: Config) {
 function listeningMessage(config: Config): string {
   const signIn = config.signIn ? `signing in with ${config.signIn.issuer}` : 'open to anyone';
   const push = config.publicUrl ? `push as ${config.publicUrl}` : 'push off (no public APP_URL)';
-  return `RiverWomp listening on http://localhost:${config.port} (database ${config.dbPath}), ${signIn}, ${push}`;
+  return `RiverWomp listening on http://localhost:${config.port} (database ${config.dbPath}), ${signIn} and ${push}`;
 }
 
 function onShutdown(cleanup: () => Promise<void>): void {
