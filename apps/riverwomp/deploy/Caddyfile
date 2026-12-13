@@ -1,0 +1,6 @@
+# Site block for /etc/caddy/Caddyfile. reverse_proxy passes the blogroll's
+# websocket at /_ws/ through without more settings.
+river.wompland.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8789
+}

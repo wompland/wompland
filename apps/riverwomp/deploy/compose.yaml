@@ -1,0 +1,22 @@
+# Dockge stack for /opt/stacks/riverwomp/compose.yaml on web01.
+# scripts/deploy-app rewrites the image line to the release it deploys.
+# The telemetry network reaches OpenObserve (docker network create telemetry).
+services:
+  riverwomp:
+    image: ghcr.io/wompland/riverwomp:0.1.0
+    restart: unless-stopped
+    init: true
+    # On shutdown RiverWomp gives feed checks 10 seconds and telemetry 5.
+    stop_grace_period: 20s
+    mem_limit: 512m
+    ports:
+      - '127.0.0.1:8789:8789'
+    env_file: .env
+    volumes:
+      - ./data:/data
+    networks:
+      - default
+      - telemetry
+networks:
+  telemetry:
+    external: true
