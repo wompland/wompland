@@ -1,0 +1,155 @@
+import { DAY, HOUR, MINUTE } from '../time.ts';
+import type { ListRow } from '../db/store.ts';
+import type { PollContext } from './context.ts';
+import { FeedChecker } from './feed-checker.ts';
+import { KeyedLimiter } from './limiter.ts';
+import { ListRefresher } from './list-refresher.ts';
+
+const TICK_MS = 15_000;
+/** Only reads the database until a registration is due, so it can run often. */
+const RENEW_CHECK_MS = 5 * MINUTE;
+const DUE_BATCH_PER_SLOT = 4;
+/** Push notifications are unauthenticated, so one resource is fetched at most this often. */
+const NOTIFY_COOLDOWN_MS = MINUTE;
+/** A swept guid is forgotten once its feed has stopped carrying it for this long. */
+const TOMBSTONE_RETENTION_MS = 365 * DAY;
+
+/**
+ * Decides when lists and feeds are fetched: on a timer, on push notifications, and
+ * when the rivers change. Each has a next check in the database, which the timer
+ * acts on. Fetching itself is delegated.
+ */
+export class Poller {
+  private readonly ctx: PollContext;
+  private readonly limiter: KeyedLimiter;
+  private readonly lists: ListRefresher;
+  private readonly feeds: FeedChecker;
+  private readonly timers: NodeJS.Timeout[] = [];
+  private readonly stopping = new AbortController();
+
+  constructor(ctx: PollContext) {
+    this.ctx = ctx;
+    this.limiter = new KeyedLimiter(ctx.config.fetchConcurrency, (key, err) =>
+      ctx.log(`poller: ${key}: ${(err as Error).stack ?? String(err)}`),
+    );
+    this.lists = new ListRefresher(ctx, this.stopping.signal);
+    this.feeds = new FeedChecker(ctx, this.stopping.signal);
+  }
+
+  /**
+   * The next check is set to the TTL as the refresh starts, so a push ping that
+   * arrives during it brings that forward. However it ends, the list is not due again
+   * until a cooldown after, so pings cannot keep a slow list refreshing back to back.
+   */
+  refreshList(opmlUrl: string): Promise<void> {
+    const { store, clock, config } = this.ctx;
+    return this.limiter.run(`list:${opmlUrl}`, async () => {
+      store.lists.scheduleCheck(opmlUrl, clock.iso(config.opmlTtlMs));
+      try {
+        const joined = await this.lists.refresh(opmlUrl);
+        for (const feedUrl of joined) this.checkFeedNow(feedUrl);
+      } finally {
+        store.lists.checkNoSoonerThan(opmlUrl, clock.iso(NOTIFY_COOLDOWN_MS));
+      }
+    });
+  }
+
+  checkFeed(feedUrl: string): Promise<void> {
+    return this.limiter.run(`feed:${feedUrl}`, () => this.feeds.check(feedUrl));
+  }
+
+  /**
+   * A push notification named this URL: fetch it now, skipping any TTL. Inside the
+   * cooldown it is scheduled for when the cooldown ends.
+   */
+  notify(resourceUrl: string): void {
+    const list = this.ctx.store.lists.get(resourceUrl);
+    if (list) this.notifyList(list);
+    else this.notifyFeed(resourceUrl);
+  }
+
+  /**
+   * Makes the lists match what the rivers name, drops push for the lists no river
+   * names any more, and fetches the new ones. Call it after any change to a river.
+   */
+  syncLists(): void {
+    const { store, push, clock } = this.ctx;
+    const named = store.rivers.opmlUrls();
+    const dropped = new Set(store.lists.urls()).difference(new Set(named));
+    store.lists.sync(named, clock.iso());
+    for (const opmlUrl of dropped) void push.drop(opmlUrl);
+    this.refreshDueLists();
+  }
+
+  start(): void {
+    this.sweep();
+    this.tick();
+    this.timers.push(
+      setInterval(() => this.tick(), TICK_MS),
+      setInterval(() => this.sweep(), HOUR),
+      setInterval(() => void this.ctx.push.renewDue(), RENEW_CHECK_MS),
+    );
+  }
+
+  /**
+   * Aborts feed and list fetches in flight, drops queued ones, and waits for the rest
+   * to settle. Push registrations run on their own timeout and are not aborted.
+   */
+  async stop(): Promise<void> {
+    this.timers.forEach(clearInterval);
+    this.limiter.close();
+    this.stopping.abort();
+    await this.limiter.drain();
+  }
+
+  /** A refresh already running may have fetched the list already, so it is due anyway. */
+  private notifyList({ opmlUrl, whenChecked }: ListRow): void {
+    const now = this.ctx.clock.nowMs();
+    const at = Math.max(this.cooldownEnd(whenChecked), now);
+    this.ctx.store.lists.checkSoon(opmlUrl, new Date(at).toISOString());
+    if (at === now) void this.refreshList(opmlUrl);
+  }
+
+  private notifyFeed(feedUrl: string): void {
+    const state = this.ctx.store.feeds.pollState(feedUrl);
+    if (!state) return;
+    const at = this.cooldownEnd(state.whenChecked);
+    if (at <= this.ctx.clock.nowMs()) this.checkFeedNow(feedUrl);
+    else this.ctx.store.feeds.checkSoon(feedUrl, new Date(at).toISOString());
+  }
+
+  private cooldownEnd(whenChecked: string | null): number {
+    return whenChecked === null ? 0 : Date.parse(whenChecked) + NOTIFY_COOLDOWN_MS;
+  }
+
+  private checkFeedNow(feedUrl: string): void {
+    this.ctx.store.feeds.checkSoon(feedUrl, this.ctx.clock.iso());
+    void this.checkFeed(feedUrl);
+  }
+
+  private tick(): void {
+    this.refreshDueLists();
+    const batch = this.ctx.config.fetchConcurrency * DUE_BATCH_PER_SLOT;
+    for (const due of this.ctx.store.feeds.due(this.ctx.clock.iso(), batch)) {
+      if (!this.limiter.isRunning(`feed:${due.feedUrl}`)) void this.checkFeed(due.feedUrl);
+    }
+  }
+
+  private refreshDueLists(): void {
+    for (const opmlUrl of this.ctx.store.lists.due(this.ctx.clock.iso()))
+      void this.refreshList(opmlUrl);
+  }
+
+  private sweep(): void {
+    const { config, clock, store, log } = this.ctx;
+    const removed = store.sweep({
+      now: clock.iso(),
+      itemsBefore: clock.iso(-config.itemTtlMs),
+      feedsBefore: clock.iso(-config.feedRetentionMs),
+      tombstonesBefore: clock.iso(-TOMBSTONE_RETENTION_MS),
+    });
+    if (removed.items || removed.feeds) {
+      log(`sweep: deleted ${removed.items} items, ${removed.feeds} feeds`);
+    }
+  }
+}

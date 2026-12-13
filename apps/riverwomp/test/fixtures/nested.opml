@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>Nested &amp; duplicated</title>
+    <ownerName>Test</ownerName>
+  </head>
+  <body>
+    <outline text="Category A">
+      <outline text="Text only" xmlUrl="HTTP://Example.com/a.xml?b=1&amp;a=2"/>
+      <outline text="Deeper">
+        <outline title="Deep title" text="deep text" xmlUrl="https://deep.example/feed" htmlUrl="https://deep.example/" description="Deep one"/>
+      </outline>
+    </outline>
+    <outline title="" text="" xmlUrl="https://untitled.example/rss"/>
+    <outline title="Second copy" xmlUrl="HTTP://Example.com/a.xml?b=1&amp;a=2"/>
+    <outline text="A link outline, not a feed" type="link" url="https://example.com/"/>
+  </body>
+</opml>

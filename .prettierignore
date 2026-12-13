@@ -11,10 +11,12 @@ CHANGELOG.md
 
 # Test fixtures keep their real-world mess on purpose.
 apps/tubewomp/src/core/fixtures/
+apps/riverwomp/test/fixtures/
 
 # Copied from the WompLand branding toolkit; re-copy it, never edit it.
 apps/tubewomp/src/admin/daisyui-theme.css
 apps/authwomp/src/client/daisyui-theme.css
+apps/riverwomp/src/client/daisyui-theme.css
 
 # Moved in from their own repos; not formatted yet.
 sites/branding/

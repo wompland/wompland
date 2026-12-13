@@ -1,0 +1,261 @@
+import type { IsoDate, OpmlEntry, OpmlOutline } from '../types.ts';
+import { nullableString, type Database, type Row } from './database.ts';
+import { storedError } from '../parse/limits.ts';
+
+export interface ListRow {
+  opmlUrl: string;
+  head: Record<string, string>;
+  /** The list's own outlines from its last full fetch; null before the first one. */
+  entries: OpmlEntry[] | null;
+  etag: string | null;
+  lastModified: string | null;
+  whenChecked: IsoDate | null;
+  whenFetched: IsoDate | null;
+  errorString: string | null;
+}
+
+export interface FetchedList {
+  head: Record<string, string>;
+  /** The list's members: its feeds and those of its includes. */
+  outlines: OpmlOutline[];
+  /** The list's own outlines, includes unexpanded. */
+  entries?: OpmlEntry[];
+  etag?: string;
+  lastModified?: string;
+}
+
+/** How a write changed a list's members, by feed URL. */
+export interface MemberChange {
+  joined: string[];
+  left: string[];
+  /** Feeds no list had named before. */
+  created: number;
+}
+
+const UNCHANGED: MemberChange = { joined: [], left: [], created: 0 };
+
+export class ListRepository {
+  private readonly db: Database;
+
+  constructor(db: Database) {
+    this.db = db;
+  }
+
+  /**
+   * Makes the lists table match the lists that rivers name. Only a list that is new
+   * becomes due. A dropped list loses its feed links, and its feeds count as listed
+   * until `now`, so their retention starts here.
+   */
+  sync(opmlUrls: string[], now: IsoDate): void {
+    const keep = new Set(opmlUrls);
+    this.db.transaction(() => {
+      for (const opmlUrl of this.urls()) {
+        if (keep.has(opmlUrl)) continue;
+        this.stampMembersListed(opmlUrl, now);
+        this.db.run('DELETE FROM lists WHERE opml_url = ?', opmlUrl);
+      }
+      for (const url of opmlUrls)
+        this.db.run(
+          'INSERT OR IGNORE INTO lists (opml_url, next_check_at) VALUES (?, ?)',
+          url,
+          now,
+        );
+    });
+  }
+
+  due(now: IsoDate): string[] {
+    return this.db
+      .all('SELECT opml_url FROM lists WHERE next_check_at <= ? ORDER BY opml_url', now)
+      .map((r) => r.opml_url as string);
+  }
+
+  scheduleCheck(opmlUrl: string, at: IsoDate): void {
+    this.db.run('UPDATE lists SET next_check_at = ? WHERE opml_url = ?', at, opmlUrl);
+  }
+
+  /** Moves the next check to `at` if that is sooner. */
+  checkSoon(opmlUrl: string, at: IsoDate): void {
+    this.db.run(
+      'UPDATE lists SET next_check_at = min(next_check_at, ?) WHERE opml_url = ?',
+      at,
+      opmlUrl,
+    );
+  }
+
+  /** Moves the next check to `at` if that is later. */
+  checkNoSoonerThan(opmlUrl: string, at: IsoDate): void {
+    this.db.run(
+      'UPDATE lists SET next_check_at = max(next_check_at, ?) WHERE opml_url = ?',
+      at,
+      opmlUrl,
+    );
+  }
+
+  get(opmlUrl: string): ListRow | undefined {
+    const row = this.db.get('SELECT * FROM lists WHERE opml_url = ?', opmlUrl);
+    return row && toListRow(row);
+  }
+
+  urls(): string[] {
+    return this.db
+      .all('SELECT opml_url FROM lists ORDER BY opml_url')
+      .map((r) => r.opml_url as string);
+  }
+
+  feedUrls(opmlUrl: string): string[] {
+    return this.db
+      .all('SELECT feed_url FROM list_feeds WHERE opml_url = ? ORDER BY position', opmlUrl)
+      .map((r) => r.feed_url as string);
+  }
+
+  recordNotModified(opmlUrl: string, now: IsoDate): void {
+    this.db.run(
+      'UPDATE lists SET when_checked = ?, error_string = NULL WHERE opml_url = ?',
+      now,
+      opmlUrl,
+    );
+  }
+
+  recordError(opmlUrl: string, error: { message: string; now: IsoDate }): void {
+    this.db.run(
+      'UPDATE lists SET when_checked = ?, error_string = ? WHERE opml_url = ?',
+      error.now,
+      storedError(error.message),
+      opmlUrl,
+    );
+  }
+
+  /**
+   * Stores a freshly fetched OPML and its members. Every listed feed gets a row with
+   * `whenCreated` at once, so the blogroll shows it before the first fetch.
+   */
+  recordFetched(opmlUrl: string, list: FetchedList, now: IsoDate): MemberChange {
+    return this.db.transaction(() => {
+      this.saveHead(opmlUrl, list, now);
+      return this.updateMembers(opmlUrl, list.outlines, now);
+    });
+  }
+
+  /** The list's members as the blogroll shows them, in order. */
+  members(opmlUrl: string): OpmlOutline[] {
+    return this.db
+      .all(
+        `SELECT feed_url, title, html_url, description FROM list_feeds
+         WHERE opml_url = ? ORDER BY position`,
+        opmlUrl,
+      )
+      .map(toOutline);
+  }
+
+  /** Replaces the list's members, unless `outlines` are the members it has. */
+  updateMembers(opmlUrl: string, outlines: OpmlOutline[], now: IsoDate): MemberChange {
+    const before = this.members(opmlUrl);
+    if (sameMembers(before, outlines)) return UNCHANGED;
+    const created = this.writeMembers(opmlUrl, outlines, now);
+    const urls = (list: OpmlOutline[]) => new Set(list.map((o) => o.xmlUrl));
+    const [was, is] = [urls(before), urls(outlines)];
+    return {
+      joined: [...is].filter((url) => !was.has(url)),
+      left: [...was].filter((url) => !is.has(url)),
+      created,
+    };
+  }
+
+  private writeMembers(opmlUrl: string, outlines: OpmlOutline[], now: IsoDate): number {
+    this.stampMembersListed(opmlUrl, now);
+    this.db.run('DELETE FROM list_feeds WHERE opml_url = ?', opmlUrl);
+    let created = 0;
+    outlines.forEach((outline, position) => {
+      if (this.ensureFeed(outline, now)) created++;
+      this.linkFeed(opmlUrl, outline, position);
+    });
+    return created;
+  }
+
+  /**
+   * Feeds this list names count as listed until `now`. Called just before the list's
+   * links are replaced or dropped, so a feed's retention starts when it actually left,
+   * however long the list answered 304 before that.
+   */
+  private stampMembersListed(opmlUrl: string, now: IsoDate): void {
+    this.db.run(
+      `UPDATE feeds SET when_last_listed = ?
+       WHERE feed_url IN (SELECT feed_url FROM list_feeds WHERE opml_url = ?)`,
+      now,
+      opmlUrl,
+    );
+  }
+
+  private saveHead(opmlUrl: string, list: FetchedList, now: IsoDate): void {
+    this.db.run(
+      `UPDATE lists SET head_json = ?, entries_json = ?, etag = ?, last_modified = ?,
+         when_checked = ?, when_fetched = ?, error_string = NULL
+       WHERE opml_url = ?`,
+      JSON.stringify(list.head),
+      list.entries ? JSON.stringify(list.entries) : null,
+      list.etag ?? null,
+      list.lastModified ?? null,
+      now,
+      now,
+      opmlUrl,
+    );
+  }
+
+  /** Returns true when the feed was not tracked before. */
+  private ensureFeed(outline: OpmlOutline, now: IsoDate): boolean {
+    const inserted = this.db.run(
+      `INSERT OR IGNORE INTO feeds
+         (feed_url, title, html_url, description, when_created, when_last_listed, next_check_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      outline.xmlUrl,
+      outline.title,
+      outline.htmlUrl ?? '',
+      outline.description ?? '',
+      now,
+      now,
+      now,
+    );
+    return inserted > 0;
+  }
+
+  private linkFeed(opmlUrl: string, outline: OpmlOutline, position: number): void {
+    this.db.run(
+      `INSERT INTO list_feeds (opml_url, feed_url, position, title, html_url, description)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      opmlUrl,
+      outline.xmlUrl,
+      position,
+      outline.title,
+      outline.htmlUrl ?? null,
+      outline.description ?? null,
+    );
+  }
+}
+
+function sameMembers(a: OpmlOutline[], b: OpmlOutline[]): boolean {
+  const key = (o: OpmlOutline) => [o.xmlUrl, o.title, o.htmlUrl, o.description];
+  return JSON.stringify(a.map(key)) === JSON.stringify(b.map(key));
+}
+
+function toOutline(r: Row): OpmlOutline {
+  const outline: OpmlOutline = { xmlUrl: r.feed_url as string, title: r.title as string };
+  const htmlUrl = nullableString(r.html_url);
+  const description = nullableString(r.description);
+  if (htmlUrl !== null) outline.htmlUrl = htmlUrl;
+  if (description !== null) outline.description = description;
+  return outline;
+}
+
+function toListRow(r: Row): ListRow {
+  const entries = nullableString(r.entries_json);
+  return {
+    opmlUrl: r.opml_url as string,
+    head: JSON.parse(r.head_json as string) as Record<string, string>,
+    entries: entries === null ? null : (JSON.parse(entries) as OpmlEntry[]),
+    etag: nullableString(r.etag),
+    lastModified: nullableString(r.last_modified),
+    whenChecked: nullableString(r.when_checked),
+    whenFetched: nullableString(r.when_fetched),
+    errorString: nullableString(r.error_string),
+  };
+}

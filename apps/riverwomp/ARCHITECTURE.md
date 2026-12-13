@@ -1,0 +1,64 @@
+# RiverWomp architecture
+
+RiverWomp reads feeds and shows their newest posts first. A **river** is one
+person's page for one OPML list. People manage their rivers behind sign-in, and
+everything a river shows is public.
+
+## Who follows what
+
+The `rivers` table is the only record of who follows which OPML URL. The
+poller's `lists` table is derived from it: a list exists while at least one
+river names its URL. Two people with the same URL share one list, its feeds and
+their posts, so the list is fetched once and stays until the last of them
+deletes their river.
+
+`Poller.syncLists()` keeps the two in step. It runs at startup and after every
+change to a river. A list that is new is fetched at once, and the others keep
+their schedule.
+
+## Addresses
+
+| Path                                      | What it serves                                           |
+| ----------------------------------------- | -------------------------------------------------------- |
+| `/`, `/rivers/*`                          | Your rivers, and the forms that change them              |
+| `/r/<username>/`                          | A person's rivers                                        |
+| `/r/<username>/<slug>/`                   | The river page                                           |
+| `/r/<username>/<slug>/blogroll`           | Its feeds, by which was updated last                     |
+| `/r/<username>/<slug>/river.json`         | The same body as `/getriverfromopml` for its list        |
+| `/r/<username>/<slug>/blogroll.json`      | The same body as `/getfeedlistfromopml` for its list     |
+| `/getriverfromopml?url=` and its siblings | The calls FeedLand's clients make, for any list in use   |
+| `/static/client/*`                        | The elements that other sites embed; see `docs/EMBED.md` |
+| `/_ws/`                                   | The websocket that tells blogrolls about new posts       |
+
+Rivers belong to the AuthWomp account id, never to the username. RiverWomp
+learns the username from each signed-in request, and an old one redirects to
+the same page under the new one. An unknown name and a person without rivers
+both give a 404, so the pages never confirm that an account exists.
+
+`createApp` registers the public routes first, then sign-in, then the pages
+that need it. A route added after sign-in is private unless someone moves it.
+
+## Code
+
+- `src/db`: SQLite. `Store` gives one repository per table or concern, and
+  `schema.ts` holds the migrations. Add new ones to the end.
+- `src/poll`, `src/parse`: check lists and feeds when they are due, and read
+  OPML, RSS, Atom and JSON Feed.
+- `src/push`: rssCloud and WebSub subscriptions, when `APP_URL` is reachable.
+- `src/net`: the only way to fetch an address that a person or a feed supplied.
+  It refuses private networks. `src/tubewomp.ts` uses plain `fetch`, because
+  its address is the operator's own setting.
+- `src/river-draft.ts`: turns the form into a river to save, or says what is
+  wrong with each field.
+- `src/http`, `src/ui`: routes, and the pages they serve as Hono `html`.
+- `src/client`: the styles and the app menu script, which Vite builds into
+  `dist/`.
+- `public/client`: the embedded elements. Browsers on other sites load them as
+  they are, so they never depend on the build.
+
+## Safety
+
+Feeds are untrusted. The server sanitizes every post against an allowlist, and
+the river page accepts markup only through the `river` Trusted Types policy.
+Every page has a strict Content Security Policy, set in `src/http/csp.ts`.
+Forms accept posts only from RiverWomp's own origin.

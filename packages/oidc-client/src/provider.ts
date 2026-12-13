@@ -8,6 +8,7 @@ const discoverySchema = z.object({
   authorization_endpoint: z.url(),
   token_endpoint: z.url(),
   jwks_uri: z.url(),
+  userinfo_endpoint: z.url().optional(),
   end_session_endpoint: z.url().optional(),
   wompland_apps_endpoint: z.url().optional(),
 });
@@ -18,6 +19,8 @@ const tokenResponseSchema = z.object({
   access_token: z.string(),
   refresh_token: z.string().optional(),
 });
+
+const userinfoSchema = z.object({ sub: z.string() });
 
 const webUrl = z.url({ protocol: /^https?$/ });
 const appsResponseSchema = z.object({
@@ -130,6 +133,21 @@ export class Provider {
     });
     if (!response.ok) throw new Error(`${endpoint} answered ${response.status}`);
     return appsResponseSchema.parse(await response.json()).apps;
+  }
+
+  /**
+   * The account id an access token stands for, whichever app it was given to,
+   * or undefined when the provider does not accept it.
+   */
+  async subjectOf(accessToken: string): Promise<string | undefined> {
+    const endpoint = (await this.#discover()).userinfo_endpoint;
+    if (endpoint === undefined) throw new Error('The provider has no userinfo_endpoint');
+    const response = await this.#fetch(endpoint, {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    if (response.status === 401) return undefined;
+    if (!response.ok) throw new Error(`${endpoint} answered ${response.status}`);
+    return userinfoSchema.parse(await response.json()).sub;
   }
 
   async #requestTokens(form: Record<string, string>): Promise<Response> {

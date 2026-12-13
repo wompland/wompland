@@ -8,6 +8,10 @@
   "endOfLine": "lf",
   "overrides": [
     {
+      "files": ["apps/riverwomp/**/*.ts"],
+      "options": { "embeddedLanguageFormatting": "off" }
+    },
+    {
       "files": ["*.md"],
       "options": { "printWidth": 80, "proseWrap": "preserve" }
     }

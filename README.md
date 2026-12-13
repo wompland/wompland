@@ -5,7 +5,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 ## Layout
 
 - `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
-- `apps/`: womps such as `tubewomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
+- `apps/`: womps such as `tubewomp`, `riverwomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
 
 ## Requirements
 
@@ -23,6 +23,9 @@ pnpm format
 pnpm --filter tubewomp dev     # server on :8787 and the Vite admin, which proxies /api and /p
 pnpm --filter tubewomp build   # build the admin into apps/tubewomp/dist/admin
 pnpm --filter tubewomp start   # server, serving the built admin
+pnpm --filter riverwomp dev    # server on :8789, open to anyone, rebuilding its styles and menu script
+pnpm --filter riverwomp build  # build the styles and menu script into apps/riverwomp/dist
+pnpm --filter riverwomp start  # server, serving the built assets
 pnpm --filter authwomp dev     # server on :8788, rebuilding its styles and passkey script
 pnpm --filter authwomp build   # build the styles and passkey script into apps/authwomp/dist
 pnpm --filter authwomp start   # server, serving the built assets
@@ -38,6 +41,31 @@ use; `pnpm --filter tubewomp dev` sets it. To sign in with AuthWomp, register Tu
 `packages/oidc-client/README.md` describes. Published URLs under `/p/` stay
 public. `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` turn on
 traces and metrics, as for AuthWomp.
+
+## RiverWomp
+
+RiverWomp is a feed reader that shows the newest posts first. Each person signs
+in, adds rivers that each follow an OPML list, and gets public pages and files
+for them under `/r/<username>/`. `apps/riverwomp/ARCHITECTURE.md` describes the
+design, and `apps/riverwomp/docs/EMBED.md` shows how to put a river or a
+blogroll on another site.
+
+It refuses to start without sign-in settings unless `RIVERWOMP_OPEN=1` is set,
+which lets anyone manage the rivers, for local use. Sign-in uses the same
+`OIDC_*`, `APP_URL` and `SESSION_SECRET` variables as TubeWomp, with its own
+client in AuthWomp.
+
+| Variable                                                    | Meaning                                                                                                                                                   |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                                                      | Default 8789.                                                                                                                                             |
+| `RIVERWOMP_DB`                                              | Default `data/riverwomp.db`.                                                                                                                              |
+| `RIVERWOMP_OPEN`                                            | `1` runs without sign-in when no `OIDC_*` variable is set.                                                                                                |
+| `APP_URL`                                                   | Public base URL, such as `https://river.wompland.com`. Feeds and hubs push new posts to it, so on `localhost`, or when it is unset, RiverWomp only polls. |
+| `TUBEWOMP_URL`                                              | TubeWomp's base URL. With sign-in, the Add river page then offers the OPML lists the person publishes there.                                              |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | Turn on traces and metrics, as for AuthWomp.                                                                                                              |
+
+`apps/riverwomp/src/config.ts` also reads settings for how often feeds are
+checked and how much is kept. Their defaults suit web01.
 
 ## AuthWomp
 
@@ -111,8 +139,7 @@ scripts/deploy-app authwomp authwomp-v1.0.0
 ```
 
 If the new version does not answer, the script goes back to the one that ran
-before. `apps/authwomp/deploy/README.md` and `apps/tubewomp/deploy/README.md`
-cover the one-time server setup.
+before. Each app's `deploy/README.md` covers the one-time server setup.
 
 ## Registry
 

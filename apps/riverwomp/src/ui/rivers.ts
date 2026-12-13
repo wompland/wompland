@@ -1,0 +1,115 @@
+import { html } from 'hono/html';
+
+import type { ShownRiver } from '../http/shown-river.ts';
+import { personPath } from '../river-path.ts';
+import type { IsoDate } from '../types.ts';
+import { managementLayout, type Html } from './layout.ts';
+import { timeAgo } from './time-ago.ts';
+
+/** One of the person's own rivers, with how its OPML list is doing. */
+export interface OwnRiver extends ShownRiver {
+  id: string;
+  feedCount: number;
+  whenChecked: IsoDate | null;
+  /** Why the last check failed, if it did. */
+  error: string | null;
+}
+
+/** Everything the signed-in person follows. */
+export function ownRiversPage(publicName: string, rivers: OwnRiver[], now: Date): Html {
+  return managementLayout(
+    'Your rivers',
+    html`<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 class="text-h2 md:text-h1 font-bold tracking-tight">Your rivers</h1>
+        <a class="btn btn-primary" href="/rivers/new">Add river</a>
+      </div>
+      ${rivers.length === 0 ? emptyState() : riverList(publicName, rivers, now)}`,
+  );
+}
+
+function emptyState(): Html {
+  return html`<div class="border-base-content flex flex-col gap-3 border-2 p-6">
+    <h2 class="text-h3 font-bold">Nothing to read yet</h2>
+    <p>
+      A river shows the newest posts from every feed in an OPML list, on one public page. Add the
+      address of a list, such as a blogroll you publish or one you like.
+    </p>
+  </div>`;
+}
+
+function riverList(publicName: string, rivers: OwnRiver[], now: Date): Html {
+  const path = personPath(publicName);
+  return html`<p class="text-small mb-4">
+      Anyone can see these at your public page, <a class="link" href="${path}">${path}</a>
+    </p>
+    <ul class="border-base-content divide-base-content divide-y-2 border-y-2">
+      ${rivers.map((river) => riverEntry(river, now))}
+    </ul>`;
+}
+
+function riverEntry(river: OwnRiver, now: Date): Html {
+  return html`<li class="flex flex-wrap items-start justify-between gap-4 py-4">
+    <div class="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+      <h2 class="text-h3 font-bold">
+        <a class="link link-primary" href="${river.path}">${river.title}</a>
+      </h2>
+      <p class="text-small">
+        <a class="link font-mono" href="${river.opmlUrl}">${river.opmlUrl}</a>
+      </p>
+      <p class="text-small text-(--muted)">${listStatus(river, now)}</p>
+      ${
+        river.error === null
+          ? ''
+          : html`<p class="text-small text-error">Could not read the list: ${river.error}</p>`
+      }
+    </div>
+    <div class="flex flex-wrap gap-2">
+      ${actionLink('Blogroll', `${river.path}blogroll`, river.title)}
+      ${actionLink('Edit', `/rivers/${river.id}/edit`, river.title)}
+      ${actionLink('Delete', `/rivers/${river.id}/delete`, river.title, 'btn-error')}
+    </div>
+  </li>`;
+}
+
+function listStatus({ feedCount, whenChecked }: OwnRiver, now: Date): Html {
+  if (whenChecked === null) return html`Not checked yet`;
+  const feeds = feedCount === 1 ? '1 feed' : `${feedCount.toLocaleString('en-US')} feeds`;
+  return html`${feeds}, checked
+    <time datetime="${whenChecked}">${timeAgo(whenChecked, now)}</time>`;
+}
+
+/** `riverTitle` tells apart the links of each river for people who hear them. */
+function actionLink(label: string, href: string, riverTitle: string, style = ''): Html {
+  return html`<a
+    class="btn btn-sm btn-outline ${style || 'border-base-content'}"
+    href="${href}"
+    aria-label="${label}: ${riverTitle}"
+    >${label}</a
+  >`;
+}
+
+/** Asks before deleting. */
+export function deleteRiverPage(river: ShownRiver, id: string): Html {
+  return managementLayout(
+    'Delete river',
+    html`<h1 class="text-h2 mb-4 font-bold tracking-tight">Delete ${river.title}?</h1>
+      <p class="mb-6">
+        Its pages and files at <span class="font-mono">${river.path}</span> stop working. Nothing
+        happens to the OPML list itself.
+      </p>
+      <form class="flex gap-2" method="post" action="/rivers/${id}/delete">
+        <button class="btn btn-error" type="submit">Delete river</button>
+        <a class="btn btn-ghost" href="/">Cancel</a>
+      </form>`,
+  );
+}
+
+/** A page that says one thing, such as an error. */
+export function messagePage(title: string, message: string): Html {
+  return managementLayout(
+    title,
+    html`<h1 class="text-h2 mb-4 font-bold tracking-tight">${title}</h1>
+      <p class="mb-6">${message}</p>
+      <a class="btn btn-primary" href="/">Your rivers</a>`,
+  );
+}

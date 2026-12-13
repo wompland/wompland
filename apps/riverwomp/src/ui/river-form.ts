@@ -1,0 +1,151 @@
+import { html } from 'hono/html';
+
+import type { RiverField, RiverForm, RiverFormErrors } from '../river-draft.ts';
+import { managementLayout, type Html } from './layout.ts';
+
+export interface RiverFormProps {
+  values: RiverForm;
+  errors: RiverFormErrors;
+}
+
+/**
+ * The OPML lists the person could add with one click: none to speak of when RiverWomp
+ * knows no TubeWomp, or the ones there that they do not follow yet.
+ */
+export type TubeWompOffer =
+  { kind: 'off' } | { kind: 'unreachable' } | { kind: 'lists'; lists: RiverForm[] };
+
+export function newRiverPage(props: RiverFormProps, offer: TubeWompOffer): Html {
+  return managementLayout(
+    'Add a river',
+    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Add a river</h1>
+      ${tubewompSection(offer)} ${riverForm(props, '/rivers', 'Add river')}`,
+  );
+}
+
+function tubewompSection(offer: TubeWompOffer): Html {
+  if (offer.kind === 'off') return html``;
+  return html`<section class="border-base-content mb-8 border-2 p-4">
+    <h2 class="text-h3 mb-2 font-bold">Your TubeWomp lists</h2>
+    ${offer.kind === 'lists' ? offeredLists(offer.lists) : html`<p>Could not reach TubeWomp.</p>`}
+  </section>`;
+}
+
+function offeredLists(lists: RiverForm[]): Html {
+  if (lists.length === 0) return html`<p>There are none you don’t follow already.</p>`;
+  return html`<ul class="divide-base-300 divide-y-2">
+    ${lists.map(
+      (list) =>
+        html`<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+          <div class="min-w-0 flex-1 basis-56">
+            <p class="font-semibold">${list.title}</p>
+            <p class="text-label font-mono text-(--muted)">${list.url}</p>
+          </div>
+          <form method="post" action="/rivers">
+            <input type="hidden" name="url" value="${list.url}" />
+            <input type="hidden" name="slug" value="${list.slug}" />
+            <input type="hidden" name="title" value="${list.title}" />
+            <button class="btn btn-sm btn-primary" type="submit" aria-label="Add ${list.title}">
+              Add
+            </button>
+          </form>
+        </li>`,
+    )}
+  </ul>`;
+}
+
+export function editRiverPage(props: RiverFormProps, id: string): Html {
+  return managementLayout(
+    'Edit river',
+    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Edit river</h1>
+      ${riverForm(props, `/rivers/${id}`, 'Save')}`,
+  );
+}
+
+interface FieldText {
+  name: RiverField;
+  label: string;
+  hint: string;
+}
+
+function riverForm({ values, errors }: RiverFormProps, action: string, submit: string): Html {
+  const firstInvalid = Object.keys(errors)[0];
+  const field = (text: FieldText, control: (attributes: Html) => Html) =>
+    formField(text, errors[text.name], text.name === firstInvalid, control);
+  return html`<form class="flex flex-col gap-5" method="post" action="${action}">
+    ${field(
+      {
+        name: 'url',
+        label: 'OPML list',
+        hint: 'The address of the list, such as https://example.com/blogroll.opml. Anyone can see it.',
+      },
+      (attributes) =>
+        html`<input
+          class="input aria-invalid:border-error w-full font-mono"
+          type="url"
+          value="${values.url}"
+          autocomplete="off"
+          required
+          ${attributes}
+        />`,
+    )}
+    ${field(
+      {
+        name: 'slug',
+        label: 'Slug',
+        hint: 'The end of the river’s address: lowercase letters, digits and dashes. Leave it empty to make one from the list’s address. If you change it later, the old address stops working.',
+      },
+      (attributes) =>
+        html`<input
+          class="input aria-invalid:border-error w-full font-mono"
+          value="${values.slug}"
+          autocapitalize="none"
+          autocomplete="off"
+          spellcheck="false"
+          ${attributes}
+        />`,
+    )}
+    ${field(
+      { name: 'title', label: 'Title', hint: 'Leave it empty to use the list’s own title.' },
+      (attributes) =>
+        html`<input class="input aria-invalid:border-error w-full" value="${values.title}" ${attributes} />`,
+    )}
+    ${field(
+      {
+        name: 'description',
+        label: 'Description',
+        hint: 'Leave it empty to use the list’s own description, if it has one.',
+      },
+      (attributes) =>
+        html`<textarea class="textarea aria-invalid:border-error w-full" rows="3" ${attributes}>
+${values.description}</textarea
+        >`,
+    )}
+    <div class="flex gap-2">
+      <button class="btn btn-primary" type="submit">${submit}</button>
+      <a class="btn btn-ghost" href="/">Cancel</a>
+    </div>
+  </form>`;
+}
+
+/** A labeled control with its hint and error. `control` puts the attributes given on the control itself. */
+function formField(
+  { name, label, hint }: FieldText,
+  error: string | undefined,
+  focused: boolean,
+  control: (attributes: Html) => Html,
+): Html {
+  const describedBy = error === undefined ? `${name}-hint` : `${name}-error ${name}-hint`;
+  const attributes = html`id="${name}" name="${name}" aria-describedby="${describedBy}"
+  ${error === undefined ? '' : html`aria-invalid="true"`} ${focused ? html`autofocus` : ''}`;
+  return html`<div class="flex flex-col gap-1">
+    <label class="caps-label" for="${name}">${label}</label>
+    ${control(attributes)}
+    ${
+      error === undefined
+        ? ''
+        : html`<p class="text-small text-error font-semibold" id="${name}-error">${error}</p>`
+    }
+    <p class="text-label text-(--muted)" id="${name}-hint">${hint}</p>
+  </div>`;
+}

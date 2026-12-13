@@ -303,6 +303,17 @@ export class Store {
     return row === undefined ? undefined : publishedRowSchema.parse(row);
   }
 
+  /** The bodies of one content type that the owner's pipes have published, by slug. */
+  listPublished(owner: OwnerId, contentType: string): Published[] {
+    return this.#db
+      .prepare(
+        `SELECT published.* FROM published JOIN pipes ON pipes.id = published.pipe_id
+         WHERE pipes.owner = ? AND published.content_type = ? ORDER BY slug`,
+      )
+      .all(owner, contentType)
+      .map((row) => publishedRowSchema.parse(row));
+  }
+
   /** Finds the cached page and marks it used, so `deleteStale` keeps it. */
   reuseCachedResponse(url: string): CachedResponse | undefined {
     const row = this.#db

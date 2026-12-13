@@ -1,0 +1,424 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	xmlns:slash="http://purl.org/rss/1.0/modules/slash/"
+	xmlns:georss="http://www.georss.org/georss" xmlns:geo="http://www.w3.org/2003/01/geo/wgs84_pos#" xmlns:media="http://search.yahoo.com/mrss/"
+	>
+
+<channel>
+	<title>WordPress.com Blog</title>
+	<atom:link href="https://wordpress.com/blog/feed/" rel="self" type="application/rss+xml" />
+	<link>https://wordpress.com/blog</link>
+	<description>News, Tips &#38; Website Tutorials</description>
+	<lastBuildDate>Wed, 11 Nov 2026 22:20:17 +0000</lastBuildDate>
+	<language>en</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<sy:updateFrequency>
+	1	</sy:updateFrequency>
+	<generator>http://wordpress.com/</generator>
+
+<image>
+	<url>https://en-blog.files.wordpress.com/2026/01/wp_favicon_512x512px.png?w=32</url>
+	<title>WordPress.com Blog</title>
+	<link>https://wordpress.com/blog</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+<site xmlns="com-wordpress:feed-additions:1">3584907</site><cloud domain='wordpress.com' port='80' path='/blog/?rsscloud=notify' registerProcedure='' protocol='http-post' />
+<source:cloud xmlns:source='https://source.scripting.com/'>https://wordpress.com/blog/?rsscloud=notify</source:cloud>
+<atom:link rel="search" type="application/opensearchdescription+xml" href="https://wordpress.com/blog/osd.xml" title="WordPress.com Blog" />
+	<atom:link rel='hub' href='https://wordpress.com/blog/?pushpress=hub'/>
+	<item>
+		<title>Start a Newsletter with ChatGPT and Claude</title>
+		<link>https://wordpress.com/blog/2026/11/12/start-newsletter-chatgpt-claude/</link>
+					<comments>https://wordpress.com/blog/2026/11/12/start-newsletter-chatgpt-claude/#respond</comments>
+		
+		<dc:creator><![CDATA[Rob Pugh]]></dc:creator>
+		<pubDate>Thu, 12 Nov 2026 09:00:00 +0000</pubDate>
+				<category><![CDATA[Newsletter]]></category>
+		<category><![CDATA[Product Features]]></category>
+		<category><![CDATA[AI]]></category>
+		<category><![CDATA[MCP]]></category>
+		<guid isPermaLink="false">http://en.blog.wordpress.com/?p=94812</guid>
+
+					<description><![CDATA[From a wedding guest list to your first newsletter: see how ChatGPT or Claude can help you build, publish, and send with WordPress.com.]]></description>
+										<content:encoded><![CDATA[
+<p class="wp-block-paragraph">Been meaning to start a newsletter? Now you can ask ChatGPT or Claude to start one on WordPress.com.</p>
+
+
+
+<p class="wp-block-paragraph">It can build your site, add subscribers, and even send your first issue all from the same conversation. </p>
+
+
+
+<p class="wp-block-paragraph">You&#8217;re still the one who says go.</p>
+
+
+
+<div class="wp-block-buttons is-layout-flex wp-block-buttons-is-layout-flex">
+<div class="wp-block-button"><a class="wp-block-button__link has-white-color has-text-color wp-element-button" href="https://wp.me/chatgpt">Connect ChatGPT</a></div>
+
+
+
+<div class="wp-block-button"><a class="wp-block-button__link has-white-color has-text-color wp-element-button" href="https://wp.me/claude">Connect Claude</a></div>
+</div>
+
+
+
+<div style="height:32px" aria-hidden="true" class="wp-block-spacer"></div>
+
+
+
+<figure class="wp-block-video wp-block-embed is-type-video is-provider-videopress"><div class="wp-block-embed__wrapper">
+<iframe title='VideoPress Video Player' aria-label='VideoPress Video Player' width='500' height='281' src='https://video.wordpress.com/embed/2rwRk0eN?cover=1&amp;preloadContent=metadata&amp;useAverageColor=1&amp;hd=1' frameborder='0' allowfullscreen data-resize-to-parent="true"  allow='clipboard-write; presentation' ></iframe><script src='https://v0.wordpress.com/js/next/videopress-iframe.js?m=1790791280'></script>
+</div></figure>
+
+
+
+<h2 class="wp-block-heading">Start your newsletter with a conversation</h2>
+
+
+
+<p class="wp-block-paragraph">In the video above, the goal is to build a wedding website and keep guests updated by email. </p>
+
+
+
+<p class="wp-block-paragraph"><strong>Here&#8217;s the prompt:</strong></p>
+
+
+
+<p class="wp-block-paragraph"><code>Build a wedding site and newsletter on WordPress.com. Add our guest list as subscribers so we can send to everyone ASAP.</code></p>
+
+
+
+<p class="wp-block-paragraph">Attach your guest list and confirm the site name. Your agent creates the site, asks you to confirm you have permission to email everyone, and adds your guests as subscribers.</p>
+
+
+
+<p class="wp-block-paragraph">It launches the site when you say so and drafts your first email. When you reply <strong>“Send it,”</strong> the email goes to your guests.</p>
+
+
+
+<p class="wp-block-paragraph">You can use the same approach for a gardening newsletter, updates for your bakery&#8217;s regulars, or a weekly hiking guide.</p>
+
+
+
+<h2 class="wp-block-heading">What else can your AI assistant do?</h2>
+
+
+
+<p class="wp-block-paragraph">The wedding newsletter is just one example. From building your site to welcoming subscribers and checking email performance, you can do more without leaving the conversation.</p>
+
+
+
+<h3 class="wp-block-heading">Build your website</h3>
+
+
+
+<p class="wp-block-paragraph">Your agent creates a new WordPress.com site, writes the homepage, and launches it. You can also ask it to switch to a theme you like.</p>
+
+
+
+<p class="wp-block-paragraph">Ask your agent to find a .com domain for your site. It gives you a checkout link already set up for that site.</p>
+
+
+
+<h3 class="wp-block-heading">Welcome new subscribers</h3>
+
+
+
+<p class="wp-block-paragraph">Ask your agent to write your welcome email and choose where replies go. It can also add sign-up forms and create topics readers can choose from.</p>
+
+
+
+<h3 class="wp-block-heading">Import your subscriber list</h3>
+
+
+
+<p class="wp-block-paragraph">Paste or attach a subscriber list, including one exported from beehiiv, Kit, Ghost, Mailchimp, Medium, or Patreon. Your agent can add up to 100 people at a time.</p>
+
+
+
+<p class="wp-block-paragraph">On a paid plan, you can upload a larger list from your Subscribers screen. The free plan lets you import up to 100 subscribers, and new readers can still sign up on their own.</p>
+
+
+
+<h3 class="wp-block-heading">Publish your next issue</h3>
+
+
+
+<p class="wp-block-paragraph">Your agent can draft a post, create a cover image, and publish it. Ready to send? Say the word, and WordPress.com emails your subscribers. You can also ask it to keep part of a post for subscribers only or publish to your site without sending an email.</p>
+
+
+
+<h3 class="wp-block-heading">Check delivery and readership</h3>
+
+
+
+<p class="wp-block-paragraph">Ask &#8220;Did my newsletter go out?&#8221; to see how many people it reached. If something is stopping your emails, your agent tells you. When you can fix the problem, it also explains the cause, such as a site that hasn&#8217;t launched yet.</p>
+
+
+
+<p class="wp-block-paragraph">You can also ask your agent to report your views, visitors, and subscriber count.</p>
+
+
+
+<h2 class="wp-block-heading">How does it compare with other newsletter platforms?</h2>
+
+
+
+<p class="wp-block-paragraph">Other newsletter platforms also connect with AI, but not all of them let you send an issue straight from the conversation. Here&#8217;s how they compare:</p>
+
+
+
+<figure class="wp-block-table"><table class="has-fixed-layout"><tbody><tr><th>Platform</th><th>Can AI start your newsletter?</th><th>Can you send your newsletter from chat?</th></tr><tr><td><strong>WordPress.com</strong></td><td><strong>Yes, with your approval</strong></td><td><strong>Yes, with your approval</strong></td></tr><tr><td>Substack</td><td>No</td><td>No, its agent is read-only</td></tr><tr><td>beehiiv</td><td>No</td><td>Partly. On its Max, Pro and Enterprise plans it can schedule a send after you take a final look. On Lite it saves drafts you send from beehiiv.</td></tr><tr><td>Kit</td><td>No</td><td>No, on a paid plan (Creator or Pro) you confirm each send inside Kit</td></tr><tr><td>Ghost</td><td>No, you set up the Ghost site yourself first</td><td>Yes, through a beta tool you run on your own computer, on the Publisher plan or above or your own server</td></tr></tbody></table></figure>
+
+
+
+<p class="has-small-font-size wp-block-paragraph"><em>Comparison as of November 11, 2026, based on each company&#8217;s own help pages and docs.</em></p>
+
+
+
+<p class="wp-block-paragraph">Your newsletter lives on a website you own, where readers can find your posts on the web and subscribe. They can also follow you in the WordPress.com Reader. <br><br>WordPress.com has no subscriber or sending limits on any plan, including free.</p>
+
+
+
+<h2 class="wp-block-heading">Start your newsletter</h2>
+
+
+
+<p class="wp-block-paragraph">Ready to give it a go? Connect WordPress.com to <a href="https://wp.me/chatgpt">ChatGPT</a> or <a href="https://wp.me/claude">Claude</a>, sign in, and tell it what you want to create. Your assistant will guide you through the process and ask before making changes or sending anything.</p>
+
+
+
+<p class="wp-block-paragraph">The <a href="https://wordpress.com/support/mcp/">WordPress.com MCP connection</a> is included on all paid plans and available on free sites through November. So there&#8217;s no time better than today to launch your newsletter.</p>
+
+
+
+<p class="wp-block-paragraph">For more inspiration, see <a href="https://wordpress.com/ai/newsletter/">what you can do with newsletters and AI</a>. Need help connecting? Follow our <a href="https://wordpress.com/support/mcp/">MCP setup guide</a>.</p>
+
+
+
+<div class="wp-block-buttons is-layout-flex wp-block-buttons-is-layout-flex">
+<div class="wp-block-button"><a class="wp-block-button__link has-white-color has-text-color wp-element-button" href="https://wp.me/chatgpt">Connect ChatGPT</a></div>
+
+
+
+<div class="wp-block-button"><a class="wp-block-button__link has-white-color has-text-color wp-element-button" href="https://wp.me/claude">Connect Claude</a></div>
+</div>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://wordpress.com/blog/2026/11/12/start-newsletter-chatgpt-claude/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">94812</post-id>
+		<media:thumbnail url="https://en-blog.files.wordpress.com/2026/11/start-a-newsletter-with-chatgpt-and-claude-header.jpg" />
+		<media:content url="https://en-blog.files.wordpress.com/2026/11/start-a-newsletter-with-chatgpt-and-claude-header.jpg" medium="image">
+			<media:title type="html">Start a Newsletter with ChatGPT and Claude header</media:title>
+		</media:content>
+
+		<media:content url="https://2.gravatar.com/avatar/edf07fa59572def75cbd5efdda26a18e844e7ca04332d452f8e6c13aaff76387?s=96&#38;d=retro" medium="image">
+			<media:title type="html">robertbpugh</media:title>
+		</media:content>
+	</item>
+		<item>
+		<title>WordPress.com Education’s First Government Agreement Started With a Teacher</title>
+		<link>https://wordpress.com/blog/2026/11/10/spain-education-agreement/</link>
+					<comments>https://wordpress.com/blog/2026/11/10/spain-education-agreement/#respond</comments>
+		
+		<dc:creator><![CDATA[Alvaro Gómez]]></dc:creator>
+		<pubDate>Tue, 10 Nov 2026 18:57:36 +0000</pubDate>
+				<category><![CDATA[News]]></category>
+		<category><![CDATA[Education]]></category>
+		<category><![CDATA[Educators]]></category>
+		<category><![CDATA[Student Plan]]></category>
+		<guid isPermaLink="false">http://en.blog.wordpress.com/?p=94821</guid>
+
+					<description><![CDATA[A teacher’s introduction in Toledo helped lead to WordPress.com Education’s first agreement with a regional government. The plan can now be promoted across 40 vocational schools in Castilla-La Mancha, with approximately 45,000 students eligible.]]></description>
+										<content:encoded><![CDATA[
+<p class="wp-block-paragraph"><strong>One teacher’s introduction in Toledo helped open the door to WordPress.com Education’s first formal agreement with a regional government in Spain.</strong></p>
+
+
+
+<p class="wp-block-paragraph">Under the agreement, Castilla-La Mancha will promote the Student plan across 40 vocational education centers, making it available to approximately 45,000 students.</p>
+
+
+
+<p class="wp-block-paragraph">The agreement marks another milestone for <a href="https://wordpress.com/education/">WordPress.com Education</a>, which has already grown to more than 10,000 active students across 531 institutions in 66 countries.</p>
+
+
+
+<p class="wp-block-paragraph">That could give many more students the chance to build real websites, turn classroom assignments into portfolios, and share their work beyond school.</p>
+
+
+
+<div class="wp-block-buttons is-layout-flex wp-block-buttons-is-layout-flex">
+<div class="wp-block-button"><a class="wp-block-button__link has-white-color has-text-color wp-element-button" href="https://wordpress.com/education/?ref=blog">Educators, apply now</a></div>
+</div>
+
+
+
+<p class="wp-block-paragraph"></p>
+
+
+
+<h2 class="wp-block-heading"><strong>How the agreement came together</strong></h2>
+
+
+
+<p class="wp-block-paragraph">Educators in Castilla-La Mancha were already using WordPress.com with their students, and six centers in the region had adopted the program.</p>
+
+
+
+<p class="wp-block-paragraph">Then a teacher at the Toledo School of Art made an introduction that eventually led us to Sebastián Romero López, the regional coordinator for vocational education in IT and communications.</p>
+
+
+
+<p class="wp-block-paragraph">Sebastián had been looking for a free hosting solution for his students, so he invited the WordPress.com team to present the program at a regional event in Ciudad Real in June.</p>
+
+
+
+<p class="wp-block-paragraph">From there, a conversation that began with individual educators grew into something much bigger: an agreement that could make the program accessible across the region’s vocational education system.</p>
+
+
+
+<figure data-wp-context="{&quot;imageId&quot;:&quot;6af5b657256dd&quot;}" data-wp-interactive="core/image" data-wp-key="6af5b657256dd" class="wp-block-image size-full has-custom-border wp-lightbox-container"><img data-wp-class--hide="state.isContentHidden" data-wp-class--show="state.isContentVisible" data-wp-init="callbacks.setButtonStyles" data-wp-on--click="actions.showLightbox" data-wp-on--load="callbacks.setButtonStyles" data-wp-on--pointerdown="actions.preloadImage" data-wp-on--pointerenter="actions.preloadImageWithDelay" data-wp-on--pointerleave="actions.cancelPreload" data-wp-on-window--resize="callbacks.setButtonStyles" src="https://en-blog.files.wordpress.com/2026/11/milestone-for-wordpress.com-education.gif" alt="Animated graphic marking WordPress.com Education's first regional government agreement in Spain." class="has-border-color has-white-border-color wp-image-94826" style="border-top-left-radius:0px;border-top-right-radius:0px;border-bottom-left-radius:0px;border-bottom-right-radius:0px" /><button
+			class="lightbox-trigger"
+			type="button"
+			aria-haspopup="dialog"
+			data-wp-bind--aria-label="state.thisImage.triggerButtonAriaLabel"
+			data-wp-init="callbacks.initTriggerButton"
+			data-wp-on--click="actions.showLightbox"
+			data-wp-style--right="state.thisImage.buttonRight"
+			data-wp-style--top="state.thisImage.buttonTop"
+		>
+			<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 12 12">
+				<path fill="#fff" d="M2 0a2 2 0 0 0-2 2v2h1.5V2a.5.5 0 0 1 .5-.5h2V0H2Zm2 10.5H2a.5.5 0 0 1-.5-.5V8H0v2a2 2 0 0 0 2 2h2v-1.5ZM8 12v-1.5h2a.5.5 0 0 0 .5-.5V8H12v2a2 2 0 0 1-2 2H8Zm2-12a2 2 0 0 1 2 2v2h-1.5V2a.5.5 0 0 0-.5-.5H8V0h2Z" />
+			</svg>
+		</button></figure>
+
+
+
+<h2 class="wp-block-heading"><strong>A website students can take beyond the classroom</strong></h2>
+
+
+
+<p class="wp-block-paragraph">No matter where they’re starting from, WordPress.com gives students a place to build and publish on the web without requiring their schools to pay for hosting.</p>
+
+
+
+<p class="wp-block-paragraph">They can create websites for coursework, publish projects, experiment with ideas, and start building a portfolio they can take beyond the classroom.</p>
+
+
+
+<p class="wp-block-paragraph">Because WordPress is open source, students learn skills they can use well beyond the classroom. They can continue building websites for their studies, careers, businesses, or creative projects long after their courses end.</p>
+
+
+
+<p class="wp-block-paragraph">For vocational students in particular, that experience can have immediate practical value.</p>
+
+
+
+<p class="wp-block-paragraph">Whether they go on to work in web development, design, marketing, media, commerce, or another field entirely, knowing how to create and manage a web presence is an increasingly useful skill.</p>
+
+
+
+<figure data-wp-context="{&quot;imageId&quot;:&quot;6af5b6572662d&quot;}" data-wp-interactive="core/image" data-wp-key="6af5b6572662d" class="wp-block-image size-large wp-lightbox-container"><img width="1024" height="656" data-wp-class--hide="state.isContentHidden" data-wp-class--show="state.isContentVisible" data-wp-init="callbacks.setButtonStyles" data-wp-on--click="actions.showLightbox" data-wp-on--load="callbacks.setButtonStyles" data-wp-on--pointerdown="actions.preloadImage" data-wp-on--pointerenter="actions.preloadImageWithDelay" data-wp-on--pointerleave="actions.cancelPreload" data-wp-on-window--resize="callbacks.setButtonStyles" src="https://en-blog.files.wordpress.com/2026/11/image-592b3537.png?w=1024" alt="Presenter speaking to educators in a computer classroom, with an Automattic world map displayed behind him." class="wp-image-94822" style="aspect-ratio:1.5608108108108107" srcset="https://en-blog.files.wordpress.com/2026/11/image-592b3537.png?w=1024 1024w, https://en-blog.files.wordpress.com/2026/11/image-592b3537.png?w=150 150w, https://en-blog.files.wordpress.com/2026/11/image-592b3537.png?w=300 300w, https://en-blog.files.wordpress.com/2026/11/image-592b3537.png?w=768 768w, https://en-blog.files.wordpress.com/2026/11/image-592b3537.png?w=1440 1440w, https://en-blog.files.wordpress.com/2026/11/image-592b3537.png 1528w" sizes="(max-width: 1024px) 100vw, 1024px" /><button
+			class="lightbox-trigger"
+			type="button"
+			aria-haspopup="dialog"
+			data-wp-bind--aria-label="state.thisImage.triggerButtonAriaLabel"
+			data-wp-init="callbacks.initTriggerButton"
+			data-wp-on--click="actions.showLightbox"
+			data-wp-style--right="state.thisImage.buttonRight"
+			data-wp-style--top="state.thisImage.buttonTop"
+		>
+			<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 12 12">
+				<path fill="#fff" d="M2 0a2 2 0 0 0-2 2v2h1.5V2a.5.5 0 0 1 .5-.5h2V0H2Zm2 10.5H2a.5.5 0 0 1-.5-.5V8H0v2a2 2 0 0 0 2 2h2v-1.5ZM8 12v-1.5h2a.5.5 0 0 0 .5-.5V8H12v2a2 2 0 0 1-2 2H8Zm2-12a2 2 0 0 1 2 2v2h-1.5V2a.5.5 0 0 0-.5-.5H8V0h2Z" />
+			</svg>
+		</button></figure>
+
+
+
+<h2 class="wp-block-heading"><strong>What changes for the region&#8217;s schools</strong></h2>
+
+
+
+<p class="wp-block-paragraph">Until now, schools in Castilla-La Mancha adopted WordPress.com one by one. Each institution or individual teacher had to discover the program and decide how it could fit into their teaching.</p>
+
+
+
+<p class="wp-block-paragraph">Now, instead of asking 40 vocational centers to find their way here independently, the regional government can introduce the Student plan across the system.</p>
+
+
+
+<p class="wp-block-paragraph">Teachers still decide how WordPress fits into their classrooms, but many more can start knowing the program is available to their students.</p>
+
+
+
+<blockquote class="wp-block-quote is-layout-flow wp-block-quote-is-layout-flow">
+<p class=has-text-align-center has-darker-gray-color has-text-color has-small-font-size wp-block-paragraph>Having a place on the web that’s your own matters. This partnership gives students in Castilla-La Mancha the tools to turn their ideas into websites they can build, shape, and share. There’s a lot to learn from making something of your own, and this collaboration is another step toward bringing that kind of hands-on learning to more students around the world.</p>
+</blockquote>
+
+
+
+<p class="has-text-align-center has-midnight-blue-color has-text-color wp-block-paragraph"><strong>Rich Tabor – VP, Growth &amp; Data at Automattic</strong></p>
+
+
+
+<p class="wp-block-paragraph">This agreement shows what can happen when educators, regional leaders, and WordPress.com work together to give students professional tools.</p>
+
+
+
+<p class="wp-block-paragraph">Our goal is to help more educators introduce their students to the open web using the same tools trusted by professionals and businesses, while bridging the gap between learning and employment. This means developing in-demand digital skills, demonstrating them through real-world projects, and beginning to build a professional identity.</p>
+
+
+
+<p class="wp-block-paragraph">The Regional Government of Castilla-La Mancha is paving the way for a model we hope to expand to other regions: digital education that teaches students to create, publish, and actively participate on the web.</p>
+
+
+
+<h2 class="wp-block-heading"><strong>Building the next generation of the open web</strong></h2>
+
+
+
+<p class="wp-block-paragraph">An agreement like this is only the beginning.<br><br>Its real value will come from what students go on to make: a website they can share, a portfolio they can take to an interview, or a project they keep developing after the course ends.</p>
+
+
+
+<p class="wp-block-paragraph">We’re looking forward to seeing what comes out of classrooms across Castilla-La Mancha.</p>
+
+
+
+<p class="wp-block-paragraph"><a href="https://wordpress.com/education/?ref=blog">Educators, apply now</a> to bring the Student plan to your class.</p>
+]]></content:encoded>
+					
+					<wfw:commentRss>https://wordpress.com/blog/2026/11/10/spain-education-agreement/feed/</wfw:commentRss>
+			<slash:comments>0</slash:comments>
+		
+		
+		<post-id xmlns="com-wordpress:feed-additions:1">94821</post-id>
+		<media:thumbnail url="https://en-blog.files.wordpress.com/2026/11/wordpress.com-educations-first-government-agreement-started-with-a-teacher.png" />
+		<media:content url="https://en-blog.files.wordpress.com/2026/11/wordpress.com-educations-first-government-agreement-started-with-a-teacher.png" medium="image">
+			<media:title type="html">WordPress.com Education’s First Government Agreement Started With a Teacher</media:title>
+		</media:content>
+
+		<media:content url="https://0.gravatar.com/avatar/69282acfecde82a10134cd4cf555ce1c8cf4580e2890a7323b75bd085cd9067f?s=96&#38;d=retro" medium="image">
+			<media:title type="html">mrfoxtalbot</media:title>
+		</media:content>
+
+		<media:content url="https://en-blog.files.wordpress.com/2026/11/milestone-for-wordpress.com-education.gif" medium="image">
+			<media:title type="html">Animated graphic marking WordPress.com Education&#039;s first regional government agreement in Spain.</media:title>
+		</media:content>
+
+		<media:content url="https://en-blog.files.wordpress.com/2026/11/image-592b3537.png?w=1024" medium="image">
+			<media:title type="html">Presenter speaking to educators in a computer classroom, with an Automattic world map displayed behind him.</media:title>
+		</media:content>
+	</item>
+	</channel>
+</rss>

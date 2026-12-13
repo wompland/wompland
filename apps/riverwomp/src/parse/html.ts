@@ -1,0 +1,110 @@
+import { MAX_STORED_HTML_LENGTH } from './limits.ts';
+import { sanitizeBounded } from './sanitize.ts';
+
+const ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+};
+const UNESCAPES: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+};
+const XML_ENTITIES: Record<string, string> = {
+  lt: '<',
+  gt: '>',
+  amp: '&',
+  quot: '"',
+  apos: "'",
+};
+
+/** Tags stripped and entities decoded, whitespace collapsed. Undefined when empty. */
+export function plainText(html: string | undefined): string | undefined {
+  if (html === undefined) return undefined;
+  const stripped = sanitizeBounded(html, () => ({
+    allowedTags: [],
+    allowedAttributes: {},
+  }));
+  const decoded = stripped.replace(
+    /&(?:amp|lt|gt|quot);/g,
+    (entity) => UNESCAPES[entity] ?? entity,
+  );
+  const collapsed = decoded.replace(/\s+/g, ' ').trim();
+  return collapsed === '' ? undefined : collapsed;
+}
+
+/**
+ * Plain text that is safe to insert as HTML. Dave's clients concatenate titles into
+ * markup, so a decoded `<script>` in a title would otherwise run on the page. Text
+ * longer than `maxLength` characters is cut there and ends with an ellipsis.
+ */
+export function htmlSafeText(html: string | undefined, maxLength = Infinity): string | undefined {
+  const text = plainText(html);
+  return text === undefined ? undefined : escapeHtml(shortened(text, maxLength));
+}
+
+function shortened(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text;
+  const cut = text.slice(0, maxLength).replace(/[\uD800-\uDBFF]$/, '');
+  return `${cut.trimEnd()}…`;
+}
+
+export const escapeHtml = (text: string): string =>
+  text.replace(/[&<>"]/g, (ch) => ESCAPES[ch] ?? ch);
+
+/**
+ * Sanitized markup as River stores it: at most MAX_STORED_HTML_LENGTH characters.
+ * Longer markup is kept as its text, escaped, and cut before an entity or a character
+ * the cut would split. What this returns, it returns unchanged.
+ */
+export function storedMarkup(markup: string): string {
+  if (markup.length <= MAX_STORED_HTML_LENGTH) return markup;
+  return escapeHtml(plainText(markup) ?? '')
+    .slice(0, MAX_STORED_HTML_LENGTH)
+    .replace(/&[a-z]*$|[\uD800-\uDBFF]$/, '');
+}
+
+/** Plain text as HTML: special characters escaped, line breaks as `<br>`. */
+export function textToHtml(text: string | undefined): string | undefined {
+  if (text === undefined) return undefined;
+  return escapeHtml(text).replace(/\r?\n/g, '<br>');
+}
+
+const CDATA_OPEN = '<![CDATA[';
+const CDATA_CLOSE = ']]>';
+
+/**
+ * Decodes raw XML element content: CDATA sections unwrapped, character references
+ * decoded outside them. One pass: a CDATA opener with no terminator ends the
+ * search, because no later opener can have one either.
+ */
+export function decodeXml(raw: string): string {
+  const decoded: string[] = [];
+  let at = 0;
+  for (let open = raw.indexOf(CDATA_OPEN); open !== -1; open = raw.indexOf(CDATA_OPEN, at)) {
+    const close = raw.indexOf(CDATA_CLOSE, open + CDATA_OPEN.length);
+    if (close === -1) break;
+    decoded.push(decodeReferences(raw.slice(at, open)), raw.slice(open + CDATA_OPEN.length, close));
+    at = close + CDATA_CLOSE.length;
+  }
+  decoded.push(decodeReferences(raw.slice(at)));
+  return decoded.join('');
+}
+
+function decodeReferences(text: string): string {
+  return text.replace(
+    /&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,
+    (reference, entity: string) => decodeEntity(entity) ?? reference,
+  );
+}
+
+function decodeEntity(entity: string): string | undefined {
+  if (!entity.startsWith('#'))
+    return Object.hasOwn(XML_ENTITIES, entity) ? XML_ENTITIES[entity] : undefined;
+  const hex = entity[1] === 'x' || entity[1] === 'X';
+  const code = parseInt(entity.slice(hex ? 2 : 1), hex ? 16 : 10);
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : undefined;
+}

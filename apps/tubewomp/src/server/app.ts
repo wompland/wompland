@@ -7,6 +7,7 @@ import { apiRoutes } from './api.ts';
 import { errorResponse } from './errors.ts';
 import { publishedRoutes } from './published.ts';
 import type { Runner } from './runner.ts';
+import { sharedRoutes } from './shared.ts';
 import type { OwnerId, Store } from './store.ts';
 import { LOCAL_OWNER, ownerId } from './store.ts';
 
@@ -32,6 +33,7 @@ export function createApp(options: AppOptions): Hono<OidcEnv & ApiEnv> {
   // Registered after the routes above, which answer first, so they stay public.
   const { signIn } = options;
   if (signIn !== undefined) {
+    app.route('/shared', sharedRoutes(options.store, signIn));
     app.route('/', signIn.routes);
     app.use('*', signIn.requireUser);
   }

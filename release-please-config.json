@@ -15,6 +15,10 @@
       "component": "tubewomp",
       "changelog-path": "CHANGELOG.md"
     },
+    "apps/riverwomp": {
+      "component": "riverwomp",
+      "changelog-path": "CHANGELOG.md"
+    },
     "packages/domain": {
       "component": "domain",
       "changelog-path": "CHANGELOG.md"

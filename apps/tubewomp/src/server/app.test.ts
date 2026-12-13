@@ -190,6 +190,7 @@ describe('the TubeWomp server', () => {
     assert.equal(page.headers.get('location'), '/auth/login?return_to=%2F');
     assert.equal((await locked.request('/p/local/missing')).status, 404);
     assert.equal((await locked.request('/health')).status, 200);
+    assert.equal((await locked.request('/shared/opml-lists')).status, 401);
     assert.equal((await locked.request('/favicon.svg')).status, 200);
     assert.equal((await locked.request('/horizontal.svg')).status, 401);
   });

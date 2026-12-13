@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="html">Header &amp;amp; hubs</title>
+  <subtitle>Hub only in the HTTP Link header</subtitle>
+  <link rel="alternate" type="text/html" href="https://atom.example/"/>
+  <updated>2026-11-10T08:00:00Z</updated>
+  <id>tag:atom.example,2026:feed</id>
+  <entry>
+    <id>tag:atom.example,2026:1</id>
+    <title>XHTML content</title>
+    <link href="https://atom.example/posts/1"/>
+    <link rel="enclosure" type="image/png" length="2048" href="/img/1.png"/>
+    <published>2026-11-09T10:00:00.123+01:00</published>
+    <updated>2026-11-09T12:00:00Z</updated>
+    <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><p>An <em>xhtml</em> body with <a href="../about">a relative link</a> &amp; an ampersand.</p></div></content>
+  </entry>
+  <entry>
+    <id>tag:atom.example,2026:2</id>
+    <link href="https://atom.example/posts/2"/>
+    <updated>2026-11-08T09:15:00Z</updated>
+    <summary type="text">Plain &lt;text&gt; summary
+second line</summary>
+  </entry>
+</feed>

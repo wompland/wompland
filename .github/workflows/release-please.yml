@@ -32,6 +32,8 @@ jobs:
       authwomp-tag: ${{ steps.release.outputs['apps/authwomp--tag_name'] }}
       tubewomp: ${{ steps.release.outputs['apps/tubewomp--release_created'] }}
       tubewomp-tag: ${{ steps.release.outputs['apps/tubewomp--tag_name'] }}
+      riverwomp: ${{ steps.release.outputs['apps/riverwomp--release_created'] }}
+      riverwomp-tag: ${{ steps.release.outputs['apps/riverwomp--tag_name'] }}
     steps:
       - uses: googleapis/release-please-action@v5
         id: release
@@ -66,3 +68,14 @@ jobs:
     with:
       app: tubewomp
       tag: ${{ needs.release-please.outputs.tubewomp-tag }}
+
+  riverwomp-image:
+    needs: release-please
+    if: needs.release-please.outputs.riverwomp == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/app-image.yml
+    with:
+      app: riverwomp
+      tag: ${{ needs.release-please.outputs.riverwomp-tag }}

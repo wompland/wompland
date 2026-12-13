@@ -104,6 +104,26 @@ export class OidcClient {
     await next();
   };
 
+  /** The womp's public URL, with no trailing slash. */
+  get appUrl(): string {
+    return this.#config.appUrl;
+  }
+
+  /** The signed-in person's access token, for asking another womp on their behalf. */
+  async accessToken(c: Context): Promise<string | undefined> {
+    return (await this.#currentSession(c))?.accessToken;
+  }
+
+  /**
+   * The account id (`sub`) of the person another womp is asking for, from the
+   * access token it sent as a bearer token. Undefined when there is no good
+   * one. Throws when the provider cannot say.
+   */
+  async bearerSubject(c: Context): Promise<string | undefined> {
+    const token = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
+    return token === undefined ? undefined : this.#provider.subjectOf(token);
+  }
+
   #createRoutes(): Hono<OidcEnv> {
     const routes = new Hono<OidcEnv>();
     routes.get('/auth/login', (c) => this.#startSignIn(c));

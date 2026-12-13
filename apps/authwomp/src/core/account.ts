@@ -122,6 +122,7 @@ const RESERVED_USERNAMES = new Set([
   'authwomp',
   'help',
   'official',
+  'riverwomp',
   'root',
   'security',
   'support',

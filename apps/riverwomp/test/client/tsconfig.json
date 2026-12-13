@@ -1,0 +1,12 @@
+{
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": [],
+    "allowJs": true,
+    "checkJs": true,
+    "exactOptionalPropertyTypes": false,
+    "erasableSyntaxOnly": false
+  },
+  "include": [".", "../../public/client"]
+}

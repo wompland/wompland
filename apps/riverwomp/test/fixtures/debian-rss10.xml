@@ -1,0 +1,489 @@
+<?xml version="1.0"?>
+<rdf:RDF
+	xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:foaf="http://xmlns.com/foaf/0.1/"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns="http://purl.org/rss/1.0/"
+>
+<channel rdf:about="https://planet.debian.org/">
+	<title>Planet Debian</title>
+	<link>https://planet.debian.org/</link>
+	<description>Planet Debian - https://planet.debian.org/</description>
+
+	<items>
+		<rdf:Seq> 
+		  <rdf:li rdf:resource="tag:www.chiark.greenend.org.uk,2026-11-11:/~cjwatson/blog/activity-2026-10.html"/>
+		  <rdf:li rdf:resource="https://etbe.coker.com.au/?p=6347"/>
+		  <rdf:li rdf:resource="tag:veronneau.org,2026-11-11:/a-good-looking-corsi-rosenthal-box.html"/>
+		  <rdf:li rdf:resource="https://changelog.complete.org/?p=45097"/>
+		  <rdf:li rdf:resource="tag:copyninja.in,2026-11-10:/blog/debian-cloud-mkosi.html"/>
+		  <rdf:li rdf:resource="https://utkarsh2102.org/posts/foss-in-oct-26/"/>
+		  <rdf:li rdf:resource="tag:shemshak.org,2019:~amin/rss20.xml:emacsconf-2026-community-panel-comments"/>
+		  <rdf:li rdf:resource="http://www.luffy.cx/en/blog/2026-linux-performance-ipv4-ipv6-route-lookup.html"/>
+		  <rdf:li rdf:resource="https://blog.alteholz.eu/?p=2864"/>
+		  <rdf:li rdf:resource="https://diffoscope.org/news/diffoscope-338-released/"/>
+		  <rdf:li rdf:resource="https://bisco.org/notes/using-incus-for-throw-away-vms/"/>
+		  <rdf:li rdf:resource="http://dirk.eddelbuettel.com/blog/2026/11/07#prrd_0.1.0"/>
+		  <rdf:li rdf:resource="tag:blogger.com,1999:blog-8085113335874848981.post-4830726576516808315"/>
+		  <rdf:li rdf:resource="https://sunweavers.net/161 at https://sunweavers.net/blog"/>
+		  <rdf:li rdf:resource="http://isokenibizugbe.wordpress.com/2026/11/06/seeing-accessibility-in-debian/"/>
+		  <rdf:li rdf:resource="https://blog.einval.com/2026/11/06#Cambridge-2026-hacking"/>
+		  <rdf:li rdf:resource="http://www.luffy.cx/en/blog/2026-bunny-geodns.html"/>
+		  <rdf:li rdf:resource="tag:blogger.com,1999:blog-8085113335874848981.post-7235150088621498096"/>
+		  <rdf:li rdf:resource="tag:blogger.com,1999:blog-8085113335874848981.post-5956643767503841992"/>
+		  <rdf:li rdf:resource="https://www.decadent.org.uk/ben/blog/2026/11/06/foss-activity-in-october-2026"/>
+		  <rdf:li rdf:resource="https://gwolf.org/2026/11/don-t-tell-anybody-but-we-have-apparently-gone-dark.html"/>
+		  <rdf:li rdf:resource="https://changelog.complete.org/?p=45047"/>
+		  <rdf:li rdf:resource="https://diffoscope.org/news/diffoscope-337-released/"/>
+		  <rdf:li rdf:resource="https://vejeta.com/en/blog/hello-planet-debian/"/>
+		  <rdf:li rdf:resource="tag:veronneau.org,2026-11-04:/tenure.html"/>
+		  <rdf:li rdf:resource="https://changelog.complete.org/?p=44973"/>
+		  <rdf:li rdf:resource="http://dirk.eddelbuettel.com/blog/2026/11/02#myman_0.13.0"/>
+		  <rdf:li rdf:resource="tag:copyninja.in,2026-11-01:/blog/debvulns-needrestart.html"/>
+		  <rdf:li rdf:resource="http://www.luffy.cx/en/blog/2012-network-lab-qemu.html"/>
+		  <rdf:li rdf:resource="https://bisco.org/notes/status-update-september--october-2026/"/>
+		  <rdf:li rdf:resource="https://samueloph.dev/blog/distributary-artwork-proposal-for-debian-14-forky/"/>
+		  <rdf:li rdf:resource="https://blog.apdu.fr/posts/2026/10/new-version-of-pykcs11-1521/"/>
+		  <rdf:li rdf:resource="https://etbe.coker.com.au/?p=6345"/>
+		  <rdf:li rdf:resource="https://blog.apdu.fr/posts/2026/10/new-version-of-pyscard-232/"/>
+		  <rdf:li rdf:resource="https://codon.org.uk/~mjg59/blog/p/getting-google-cast-on-my-soundbar/"/>
+		  <rdf:li rdf:resource="https://etbe.coker.com.au/?p=6117"/>
+		  <rdf:li rdf:resource="https://etbe.coker.com.au/?p=6298"/>
+		  <rdf:li rdf:resource="https://etbe.coker.com.au/?p=5915"/>
+		  <rdf:li rdf:resource="https://diffoscope.org/news/diffoscope-336-released/"/>
+		  <rdf:li rdf:resource="https://www.ezini.eu/blog/2026/python/sandboxing-pre-commit"/>
+		  <rdf:li rdf:resource="https://optimizedbyotto.com/post/debcraft-1-0-released/"/>
+		  <rdf:li rdf:resource="tag:shemshak.org,2019:~amin/rss20.xml:living-healthier"/>
+		  <rdf:li rdf:resource="https://diffoscope.org/news/diffoscope-335-released/"/>
+		  <rdf:li rdf:resource="http://blog.sesse.net/blog/tech/2026-10-21-23-19_decompilation_patterns_part_18_signed_division.html"/>
+		  <rdf:li rdf:resource="http://blog.sesse.net/blog/tech/2026-10-20-23-33_decompilation_patterns_part_17_loop_rotation.html"/>
+		  <rdf:li rdf:resource="https://cascardo.eti.br/blog/dmem_cgroup_7.3/"/>
+		  <rdf:li rdf:resource="http://blog.sesse.net/blog/tech/2026-10-19-21-53_decompilation_patterns_part_16_tail_reduplication.html"/>
+		  <rdf:li rdf:resource="http://dirk.eddelbuettel.com/blog/2026/10/18#myman_0.12.0"/>
+		  <rdf:li rdf:resource="https://blog.apdu.fr/posts/2026/10/new-version-of-pcsc-lite-253/"/>
+		  <rdf:li rdf:resource="http://blog.sesse.net/blog/tech/2026-10-18-10-47_decompilation_patterns_part_15_redundant_if_for.html"/>
+		  <rdf:li rdf:resource="http://dirk.eddelbuettel.com/blog/2026/10/17#rcpparmadillo_15.6.2-1"/>
+		  <rdf:li rdf:resource="http://blog.sesse.net/blog/tech/2026-10-17-21-29_decompilation_patterns_part_14_strength_increase.html"/>
+		  <rdf:li rdf:resource="http://dirk.eddelbuettel.com/blog/2026/10/16#rcppsimdjson_0.1.17"/>
+		  <rdf:li rdf:resource="https://www.freexian.com/blog/debian-lts-report-2026-09/"/>
+		  <rdf:li rdf:resource="https://diffoscope.org/news/diffoscope-334-released/"/>
+		  <rdf:li rdf:resource="https://codon.org.uk/~mjg59/blog/p/epics-eac2-v2-seems-fairly-easily-bypassable/"/>
+		  <rdf:li rdf:resource="https://reproducible-builds.org/reports/2026-09/"/>
+		  <rdf:li rdf:resource="https://www.eyrie.org/~eagle/reviews/books/9798376517017.html"/>
+		  <rdf:li rdf:resource="https://www.freexian.com/blog/debian-contributions-09-2026/"/>
+		  <rdf:li rdf:resource="https://codon.org.uk/~mjg59/blog/p/linux-lockdown-and-hibernation-again/"/>
+		</rdf:Seq>
+	</items>
+</channel>
+
+
+<item rdf:about="tag:www.chiark.greenend.org.uk,2026-11-11:/~cjwatson/blog/activity-2026-10.html">
+	<title>Colin Watson: Free software activity in October 2026</title>
+	<link>https://www.chiark.greenend.org.uk/~cjwatson/blog/activity-2026-10.html</link>
+     <content:encoded>&lt;p&gt;My Debian contributions this month were all &lt;a href=&quot;https://www.freexian.com/about/debian-contributions/&quot;&gt;sponsored&lt;/a&gt; by Freexian.&lt;/p&gt;
+&lt;p&gt;You can also support my work directly via &lt;a href=&quot;https://liberapay.com/cjwatson&quot;&gt;Liberapay&lt;/a&gt; or &lt;a href=&quot;https://github.com/sponsors/cjwatson&quot;&gt;GitHub Sponsors&lt;/a&gt;.&lt;/p&gt;
+&lt;h2&gt;OpenSSH&lt;/h2&gt;
+&lt;p&gt;I upgraded both openssh and openssh-gssapi from 10.5p1 to 10.6p1, started &lt;a href=&quot;https://bugs.debian.org/1142934&quot;&gt;generating &lt;span class=&quot;caps&quot;&gt;MLDSA44&lt;/span&gt;-&lt;span class=&quot;caps&quot;&gt;ED25519&lt;/span&gt; host keys by default&lt;/a&gt; now that upstream no longer considers them experimental, and fixed a problem where switching between the normal and &lt;span class=&quot;caps&quot;&gt;GSS&lt;/span&gt;-&lt;span class=&quot;caps&quot;&gt;API&lt;/span&gt; variants followed by purging the old packages &lt;a href=&quot;https://bugs.debian.org/1148080&quot;&gt;caused some configuration files to disappear&lt;/a&gt;.&lt;/p&gt;
+&lt;h2&gt;Python packaging&lt;/h2&gt;
+&lt;p&gt;New upstream versions:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;afew (fixing a &lt;a href=&quot;https://bugs.debian.org/1149382&quot;&gt;build failure with Python 3.15&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;django-render-block (fixing a &lt;a href=&quot;https://bugs.debian.org/1151815&quot;&gt;build failure&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;djangorestframework (fixing a &lt;a href=&quot;https://bugs.debian.org/1150464&quot;&gt;build failure&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;frescobaldi&lt;/li&gt;
+&lt;li&gt;fsspec (fixing &lt;a href=&quot;https://bugs.debian.org/1149800&quot;&gt;&lt;span class=&quot;caps&quot;&gt;CVE&lt;/span&gt;-2026-104851&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;khal (fixing an &lt;a href=&quot;https://bugs.debian.org/1150110&quot;&gt;ikhal crash at startup&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;pydantic (twice)&lt;/li&gt;
+&lt;li&gt;pydantic-core (twice)&lt;/li&gt;
+&lt;li&gt;pydantic-settings&lt;/li&gt;
+&lt;li&gt;pygml&lt;/li&gt;
+&lt;li&gt;pyinstaller-hooks-contrib (fixing a &lt;a href=&quot;https://bugs.debian.org/1149460&quot;&gt;build failure&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;python-ast-serialize&lt;/li&gt;
+&lt;li&gt;python-asyncvarlink&lt;/li&gt;
+&lt;li&gt;python-blockbuster&lt;/li&gt;
+&lt;li&gt;python-bytecode (fixing a &lt;a href=&quot;https://bugs.debian.org/1147116&quot;&gt;build failure with Python 3.15&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;python-certifi (twice)&lt;/li&gt;
+&lt;li&gt;python-cytoolz&lt;/li&gt;
+&lt;li&gt;python-django-postgres-extra&lt;/li&gt;
+&lt;li&gt;python-evalidate&lt;/li&gt;
+&lt;li&gt;python-mitogen&lt;/li&gt;
+&lt;li&gt;python-moto&lt;/li&gt;
+&lt;li&gt;python-persistent&lt;/li&gt;
+&lt;li&gt;python-typeguard (fixing a &lt;a href=&quot;https://bugs.debian.org/1145159&quot;&gt;build failure with Python 3.15&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;toolz (fixing a &lt;a href=&quot;https://bugs.debian.org/1145162&quot;&gt;build failure with Python 3.15&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;twisted (fixing &lt;a href=&quot;https://bugs.debian.org/1151938&quot;&gt;&lt;span class=&quot;caps&quot;&gt;CVE&lt;/span&gt;-2026-115774, &lt;span class=&quot;caps&quot;&gt;CVE&lt;/span&gt;-2026-115775, &lt;span class=&quot;caps&quot;&gt;CVE&lt;/span&gt;-2026-115776, &lt;span class=&quot;caps&quot;&gt;CVE&lt;/span&gt;-2026-115778, &lt;span class=&quot;caps&quot;&gt;CVE&lt;/span&gt;-2026-115877, and &lt;span class=&quot;caps&quot;&gt;CVE&lt;/span&gt;-2026-83813&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;zope.hookable&lt;/li&gt;
+&lt;li&gt;zope.i18nmessageid&lt;/li&gt;
+&lt;li&gt;zope.interface&lt;/li&gt;
+&lt;li&gt;zope.security&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Other build/test failures:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href=&quot;https://salsa.debian.org/python-team/packages/aiohttp-socks/-/compare/debian%2F0.12.0-1...debian%2F0.12.0-2?from_project_id=37279&quot;&gt;aiohttp-socks: Add python3-starlette and python3-uvicorn to autopkgtest dependencies&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1149408&quot;&gt;celery: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: &lt;span class=&quot;caps&quot;&gt;FAILED&lt;/span&gt; t/unit/utils/test_platforms.py::test_close_open_fds - AssertionError&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1150525&quot;&gt;django-ninja: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E AssertionError&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://salsa.debian.org/python-team/packages/django-q/-/compare/debian%2F1.11.1-1...debian%2F1.11.1-2?from_project_id=9921&quot;&gt;django-q: Fix autopkgtest failures with python-moto 5.2.4&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1149422&quot;&gt;ipywidgets: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: src/utils.ts(4,44): error &lt;span class=&quot;caps&quot;&gt;TS7016&lt;/span&gt;: Could not find a declaration file for module ‘base64-js’&lt;/a&gt; (tracked down to node-base64-js and &lt;a href=&quot;https://salsa.debian.org/js-team/node-base64-js/-/merge_requests/1&quot;&gt;contributed a fix&lt;/a&gt; there, uploaded by Santiago Vila)&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151478&quot;&gt;isodate: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: includes a common build directory name ‘tests’ as a module&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1147349&quot;&gt;mercurial: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt; on riscv64: Failed test-obsolete-bundle-strip.t: timed out&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151479&quot;&gt;mistune0: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: includes a common build directory name ‘tests’ as a module&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151997&quot;&gt;pybind11-stubgen: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E: dh_python3 fs:172: Not everything in ‘debian/python3-pybind11-stubgen/usr/lib/python3.15/dist-packages/pybind11_stubgen-3.0.0.dist-info’ was able to be merged into ‘debian/python3-pybind11-stubgen/usr/lib/python3/dist-packages/pybind11_stubgen-3.0.0.dist-info’&lt;/a&gt; (&lt;a href=&quot;https://github.com/pybind/pybind11-stubgen/pull/325&quot;&gt;contributed upstream&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151975&quot;&gt;pydantic-core: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E: dh_python3 fs:172: Not everything in ‘debian/python3-pydantic-core/usr/lib/python3.15/dist-packages/.hypothesis/constants’ was able to be merged into ‘debian/python3-pydantic-core/usr/lib/python3/dist-packages/.hypothesis/constants’&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://salsa.debian.org/python-team/packages/pydantic-settings/-/compare/debian%2F2.15.0-1...debian%2F2.15.0-2?from_project_id=93092&quot;&gt;pydantic-settings: Fix test failures with pydantic 2.14&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151610&quot;&gt;pygml: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E: dh_python3 fs:312: python3-pygml includes a common build directory name ‘tests’ as a module&lt;/a&gt; (&lt;a href=&quot;https://github.com/geopython/pygml/pull/13&quot;&gt;contributed upstream&lt;/a&gt;)&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://salsa.debian.org/python-team/packages/pyinstaller/-/compare/debian%2F6.22.2+ds-2...debian%2F6.22.2+ds-3?from_project_id=94806&quot;&gt;pyinstaller: Make autopkgtests work on more architectures&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://salsa.debian.org/python-team/packages/pyrsistent/-/compare/debian%2F0.20.0-3...debian%2F0.20.0-5?from_project_id=33968&quot;&gt;pyrsistent: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt; with dh-python &amp;gt;= 7.20261019&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1149824&quot;&gt;python-anyio: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: ValueError: server_hostname can only be specified in client mode&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151978&quot;&gt;python-asyncvarlink: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E: dh_python3 fs:172: Not everything in ‘debian/python3-asyncvarlink/usr/lib/python3.15/dist-packages/.hypothesis/constants’ was able to be merged into ‘debian/python3-asyncvarlink/usr/lib/python3/dist-packages/.hypothesis/constants’&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1150530&quot;&gt;python-bcrypt: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: error: failed to select a version for the requirement &lt;code&gt;bcrypt-pbkdf = &quot;^0.10.0&quot;&lt;/code&gt;&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151541&quot;&gt;python-django-postgres-extra: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E: dh_python3 fs:312: python3-django-postgres-extra includes a common build directory name ‘tests’ as a module&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151821&quot;&gt;python-ecdsa: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E: dh_python3 fs:172: Not everything in ‘debian/python3-ecdsa/usr/lib/python3.15/dist-packages/.hypothesis/constants’ was able to be merged into ‘debian/python3-ecdsa/usr/lib/python3/dist-packages/.hypothesis/constants’&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://salsa.debian.org/python-team/packages/python-elastic-transport/-/compare/debian%2F9.4.2-1...debian%2F9.4.2-2?from_project_id=98380&quot;&gt;python-elastic-transport: Make tests more reliable on slow architectures&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151986&quot;&gt;python-isoduration: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E: dh_python3 fs:172: Not everything in ‘debian/python3-isoduration/usr/lib/python3.15/dist-packages/.hypothesis/constants’ was able to be merged into ‘debian/python3-isoduration/usr/lib/python3/dist-packages/.hypothesis/constants’&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151988&quot;&gt;python-lsp-mypy: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E: dh_python3 fs:172: Not everything in ‘debian/python3-pylsp-mypy/usr/lib/python3.15/dist-packages/.mypy_cache/3.14’ was able to be merged into ‘debian/python3-pylsp-mypy/usr/lib/python3/dist-packages/.mypy_cache/3.14’&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151403&quot;&gt;python-multidict: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: includes a common build directory name ‘tests’ as a module&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151405&quot;&gt;python-serializable: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: includes a common build directory name ‘tests’ as a module&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151612&quot;&gt;python-trame-server: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E ModuleNotFoundError: No module named ‘more_itertools’&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1149756&quot;&gt;python-urllib3: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E ValueError: check_hostname requires server_hostname&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151487&quot;&gt;python-ws4py: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E: dh_python3 fs:312: python3-ws4py includes a common build directory name ‘test’ as a module&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151735&quot;&gt;sphinx-rst-linker: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: E ModuleNotFoundError: No module named ‘jaraco’&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1151523&quot;&gt;sphinxcontrib-seqdiag: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: includes a common build directory name ‘tests’ as a module&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Since lots of Python modules use Rust extensions nowadays, we often have to help with upgrades of Rust packages.  I did some of this:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;PyO3 0.29 (which &lt;a href=&quot;https://udd.debian.org/cgi-bin/bts-usertags.cgi?user=debian-rust%40lists.debian.org&amp;amp;tag=pyo3-0.29&quot;&gt;needs more help!&lt;/a&gt;): &lt;a href=&quot;https://bugs.debian.org/1151283&quot;&gt;blake3-py&lt;/a&gt;, &lt;a href=&quot;https://bugs.debian.org/1151285&quot;&gt;cbor2&lt;/a&gt;, &lt;a href=&quot;https://bugs.debian.org/1151307&quot;&gt;pendulum&lt;/a&gt;, &lt;a href=&quot;https://bugs.debian.org/1151287&quot;&gt;pysequoia&lt;/a&gt;, &lt;a href=&quot;https://bugs.debian.org/1151288&quot;&gt;python-ahocorasick-rs&lt;/a&gt;, &lt;a href=&quot;https://bugs.debian.org/1151289&quot;&gt;python-cotengrust&lt;/a&gt;, &lt;a href=&quot;https://bugs.debian.org/1151291&quot;&gt;python-jellyfish&lt;/a&gt;, &lt;a href=&quot;https://bugs.debian.org/1151293&quot;&gt;python-ormar-utils&lt;/a&gt;, &lt;a href=&quot;https://bugs.debian.org/1151299&quot;&gt;python-watchfiles&lt;/a&gt;, &lt;a href=&quot;https://bugs.debian.org/1151301&quot;&gt;rpds-py&lt;/a&gt;, and &lt;a href=&quot;https://bugs.debian.org/1151316&quot;&gt;unicode-segmentation-rs&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;Upgraded python-maturin from 1.9.4 to 1.16.0 to help with several other upgrades; this was a major upgrade involving more or less completely reworking our patch set.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Other bugs:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1150248&quot;&gt;twisted: &lt;span class=&quot;caps&quot;&gt;CVE&lt;/span&gt;-2026-106454&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;One of my hobbies is typesetting (“engraving”) music, sometimes for my own use, sometimes for teaching, and sometimes for &lt;a href=&quot;https://www.kolechad.org.uk/&quot;&gt;my choir&lt;/a&gt;.  I’ve used &lt;a href=&quot;https://lilypond.org/&quot;&gt;LilyPond&lt;/a&gt; for a long time and have got pretty used to it.  My workflow was a bit cumbersome, though, usually involving side-by-side editor and &lt;span class=&quot;caps&quot;&gt;PDF&lt;/span&gt; viewer windows with some ad-hoc Makefiles and editor macros.  I recently discovered the &lt;a href=&quot;https://frescobaldi.org/&quot;&gt;Frescobaldi&lt;/a&gt; frontend to LilyPond, and decided I liked it enough to switch over to it.  It was already packaged in Debian, but it had a &lt;a href=&quot;https://bugs.debian.org/1131857&quot;&gt;missing desktop entry and icon&lt;/a&gt; and &lt;a href=&quot;https://bugs.debian.org/1132311&quot;&gt;missing translations&lt;/a&gt;; I fixed those based on a patch set by Joachim Wiedorn.  My upload introduced a &lt;a href=&quot;https://bugs.debian.org/1151431&quot;&gt;testing migration problem&lt;/a&gt;, which I also fixed.&lt;/p&gt;
+&lt;h2&gt;Rust packaging&lt;/h2&gt;
+&lt;p&gt;I upgraded rust-jiter and rust-smallvec to new upstream versions for a new version of pydantic-core.  The rust-smallvec upgrade caused an &lt;a href=&quot;https://bugs.debian.org/1150879&quot;&gt;&lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt; in rust-saphyr-parser-bw&lt;/a&gt;, which I fixed.&lt;/p&gt;
+&lt;p&gt;I packaged &lt;a href=&quot;https://bugs.debian.org/1150965&quot;&gt;rust-cargo-cyclonedx&lt;/a&gt; for a new version of python-maturin.  This needed some porting to work with a new version of rust-cargo-metadata, which I &lt;a href=&quot;https://github.com/CycloneDX/cyclonedx-rust-cargo/pull/881&quot;&gt;contributed upstream&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;I improved the &lt;code&gt;dev/list-rdeps.sh&lt;/code&gt; tool used by the Rust team to &lt;a href=&quot;https://salsa.debian.org/rust-team/debcargo-conf/-/merge_requests/1466&quot;&gt;check build-depends too&lt;/a&gt;, which should make it easier for that team to remember Python packages in transitions.&lt;/p&gt;
+&lt;h2&gt;Code reviews&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href=&quot;https://salsa.debian.org/debbugs-team/debbugs/-/merge_requests/24&quot;&gt;debbugs: Fix autopkgtests&lt;/a&gt; (merged)&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://salsa.debian.org/ssh-team/openssh-gssapi/-/merge_requests/1&quot;&gt;openssh-gssapi: d/t/purge-keeps-config-with-counterpart: test for purge&lt;/a&gt; (merged)&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://salsa.debian.org/ssh-team/openssh/-/merge_requests/42&quot;&gt;openssh: d/t/purge-keeps-config-with-counterpart: test for purge&lt;/a&gt; (merged)&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://salsa.debian.org/python-team/packages/python-datamodel-code-generator/-/merge_requests/1&quot;&gt;python-datamodel-code-generator: Upgrade to 0.85.0&lt;/a&gt; (sponsored upload for Nico Della Torre)&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://bugs.debian.org/1147801&quot;&gt;python-pyramid-tm: &lt;span class=&quot;caps&quot;&gt;FTBFS&lt;/span&gt;: ModuleNotFoundError: No module named ‘pkg_resources’&lt;/a&gt; (sponsored upload for Maximilian Engelhardt)&lt;/li&gt;
+&lt;/ul&gt;</content:encoded> 
+	<dc:date>2026-11-11T10:01:03+00:00</dc:date>
+	<dc:creator>Colin Watson</dc:creator>
+</item> 
+<item rdf:about="https://etbe.coker.com.au/?p=6347">
+	<title>Russell Coker: Thinkpad T14</title>
+	<link>https://etbe.coker.com.au/2026/11/11/thinkpad-t14/</link>
+     <content:encoded>&lt;h2&gt;The Problems&lt;/h2&gt;
+&lt;p&gt;In &lt;a href=&quot;https://etbe.coker.com.au/2026/07/24/x1-carbon-gen6-again/&quot;&gt;mid 2025 I bought a Thinkpad X1 Carbon Gen 6 with 1440p display for $350 [1]&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;It has been working reasonably well for me, but my vision is diminishing so my current setup with the Kitty terminal emulator allows 4 terminals of 153/154 columns and 40/41 rows or 9 terminals of about 101*27. To have this much text I use the minimum font size I can see which is unreadable when I first wake up – which is bad for the “woken by network management system alert” situations. Also 16G of RAM is a bit of a limit, the Thinkpad X1 Carbon has 4G of swap space and it’s all used most of the time. While there’s usually plenty of buffer/cache RAM it does sometimes get to an OOM situation.&lt;/p&gt;
+&lt;p&gt;Another issue is that the battery is approaching it’s end of life. The “&lt;b&gt;upower -d&lt;/b&gt;” command reports the following which might imply that the battery should last more than 80% of the time when it was new, but testing shows that the time I can use it on battery is not much more than half what it was when I bought the laptop, maybe 1/3 of the battery life when new. I used to be able to consistently run the machine on battery for 7+ hours and still have plenty of charge left, now I can’t even get 5 hours.&lt;/p&gt;
+&lt;pre&gt;energy-full:         50.35 Wh
+energy-full-design:  57.02 Wh&lt;/pre&gt;
+&lt;p&gt;I could buy a new battery for about $70, but there are plenty of things I can do with that laptop for which 1/3 the designed battery life is more than enough. Also I have a couple of USB-C batteries that are capable of supplying 30W+ to power a Thinkpad X1 Carbon but they are inconvenient and I’d rather have external batteries and an internal battery that will last most of a day.&lt;/p&gt;
+&lt;h2&gt;My Thinkpad History&lt;/h2&gt;
+&lt;p&gt;Below is a table summarising most of the Thinkpads I’ve owned. I really like the Trackpoint on Thinkpads and have not considered buying a laptop without one. I skipped two laptops I bought in the 2000-2002 time period, that was an expensive laptop time for me. Fortunately by 2000 ebay was getting useful so I only ever had to buy one brand new Thinkpad.&lt;/p&gt;
+&lt;table&gt;
+&lt;tbody&gt;&lt;tr&gt;
+&lt;th&gt;Thinkpad&lt;/th&gt;
+&lt;th&gt;Purchase Date&lt;/th&gt;
+&lt;th&gt;Release Year&lt;/th&gt;
+&lt;th&gt;Price&lt;/th&gt;
+&lt;th&gt;Price 2025 money&lt;/th&gt;
+&lt;th&gt;RAM&lt;/th&gt;
+&lt;th&gt;CPU&lt;/th&gt;
+&lt;th&gt;Display&lt;/th&gt;
+&lt;th&gt;Replacement Reason&lt;/th&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;385XD&lt;/td&gt;
+&lt;td&gt;Jul 1998&lt;/td&gt;
+&lt;td&gt;1998&lt;/td&gt;
+&lt;td&gt;$5800&lt;/td&gt;
+&lt;td&gt;$12268&lt;/td&gt;
+&lt;td&gt;96M&lt;/td&gt;
+&lt;td&gt;Pentium MMX 233&lt;/td&gt;
+&lt;td&gt;800*600&lt;/td&gt;
+&lt;td&gt;weight screen resolution CPU and RAM&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;T41p&lt;/td&gt;
+&lt;td&gt;2003&lt;/td&gt;
+&lt;td&gt;2003&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;td&gt;1.5G&lt;/td&gt;
+&lt;td&gt;Pentium M&lt;/td&gt;
+&lt;td&gt;1400*1050&lt;/td&gt;
+&lt;td&gt;overheating and screen backlight&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href=&quot;https://etbe.coker.com.au/2010/03/16/thinkpad-t61/&quot;&gt;T61&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Feb 2010&lt;/td&gt;
+&lt;td&gt;2007&lt;/td&gt;
+&lt;td&gt;$796&lt;/td&gt;
+&lt;td&gt;$1182&lt;/td&gt;
+&lt;td&gt;5G&lt;/td&gt;
+&lt;td&gt;Core 2 Duo&lt;/td&gt;
+&lt;td&gt;1680*1050&lt;/td&gt;
+&lt;td&gt;overheating battery-life and PSU&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href=&quot;https://etbe.coker.com.au/2013/10/23/thinkpad-t420/&quot;&gt;T420&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Oct 2013&lt;/td&gt;
+&lt;td&gt;2011&lt;/td&gt;
+&lt;td&gt;$306.35&lt;/td&gt;
+&lt;td&gt;$422&lt;/td&gt;
+&lt;td&gt;8G&lt;/td&gt;
+&lt;td&gt;i5-2540M maybe&lt;/td&gt;
+&lt;td&gt;1600*900&lt;/td&gt;
+&lt;td&gt;lid hinge broken and generally old&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href=&quot;https://etbe.coker.com.au/2017/12/13/thinkpad-x301/&quot;&gt;X301&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Dec 2017&lt;/td&gt;
+&lt;td&gt;2008&lt;/td&gt;
+&lt;td&gt;$0&lt;/td&gt;
+&lt;td&gt;$0&lt;/td&gt;
+&lt;td&gt;4G&lt;/td&gt;
+&lt;td&gt;Core 2 Duo SU9400&lt;/td&gt;
+&lt;td&gt;1440*900&lt;/td&gt;
+&lt;td&gt;battery entirely died&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href=&quot;https://etbe.coker.com.au/2018/02/08/thinkpad-x1-carbon/&quot;&gt;X1 Carbon Gen 1&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Feb 2018&lt;/td&gt;
+&lt;td&gt;2012&lt;/td&gt;
+&lt;td&gt;$289&lt;/td&gt;
+&lt;td&gt;$364&lt;/td&gt;
+&lt;td&gt;8G&lt;/td&gt;
+&lt;td&gt;i7-3667U&lt;/td&gt;
+&lt;td&gt;1600*900&lt;/td&gt;
+&lt;td&gt;error on proprietary SSD lack of USB-C and screen resolution&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href=&quot;https://etbe.coker.com.au/2022/12/08/thinkpad-x1-carbon-gen5/&quot;&gt;X1 Carbon Gen 5&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Jul 2022&lt;/td&gt;
+&lt;td&gt;2017&lt;/td&gt;
+&lt;td&gt;$575.25&lt;/td&gt;
+&lt;td&gt;$644&lt;/td&gt;
+&lt;td&gt;8G&lt;/td&gt;
+&lt;td&gt;i5-6300U&lt;/td&gt;
+&lt;td&gt;1920*1080&lt;/td&gt;
+&lt;td&gt;screen resolution and wanted a 2in1&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href=&quot;https://etbe.coker.com.au/2025/04/23/last-yoga-gen3/&quot;&gt;X1 Yoga Gen 3&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Jan 2024&lt;/td&gt;
+&lt;td&gt;2018&lt;/td&gt;
+&lt;td&gt;$359.10&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;td&gt;16G&lt;/td&gt;
+&lt;td&gt;i5-8350U&lt;/td&gt;
+&lt;td&gt;2560*1440&lt;/td&gt;
+&lt;td&gt;crashed when on battery&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;&lt;a href=&quot;https://etbe.coker.com.au/2026/07/24/x1-carbon-gen6-again&quot;&gt;X1 Carbon Gen 6&lt;/a&gt;&lt;/td&gt;
+&lt;td&gt;Jul 2025&lt;/td&gt;
+&lt;td&gt;2018&lt;/td&gt;
+&lt;td&gt;$350&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;td&gt;16G&lt;/td&gt;
+&lt;td&gt;i7-8550U&lt;/td&gt;
+&lt;td&gt;2560*1440&lt;/td&gt;
+&lt;td&gt;RAM and screen resolution&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;T14 Gen 1&lt;/td&gt;
+&lt;td&gt;Oct 2026&lt;/td&gt;
+&lt;td&gt;2020&lt;/td&gt;
+&lt;td&gt;$340&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;td&gt;16G+&lt;/td&gt;
+&lt;td&gt;i7-10610U&lt;/td&gt;
+&lt;td&gt;3840*2160&lt;/td&gt;
+&lt;td&gt;&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;So I’ve spent $2675.70 on Thinkpads that I used from 2010 until now (not counting the one I just bought), so that’s $160 per annum for the past 16 years and 9 months.&lt;/p&gt;
+&lt;p&gt;When I convert that to 2025/2026 dollars that’s $3,221 for 16 years 9 months or $198 per annum. So I just need to make this T14 last for 2 years to be spending less than usual.&lt;/p&gt;
+&lt;h2&gt;Some Generic Laptop Advice&lt;/h2&gt;
+&lt;p&gt;A while ago I was asked for advice on buying a laptop for an architect to use. I can give good advice for laptops used by programmers and for home use and students but I really don’t know what an architect does and even a description wouldn’t do it justice.&lt;/p&gt;
+&lt;p&gt;The advice I gave was to buy or borrow a relatively low end laptop, something that costs $400 new or $300 second hand and give it a go. Using it will reveal that it doesn’t do what is desired in some ways, whether it’s screen resolution, RAM, CPU power, storage capacity, physical size/weight, or some combination of them is something you won’t know until you try it. Then after having used a cheap laptop they could buy a laptop for $1500+ (for serious work use by people outside the IT industry buying a new laptop is recommended) knowing what features they really need.&lt;/p&gt;
+&lt;p&gt;So I have gone through a similar process of buying different laptops and discovering the benefits which has arrived at the T14.&lt;/p&gt;
+&lt;h2&gt;The New Thinkpad&lt;/h2&gt;
+&lt;h3&gt;Upsides&lt;/h3&gt;
+&lt;p&gt;I saw a Thinkpad T14 with 4K display and 16G of RAM on Facebook Marketplace advertised for $400 and they ended up selling it to me for $300 without the SSD and without the PSU. The seller has a business of selling used enterprise gear so he was happy to keep the SSD and PSU for sale with other laptops. I don’t have a need for more laptop PSUs as I have most of the laptops in my fleet charged from 200W+ PSUs that charge multiple devices and I also have a collection of spare SSDs.&lt;/p&gt;
+&lt;p&gt;$300 for a laptop with 4K display is a good deal. The T14 is significantly better than the T14s because it has one SODIMM socket while the T14s has soldered RAM, so I could expand the RAM to 48G at some future time – but with current prices I bought an 8G SODIMM for $40 so 24G will have to do for now. That gives a total of $340 plus the value of a SSD.&lt;/p&gt;
+&lt;p&gt;My first tests with the 4K display I set the display scaling to 150% (previously I had 100% which was a little small for some parts of the display). For my current favourite terminal emulator Kitty I had the Terminus font set to 10.5 point and now have it set to 9.0 point. This set of changes took the amount of text displayed in terminals from about 300*80 to about 330*100 while also increasing readability. This is a very significant improvement. If I knew that 4K in a 14″ display would be so good I’d have got it years ago!&lt;/p&gt;
+&lt;p&gt;The T14 still fits in the pocked of my &lt;a href=&quot;https://www.scottevest.com/&quot;&gt;ScotteVest jacket [2]&lt;/a&gt;!&lt;/p&gt;
+&lt;h3&gt;Neutral&lt;/h3&gt;
+&lt;p&gt;The i7-10610U in my new Thinkpad scores only about 10% faster on Passmark than the i7-8550U in my previous one. That’s disappointing given that Intel had another 3 years of research to develop it and it’s running with faster RAM. The two CPUs have the same TDP so it’s just a 10% performance gain over 3 years and no change anywhere else. If the new CPU had a lower TDP then the small performance increase would be understandable.&lt;/p&gt;
+&lt;p&gt;When I first booted the system Chrome graphics were corrupted and system performance was bad, after installing the packages &lt;b&gt;firmware-nvidia-graphics&lt;/b&gt; and &lt;b&gt;firmware-sof-signed&lt;/b&gt; to deal with the kernel errors about not finding firmware the graphics display was correct and the system ran a lot faster. I had forgotten about the issues related to having NVidia and Intel GPUs on the same system that I had dealt with in previous T series Thinkpads.&lt;/p&gt;
+&lt;p&gt;In the systemd-boot loader.conf file I added “console-mode 0” to prevent the font being ridiculously small for the boot selection.&lt;/p&gt;
+&lt;p&gt;The battery life seems like it might be a bit less than my previous laptop was when I got it, but it’s definitely better than the previous laptop gives now.&lt;/p&gt;
+&lt;h3&gt;Downsides&lt;/h3&gt;
+&lt;p&gt;The screen is very shiny, I prefer the screens with matt finish to avoid seeing reflections. The “anti glare” screens for the T14 are for FullHD and worse while the “glossy” screen is the only option for 4K.. Maybe I should investigate one of those hoodie jackets with a hood that’s large enough to cover the screen, they are being sold as a privacy feature but can also be used to avoid reflection. As an aside if you are in an environment with hostile parties then you really shouldn’t block your vision of them.&lt;/p&gt;
+&lt;p&gt;A problem I previously had with T series Thinkpads which contributed to the replacement of two of them is the screen hinges breaking. This laptop is significantly heavier and more solidly built than the X1 series I’ve been using and opening and closing the screen takes a lot more force. I am now wondering if I’ll be looking for a “for parts” condition Thinkpad on ebay in the future. It seems that cracking the screen is a much more common failure case than breaking the hinges so hopefully there will be spares available. But as my previous T series thinkpads lasted 7, 3, and 4 years this one could be expected to last until 2030 and maybe by then giving it to someone in Vietnam and buying a replacement would be the easiest option.&lt;/p&gt;
+&lt;h2&gt;Future Laptops&lt;/h2&gt;
+&lt;p&gt;I thought that going from 2560*1440 to 3840*2160 I would be hitting the diminishing returns range but it seems that there are still further gains to be found in screen resolution for my use, maybe the Apple people with their “Retina” displays are on to something. There are Thinkpad X1 Carbon models with 3840*2400 displays, so maybe that’s something to move on to in a few years. The minimum model with 3840*2400 is the X1 Carbon Gen 9 and there’s the X1 Yoga Gen 6 with an OLED 3840*2400. There’s also the P series which has 16″ 3840*2400 displays which would allow more usable text with the caveat of being much less portable.&lt;/p&gt;
+&lt;p&gt;It sucks that no-one seems to be making a laptop with more than 3840*2400 resolution. 5120*2160 desktop monitors are common and affordable nowadays. I’m sure that even now I could use more than 3840*2400 in a 14″ laptop and when I was younger I could have benefited from more than 3840*2400 in an 11″ laptop if such hardware had been available.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;[1]&lt;a href=&quot;https://etbe.coker.com.au/2026/07/24/x1-carbon-gen6-again/&quot;&gt; https://etbe.coker.com.au/2026/07/24/x1-carbon-gen6-again/&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;[2]&lt;a href=&quot;https://www.scottevest.com/&quot;&gt; https://www.scottevest.com/&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;div class=&quot;yarpp yarpp-related yarpp-related-rss yarpp-template-list&quot;&gt;
+
+&lt;p&gt;Related posts:&lt;/p&gt;&lt;ol&gt;
+&lt;li&gt;&lt;a href=&quot;https://etbe.coker.com.au/2026/07/24/x1-carbon-gen6-again/&quot; rel=&quot;bookmark&quot; title=&quot;Thinkpad X1 Carbon Gen6 Again&quot;&gt;Thinkpad X1 Carbon Gen6 Again&lt;/a&gt; &lt;small&gt;My Current Thinkpad In 2018 I reviewed a Thinkpad X1...&lt;/small&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://etbe.coker.com.au/2018/02/08/thinkpad-x1-carbon/&quot; rel=&quot;bookmark&quot; title=&quot;Thinkpad X1 Carbon&quot;&gt;Thinkpad X1 Carbon&lt;/a&gt; &lt;small&gt;I just bought a Thinkpad X1 Carbon to replace my...&lt;/small&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://etbe.coker.com.au/2024/01/29/thinkpad-x1-yoga-gen3/&quot; rel=&quot;bookmark&quot; title=&quot;Thinkpad X1 Yoga Gen3&quot;&gt;Thinkpad X1 Yoga Gen3&lt;/a&gt; &lt;small&gt;I just bought myself a Thinkpad X1 Yoga Gen3 for...&lt;/small&gt;&lt;/li&gt;
+&lt;/ol&gt;
+&lt;/div&gt;</content:encoded> 
+	<dc:date>2026-11-11T04:25:02+00:00</dc:date>
+	<dc:creator>etbe</dc:creator>
+</item> 
+<item rdf:about="tag:veronneau.org,2026-11-11:/a-good-looking-corsi-rosenthal-box.html">
+	<title>Louis-Philippe Véronneau: A good-looking Corsi-Rosenthal Box</title>
+	<link>https://veronneau.org/a-good-looking-corsi-rosenthal-box.html</link>
+     <content:encoded>&lt;p&gt;Ever since I built an &lt;a href=&quot;https://www.airgradient.com/documentation/kb/kb-old-instructions-the-airgradient-diy-air-quality-sensor-basic-version-pcb-version-3-0&quot;&gt;AirGradient board&lt;/a&gt; &lt;a href=&quot;https://veronneau.org/montreals-debian-stuff-september-2023.html&quot;&gt;back in 2023&lt;/a&gt;, I
+have been more and more conscientious about air quality. Pretty instantly after
+installing the board in my living room, I realised common habits like cooking
+can significantly increase the particulate levels in my entire apartment.&lt;/p&gt;
+&lt;p&gt;Here is a good example of a pretty large (and long-lasting) PM&lt;sub&gt;2.5&lt;/sub&gt;
+spike on September 23&lt;sup&gt;rd&lt;/sup&gt; after cooking a meal&lt;sup id=&quot;fnref:fan&quot;&gt;&lt;a class=&quot;footnote-ref&quot; href=&quot;https://veronneau.org/feeds/languages/en.atom.xml#fn:fan&quot;&gt;1&lt;/a&gt;&lt;/sup&gt;:&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;A graph showing a large PM 2.5 spike&quot; src=&quot;https://veronneau.org/media/blog/2026-11-11/pm25-spike.png&quot; style=&quot;margin-left: 15%;&quot; title=&quot;A graph showing a large PM 2.5 spike&quot; width=&quot;70%&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Isn&#39;t this crazy? Last time Montreal had such bad outdoor air quality, there
+were public broadcasts telling people not to go outside and to wear N95 face
+masks if we absolutely needed to. Inside my apartment though, no one ever told
+me cooking veggies in a little oil on medium-low&lt;sup id=&quot;fnref:burning&quot;&gt;&lt;a class=&quot;footnote-ref&quot; href=&quot;https://veronneau.org/feeds/languages/en.atom.xml#fn:burning&quot;&gt;2&lt;/a&gt;&lt;/sup&gt; could make the air I
+breathe unsafe.&lt;/p&gt;
+&lt;p&gt;This of course is aggravated by the fact my apartment is pretty much as airtight
+as it can reasonably be, since winters here are very cold and air infiltrations
+are a major heat loss source. As such &quot;opening my windows when I cook&quot; is not a
+viable solution to this problem half of the year.&lt;/p&gt;
+&lt;p&gt;I first tried solving this issue by tuning my HVAC system. Sadly, its controls
+don&#39;t offer much flexibility&lt;sup id=&quot;fnref:project&quot;&gt;&lt;a class=&quot;footnote-ref&quot; href=&quot;https://veronneau.org/feeds/languages/en.atom.xml#fn:project&quot;&gt;3&lt;/a&gt;&lt;/sup&gt;, which means it is not the right tool to
+respond to short-lived spikes like these. Not only this, but the quality of the
+air outside is not always good either: Canada now has a forest fire season
+(we&#39;re all doomed) and my neighbors regularly smoke cigarettes right under my
+HVAC air intake&lt;sup id=&quot;fnref:project2&quot;&gt;&lt;a class=&quot;footnote-ref&quot; href=&quot;https://veronneau.org/feeds/languages/en.atom.xml#fn:project2&quot;&gt;4&lt;/a&gt;&lt;/sup&gt;.&lt;/p&gt;
+&lt;h2&gt;A box, but nicer-looking&lt;/h2&gt;
+&lt;p&gt;Clearly, the solution to this particular issue was to buy an air purifier. Or
+at least, that&#39;s what a &quot;normal&quot; people would have done. Sadly, these units are
+expensive, use (expensive) proprietary filters, &lt;a href=&quot;https://www.cambridge.org/core/journals/infection-control-and-hospital-epidemiology/article/effectiveness-of-commercial-portable-air-cleaners-and-a-doityourself-minimum-efficiency-reporting-value-merv13-filter-box-fan-air-cleaner-in-reducing-aerosolized-bacteriophage-ms2/A9F120459EFED7572840C8700C3B7DCB&quot;&gt;don&#39;t work very
+well&lt;/a&gt; and can be loud.&lt;/p&gt;
+&lt;p&gt;One of the great inventions of the COVID-19 pandemic is the &lt;a href=&quot;https://en.wikipedia.org/wiki/Corsi%E2%80%93Rosenthal_Box&quot;&gt;Corsi-Rosenthal
+box&lt;/a&gt;. Popularised in 2020 by Richard Corsi and Jim Rosenthal, the idea
+is to make a DIY air purifier by using a large fan to force air through cheap
+and readily available MERV13 air filters.&lt;/p&gt;
+&lt;p&gt;The main downsides of regular CR boxes is they are pretty ugly, can be loud
+depending on the fan used and need to be rebuilt when the filters are changed
+(&lt;a href=&quot;https://corsirosenthalfoundation.org/instructions/&quot;&gt;they are held using tape&lt;/a&gt;).&lt;/p&gt;
+&lt;p&gt;That&#39;s when I stumbled on &lt;a href=&quot;https://the3dhandyman.com/diymodelb/&quot;&gt;this amazing design&lt;/a&gt; for a silent and
+sleek CR box sold by &lt;a href=&quot;https://www.etsy.com/ca/listing/1701909167/model-b-wall-fan-edition&quot;&gt;The 3D Handyman&lt;/a&gt;. Clearly, with a bit of
+tinkering and a 3D printer, I could also design something sleek, silent and
+efficient!&lt;/p&gt;
+&lt;p&gt;Since I was already using MERV13 air filters in my HVAC, I decided to design
+around 4 vertical &quot;beams&quot; where the filters would slot in. With tight enough
+tolerances, I figured I could get rid of the complex moving parts in The 3D
+Handyman&#39;s design. I also added M5 threads to screw the top and bottom panels
+and the TPU feet to elevate the box from the floor.&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;One of the &#39;beams&#39; on its side in FreeCAD&quot; src=&quot;https://veronneau.org/media/blog/2026-11-11/cr-beam.jpg&quot; style=&quot;margin-left: 15%;&quot; title=&quot;One of the &#39;beams&#39; on its side in FreeCAD&quot; width=&quot;70%&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;The final result looks like this. I used some foamcore boards I had laying
+around at work for the top and bottom panels, but any somewhat rigid plastic
+panels (like coroplast) would also work:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;https://veronneau.org/media/blog/2026-11-11/cr-box.jpg&quot; style=&quot;margin-left: 15%;&quot; title=&quot;The whole CR box assembled, with the fan in the &#39;in -&amp;gt; out&#39; position&quot; width=&quot;70%&quot; /&gt; out&#39; position&quot; alt=&quot;The whole CR box assembled, with the fan in the &#39;in -&amp;gt; out&#39; position&quot;&amp;gt;&lt;/p&gt;
+&lt;p&gt;&lt;img alt=&quot;View from the top, with the top panel removed. Disregard the bad GIMP job to remove the old text from a student&#39;s project!&quot; src=&quot;https://veronneau.org/media/blog/2026-11-11/cr-top.jpg&quot; style=&quot;margin-left: 15%;&quot; title=&quot;View from the top, with the top panel removed. Disregard the bad GIMP job to remove the old text from a student&#39;s project!&quot; width=&quot;70%&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;I ended up having to split the &quot;beams&quot; in two and joining them with dowels, as
+even the largest 3D printers I had access to couldn&#39;t print them in one piece.&lt;/p&gt;
+&lt;h2&gt;Costs&lt;/h2&gt;
+&lt;p&gt;Here&#39;s the cost breakdown for this project (shipping and taxes are included):&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href=&quot;https://acinfinity.com/cloudlift-s12-floor-wall-fan-12-with-wireless-controller/&quot;&gt;AC Infinity Cloudlift S12 fan&lt;/a&gt;: 303.45 CAD&lt;/li&gt;
+&lt;li&gt;3D printed parts: 85.56 CAD&lt;/li&gt;
+&lt;li&gt;Air filters: 101.79 CAD&lt;/li&gt;
+&lt;li&gt;16 x M5-16mm screws: 11.39 CAD&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Total: 502.19 CAD&lt;/p&gt;
+&lt;p&gt;Yikes, expensive! But:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;The fan is &lt;u&gt;amazing&lt;/u&gt;. It is by far the best fan I have ever owned. Not
+  only it is all metal and very quiet, but it is also PWM-controlled via a
+  USB-C controller, which means the speed it runs at can be automated.
+  I have been using it constantly and take it out of the CR box during the summer
+  to be used as a &quot;regular&quot; fan. I like it so much so I am seriously
+  considering buying the 14 inch model.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;The 3D printed parts are plastic and they will last me a lifetime.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;As mentioned before, the filters are the same I use in HVAC, which means I can
+  buy them in packs of 12 to reduce costs.&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;All in all, I&#39;m very happy with this project. Since finishing it, I have been
+able to consistently get the PM&lt;sub&gt;2.5&lt;/sub&gt; levels in my apartment down to
+zero and significantly reduce the time it takes to recover from a spike caused
+by cooking food.&lt;/p&gt;
+&lt;p&gt;I certainly could have cut the cost of this project in half by choosing a
+cheaper fan, like the box fans used in the reference Corsi-Rosenthal
+instructions, but I decided to spend more for a more quiet and reliable option.&lt;/p&gt;
+&lt;h2&gt;3D files&lt;/h2&gt;
+&lt;p&gt;Here are the STLs I used for this project. I certainly don&#39;t recommend just
+printing them as-is, since I am using the 12&quot; x 12⅞&quot; x ¾&quot;&lt;sup id=&quot;fnref:true&quot;&gt;&lt;a class=&quot;footnote-ref&quot; href=&quot;https://veronneau.org/feeds/languages/en.atom.xml#fn:true&quot;&gt;5&lt;/a&gt;&lt;/sup&gt; custom air
+filters from my HVAC and you should probably use something more standard.&lt;/p&gt;
+&lt;p&gt;If you use these files as inspiration, your goal should be to make a box that
+is 16&quot; wide, to fit the AC Infinity fan comfortably. I printed the &quot;beams&quot; in
+PETG at 100% infill and the feet in TPU 95:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href=&quot;https://veronneau.org/media/blog/2026-11-11/model-beam.stl&quot;&gt;model for the beam, split in half with dowels&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://veronneau.org/media/blog/2026-11-11/model-feet.stl&quot;&gt;model for the feet&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Future&lt;/h2&gt;
+&lt;p&gt;The next step in this project is to automate the fan speed based on the
+PM&lt;sub&gt;2.5&lt;/sub&gt; levels in my apartment. At the moment, I manage this manually
+and it is becoming a chore.&lt;/p&gt;
+&lt;p&gt;This should be relatively easy to do with a Raspberry Pi Pico board, since AC
+Infinity sells a &lt;a href=&quot;https://acinfinity.com/molex-to-uis-port-adapter-dongle-conversion-cable-cord/#product-description&quot;&gt;USB-C to Molex adapter&lt;/a&gt; for the fan.&lt;/p&gt;
+&lt;div class=&quot;footnote&quot;&gt;
+&lt;hr /&gt;
+&lt;ol&gt;
+&lt;li id=&quot;fn:fan&quot;&gt;
+&lt;p&gt;This was &lt;u&gt;with&lt;/u&gt; my pretty good range hood running at a reasonable
+level. Without it, I&#39;ve seen PM&lt;sub&gt;2.5&lt;/sub&gt; levels spike as much as 250
+from cooking alone. &lt;a class=&quot;footnote-backref&quot; href=&quot;https://veronneau.org/feeds/languages/en.atom.xml#fnref:fan&quot; title=&quot;Jump back to footnote 1 in the text&quot;&gt;↩&lt;/a&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li id=&quot;fn:burning&quot;&gt;
+&lt;p&gt;To be clear, this spike was not the result of me burning the hell
+out of a piece of meat or something like that. &lt;a class=&quot;footnote-backref&quot; href=&quot;https://veronneau.org/feeds/languages/en.atom.xml#fnref:burning&quot; title=&quot;Jump back to footnote 2 in the text&quot;&gt;↩&lt;/a&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li id=&quot;fn:project&quot;&gt;
+&lt;p&gt;The HVAC either runs in manual &quot;low | high&quot; mode, or on a timed
+&quot;20min ON | 40min OFF&quot; loop that can be tuned by fiddling with a hydrostat
+knob that triggers the &quot;high&quot; mode.  This is pretty dumb and makes it so
+the HVAC runs even when the apartment is empty or doesn&#39;t run enough to
+keep CO&lt;sup&gt;2&lt;/sup&gt; levels low when multiple people are there. A future
+project of mine will be to hack the controls to tie them into my air
+quality monitoring and trigger the HVAC based on CO&lt;sup&gt;2&lt;/sup&gt; levels. &lt;a class=&quot;footnote-backref&quot; href=&quot;https://veronneau.org/feeds/languages/en.atom.xml#fnref:project&quot; title=&quot;Jump back to footnote 3 in the text&quot;&gt;↩&lt;/a&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li id=&quot;fn:project2&quot;&gt;
+&lt;p&gt;I&#39;m also working on another HVAC hack to fix this. &lt;a class=&quot;footnote-backref&quot; href=&quot;https://veronneau.org/feeds/languages/en.atom.xml#fnref:project2&quot; title=&quot;Jump back to footnote 4 in the text&quot;&gt;↩&lt;/a&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li id=&quot;fn:true&quot;&gt;
+&lt;p&gt;Sold, of course, as as 1&quot; thick filters... &lt;a class=&quot;footnote-backref&quot; href=&quot;https://veronneau.org/feeds/languages/en.atom.xml#fnref:true&quot; title=&quot;Jump back to footnote 5 in the text&quot;&gt;↩&lt;/a&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;/div&gt;</content:encoded> 
+	<dc:date>2026-11-10T21:00:15+00:00</dc:date>
+	<dc:creator>Louis-Philippe Véronneau</dc:creator>
+</item> 
+
+</rdf:RDF>
