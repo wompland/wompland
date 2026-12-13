@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/wompland/wompland/compare/tubewomp-v1.7.0...tubewomp-v1.8.0) (2026-12-13)
+
+
+### Features
+
+* **tubewomp:** offer a person's published OPML lists to other womps ([4146573](https://github.com/wompland/wompland/commit/414657365a4d983e86d5afe97bea5b3e53733aff))
+
 ## [1.7.0](https://github.com/wompland/wompland/compare/tubewomp-v1.6.0...tubewomp-v1.7.0) (2026-12-12)
 
 

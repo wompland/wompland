@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/wompland/wompland/compare/oidc-client-v0.6.0...oidc-client-v0.7.0) (2026-12-13)
+
+
+### Features
+
+* **oidc-client:** let one womp ask another on a person's behalf ([1f55e6a](https://github.com/wompland/wompland/commit/1f55e6a74721ff79cf16f0039509556232e8f2fc))
+* **oidc-client:** say what the womp's public URL is ([8215cac](https://github.com/wompland/wompland/commit/8215cacea867ed1f97014161f9474a6eb86510a0))
+
 ## [0.6.0](https://github.com/wompland/wompland/compare/oidc-client-v0.5.0...oidc-client-v0.6.0) (2026-12-12)
 
 

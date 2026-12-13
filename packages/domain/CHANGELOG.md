@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/wompland/wompland/compare/domain-v1.1.0...domain-v1.2.0) (2026-12-13)
+
+
+### Features
+
+* **domain:** describe the OPML lists a womp can offer another ([9baedf6](https://github.com/wompland/wompland/commit/9baedf6ce9c30df342d5a0b608c65dde67d27e56))
+
 ## [1.1.0](https://github.com/wompland/wompland/compare/domain-v1.0.0...domain-v1.1.0) (2026-12-12)
 
 
