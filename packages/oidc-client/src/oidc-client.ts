@@ -104,6 +104,11 @@ export class OidcClient {
     await next();
   };
 
+  /** The womp's public URL, with no trailing slash. */
+  get appUrl(): string {
+    return this.#config.appUrl;
+  }
+
   /** The signed-in person's access token, for asking another womp on their behalf. */
   async accessToken(c: Context): Promise<string | undefined> {
     return (await this.#currentSession(c))?.accessToken;
