@@ -6,7 +6,7 @@ passwords: people sign in with GitHub, WordPress.com, an emailed link, or a
 passkey they added while signed in. Apps that admins register sign people in
 with the OIDC authorization code flow.
 
-It began as [oidc-proxy-server](https://github.com/geekitycom/oidc-proxy-server),
+It began as oidc-proxy-server, a private project that no longer exists,
 rewritten in TypeScript on Hono. What changed, and why:
 
 - Signing keys, codes and sessions live in SQLite, so a restart does not
