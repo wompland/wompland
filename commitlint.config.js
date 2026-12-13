@@ -9,6 +9,7 @@
  *
  * - `authwomp`    apps/authwomp
  * - `tubewomp`    apps/tubewomp
+ * - `riverwomp`   apps/riverwomp
  * - `domain`      packages/domain
  * - `oidc-client` packages/oidc-client
  * - `telemetry`   packages/telemetry
@@ -30,6 +31,7 @@ export default {
       [
         'authwomp',
         'tubewomp',
+        'riverwomp',
         'domain',
         'oidc-client',
         'telemetry',

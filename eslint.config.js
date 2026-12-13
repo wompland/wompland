@@ -97,6 +97,23 @@ export default tseslint.config(
   },
 
   {
+    name: 'riverwomp/client',
+    files: ['apps/riverwomp/public/client/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
+
+  {
+    // Vitest's matchers return `any`, and its fakes often have nothing to await.
+    name: 'riverwomp/tests',
+    files: ['apps/riverwomp/test/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/require-await': 'off',
+      '@typescript-eslint/unbound-method': 'off',
+    },
+  },
+
+  {
     name: 'wompland/server-logs',
     files: ['apps/*/src/server/**/*.ts', 'packages/*/src/**/*.ts'],
     // The log itself, and the development mailer, whose sign-in links must not be sent anywhere.

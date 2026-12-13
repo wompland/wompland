@@ -1,0 +1,256 @@
+/** Append-only. Each entry runs once, in order, inside a transaction. */
+export const MIGRATIONS: readonly string[] = [
+  `
+  CREATE TABLE lists (
+    opml_url TEXT PRIMARY KEY,
+    head_json TEXT NOT NULL DEFAULT '{}',
+    etag TEXT,
+    last_modified TEXT,
+    when_checked TEXT,
+    when_fetched TEXT,
+    error_string TEXT
+  );
+
+  CREATE TABLE feeds (
+    feed_url TEXT PRIMARY KEY,
+    title TEXT NOT NULL DEFAULT '',
+    html_url TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    when_created TEXT NOT NULL,
+    when_updated TEXT,
+    pub_date TEXT,
+    when_checked TEXT,
+    when_last_listed TEXT NOT NULL,
+    next_check_at TEXT NOT NULL,
+    etag TEXT,
+    last_modified TEXT,
+    ct_errors INTEGER NOT NULL DEFAULT 0,
+    ct_consecutive_errors INTEGER NOT NULL DEFAULT 0,
+    error_string TEXT,
+    fetched INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX feeds_next_check ON feeds(next_check_at);
+
+  CREATE TABLE list_feeds (
+    opml_url TEXT NOT NULL REFERENCES lists(opml_url) ON DELETE CASCADE,
+    feed_url TEXT NOT NULL REFERENCES feeds(feed_url) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    html_url TEXT,
+    description TEXT,
+    PRIMARY KEY (opml_url, feed_url)
+  );
+  CREATE INDEX list_feeds_feed ON list_feeds(feed_url);
+
+  CREATE TABLE items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    feed_url TEXT NOT NULL REFERENCES feeds(feed_url) ON DELETE CASCADE,
+    guid TEXT NOT NULL,
+    title TEXT,
+    link TEXT,
+    description TEXT,
+    pub_date TEXT NOT NULL,
+    when_received TEXT NOT NULL,
+    when_updated TEXT NOT NULL,
+    enclosure_json TEXT,
+    content_hash TEXT NOT NULL,
+    UNIQUE (feed_url, guid)
+  );
+  CREATE INDEX items_feed_pub ON items(feed_url, pub_date DESC);
+  CREATE INDEX items_pub ON items(pub_date DESC);
+
+  CREATE TABLE subscriptions (
+    resource_url TEXT PRIMARY KEY,
+    protocol TEXT NOT NULL CHECK (protocol IN ('rsscloud', 'websub')),
+    endpoint TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    secret TEXT NOT NULL DEFAULT '',
+    when_confirmed TEXT,
+    expires_at TEXT,
+    last_error TEXT
+  );
+  `,
+  `
+  -- Guids the TTL sweep removed. An undated item is stamped with the time it arrived,
+  -- so without this it would come back as new on the first poll after its sweep.
+  CREATE TABLE swept_items (
+    feed_url TEXT NOT NULL REFERENCES feeds(feed_url) ON DELETE CASCADE,
+    guid TEXT NOT NULL,
+    seen_at TEXT NOT NULL,
+    PRIMARY KEY (feed_url, guid)
+  );
+  CREATE INDEX swept_items_seen ON swept_items(seen_at);
+
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  `,
+  `
+  -- What a feed advertises for push, so a feed that answers 304 can still be
+  -- registered. Feeds fetched before this lose their validators: the next poll is a
+  -- full fetch, which fills the column in.
+  ALTER TABLE feeds ADD COLUMN push_json TEXT;
+  UPDATE feeds SET etag = NULL, last_modified = NULL;
+  `,
+  `
+  -- FeedLand's markdowntext and outline item fields, from the source.scripting.com
+  -- namespace. Clearing the validators makes every feed's next poll a full fetch,
+  -- which fills them in on items already stored.
+  ALTER TABLE items ADD COLUMN markdowntext TEXT;
+  ALTER TABLE items ADD COLUMN outline_json TEXT;
+  UPDATE feeds SET etag = NULL, last_modified = NULL;
+  `,
+  `
+  -- Which gate checked the row's markdowntext and outline_json, and for which content:
+  -- the gate's fingerprint, a colon, and the row's content_hash at the time. A build
+  -- that does not know this column leaves it NULL on insert and stale on update, and
+  -- either way the row's fields are not served. See ItemRepository.
+  ALTER TABLE items ADD COLUMN source_gate TEXT;
+  `,
+  `
+  -- A list's own feed and include outlines, so a refresh that gets a 304 for the list
+  -- can still refresh its includes. A list stored before this has none, and its
+  -- validators are not sent until a full fetch fills the column in.
+  ALTER TABLE lists ADD COLUMN entries_json TEXT;
+
+  -- The last good copy of each document a list includes, with its validators and the
+  -- error from its latest fetch. Rows for includes the list stopped using are deleted.
+  CREATE TABLE list_includes (
+    opml_url TEXT NOT NULL REFERENCES lists(opml_url) ON DELETE CASCADE,
+    include_url TEXT NOT NULL,
+    opml_json TEXT,
+    etag TEXT,
+    last_modified TEXT,
+    when_checked TEXT NOT NULL,
+    when_fetched TEXT,
+    error_string TEXT,
+    PRIMARY KEY (opml_url, include_url)
+  );
+  `,
+  `
+  -- The body <river-river> shows for each item, built and checked by the gate when the
+  -- item is stored. It is served only while source_gate is the running gate's stamp.
+  -- Rows stored before this have none, and Store gives their feeds a full fetch.
+  ALTER TABLE items ADD COLUMN body_html TEXT;
+  `,
+  `
+  -- Which gate last decided the row, and from which item as the feed sent it: the
+  -- gate's fingerprint, a colon, and the item's input hash. When it is the running
+  -- gate's, the gate does not render the same item again, and a missing body means it
+  -- ran out of time on it. See FeedGate.check and ItemRepository.
+  ALTER TABLE items ADD COLUMN gate_input TEXT;
+  `,
+  `
+  -- The bytes body_html takes in a JSON response, so a river can sum them without
+  -- reading the bodies it has no room for. Bodies stored before this have no count:
+  -- they are dropped, with the gate's progress on them, and built again.
+  ALTER TABLE items ADD COLUMN body_bytes INTEGER;
+  UPDATE items SET body_html = NULL, gate_input = NULL WHERE body_html IS NOT NULL;
+  `,
+  `
+  -- Rows stored before the parser held every field to its limit in src/parse/limits.ts.
+  -- Code that reads rows trusts those limits now. Sizes are in bytes, at most three
+  -- per character, so only rows that are surely over a limit are touched. No real
+  -- item has a guid, link or enclosure that large, so those items are deleted, and
+  -- their feeds lose their validators: one the feed still sends is stored again, within
+  -- the limits, by its next full fetch. Lists and includes lose theirs too, so their
+  -- next fetch is parsed again under the limits.
+  CREATE TEMP TABLE oversized AS SELECT id, feed_url FROM items
+    WHERE octet_length(guid) > 3 * 1024 OR octet_length(link) > 3 * 8192
+      OR octet_length(json_extract(enclosure_json, '$.url')) > 3 * 8192
+      OR octet_length(json_extract(enclosure_json, '$.type')) > 3 * 255;
+  UPDATE feeds SET etag = NULL, last_modified = NULL
+    WHERE feed_url IN (SELECT feed_url FROM oversized);
+  DELETE FROM items WHERE id IN (SELECT id FROM oversized);
+  DROP TABLE oversized;
+  DELETE FROM swept_items WHERE octet_length(guid) > 3 * 1024;
+  UPDATE feeds SET html_url = '', etag = NULL, last_modified = NULL
+    WHERE octet_length(html_url) > 3 * 8192;
+  UPDATE feeds SET push_json = NULL, etag = NULL, last_modified = NULL
+    WHERE octet_length(push_json) > 3 * 4 * 8192;
+  UPDATE lists SET etag = NULL, last_modified = NULL;
+  UPDATE list_includes SET etag = NULL, last_modified = NULL;
+  -- An error message can quote the document it failed on. See storedError.
+  UPDATE feeds SET error_string = substr(error_string, 1, 999) || '…'
+    WHERE octet_length(error_string) > 3 * 1000;
+  UPDATE lists SET error_string = substr(error_string, 1, 999) || '…'
+    WHERE octet_length(error_string) > 3 * 1000;
+  UPDATE list_includes SET error_string = substr(error_string, 1, 999) || '…'
+    WHERE octet_length(error_string) > 3 * 1000;
+  `,
+  `
+  -- A push registration's error can quote the whole reply of the server a feed named.
+  -- See storedError.
+  UPDATE subscriptions SET last_error = substr(last_error, 1, 999) || '…'
+    WHERE octet_length(last_error) > 3 * 1000;
+  `,
+  `
+  -- The bytes an item's description, and its markdowntext and outline, take in a
+  -- FeedLand response as JSON, so /getriver and /getfeeditems can sum them without
+  -- reading the ones they have no room for. json_quote escapes as JSON.stringify does.
+  -- Triggers keep the counts, so every build that writes items keeps them right,
+  -- including a release from before these columns.
+  ALTER TABLE items ADD COLUMN description_bytes INTEGER;
+  ALTER TABLE items ADD COLUMN source_bytes INTEGER;
+  UPDATE items SET
+    description_bytes = octet_length(json_quote(coalesce(description, ''))),
+    source_bytes = iif(markdowntext IS NULL, 0, octet_length(json_quote(markdowntext)))
+      + coalesce(octet_length(outline_json), 0);
+  CREATE TRIGGER items_count_insert AFTER INSERT ON items BEGIN
+    UPDATE items SET
+      description_bytes = octet_length(json_quote(coalesce(NEW.description, ''))),
+      source_bytes = iif(NEW.markdowntext IS NULL, 0, octet_length(json_quote(NEW.markdowntext)))
+        + coalesce(octet_length(NEW.outline_json), 0)
+    WHERE id = NEW.id;
+  END;
+  CREATE TRIGGER items_count_update
+    AFTER UPDATE OF description, markdowntext, outline_json ON items BEGIN
+    UPDATE items SET
+      description_bytes = octet_length(json_quote(coalesce(NEW.description, ''))),
+      source_bytes = iif(NEW.markdowntext IS NULL, 0, octet_length(json_quote(NEW.markdowntext)))
+        + coalesce(octet_length(NEW.outline_json), 0)
+    WHERE id = NEW.id;
+  END;
+  `,
+  `
+  -- Descriptions are kept to MAX_STORED_HTML_LENGTH characters, 131,072, so FeedLand
+  -- responses read their sizes from row headers, and /api/river sums bodies as it
+  -- sends them. The counts and the triggers that kept them go. A description stored
+  -- before its limit is kept as the parser keeps one: see storedMarkup. Its content_hash
+  -- stays, and with it the gate's decision and body, which the gate built as text from
+  -- a description that long. A description has no more characters than bytes, so only
+  -- rows over in bytes are read.
+  DROP TRIGGER items_count_insert;
+  DROP TRIGGER items_count_update;
+  ALTER TABLE items DROP COLUMN description_bytes;
+  ALTER TABLE items DROP COLUMN source_bytes;
+  ALTER TABLE items DROP COLUMN body_bytes;
+  UPDATE items SET description = stored_markup(description)
+    WHERE octet_length(description) > 131072;
+  `,
+  `
+  -- When River last asked a hub or cloud server for this registration, so a restart
+  -- keeps the hour between attempts that are not being confirmed.
+  ALTER TABLE subscriptions ADD COLUMN last_attempt_at TEXT;
+  -- Rows that only recorded a cloud protocol River does not speak.
+  DELETE FROM subscriptions WHERE protocol = 'rsscloud' AND topic = '';
+  -- WebSub rows registered at the callback without a token, which River no longer
+  -- answers: subscribe again, at the tokened callback.
+  UPDATE subscriptions SET when_confirmed = NULL, expires_at = NULL
+    WHERE protocol = 'websub' AND secret NOT LIKE 'v2-%';
+  `,
+  `
+  -- When each list is next fetched, as feeds.next_check_at. Every list is due at once.
+  ALTER TABLE lists ADD COLUMN next_check_at TEXT NOT NULL DEFAULT '';
+  `,
+  `
+  -- River renders markdowntext and outline_json itself, so nothing reads the gate's two
+  -- stamps. Every feed's next poll is a full fetch. It stores the source fields the
+  -- gate left out, so an item the gate rejected is marked updated, once. Store builds
+  -- every body again when it next opens.
+  ALTER TABLE items DROP COLUMN source_gate;
+  ALTER TABLE items DROP COLUMN gate_input;
+  UPDATE feeds SET etag = NULL, last_modified = NULL;
+  `,
+];

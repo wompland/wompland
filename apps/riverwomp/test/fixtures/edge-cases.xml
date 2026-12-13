@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Edge &lt;b&gt;cases&lt;/b&gt;</title>
+    <link>/blog/</link>
+    <description>Hand-written edge cases</description>
+    <cloud domain="cloud.example" port="443" path="notify" registerProcedure="" protocol="xml-rpc"/>
+    <item>
+      <description>A microblog post with no title, a &lt;a href="/notes/1"&gt;relative link&lt;/a&gt; and an &lt;img src="pic.png"&gt;.</description>
+      <link>/notes/1</link>
+      <pubDate>not a date at all</pubDate>
+    </item>
+    <item>
+      <title>   </title>
+      <description><![CDATA[<p onclick="steal()">Hi<script>alert(1)</script></p><a href="javascript:alert(1)">bad</a>]]></description>
+      <pubDate>Sat, 07 Nov 2026 09:30 EST</pubDate>
+    </item>
+    <item>
+      <title>It&amp;#8217;s &lt;em&gt;formatted&lt;/em&gt; &amp;amp; encoded</title>
+      <guid isPermaLink="false">  tag:edge.example,2026:3  </guid>
+      <content:encoded xmlns:content="http://purl.org/rss/1.0/modules/content/">&lt;p&gt;Only content:encoded&lt;/p&gt;</content:encoded>
+      <pubDate>Fri, 06 Nov 2026 12:00:00 GMT+2</pubDate>
+      <enclosure url="/audio/ep3.mp3" type="audio/mpeg" length="12345"/>
+    </item>
+    <item>
+      <title>From the future</title>
+      <guid>https://edge.example/permalink/4</guid>
+      <pubDate>Fri, 01 Jan 2100 00:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

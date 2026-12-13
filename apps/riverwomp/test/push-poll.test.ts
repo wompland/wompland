@@ -1,0 +1,186 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { loadConfig } from '../src/config.ts';
+import { openStore } from '../src/db/store.ts';
+import { MIGRATIONS } from '../src/db/schema.ts';
+import { Clock } from '../src/poll/clock.ts';
+import { Poller } from '../src/poll/poller.ts';
+import { parseWhitelist } from '../src/whitelist.ts';
+import {
+  etagOf,
+  HOUR,
+  iso,
+  remote,
+  restart,
+  start,
+  usePushWorld,
+  world,
+} from './support/push-world.ts';
+
+usePushWorld();
+
+const listUrl = () => `${world.base}/docs/list.opml`;
+const feedUrl = () => `${world.base}/docs/feed.xml`;
+
+function serveListAndFeed(): void {
+  const cloud = `${world.base}/pleaseNotify`;
+  const { hostname, port } = new URL(world.base);
+  remote.documents['list.opml'] =
+    `<?xml version="1.0"?><opml version="2.0" xmlns:source="https://source.scripting.com/">` +
+    `<head><title>L</title><source:cloud>${cloud}</source:cloud></head>` +
+    `<body><outline text="F" xmlUrl="${feedUrl()}"/></body></opml>`;
+  remote.documents['feed.xml'] =
+    `<?xml version="1.0"?><rss version="2.0"><channel><title>F</title>` +
+    `<cloud domain="${hostname}" port="${port}" path="/pleaseNotify" registerProcedure="" protocol="http-post"/>` +
+    `<item><guid>1</guid><title>One</title></item></channel></rss>`;
+}
+
+function serveWebSubFeed(): void {
+  remote.documents['feed.xml'] =
+    `<?xml version="1.0"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>F</title>` +
+    `<atom:link rel="hub" href="${world.base}/hub"/><atom:link rel="self" href="${feedUrl()}"/>` +
+    `<item><guid>1</guid><title>One</title></item></channel></rss>`;
+}
+
+let poller: Poller | undefined;
+
+/** One poll of the list and its feed, by a poller running on the current River. */
+async function pollEverything(): Promise<void> {
+  await poller?.stop();
+  poller = new Poller(
+    {
+      store: world.store,
+      config: loadConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }),
+      onFeedUpdated: () => {},
+      push: world.push,
+      clock: new Clock(() => new Date(world.clock)),
+      log: () => {},
+    },
+    () => parseWhitelist(JSON.stringify([{ url: listUrl() }])),
+  );
+  world.store.lists.sync([listUrl()], iso(0));
+  await poller.refreshList(listUrl());
+  await poller.checkFeed(feedUrl());
+}
+
+const registered = () => remote.cloud.map((r) => r.form.url1).sort();
+
+beforeEach(serveListAndFeed);
+afterEach(async () => {
+  await poller?.stop();
+  poller = undefined;
+});
+
+describe('push registration for a list and feed that answer 304', () => {
+  it('registers both once push is turned on, though neither has changed', async () => {
+    start(null);
+    await pollEverything();
+    expect(world.store.subscriptions.all()).toEqual([]);
+
+    remote.served = [];
+    restart();
+    await pollEverything();
+
+    expect(remote.served).toEqual(['list.opml 304', 'feed.xml 304']);
+    expect(registered()).toEqual([feedUrl(), listUrl()].sort());
+    expect(world.store.subscriptions.isLive(listUrl(), iso(0))).toBe(true);
+    expect(world.store.subscriptions.isLive(feedUrl(), iso(0))).toBe(true);
+  });
+
+  it('checks the feed again at the push-backed interval once a 304 registers it', async () => {
+    start(null);
+    await pollEverything();
+
+    restart();
+    await pollEverything();
+
+    expect(remote.served.at(-1)).toBe('feed.xml 304');
+    const due = (offsetMs: number) =>
+      world.store.feeds.due(iso(offsetMs), 10).map((feed) => feed.feedUrl);
+    expect(due(5 * HOUR)).toEqual([]);
+    expect(due(7 * HOUR)).toEqual([feedUrl()]);
+  });
+
+  it('registers a WebSub feed with its hub, though it has not changed', async () => {
+    serveWebSubFeed();
+    start(null);
+    await pollEverything();
+    expect(remote.hub).toEqual([]);
+
+    restart();
+    await pollEverything();
+
+    expect(remote.served.at(-1)).toBe('feed.xml 304');
+    expect(remote.hub.map((r) => [r.form['hub.mode'], r.form['hub.topic']])).toEqual([
+      ['subscribe', feedUrl()],
+    ]);
+    expect(world.store.subscriptions.isLive(feedUrl(), iso(0))).toBe(true);
+  });
+
+  it('registers again when its subscription row has gone missing', async () => {
+    await pollEverything();
+    world.store.subscriptions.delete(listUrl());
+    world.store.subscriptions.delete(feedUrl());
+    remote.cloud = [];
+
+    await pollEverything();
+
+    expect(registered()).toEqual([feedUrl(), listUrl()].sort());
+  });
+
+  it('makes no request to the cloud server while the registration is fresh', async () => {
+    await pollEverything();
+    remote.cloud = [];
+
+    await pollEverything();
+
+    expect(remote.served.slice(-2)).toEqual(['list.opml 304', 'feed.xml 304']);
+    expect(remote.cloud).toEqual([]);
+  });
+});
+
+describe('a database from before feeds stored their push details', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'river-'));
+  });
+  afterEach(() => {
+    world.store.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** The feed was fully fetched under the old schema, so it holds a matching ETag. */
+  function oldDatabase(path: string): void {
+    const db = new DatabaseSync(path);
+    db.exec(
+      'CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)',
+    );
+    MIGRATIONS.slice(0, 2).forEach((sql, index) => {
+      db.exec(sql);
+      db.prepare('INSERT INTO schema_migrations VALUES (?, ?)').run(index + 1, iso(0));
+    });
+    db.prepare(
+      `INSERT INTO feeds (feed_url, when_created, when_last_listed, next_check_at, etag, fetched)
+       VALUES (?, ?, ?, ?, ?, 1)`,
+    ).run(feedUrl(), iso(0), iso(0), iso(0), etagOf(remote.documents['feed.xml'] ?? ''));
+    db.close();
+  }
+
+  it('fetches each feed in full once more and registers it', async () => {
+    const path = join(dir, 'river.db');
+    oldDatabase(path);
+    world.store = openStore(path);
+    restart();
+
+    await pollEverything();
+
+    expect(remote.served).toContain('feed.xml 200');
+    expect(registered()).toContain(feedUrl());
+    expect(world.store.subscriptions.isLive(feedUrl(), iso(0))).toBe(true);
+  });
+});

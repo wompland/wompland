@@ -1,0 +1,30 @@
+{
+  "name": "riverwomp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.ts",
+    "start": "node src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p . && tsc -p test/client"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "fast-xml-parser": "^5.12.1",
+    "hono": "^5.0.1",
+    "markdown-it": "15.0.3",
+    "sanitize-html": "^2.18.2",
+    "undici": "^8.14.1",
+    "ws": "^8.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/sanitize-html": "^2.16.2",
+    "@types/ws": "^8.18.1",
+    "happy-dom": "^21.0.4",
+    "parse5": "^8.1.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

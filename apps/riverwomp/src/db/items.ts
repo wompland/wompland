@@ -1,0 +1,204 @@
+import { renderItem } from '../render/item-body.ts';
+import type { IsoDate, ItemRecord, ParsedItem } from '../types.ts';
+import type { Database, Row } from './database.ts';
+import { feedWindow, listWindow, selectFeedLandItems } from './feedland-items.ts';
+import { contentHash, enclosureJson, outlineJson, toBodySource } from './item-record.ts';
+import { selectRiverRows, type RiverRow } from './river-rows.ts';
+
+type UpsertOutcome = 'added' | 'updated' | 'unchanged';
+
+/** How many items a fetch added, and how many it changed. */
+export interface UpsertCounts {
+  added: number;
+  updated: number;
+}
+
+export interface ItemWindow {
+  now: IsoDate;
+  /** Items published before this are skipped, so the TTL sweep and the next poll agree. */
+  oldestAllowed: IsoDate;
+}
+
+/**
+ * The body of a stored row. A row whose render throws gets none, and the river shows
+ * its title or the start of its text, so no row can stop River opening.
+ */
+function rebuiltBody(row: Row): string | null {
+  try {
+    return renderItem(toBodySource(row)).body;
+  } catch (error) {
+    console.warn(`item ${row.id as number}: body not rendered: ${String(error)}`);
+    return null;
+  }
+}
+
+/**
+ * Stores items, each with the body and description `renderItem` makes of it. They
+ * are built when the item is added or changed, so every row's body matches the row,
+ * and a fetch that changes nothing renders nothing.
+ */
+export class ItemRepository {
+  private readonly db: Database;
+
+  constructor(db: Database) {
+    this.db = db;
+  }
+
+  /**
+   * Inserts new items and updates changed ones, and counts each kind.
+   * Items past the TTL are skipped, and so are undated items the sweep already
+   * removed. A dated item is judged by its date, so a republished post comes back.
+   */
+  upsertAll(feedUrl: string, items: ParsedItem[], window: ItemWindow): UpsertCounts {
+    const counts = { added: 0, updated: 0 };
+    for (const item of items) {
+      const stored = { ...item, pubDate: item.pubDate ?? window.now };
+      if (stored.pubDate < window.oldestAllowed) continue;
+      if (item.pubDate === undefined && this.wasSwept(feedUrl, item.guid, window.now)) {
+        continue;
+      }
+      const outcome = this.upsert(feedUrl, stored, window.now);
+      if (outcome !== 'unchanged') counts[outcome]++;
+    }
+    return counts;
+  }
+
+  /** Newest first, within FEEDLAND_CONTENT_BYTES. */
+  forFeed(feedUrl: string, max: number): ItemRecord[] {
+    return selectFeedLandItems(this.db, feedWindow(feedUrl, max));
+  }
+
+  /**
+   * Items from the list's feeds published at or after `since`, newest first, within
+   * FEEDLAND_CONTENT_BYTES.
+   */
+  forRiver(opmlUrl: string, since: IsoDate, max: number): ItemRecord[] {
+    return selectFeedLandItems(this.db, listWindow({ opmlUrl, since, max }));
+  }
+
+  /** `forRiver` as `<river-river>` shows it. */
+  riverRows(opmlUrl: string, since: IsoDate, max: number): RiverRow[] {
+    return selectRiverRows(this.db, { opmlUrl, since, max });
+  }
+
+  /**
+   * Deletes expired items. Undated ones, whose stored date is when River first saw
+   * them, are remembered so the next poll does not take them for new posts.
+   */
+  deletePublishedBefore(cutoff: IsoDate, now: IsoDate): number {
+    this.db.run(
+      `INSERT INTO swept_items (feed_url, guid, seen_at)
+       SELECT feed_url, guid, ? FROM items WHERE pub_date < ? AND pub_date = when_received
+       ON CONFLICT (feed_url, guid) DO UPDATE SET seen_at = excluded.seen_at`,
+      now,
+      cutoff,
+    );
+    return this.db.run('DELETE FROM items WHERE pub_date < ?', cutoff);
+  }
+
+  /**
+   * Builds every stored item's body again, from its row. The rows are read one at a
+   * time, so no more than one item is in memory however much the table holds. The
+   * time this takes grows with the source fields and descriptions stored.
+   */
+  renderAll(): void {
+    const next = (after: number) =>
+      this.db.get(
+        `SELECT id, guid, title, link, description, markdowntext, outline_json
+         FROM items WHERE id > ? ORDER BY id LIMIT 1`,
+        after,
+      );
+    for (let row = next(0); row !== undefined; row = next(row.id as number))
+      this.db.run(
+        'UPDATE items SET body_html = ? WHERE id = ?',
+        rebuiltBody(row),
+        row.id as number,
+      );
+  }
+
+  /** Forgets swept guids no fetch has seen since `cutoff`. */
+  forgetSweptBefore(cutoff: IsoDate): number {
+    return this.db.run('DELETE FROM swept_items WHERE seen_at < ?', cutoff);
+  }
+
+  /** True when the sweep removed this guid. Notes that the feed still carries it. */
+  private wasSwept(feedUrl: string, guid: string, now: IsoDate): boolean {
+    const touched = this.db.run(
+      'UPDATE swept_items SET seen_at = ? WHERE feed_url = ? AND guid = ?',
+      now,
+      feedUrl,
+      guid,
+    );
+    return touched > 0;
+  }
+
+  /**
+   * The hash is of the item as the feed sent it, so an item the feed has not changed
+   * is found unchanged before anything is rendered.
+   */
+  private upsert(
+    feedUrl: string,
+    item: ParsedItem & { pubDate: IsoDate },
+    now: IsoDate,
+  ): UpsertOutcome {
+    const row = this.db.get(
+      'SELECT id, content_hash FROM items WHERE feed_url = ? AND guid = ?',
+      feedUrl,
+      item.guid,
+    );
+    const stamp = { now, hash: contentHash(item) };
+    if (row?.content_hash === stamp.hash) return 'unchanged';
+    if (row === undefined) {
+      this.insert(feedUrl, item, stamp);
+      return 'added';
+    }
+    this.update(row.id as number, item, stamp);
+    return 'updated';
+  }
+
+  private insert(
+    feedUrl: string,
+    item: ParsedItem & { pubDate: IsoDate },
+    stamp: { now: IsoDate; hash: string },
+  ): void {
+    const { body, description } = renderItem(item);
+    this.db.run(
+      `INSERT INTO items (feed_url, guid, title, link, description, pub_date, when_received,
+         when_updated, enclosure_json, markdowntext, outline_json, content_hash, body_html)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      feedUrl,
+      item.guid,
+      item.title ?? null,
+      item.link ?? null,
+      description ?? null,
+      item.pubDate,
+      stamp.now,
+      stamp.now,
+      enclosureJson(item),
+      item.markdowntext ?? null,
+      outlineJson(item),
+      stamp.hash,
+      body,
+    );
+  }
+
+  private update(id: number, item: ParsedItem, stamp: { now: IsoDate; hash: string }): void {
+    const { body, description } = renderItem(item);
+    this.db.run(
+      `UPDATE items SET title = ?, link = ?, description = ?, enclosure_json = ?,
+         markdowntext = ?, outline_json = ?, when_updated = ?, content_hash = ?,
+         body_html = ?
+       WHERE id = ?`,
+      item.title ?? null,
+      item.link ?? null,
+      description ?? null,
+      enclosureJson(item),
+      item.markdowntext ?? null,
+      outlineJson(item),
+      stamp.now,
+      stamp.hash,
+      body,
+      id,
+    );
+  }
+}
