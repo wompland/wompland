@@ -1,0 +1,27 @@
+{
+  "slug": "riverwomp",
+  "name": "RiverWomp",
+  "role": "sub",
+  "color": "cornflower",
+  "glyph": "pale",
+  "note": "Reads many feeds as one river, newest first. It follows the feeds in OPML subscription lists, keeps them current, and serves each list as a river and a blogroll that any site can embed.",
+  "draft": false,
+  "shapes": [
+    { "type": "cell", "x": 4, "y": 0 },
+    { "type": "cell", "x": 5, "y": 0 },
+    { "type": "cell", "x": 6, "y": 0 },
+    { "type": "cell", "x": 5, "y": 2 },
+    { "type": "cell", "x": 6, "y": 2 },
+    { "type": "cell", "x": 5, "y": 4 },
+    { "type": "cell", "x": 6, "y": 4 },
+    { "type": "cell", "x": 0, "y": 6 },
+    { "type": "cell", "x": 3, "y": 6 },
+    { "type": "cell", "x": 4, "y": 6 },
+    { "type": "cell", "x": 5, "y": 6 },
+    { "type": "cell", "x": 6, "y": 6 },
+    { "type": "ring", "x": 0, "y": 0, "size": 2, "rot": 1 },
+    { "type": "ring", "x": 2, "y": 1, "size": 2, "rot": 3 },
+    { "type": "ring", "x": 2, "y": 3, "size": 2, "rot": 0 },
+    { "type": "ring", "x": 0, "y": 4, "size": 2, "rot": 2 }
+  ]
+}
