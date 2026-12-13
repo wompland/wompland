@@ -1,7 +1,8 @@
-import type { Edge as FlowEdge, Node } from '@xyflow/react';
+import type { Connection, Edge as FlowEdge, Node } from '@xyflow/react';
 import type { Url } from '@wompland/domain';
 import type { Block, BlockType, Pipe, PipeDraft, Trigger } from '../../core/pipe.ts';
-import { mappedPorts } from '../../core/ports.ts';
+import { canConnect, mappedPorts } from '../../core/ports.ts';
+import type { Ports } from '../../core/ports.ts';
 import type { TransformerId } from '../../core/transformers/index.ts';
 import type { TransformerInfo } from '../api.ts';
 
@@ -121,3 +122,23 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   map: 'Map',
   publish: 'Publish',
 };
+
+/** The editor's half of the edge rule: typed ports that fit, and one edge per input. */
+export function isAllowedEdge(
+  connection: FlowEdge | Connection,
+  ports: Record<string, Ports>,
+  edges: FlowEdge[],
+): boolean {
+  const output = ports[connection.source]?.outputs[connection.sourceHandle ?? ''];
+  const input = ports[connection.target]?.inputs[connection.targetHandle ?? ''];
+  const inputTaken = edges.some(
+    (edge) => edge.target === connection.target && edge.targetHandle === connection.targetHandle,
+  );
+  return (
+    output !== undefined &&
+    input !== undefined &&
+    !inputTaken &&
+    connection.source !== connection.target &&
+    canConnect(output, input)
+  );
+}
