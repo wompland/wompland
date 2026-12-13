@@ -1,3 +1,5 @@
+import { log } from '@wompland/telemetry';
+
 import { renderItem } from '../render/item-body.ts';
 import type { IsoDate, ItemRecord, ParsedItem } from '../types.ts';
 import type { Database, Row } from './database.ts';
@@ -27,7 +29,7 @@ function rebuiltBody(row: Row): string | null {
   try {
     return renderItem(toBodySource(row)).body;
   } catch (error) {
-    console.warn(`item ${row.id as number}: body not rendered: ${String(error)}`);
+    log.warn(`item ${row.id as number}: body not rendered: ${String(error)}`);
     return null;
   }
 }

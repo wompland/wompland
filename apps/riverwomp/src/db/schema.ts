@@ -253,4 +253,25 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE items DROP COLUMN gate_input;
   UPDATE feeds SET etag = NULL, last_modified = NULL;
   `,
+  `
+  -- Who follows which OPML list. lists holds each URL that at least one river names.
+  CREATE TABLE rivers (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    opml_url TEXT NOT NULL,
+    title TEXT,
+    description TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE (owner, slug)
+  );
+  CREATE INDEX rivers_by_opml_url ON rivers (opml_url);
+  -- Every username AuthWomp has confirmed, with its latest holder.
+  CREATE TABLE usernames (
+    username TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    confirmed_at INTEGER NOT NULL
+  );
+  CREATE INDEX usernames_by_owner ON usernames (owner, confirmed_at);
+  `,
 ];

@@ -5,11 +5,14 @@ import { FeedRepository } from './feeds.ts';
 import { IncludeRepository, type IncludeCheck } from './includes.ts';
 import { ItemRepository } from './items.ts';
 import { ListRepository, type FetchedList, type MemberChange } from './lists.ts';
+import { RiverRepository } from './rivers.ts';
 import { SettingsRepository } from './settings.ts';
 import { SubscriptionRepository } from './subscriptions.ts';
+import { UsernameRepository } from './usernames.ts';
 
 export type { FeedPollState } from './feeds.ts';
 export type { ListRow, MemberChange } from './lists.ts';
+export type { River } from './rivers.ts';
 
 /** A list's refresh: its document when fetched in full, else a 304. */
 export interface ListRefresh {
@@ -34,6 +37,8 @@ export interface SweepTimes {
 }
 
 export class Store {
+  readonly rivers: RiverRepository;
+  readonly usernames: UsernameRepository;
   readonly lists: ListRepository;
   readonly includes: IncludeRepository;
   readonly feeds: FeedRepository;
@@ -44,6 +49,8 @@ export class Store {
 
   constructor(path: string) {
     this.db = new Database(path);
+    this.rivers = new RiverRepository(this.db);
+    this.usernames = new UsernameRepository(this.db);
     this.lists = new ListRepository(this.db);
     this.includes = new IncludeRepository(this.db);
     this.items = new ItemRepository(this.db);
