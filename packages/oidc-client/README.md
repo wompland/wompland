@@ -41,6 +41,15 @@ if (config !== undefined) {
 requests 401. Someone who may not use the womp gets a "No access" page when
 they come back from AuthWomp. Key anything you store on `sub`.
 
+## Asking another womp
+
+Every womp gets the same `sub` for a person, so one womp can ask another for
+that person's things. The asking womp sends `await signIn.accessToken(c)` as a
+bearer token, from its server. The womp that answers calls
+`await signIn.bearerSubject(c)`, which asks AuthWomp whose token it is. It
+gives `undefined` for a missing or bad token, and throws when AuthWomp cannot
+be reached. Never send an access token to anything but a WompLand womp.
+
 ## Configuration
 
 Register the womp in AuthWomp's `/admin` as a confidential client and choose

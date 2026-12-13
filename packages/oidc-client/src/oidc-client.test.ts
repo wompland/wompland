@@ -53,6 +53,7 @@ class FakeProvider {
         authorization_endpoint: `${ISSUER}/authorize`,
         token_endpoint: `${ISSUER}/token`,
         jwks_uri: `${ISSUER}/jwks`,
+        userinfo_endpoint: `${ISSUER}/userinfo`,
         ...(this.listsApps ? { wompland_apps_endpoint: `${ISSUER}/apps` } : {}),
         ...(this.endSession ? { end_session_endpoint: `${ISSUER}/end-session` } : {}),
       });
@@ -65,6 +66,11 @@ class FakeProvider {
     if (url === `${ISSUER}/apps`) {
       const allowed = new Headers(init?.headers).get('authorization') === 'Bearer opaque';
       return allowed ? Response.json({ apps: APPS }) : new Response('no', { status: 401 });
+    }
+    if (url === `${ISSUER}/userinfo`) {
+      if (this.recheck === 'down') return new Response('restarting', { status: 502 });
+      const allowed = new Headers(init?.headers).get('authorization') === 'Bearer opaque';
+      return allowed ? Response.json(this.claims) : new Response('no', { status: 401 });
     }
     return new Response('not found', { status: 404 });
   };
@@ -126,6 +132,8 @@ class FakeProvider {
 let provider: FakeProvider;
 let now: Date;
 let app: Hono<OidcEnv>;
+/** One womp that asks another for a person's things, and the other that answers. */
+let womps: Hono;
 
 beforeEach(() => {
   provider = new FakeProvider();
@@ -141,6 +149,9 @@ beforeEach(() => {
   app.use('*', client.requireUser);
   app.get('/api/secret', (c) => c.json({ for: c.var.user.sub }));
   app.get('/', (c) => c.text('home'));
+  womps = new Hono()
+    .get('/ask', async (c) => c.json({ token: (await client.accessToken(c)) ?? null }))
+    .get('/answer', async (c) => c.json({ sub: (await client.bearerSubject(c)) ?? null }));
 });
 
 const PAGE = { accept: 'text/html' };
@@ -294,6 +305,36 @@ describe('GET /auth/apps', () => {
 
   it('needs a session', async () => {
     assert.equal((await app.request('/auth/apps')).status, 401);
+  });
+});
+
+describe('asking another womp', () => {
+  const ask = async (headers: Record<string, string>) =>
+    (await womps.request('/ask', { headers })).json();
+  const answer = (headers: Record<string, string>) => womps.request('/answer', { headers });
+
+  it('gives the access token of the person signed in', async () => {
+    assert.deepEqual(await ask({ cookie: cookiesFrom(await signIn()) }), { token: 'opaque' });
+  });
+
+  it('gives no access token without a session', async () => {
+    assert.deepEqual(await ask({}), { token: null });
+  });
+
+  it('knows whom a bearer token stands for', async () => {
+    const response = await answer({ authorization: 'Bearer opaque' });
+    assert.deepEqual(await response.json(), { sub: ADA.sub });
+  });
+
+  it('knows nobody by a bad token, or by none', async () => {
+    const bad = await answer({ authorization: 'Bearer forged' });
+    assert.deepEqual(await bad.json(), { sub: null });
+    assert.deepEqual(await (await answer({})).json(), { sub: null });
+  });
+
+  it('fails when the provider cannot say', async () => {
+    provider.recheck = 'down';
+    assert.equal((await answer({ authorization: 'Bearer opaque' })).status, 500);
   });
 });
 
