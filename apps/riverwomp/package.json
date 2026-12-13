@@ -4,27 +4,39 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --watch src/index.ts",
+    "dev": "concurrently --kill-others --names server,client \"RIVERWOMP_OPEN=1 node --watch src/index.ts\" \"vite build --watch\"",
+    "build": "vite build",
     "start": "node src/index.ts",
     "test": "vitest run",
-    "typecheck": "tsc -p . && tsc -p test/client"
+    "typecheck": "tsc -p . && tsc -p src/client && tsc -p test/client"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@wompland/domain": "workspace:*",
+    "@wompland/oidc-client": "workspace:*",
+    "@wompland/telemetry": "workspace:*",
     "fast-xml-parser": "^5.12.1",
     "hono": "^5.0.1",
     "markdown-it": "15.0.3",
     "sanitize-html": "^2.18.2",
     "undici": "^8.14.1",
-    "ws": "^8.19.0"
+    "ws": "^8.19.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/sanitize-html": "^2.16.2",
     "@types/ws": "^8.18.1",
+    "concurrently": "^10.1.0",
+    "daisyui": "^5.8.3",
     "happy-dom": "^21.0.4",
     "parse5": "^8.1.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
+    "vite": "^8.4.2",
     "vitest": "^5.1.0"
   }
 }

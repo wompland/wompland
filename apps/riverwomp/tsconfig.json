@@ -1,7 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "test", "vitest.config.ts"],
-  "exclude": ["test/client"],
+  "include": ["src", "test", "vitest.config.ts", "vite.config.ts"],
+  "exclude": ["src/client", "test/client"],
   "compilerOptions": {
     "exactOptionalPropertyTypes": false
   }

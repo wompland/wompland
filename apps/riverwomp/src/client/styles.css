@@ -1,0 +1,90 @@
+/*
+ * The embeds style themselves in the `river` layer. It comes after Tailwind's reset,
+ * so the reset does not undo them. Load this sheet before client/river.css.
+ */
+@layer theme, base, unreset, river, components, utilities;
+@import 'tailwindcss';
+@source '../ui';
+@plugin "daisyui" {
+  themes: false;
+}
+@import './daisyui-theme.css';
+@import '@fontsource/archivo/400.css';
+@import '@fontsource/archivo/600.css';
+@import '@fontsource/archivo/700.css';
+@import '@fontsource/archivo/800.css';
+@import '@fontsource/jetbrains-mono/400.css';
+
+@theme {
+  --font-sans: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.3;
+  --text-small: 0.9375rem;
+  --text-small--line-height: 1.5;
+  --text-body: 1.125rem;
+  --text-body--line-height: 1.6;
+  --text-h3: 1.375rem;
+  --text-h3--line-height: 1.1;
+  --text-h2: 1.75rem;
+  --text-h2--line-height: 1.1;
+  --text-h1: 2.5rem;
+  --text-h1--line-height: 1.1;
+  --text-display: 4rem;
+  --text-display--line-height: 0.98;
+}
+
+/* daisyUI's grain is a data: image, which the pages' Content Security Policy refuses. The theme uses none. */
+:root {
+  --fx-noise: none;
+}
+
+.logo-dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  .logo-light {
+    display: none;
+  }
+  .logo-dark {
+    display: inline;
+  }
+}
+
+.caps-label {
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Posts are written for a browser's own styles, with margins, bullets and headings. */
+@layer unreset {
+  :is(river-blogroll, river-river) :not(svg, svg *, img, video, audio) {
+    all: revert;
+    box-sizing: border-box;
+  }
+  :is(river-blogroll, river-river) :is(svg, img, video, audio) {
+    display: revert;
+    vertical-align: revert;
+  }
+}
+
+river-blogroll,
+river-river {
+  --river-muted: var(--muted);
+  --river-rule: var(--color-base-300);
+  --river-cursor: var(--color-base-200);
+  --river-error: var(--color-error);
+  --river-focus: var(--color-primary);
+  --river-link: var(--color-primary);
+  --river-bg: var(--color-base-100);
+  --river-code-bg: var(--color-base-200);
+}
+
+/* A browser's own link colors are hard to read on the dark ground. */
+@layer river {
+  :is(river-blogroll, river-river) a {
+    color: var(--color-primary);
+  }
+}
