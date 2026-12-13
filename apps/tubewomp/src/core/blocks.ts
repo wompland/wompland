@@ -3,7 +3,8 @@ import { describeValue } from './describe.ts';
 import { errorMessage } from './errors.ts';
 import type { Value } from './formats/index.ts';
 import type { Block, Step } from './pipe.ts';
-import type { AnyValuePort, PortName, PortType, Ports } from './ports.ts';
+import { mappedPorts } from './ports.ts';
+import type { AnyValuePort, MappedPorts, PortName, Ports } from './ports.ts';
 import type { ItemProgress } from './run.ts';
 import { transformerById } from './transformers/index.ts';
 import type { RunContext, Transformer, TransformerPorts } from './transformers/index.ts';
@@ -26,7 +27,7 @@ export function blockPorts(block: Block): Ports {
     case 'transform':
       return stepPorts(resolveStep(block.step));
     case 'map':
-      return mapPorts(mappedPorts(resolveStep(block.step)));
+      return mapPorts(mappedStepPorts(resolveStep(block.step)));
     case 'publish':
       return { inputs: { in: ANY_VALUE }, outputs: {} };
   }
@@ -85,32 +86,14 @@ function stepPorts(step: ResolvedStep): TransformerPorts {
   return step.transformer.ports(step.config);
 }
 
-interface MappedPorts {
-  inputName: PortName;
-  input: PortType;
-  outputName: PortName;
-  output: PortType;
-}
-
-function mappedPorts(step: ResolvedStep): MappedPorts {
-  const ports = stepPorts(step);
-  const inputs = Object.entries(ports.inputs);
-  const outputs = Object.entries(ports.outputs);
-  const [input] = inputs;
-  const [output] = outputs;
-  if (
-    inputs.length !== 1 ||
-    outputs.length !== 1 ||
-    !input ||
-    !output ||
-    input[1].list ||
-    output[1].list
-  ) {
+function mappedStepPorts(step: ResolvedStep): MappedPorts {
+  const mapped = mappedPorts(stepPorts(step));
+  if (mapped === undefined) {
     throw new Error(
       `${step.id} cannot be mapped: a map step needs one single-value input and one single-value output`,
     );
   }
-  return { inputName: input[0], input: input[1], outputName: output[0], output: output[1] };
+  return mapped;
 }
 
 function mapPorts(mapped: MappedPorts): Ports {
@@ -126,7 +109,7 @@ async function runMap(
   context: RunContext,
   watcher: BlockWatcher,
 ): Promise<BlockRun> {
-  const mapped = mappedPorts(step);
+  const mapped = mappedStepPorts(step);
   const items = listItems(inputs.in);
   const progress = { total: items.length, done: 0, dropped: 0 };
   watcher.onItems({ ...progress });

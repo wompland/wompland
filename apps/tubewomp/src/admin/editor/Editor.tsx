@@ -14,6 +14,7 @@ import type {
   NodeTypes,
 } from '@xyflow/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { droppedItems } from '../../core/dropped-items.ts';
 import type { Block, Pipe, Trigger } from '../../core/pipe.ts';
 import { canConnect } from '../../core/ports.ts';
 import type { Ports } from '../../core/ports.ts';
@@ -278,10 +279,7 @@ function runSummary(run: Run): string {
   const unchanged = Object.entries(run.blocks).flatMap(([id, result]) =>
     result.status === 'unchanged' ? [id] : [],
   );
-  const dropped = Object.values(run.blocks).reduce(
-    (total, result) => total + ('warnings' in result ? (result.warnings?.length ?? 0) : 0),
-    0,
-  );
+  const dropped = droppedItems(run);
   const summary = `Run ${run.status}${dropped === 0 ? '' : `, ${dropped.toLocaleString()} dropped`}.`;
   if (unchanged.length === 0) return summary;
   return `${summary} Stopped after ${unchanged.join(', ')}: unchanged since the last run.`;

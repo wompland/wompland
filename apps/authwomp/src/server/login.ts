@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import { z } from 'zod';
-import type { UpstreamProfile } from '../core/account.ts';
+import type { AccountDecision, UpstreamProfile, User } from '../core/account.ts';
 import { parseDisplayName, resolveAccount } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
 import { randomToken } from '../core/ids.ts';
@@ -20,6 +20,7 @@ import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { UpstreamError } from './providers/provider.ts';
 import type { Sessions } from './session.ts';
+import type { Store } from './store.ts';
 import { EMAIL_SEND_MEMORY_MS } from './store.ts';
 
 /** Where a sign-in goes once the person has proved who they are. */
@@ -124,9 +125,7 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
     const provider = findProvider(deps, c.req.param('provider'));
     if (provider === undefined) return c.notFound();
     const form = await c.req.parseBody();
-    const returnTo = safeReturnTo(
-      typeof form['return_to'] === 'string' ? form['return_to'] : undefined,
-    );
+    const returnTo = safeReturnTo(stringField(form, 'return_to'));
     return startUpstreamSignIn(c, deps, { provider, returnTo });
   });
 
@@ -323,34 +322,38 @@ export function completeSignIn(
     userCount: store.countUsers(),
   });
   deps.metrics.signIn(profile.provider, decision.kind);
-  let userId: UserId;
-  switch (decision.kind) {
-    case 'conflict':
-      return c.html(
-        messagePage({
-          title: 'Already linked',
-          user: current?.user,
-          message:
-            'That sign-in belongs to another WompLand account. Sign in with it to use that account instead.',
-          next: { href: '/account', label: 'Back to your account' },
-        }),
-        409,
-      );
-    case 'signIn':
-    case 'link':
-      userId = decision.userId;
-      break;
-    case 'create':
-      userId = store.createUser({
-        name: displayName(profile),
-        picture: profile.picture,
-        isAdmin: decision.isAdmin,
-      }).id;
-      break;
-  }
-  store.recordIdentity(userId, profile);
+  if (decision.kind === 'conflict') return alreadyLinked(c, current?.user);
+  const userId = recordSignIn(store, profile, decision);
   if (linkingUserId === undefined) sessions.start(c, userId);
   return c.redirect(target.returnTo);
+}
+
+/** Records the sign-in on the account it belongs to, which may be new, and returns that account. */
+function recordSignIn(
+  store: Store,
+  profile: UpstreamProfile,
+  decision: Exclude<AccountDecision, { kind: 'conflict' }>,
+): UserId {
+  if (decision.kind === 'create') {
+    const { isAdmin } = decision;
+    return store.signUp({ name: displayName(profile), picture: profile.picture, isAdmin }, profile)
+      .id;
+  }
+  store.recordIdentity(decision.userId, profile);
+  return decision.userId;
+}
+
+function alreadyLinked(c: Context, user: User | undefined) {
+  return c.html(
+    messagePage({
+      title: 'Already linked',
+      user,
+      message:
+        'That sign-in belongs to another WompLand account. Sign in with it to use that account instead.',
+      next: { href: '/account', label: 'Back to your account' },
+    }),
+    409,
+  );
 }
 
 /** The first usable name the sign-in service offers. People can change it from /account. */

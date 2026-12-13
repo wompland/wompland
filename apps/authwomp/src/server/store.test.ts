@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import type { ClientId, UserId } from '../core/ids.ts';
+import type { UpstreamProfile } from '../core/account.ts';
 import { hashToken } from '../core/ids.ts';
 import type { CodeGrant } from './store.ts';
 import { ACCESS_TOKEN_LIFETIME_MS, CODE_LIFETIME_MS, SESSION_LIFETIME_MS, Store } from './store.ts';
@@ -116,5 +117,18 @@ describe('Store', () => {
     store.recordIdentity(bob.id, { ...profile, username: 'renamed' });
     assert.equal(store.findIdentityOwner('github', '1'), ada.id);
     assert.equal(store.listIdentities(ada.id)[0]?.username, 'renamed');
+  });
+
+  it('makes no account when its first sign-in cannot be recorded', () => {
+    const unusable = { provider: 'github', subject: null, verifiedEmails: [] };
+    assert.throws(() =>
+      store.signUp({ name: 'Ada', isAdmin: true }, unusable as unknown as UpstreamProfile),
+    );
+    assert.equal(store.countUsers(), 0);
+    store.signUp(
+      { name: 'Ada', isAdmin: true },
+      { provider: 'github', subject: '1', verifiedEmails: [] },
+    );
+    assert.equal(store.countUsers(), 1);
   });
 });

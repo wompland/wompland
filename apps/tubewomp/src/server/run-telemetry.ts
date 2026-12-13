@@ -1,6 +1,7 @@
 import type { Counter, Histogram, Span } from '@opentelemetry/api';
 import { metrics, SpanStatusCode, trace } from '@opentelemetry/api';
 import { log } from '@wompland/telemetry';
+import { droppedItems } from '../core/dropped-items.ts';
 import type { Run, RunCause } from '../core/run.ts';
 import type { PipeId } from '../core/pipe.ts';
 
@@ -86,11 +87,4 @@ function runErrors(run: Run): string[] {
     result.status === 'failed' ? [`block ${id}: ${result.error}`] : [],
   );
   return run.error === undefined ? blocks : [run.error, ...blocks];
-}
-
-function droppedItems(run: Run): number {
-  return Object.values(run.blocks).reduce(
-    (total, result) => total + ('warnings' in result ? (result.warnings?.length ?? 0) : 0),
-    0,
-  );
 }

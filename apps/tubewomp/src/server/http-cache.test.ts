@@ -106,13 +106,13 @@ describe('cachingFetch', () => {
     await (await fetchPage(`${origin}/plain`)).text();
     await (await fetchPage(`${origin}/plain`)).text();
     assert.equal(site.fullBodies, 2);
-    assert.equal(store.findCachedResponse(`${origin}/plain`), undefined);
+    assert.equal(store.reuseCachedResponse(`${origin}/plain`), undefined);
   });
 
   it('goes around the cache when asked not to store', async () => {
     const fetchPage = cachingFetch(store, fetch);
     await (await fetchPage(`${origin}/etag`, { cache: 'no-store' })).text();
-    assert.equal(store.findCachedResponse(`${origin}/etag`), undefined);
+    assert.equal(store.reuseCachedResponse(`${origin}/etag`), undefined);
   });
 });
 
@@ -122,9 +122,9 @@ describe('Store.deleteStale', () => {
   it('deletes cached pages 30 days after they were last used', async () => {
     await (await cachingFetch(store, fetch)(`${origin}/etag`)).text();
     store.deleteStale(daysFromNow(29));
-    assert.ok(store.findCachedResponse(`${origin}/etag`));
+    assert.ok(store.reuseCachedResponse(`${origin}/etag`));
     store.deleteStale(daysFromNow(31));
-    assert.equal(store.findCachedResponse(`${origin}/etag`), undefined);
+    assert.equal(store.reuseCachedResponse(`${origin}/etag`), undefined);
   });
 
   it('counts a page as used when it is looked up', () => {
@@ -132,10 +132,10 @@ describe('Store.deleteStale', () => {
     for (const url of ['https://used.example/', 'https://unused.example/']) {
       store.cacheResponse({ url, finalUrl: url, etag: '"1"', body: '', storedAt });
     }
-    store.findCachedResponse('https://used.example/');
+    store.reuseCachedResponse('https://used.example/');
     store.deleteStale(new Date());
-    assert.ok(store.findCachedResponse('https://used.example/'));
-    assert.equal(store.findCachedResponse('https://unused.example/'), undefined);
+    assert.ok(store.reuseCachedResponse('https://used.example/'));
+    assert.equal(store.reuseCachedResponse('https://unused.example/'), undefined);
   });
 
   it('forgets feeds after 5 to 9 days and missing ones after 1 to 3, not all at once', () => {

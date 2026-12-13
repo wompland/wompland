@@ -6,7 +6,7 @@ import { fingerprintOf } from './fingerprint.ts';
 import type { Fingerprint } from './fingerprint.ts';
 import { convertItem } from './formats/index.ts';
 import type { FormatId, Value } from './formats/index.ts';
-import type { Block, BlockId, PipeDraft } from './pipe.ts';
+import type { Block, BlockId, Edge, PipeDraft } from './pipe.ts';
 import type { InputPortType, PortName, Ports } from './ports.ts';
 import type { BlockProgress, BlockResult, BlockStatus } from './run.ts';
 import type { RunContext } from './transformers/index.ts';
@@ -102,33 +102,40 @@ async function runInPipe(block: Block, state: PipeState): Promise<BlockResult> {
   );
   if (upstream !== 'run') return { status: upstream };
   if (state.context.signal.aborted) return { status: 'skipped' };
-  const { watcher } = state;
-  watcher.onProgress(block.id, { status: 'running' });
-  watcher.onLog(`${block.id}: started`);
+  state.watcher.onProgress(block.id, { status: 'running' });
+  state.watcher.onLog(`${block.id}: started`);
   try {
-    const inputs = Object.fromEntries(
-      incoming.map((edge) => {
-        const upstream = state.results[edge.from.block] as Extract<
-          BlockResult,
-          { status: 'succeeded' }
-        >;
-        const value = upstream.outputs[edge.from.port];
-        if (value === undefined)
-          throw new Error(`Block "${edge.from.block}" gave no "${edge.from.port}" output`);
-        return [edge.to.port, convertValue(value, state.ports.inputs[edge.to.port]!)];
-      }),
-    ) as Record<PortName, Value>;
-    const { outputs, warnings } = await runBlock(block, inputs, state.context, {
-      onItems: (items) => watcher.onProgress(block.id, { status: 'running', items }),
-      onLog: (text) => watcher.onLog(`${block.id}: ${text}`),
-    });
-    const fingerprint = fingerprintOf(outputs);
-    return warnings.length > 0
-      ? { status: 'succeeded', outputs, fingerprint, warnings }
-      : { status: 'succeeded', outputs, fingerprint };
+    return await runOnInputs(block, inputsFrom(incoming, state), state);
   } catch (error) {
     return { status: 'failed', error: errorMessage(error) };
   }
+}
+
+/** What the upstream blocks gave, each value converted to the format of the port it feeds. */
+function inputsFrom(incoming: Edge[], state: PipeState): Record<PortName, Value> {
+  return Object.fromEntries(
+    incoming.map(({ from, to }) => {
+      const result = state.results[from.block];
+      const value = result?.status === 'succeeded' ? result.outputs[from.port] : undefined;
+      if (value === undefined) {
+        throw new Error(`Block "${from.block}" gave no "${from.port}" output`);
+      }
+      return [to.port, convertValue(value, state.ports.inputs[to.port]!)];
+    }),
+  );
+}
+
+async function runOnInputs(
+  block: Block,
+  inputs: Record<PortName, Value>,
+  { context, watcher }: PipeState,
+): Promise<BlockResult> {
+  const { outputs, warnings } = await runBlock(block, inputs, context, {
+    onItems: (items) => watcher.onProgress(block.id, { status: 'running', items }),
+    onLog: (text) => watcher.onLog(`${block.id}: ${text}`),
+  });
+  const result = { status: 'succeeded', outputs, fingerprint: fingerprintOf(outputs) } as const;
+  return warnings.length > 0 ? { ...result, warnings } : result;
 }
 
 /** Re-expresses a value as the input port's format, e.g. an rss2 feed as an xml document. */

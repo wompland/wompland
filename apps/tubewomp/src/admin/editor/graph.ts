@@ -1,6 +1,7 @@
 import type { Edge as FlowEdge, Node } from '@xyflow/react';
 import type { Url } from '@wompland/domain';
 import type { Block, BlockType, Pipe, PipeDraft, Trigger } from '../../core/pipe.ts';
+import { mappedPorts } from '../../core/ports.ts';
 import type { TransformerId } from '../../core/transformers/index.ts';
 import type { TransformerInfo } from '../api.ts';
 
@@ -110,11 +111,8 @@ function uniqueId(base: string, existing: BlockNode[]): string {
   return `${base}-${count}`;
 }
 
-/** A map block needs a step that turns one value into one value. */
 export function isMappable(transformer: TransformerInfo): boolean {
-  const inputs = Object.values(transformer.ports.inputs);
-  const outputs = Object.values(transformer.ports.outputs);
-  return inputs.length === 1 && outputs.length === 1 && !inputs[0]!.list && !outputs[0]!.list;
+  return mappedPorts(transformer.ports) !== undefined;
 }
 
 export const BLOCK_LABELS: Record<BlockType, string> = {
