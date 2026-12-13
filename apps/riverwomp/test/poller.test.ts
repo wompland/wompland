@@ -2,13 +2,13 @@ import { createServer, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { loadConfig } from '../src/config.ts';
 import { openStore, type Store } from '../src/db/store.ts';
 import { Clock } from '../src/poll/clock.ts';
 import { Poller } from '../src/poll/poller.ts';
 import type { FeedRecord } from '../src/types.ts';
 import { parseWhitelist, type Whitelist } from '../src/whitelist.ts';
 import { closeConnections } from './support/close-connections.ts';
+import { openConfig } from './support/config.ts';
 
 type Reply =
   { status: number; body?: string; etag?: string; headers?: Record<string, string> } | 'hang';
@@ -47,11 +47,11 @@ function reply(res: ServerResponse, answer: Reply | undefined, sent?: string): v
 }
 
 /** Returns the feeds announced as updated from here on. */
-function startPoller(config: Partial<ReturnType<typeof loadConfig>> = {}): string[] {
+function startPoller(config: Partial<ReturnType<typeof openConfig>> = {}): string[] {
   const announced: string[] = [];
   const ctx = {
     store,
-    config: { ...loadConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }), ...config },
+    config: { ...openConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }), ...config },
     onFeedUpdated: (feed: FeedRecord) => announced.push(feed.feedUrl),
     push: {
       routes: undefined as never,
@@ -189,7 +189,7 @@ describe('push notifications', () => {
 });
 
 describe('a list', () => {
-  const TTL = loadConfig({}).opmlTtlMs;
+  const TTL = openConfig({}).opmlTtlMs;
 
   it('is due again after the OPML TTL, and not before', () => {
     expect(listsDueBy(TTL - SECOND)).toEqual([]);

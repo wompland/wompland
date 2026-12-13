@@ -115,10 +115,11 @@ export default tseslint.config(
 
   {
     name: 'wompland/server-logs',
-    files: ['apps/*/src/server/**/*.ts', 'packages/*/src/**/*.ts'],
+    files: ['apps/*/src/server/**/*.ts', 'apps/riverwomp/src/**/*.ts', 'packages/*/src/**/*.ts'],
     // The log itself, and the development mailer, whose sign-in links must not be sent anywhere.
     ignores: [
       '**/*.test.ts',
+      'apps/riverwomp/src/client/**',
       'packages/telemetry/src/log.ts',
       'apps/authwomp/src/server/mail/console.ts',
     ],

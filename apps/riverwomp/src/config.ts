@@ -1,14 +1,21 @@
-import { join } from 'node:path';
+import { resolve } from 'node:path';
+import { loadOidcConfig, type OidcConfig } from '@wompland/oidc-client';
 
+import manifest from '../package.json' with { type: 'json' };
 import { DAY, HOUR, MINUTE } from './time.ts';
 
 export interface Config {
   port: number;
   host: string;
-  dataDir: string;
   dbPath: string;
   whitelistPath: string;
-  /** Public origin with no trailing slash, or null when push callbacks can't be reached. */
+  /** Sign-in with AuthWomp. When undefined, anyone can manage the rivers, which RIVERWOMP_OPEN=1 allows. */
+  signIn: OidcConfig | undefined;
+  /** TubeWomp's base URL with no trailing slash, to offer people the lists they publish there. */
+  tubewompUrl: string | undefined;
+  /** Whether to send traces and metrics. The OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
+  telemetry: boolean;
+  /** The origin of APP_URL, or null when push callbacks can't be reached. */
   publicUrl: string | null;
   userAgent: string;
   riverMaxItems: number;
@@ -31,15 +38,16 @@ export interface Config {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const dataDir = env.DATA_DIR ?? './data';
   return {
-    port: int(env, 'PORT', 3000),
+    port: int(env, 'PORT', 8789),
     host: env.HOST ?? '0.0.0.0',
-    dataDir,
-    dbPath: join(dataDir, 'river.db'),
-    whitelistPath: join(dataDir, 'whitelist.json'),
-    publicUrl: parsePublicUrl(env.PUBLIC_URL),
-    userAgent: 'River/0.1 (+https://github.com/geekitycom/river)',
+    dbPath: resolve(env.RIVERWOMP_DB || 'data/riverwomp.db'),
+    whitelistPath: resolve('data/whitelist.json'),
+    signIn: loadSignIn(env),
+    tubewompUrl: baseUrl(env, 'TUBEWOMP_URL'),
+    telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
+    publicUrl: reachableOrigin(baseUrl(env, 'APP_URL')),
+    userAgent: `RiverWomp/${manifest.version} (+https://river.wompland.com)`,
     riverMaxItems: positive(env, 'RIVER_MAX_ITEMS', 300),
     riverMaxAgeMs: positive(env, 'RIVER_MAX_AGE_HOURS', 72) * HOUR,
     itemTtlMs: positive(env, 'ITEM_TTL_DAYS', 30) * DAY,
@@ -72,10 +80,31 @@ function positive(env: NodeJS.ProcessEnv, key: string, fallback: number): number
   return n;
 }
 
+/** APP_URL has a use without sign-in too, so on its own it does not ask for sign-in. */
+function loadSignIn(env: NodeJS.ProcessEnv): OidcConfig | undefined {
+  if (Object.entries(env).some(([key, value]) => key.startsWith('OIDC_') && value)) {
+    return loadOidcConfig(env);
+  }
+  if (env.RIVERWOMP_OPEN === '1') return undefined;
+  throw new Error(
+    'Set the OIDC_* sign-in variables, or RIVERWOMP_OPEN=1 to let anyone manage the rivers, for local use.',
+  );
+}
+
+/** An http(s) URL with no trailing slash, or undefined when the variable is unset. */
+function baseUrl(env: NodeJS.ProcessEnv, key: string): string | undefined {
+  const raw = env[key];
+  if (!raw) return undefined;
+  if (!/^https?:$/.test(URL.parse(raw)?.protocol ?? '')) {
+    throw new Error(`${key} must be an http(s) URL, got "${raw}"`);
+  }
+  return raw.replace(/\/+$/, '');
+}
+
 /** Push needs a callback the internet can reach, so localhost counts as unset. */
-function parsePublicUrl(raw: string | undefined): string | null {
-  if (!raw) return null;
-  const url = new URL(raw);
+function reachableOrigin(appUrl: string | undefined): string | null {
+  if (appUrl === undefined) return null;
+  const url = new URL(appUrl);
   if (['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname)) return null;
   return url.origin;
 }

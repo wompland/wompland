@@ -3,11 +3,11 @@ import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { loadConfig } from '../src/config.ts';
 import { openStore } from '../src/db/store.ts';
 import { createApp } from '../src/http/app.ts';
 import type { FeedRecord } from '../src/types.ts';
 import { parseWhitelist } from '../src/whitelist.ts';
+import { openConfig } from './support/config.ts';
 
 const KEY = 'dGhlIHNhbXBsZSBub25jZQ==';
 const HANDSHAKE: Record<string, string> = {
@@ -25,7 +25,7 @@ async function listen() {
   const noop = async () => {};
   const { app, websocket, broadcast } = createApp({
     store: openStore(':memory:'),
-    config: loadConfig({}),
+    config: openConfig({}),
     push: {
       routes: new Hono(),
       syncList: noop,

@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { loadConfig } from '../src/config.ts';
 import { openStore } from '../src/db/store.ts';
 import { MIGRATIONS } from '../src/db/schema.ts';
 import { Clock } from '../src/poll/clock.ts';
@@ -20,6 +19,7 @@ import {
   usePushWorld,
   world,
 } from './support/push-world.ts';
+import { openConfig } from './support/config.ts';
 
 usePushWorld();
 
@@ -54,7 +54,7 @@ async function pollEverything(): Promise<void> {
   poller = new Poller(
     {
       store: world.store,
-      config: loadConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }),
+      config: openConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }),
       onFeedUpdated: () => {},
       push: world.push,
       clock: new Clock(() => new Date(world.clock)),

@@ -2,11 +2,11 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { loadConfig } from '../src/config.ts';
 import { openStore, type Store } from '../src/db/store.ts';
 import { Clock } from '../src/poll/clock.ts';
 import { FeedChecker } from '../src/poll/feed-checker.ts';
 import type { FeedRecord } from '../src/types.ts';
+import { openConfig } from './support/config.ts';
 
 const NOW = Date.parse('2026-11-13T12:00:00.000Z');
 const LIST = 'https://example.com/list.opml';
@@ -64,7 +64,7 @@ async function poll(store: Store): Promise<string[]> {
   const announced: string[] = [];
   const context = {
     store,
-    config: loadConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }),
+    config: openConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }),
     onFeedUpdated: (feed: FeedRecord) => announced.push(feed.feedUrl),
     push: { syncFeed: async () => {} } as never,
     clock: new Clock(() => new Date(NOW)),

@@ -49,7 +49,7 @@ export function riverCsp(origin: ServerOrigin): string {
   ].join('; ');
 }
 
-/** The page's own origin, plus PUBLIC_URL's when that differs. */
+/** The page's own origin, plus APP_URL's when that differs. */
 function connectSrc(origin: ServerOrigin): string {
   return `connect-src 'self' ${new URL(origin.base).origin} ${origin.socket}`;
 }

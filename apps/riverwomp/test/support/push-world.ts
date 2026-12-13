@@ -3,11 +3,11 @@ import { serve, type ServerType } from '@hono/node-server';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach } from 'vitest';
 
-import { loadConfig } from '../../src/config.ts';
 import { openStore, type Store } from '../../src/db/store.ts';
 import { createPush, type Push } from '../../src/push/index.ts';
 import type { ParsedFeed } from '../../src/types.ts';
 import { closeConnections } from './close-connections.ts';
+import { openConfig } from './config.ts';
 
 export const PUBLIC_URL = 'https://river.example';
 export const LIST = 'https://lists.example/subscriptions.opml';
@@ -115,7 +115,7 @@ function remoteServer(): Hono {
 /** A new process over the same database: everything held in memory is gone. */
 export function restart(publicUrl: string | null = PUBLIC_URL): void {
   const config = {
-    ...loadConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }),
+    ...openConfig({ ALLOW_PRIVATE_NETWORKS: 'true' }),
     publicUrl,
     userAgent: 'River-test',
   };

@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 
-import { loadConfig } from '../../src/config.ts';
 import { openStore } from '../../src/db/store.ts';
 import { createApp, type AppDeps } from '../../src/http/app.ts';
 import type { ParsedItem } from '../../src/types.ts';
 import { parseWhitelist } from '../../src/whitelist.ts';
+import { openConfig } from './config.ts';
 
 export const LIST = 'https://example.com/list.opml';
 export const OTHER = 'https://elsewhere.example/list.opml';
@@ -62,7 +62,7 @@ export function setup(overrides: Partial<AppDeps> = {}) {
   const push = new Hono().post('/rsscloud', (c) => c.text('pushed'));
   const deps: AppDeps = {
     store,
-    config: loadConfig({}),
+    config: openConfig({}),
     push: {
       routes: push,
       syncList: async () => {},

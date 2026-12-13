@@ -3,7 +3,6 @@ import type { AddressInfo } from 'node:net';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { loadConfig } from '../src/config.ts';
 import { openStore, type Store } from '../src/db/store.ts';
 import { createApp } from '../src/http/app.ts';
 import { isPrivateAddress } from '../src/net/addresses.ts';
@@ -13,6 +12,7 @@ import { Poller } from '../src/poll/poller.ts';
 import { parseWhitelist, type Whitelist } from '../src/whitelist.ts';
 import { closeConnections } from './support/close-connections.ts';
 import { responseHeaders, RSS, type Reply } from './support/include-server.ts';
+import { openConfig } from './support/config.ts';
 
 /**
  * The test server listens on 127.0.0.1, so that one address is let through. Every
@@ -114,10 +114,10 @@ afterEach(async () => {
   store.close();
 });
 
-function startPoller(config: Partial<ReturnType<typeof loadConfig>> = {}): void {
+function startPoller(config: Partial<ReturnType<typeof openConfig>> = {}): void {
   const ctx = {
     store,
-    config: { ...loadConfig({}), ...config },
+    config: { ...openConfig({}), ...config },
     onFeedUpdated: () => {},
     push: {
       routes: undefined as never,
@@ -148,7 +148,7 @@ describe('a list with includes', () => {
 
     const { app } = createApp({
       store,
-      config: loadConfig({}),
+      config: openConfig({}),
       push: { routes: new Hono() } as never,
       whitelist: () => whitelist,
     });

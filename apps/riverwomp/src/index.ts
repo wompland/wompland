@@ -1,5 +1,7 @@
 import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { serve } from '@hono/node-server';
+import { log, startTelemetry } from '@wompland/telemetry';
 
 import { loadConfig, type Config } from './config.ts';
 import { openStore, type Store } from './db/store.ts';
@@ -9,24 +11,28 @@ import { Poller } from './poll/poller.ts';
 import { createPush } from './push/index.ts';
 import { WhitelistWatcher } from './whitelist.ts';
 
-/** Below compose's `stop_grace_period`, so the WAL checkpoint in `store.close()` beats SIGKILL. */
-const SHUTDOWN_DEADLINE_MS = 10_000;
+/** Together below compose's `stop_grace_period`, so the WAL checkpoint in `store.close()` beats SIGKILL. */
+const POLLER_DEADLINE_MS = 10_000;
+const TELEMETRY_DEADLINE_MS = 5_000;
 
-const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
+const logInfo = (message: string) => log.info(message);
 
 function main(): void {
   const config = loadConfig();
+  const stopTelemetry = config.telemetry
+    ? startTelemetry(new URL('../package.json', import.meta.url))
+    : undefined;
   const store = openStoreIn(config);
   const whitelist = new WhitelistWatcher({
     path: config.whitelistPath,
     settings: store.settings,
     onChange: (next) => poller.syncWhitelist(next),
-    log,
+    log: logInfo,
   });
-  const push = createPush({ store, config, log, onNotify: (url) => poller.notify(url) });
+  const push = createPush({ store, config, log: logInfo, onNotify: (url) => poller.notify(url) });
   const http = createApp({ store, config, push, whitelist: () => whitelist.current() });
   const poller = new Poller(
-    { store, config, push, clock: new Clock(), log, onFeedUpdated: http.broadcast },
+    { store, config, push, clock: new Clock(), log: logInfo, onFeedUpdated: http.broadcast },
     () => whitelist.current(),
   );
   const server = listen(http, config);
@@ -35,13 +41,14 @@ function main(): void {
   onShutdown(async () => {
     whitelist.close();
     server.close();
-    await Promise.race([poller.stop(), delay(SHUTDOWN_DEADLINE_MS)]);
+    await Promise.race([poller.stop(), delay(POLLER_DEADLINE_MS)]);
     store.close();
+    if (stopTelemetry) await Promise.race([stopTelemetry(), delay(TELEMETRY_DEADLINE_MS)]);
   });
 }
 
 function openStoreIn(config: Config): Store {
-  mkdirSync(config.dataDir, { recursive: true });
+  mkdirSync(dirname(config.dbPath), { recursive: true });
   return openStore(config.dbPath);
 }
 
@@ -53,14 +60,15 @@ function listen(http: ReturnType<typeof createApp>, config: Config) {
       hostname: config.host,
       websocket: http.websocket,
     },
-    () => log(listeningMessage(config)),
+    () => log.info(listeningMessage(config)),
   );
   return server;
 }
 
 function listeningMessage(config: Config): string {
-  const push = config.publicUrl ? `as ${config.publicUrl}` : 'with push disabled (no PUBLIC_URL)';
-  return `river listening on ${config.host}:${config.port} ${push}`;
+  const signIn = config.signIn ? `signing in with ${config.signIn.issuer}` : 'open to anyone';
+  const push = config.publicUrl ? `push as ${config.publicUrl}` : 'push off (no public APP_URL)';
+  return `RiverWomp listening on http://localhost:${config.port} (database ${config.dbPath}), ${signIn}, ${push}`;
 }
 
 function onShutdown(cleanup: () => Promise<void>): void {
@@ -68,7 +76,7 @@ function onShutdown(cleanup: () => Promise<void>): void {
   const stop = async (signal: string) => {
     if (stopping) return;
     stopping = true;
-    log(`${signal}: shutting down`);
+    log.info(`${signal}: shutting down`);
     await cleanup();
     process.exit(0);
   };

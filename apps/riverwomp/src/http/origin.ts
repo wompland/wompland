@@ -11,7 +11,7 @@ export interface ServerOrigin {
 }
 
 /**
- * `PUBLIC_URL` when set, otherwise the request origin. Any client can send forwarded
+ * `APP_URL` when set and public, otherwise the request origin. Any client can send forwarded
  * headers, so `X-Forwarded-Proto` and `X-Forwarded-Host` never count.
  */
 export function serverOrigin(c: Context, config: Pick<Config, 'publicUrl'>): ServerOrigin {

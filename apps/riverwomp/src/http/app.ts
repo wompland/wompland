@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { log, requestSpans } from '@wompland/telemetry';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { etag, RETAINED_304_HEADERS } from 'hono/etag';
@@ -77,6 +78,7 @@ export function createApp(deps: AppDeps): {
   const server = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
   const hub = createSocketHub(deps.maxSockets);
 
+  app.use(requestSpans());
   app.get('/healthz', (c) => c.text('ok'));
   app.get('/_ws/', hub.admit, upgradeWebSocket(hub.events));
   // Push verification must always echo its challenge, so those routes come before ETags.
@@ -88,7 +90,7 @@ export function createApp(deps: AppDeps): {
   app.onError((err, c) => {
     // A deliberate refusal, such as the 413 from a body limit, carries its own response.
     if (err instanceof HTTPException) return err.getResponse();
-    console.error(`${new Date().toISOString()} ${c.req.method} ${c.req.path}: ${err.stack}`);
+    log.error(`${c.req.method} ${c.req.path} failed`, err);
     return c.json({ message: 'Internal server error.' }, 500);
   });
   return { app, websocket: { server }, broadcast: hub.broadcast };

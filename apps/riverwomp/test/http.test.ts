@@ -2,7 +2,6 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { describe, expect, it, vi } from 'vitest';
 
-import { loadConfig } from '../src/config.ts';
 import type { FeedRecord } from '../src/types.ts';
 import {
   LIST,
@@ -17,6 +16,7 @@ import {
   q,
   getJson,
 } from './support/http-app.ts';
+import { openConfig } from './support/config.ts';
 
 const FORWARDED = { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'river.example' };
 
@@ -322,8 +322,8 @@ describe('hosted pages', () => {
     expect(csp).not.toContain('river.example');
   });
 
-  it('prefers PUBLIC_URL over the request', async () => {
-    const config = loadConfig({ PUBLIC_URL: 'https://public.example' });
+  it('prefers APP_URL over the request', async () => {
+    const config = openConfig({ APP_URL: 'https://public.example' });
     const res = await setup({ config }).app.request('/lists/example/river');
     const page = await res.text();
     expect(page).toContain('server="https://public.example/"');
