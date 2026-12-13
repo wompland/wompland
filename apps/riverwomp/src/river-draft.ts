@@ -1,3 +1,4 @@
+import type { PublishedOpmlList } from '@wompland/domain';
 import { z } from 'zod';
 
 /** What a person says about a river they follow. */
@@ -82,6 +83,19 @@ export function parseRiverForm(form: RiverForm): ParsedRiverForm {
 export function slugFromUrl(url: URL): string {
   const path = url.pathname.replace(/\.opml$/i, '').replace(/\/(subscriptions)?$/i, '');
   return slugFromText(`${url.hostname}${path}`.replace(/^www\./, ''));
+}
+
+/**
+ * A list another womp publishes, as this form would hold it. Its slug may have
+ * characters a river's cannot, such as the dot in `blogroll.opml`.
+ */
+export function formForPublishedList({ url, slug, title }: PublishedOpmlList): RiverForm {
+  return {
+    url,
+    slug: slugFromText(slug.replace(/\.opml$/i, '')),
+    title: title.trim().slice(0, RIVER_FIELD_LIMITS.title),
+    description: '',
+  };
 }
 
 /** The text as a slug, cut to fit, or nothing when it has no letter or digit a slug can hold. */

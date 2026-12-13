@@ -8,12 +8,18 @@ import type { River } from '../db/store.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import type { OwnerId } from '../owner.ts';
 import {
+  formForPublishedList,
   parseRiverForm,
   type RiverDraft,
   type RiverForm,
-  type RiverFormErrors,
 } from '../river-draft.ts';
-import { editRiverPage, newRiverPage } from '../ui/river-form.ts';
+import { fetchOpmlLists } from '../tubewomp.ts';
+import {
+  editRiverPage,
+  newRiverPage,
+  type RiverFormProps,
+  type TubeWompOffer,
+} from '../ui/river-form.ts';
 import type { Html } from '../ui/layout.ts';
 import { deleteRiverPage, messagePage, ownRiversPage, type OwnRiver } from '../ui/rivers.ts';
 import type { AppDeps } from './app.ts';
@@ -45,19 +51,38 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
   async function submit(
     c: Context,
     save: (draft: RiverDraft) => void,
-    again: (form: { values: RiverForm; errors: RiverFormErrors }) => Html,
+    again: (form: RiverFormProps) => Html | Promise<Html>,
   ): Promise<Response> {
     const values = formValues(await c.req.parseBody());
     const parsed = parseRiverForm(values);
-    if (parsed.kind === 'invalid') return page(c, again({ values, errors: parsed.errors }), 400);
+    if (parsed.kind === 'invalid')
+      return page(c, await again({ values, errors: parsed.errors }), 400);
     try {
       save(parsed.draft);
     } catch (error) {
       if (!(error instanceof ConflictError)) throw error;
-      return page(c, again({ values, errors: { slug: error.message } }), 409);
+      return page(c, await again({ values, errors: { slug: error.message } }), 409);
     }
     deps.syncLists();
     return c.redirect('/', 303);
+  }
+
+  /** The form works without TubeWomp, so a failure there is only logged and said. */
+  async function offer(c: Context<ManageEnv>): Promise<TubeWompOffer> {
+    const { tubewompUrl } = deps.config;
+    const token = await deps.signIn?.accessToken(c);
+    if (tubewompUrl === undefined || token === undefined) return { kind: 'off' };
+    const followed = new Set(store.rivers.listFor(c.var.owner).map((river) => river.opmlUrl));
+    try {
+      const lists = await fetchOpmlLists(tubewompUrl, token);
+      return {
+        kind: 'lists',
+        lists: lists.filter(({ url }) => !followed.has(url)).map(formForPublishedList),
+      };
+    } catch (error) {
+      log.error('Could not get the OPML lists from TubeWomp', error);
+      return { kind: 'unreachable' };
+    }
   }
 
   const routes = new Hono<ManageEnv>();
@@ -77,11 +102,15 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
     const rivers = store.rivers.listFor(owner).map((river) => ownRiver(deps, river));
     return page(c, ownRiversPage(store.usernames.publicNameOf(owner), rivers, new Date()));
   });
-  routes.get('/rivers/new', (c) =>
-    page(c, newRiverPage({ values: formValues(c.req.query()), errors: {} })),
+  routes.get('/rivers/new', async (c) =>
+    page(c, newRiverPage({ values: formValues(c.req.query()), errors: {} }, await offer(c))),
   );
   routes.post('/rivers', (c) =>
-    submit(c, (draft) => void store.rivers.create(c.var.owner, draft), newRiverPage),
+    submit(
+      c,
+      (draft) => void store.rivers.create(c.var.owner, draft),
+      async (form) => newRiverPage(form, await offer(c)),
+    ),
   );
   routes.get('/rivers/:id/edit', (c) => {
     const river = store.rivers.getOwned(c.var.owner, c.req.param('id'));

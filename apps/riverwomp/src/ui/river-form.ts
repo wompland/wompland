@@ -8,12 +8,50 @@ export interface RiverFormProps {
   errors: RiverFormErrors;
 }
 
-export function newRiverPage(props: RiverFormProps): Html {
+/**
+ * The OPML lists the person could add with one click: none to speak of when RiverWomp
+ * knows no TubeWomp, or the ones there that they do not follow yet.
+ */
+export type TubeWompOffer =
+  { kind: 'off' } | { kind: 'unreachable' } | { kind: 'lists'; lists: RiverForm[] };
+
+export function newRiverPage(props: RiverFormProps, offer: TubeWompOffer): Html {
   return managementLayout(
     'Add a river',
     html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Add a river</h1>
-      ${riverForm(props, '/rivers', 'Add river')}`,
+      ${tubewompSection(offer)} ${riverForm(props, '/rivers', 'Add river')}`,
   );
+}
+
+function tubewompSection(offer: TubeWompOffer): Html {
+  if (offer.kind === 'off') return html``;
+  return html`<section class="border-base-content mb-8 border-2 p-4">
+    <h2 class="text-h3 mb-2 font-bold">Your TubeWomp lists</h2>
+    ${offer.kind === 'lists' ? offeredLists(offer.lists) : html`<p>Could not reach TubeWomp.</p>`}
+  </section>`;
+}
+
+function offeredLists(lists: RiverForm[]): Html {
+  if (lists.length === 0) return html`<p>There are none you don’t follow already.</p>`;
+  return html`<ul class="divide-base-300 divide-y-2">
+    ${lists.map(
+      (list) =>
+        html`<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+          <div class="min-w-0 flex-1 basis-56">
+            <p class="font-semibold">${list.title}</p>
+            <p class="text-label font-mono text-(--muted)">${list.url}</p>
+          </div>
+          <form method="post" action="/rivers">
+            <input type="hidden" name="url" value="${list.url}" />
+            <input type="hidden" name="slug" value="${list.slug}" />
+            <input type="hidden" name="title" value="${list.title}" />
+            <button class="btn btn-sm btn-primary" type="submit" aria-label="Add ${list.title}">
+              Add
+            </button>
+          </form>
+        </li>`,
+    )}
+  </ul>`;
 }
 
 export function editRiverPage(props: RiverFormProps, id: string): Html {
