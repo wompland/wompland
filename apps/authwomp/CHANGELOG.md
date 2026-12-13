@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/wompland/wompland/compare/authwomp-v1.5.0...authwomp-v1.5.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **authwomp:** never leave a new account without a sign-in ([799370e](https://github.com/wompland/wompland/commit/799370e75dd6906f05fa5b04d34fb0778abd73b5))
+
 ## [1.5.0](https://github.com/wompland/wompland/compare/authwomp-v1.4.0...authwomp-v1.5.0) (2026-12-12)
 
 
