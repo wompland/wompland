@@ -20,7 +20,9 @@ log.error('Could not reach the provider', error);
 - `startTelemetry(manifestUrl)` names the service and its version from the
   womp's `package.json`, traces outgoing `fetch` calls without their query
   strings, and returns a function that sends pending telemetry and stops. Call
-  it on SIGTERM.
+  it on SIGTERM. `http.client.request.duration` covers every host together,
+  because a series for each host is too much for a womp that reads thousands of
+  feeds. The spans still name the host.
 - `requestSpans()` is Hono middleware that traces each request and records
   `http.server.request.duration`, named after the route that answered. Spans
   keep only the URL's path, because query strings can carry tokens and codes.
