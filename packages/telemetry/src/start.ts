@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { NodeSDK } from '@opentelemetry/sdk-node';
+import { fetchDurationView } from './fetch-metrics.ts';
 import { fetchSpans } from './fetch-spans.ts';
 
 /**
@@ -18,6 +19,7 @@ export function startTelemetry(manifestUrl: URL): () => Promise<void> {
   const sdk = new NodeSDK({
     resource: resourceFromAttributes({ 'service.name': name, 'service.version': version }),
     instrumentations: [fetchSpans()],
+    views: [fetchDurationView],
   });
   sdk.start();
   return () => sdk.shutdown();
