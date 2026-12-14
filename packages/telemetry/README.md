@@ -23,6 +23,10 @@ log.error('Could not reach the provider', error);
   it on SIGTERM. `http.client.request.duration` covers every host together,
   because a series for each host is too much for a womp that reads thousands of
   feeds. The spans still name the host.
+- Only fetches made for a traced request or job are recorded. A womp's
+  background work, such as checking feeds on a timer, sends nothing.
+- `untraced(work)` runs work that a request starts but does not wait for, so
+  that its fetches count as background work too.
 - `requestSpans()` is Hono middleware that traces each request and records
   `http.server.request.duration`, named after the route that answered. Spans
   keep only the URL's path, because query strings can carry tokens and codes.

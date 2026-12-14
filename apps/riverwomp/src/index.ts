@@ -2,7 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { OidcClient } from '@wompland/oidc-client';
-import { log, startTelemetry } from '@wompland/telemetry';
+import { log, startTelemetry, untraced } from '@wompland/telemetry';
 
 import { loadConfig, type Config } from './config.ts';
 import { openStore, type Store } from './db/store.ts';
@@ -26,12 +26,17 @@ function main(): void {
     ? startTelemetry(new URL('../package.json', import.meta.url))
     : undefined;
   const store = openStoreIn(config);
-  const push = createPush({ store, config, log: logInfo, onNotify: (url) => poller.notify(url) });
+  const push = createPush({
+    store,
+    config,
+    log: logInfo,
+    onNotify: (url) => untraced(() => poller.notify(url)),
+  });
   const http = createApp({
     store,
     config,
     push,
-    syncLists: () => poller.syncLists(),
+    syncLists: () => untraced(() => poller.syncLists()),
     signIn: config.signIn && new OidcClient({ config: config.signIn, cookiePrefix: 'riverwomp' }),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
