@@ -62,3 +62,11 @@ Feeds are untrusted. The server sanitizes every post against an allowlist, and
 the river page accepts markup only through the `river` Trusted Types policy.
 Every page has a strict Content Security Policy, set in `src/http/csp.ts`.
 Forms accept posts only from RiverWomp's own origin.
+
+## Telemetry
+
+`@wompland/telemetry` sends traces, metrics and logs over OTLP when
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set. Each request and each fetch of a list or
+feed is a span that names its host. `http.client.request.duration` covers every
+host together: one list can name thousands of sites, and a series for each
+would overload the collector.
