@@ -21,6 +21,7 @@
     "hono": "^5.0.1"
   },
   "devDependencies": {
+    "@opentelemetry/context-async-hooks": "^3.1.2",
     "@opentelemetry/sdk-logs": "^3.1.2",
     "@opentelemetry/sdk-trace": "^3.1.2",
     "@types/node": "^26.6.6",
