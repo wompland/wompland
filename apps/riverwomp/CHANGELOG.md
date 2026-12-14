@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/wompland/wompland/compare/riverwomp-v1.0.1...riverwomp-v1.0.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **riverwomp:** keep feed checks out of telemetry ([3a6c67d](https://github.com/wompland/wompland/commit/3a6c67d0375a8a23a77da22d350090af07f6a96b))
+
 ## [1.0.1](https://github.com/wompland/wompland/compare/riverwomp-v1.0.0...riverwomp-v1.0.1) (2026-12-14)
 
 
