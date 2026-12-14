@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/wompland/wompland/compare/telemetry-v0.3.1...telemetry-v0.3.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **telemetry:** record only the fetches made for a request or job ([ba7ab60](https://github.com/wompland/wompland/commit/ba7ab60f9c7fd68dd3d1eaf403ac1f02749e3113))
+
 ## [0.3.1](https://github.com/wompland/wompland/compare/telemetry-v0.3.0...telemetry-v0.3.1) (2026-12-14)
 
 
