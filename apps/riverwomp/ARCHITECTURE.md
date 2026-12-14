@@ -66,7 +66,9 @@ Forms accept posts only from RiverWomp's own origin.
 ## Telemetry
 
 `@wompland/telemetry` sends traces, metrics and logs over OTLP when
-`OTEL_EXPORTER_OTLP_ENDPOINT` is set. Each request and each fetch of a list or
-feed is a span that names its host. `http.client.request.duration` covers every
-host together: one list can name thousands of sites, and a series for each
-would overload the collector.
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set. They cover what people do: each request
+is a span, with the fetches made to answer it, and each error is logged.
+
+Checks of lists and feeds are not traced, even when a request starts them.
+There are thousands an hour, and the database already keeps each feed's last
+error. `src/index.ts` passes them through `untraced`.
