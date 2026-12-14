@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1](https://github.com/wompland/wompland/compare/telemetry-v0.3.0...telemetry-v0.3.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **telemetry:** count fetches to every host in one series ([721b27a](https://github.com/wompland/wompland/commit/721b27a466378e4e7d83b8caaab59edb95415e3c))
+* **telemetry:** count fetches to every host in one series ([d11edc2](https://github.com/wompland/wompland/commit/d11edc2031d80e83f6364da0fb3a68be06f997c8))
+
 ## [0.3.0](https://github.com/wompland/wompland/compare/telemetry-v0.2.0...telemetry-v0.3.0) (2026-12-12)
 
 

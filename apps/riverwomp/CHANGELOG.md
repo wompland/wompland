@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/wompland/wompland/compare/riverwomp-v1.0.0...riverwomp-v1.0.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **riverwomp:** stop sending a metric series for every feed's host ([ce1598c](https://github.com/wompland/wompland/commit/ce1598cd2873bb0cc0739dbe9c64bc45443f87b0))
+* **telemetry:** count fetches to every host in one series ([721b27a](https://github.com/wompland/wompland/commit/721b27a466378e4e7d83b8caaab59edb95415e3c))
+
 ## 1.0.0 (2026-12-13)
 
 
