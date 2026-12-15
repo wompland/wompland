@@ -13,6 +13,11 @@ export function publicLayout(props: LayoutProps, body: Html): Html {
   return layout(props, html`<a class="btn btn-ghost btn-sm ml-auto" href="/">Sign in</a>`, body);
 }
 
+/** The homepage, which offers to sign in in its body. */
+export function homeLayout(props: LayoutProps, body: Html): Html {
+  return layout(props, html``, body);
+}
+
 /** A page for the person who is signed in, with their app menu. */
 export function managementLayout(title: string, body: Html): Html {
   const head = html`<script type="module" src="/assets/app-menu.js"></script>`;

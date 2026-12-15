@@ -36,7 +36,7 @@ const valueIn = (page: string, field: string) =>
   new RegExp(`<input[^>]* value="([^"]*)"[^>]* name="${field}"`).exec(page)?.[1];
 
 describe('signing in', () => {
-  it.each(['/', '/rivers/new', '/rivers/x/edit', '/rivers/x/delete', '/nope'])(
+  it.each(['/rivers/new', '/rivers/x/edit', '/rivers/x/delete', '/nope'])(
     'is needed for %s',
     async (path) => {
       expect((await app.request(path)).headers.get('location')).toBe('/auth/login');
@@ -73,6 +73,38 @@ describe('signing in', () => {
     const open = browserOf(setup({ store }).app, '');
     expect((await open.post('/rivers', { url: ADAS, slug: 'mine' })).status).toBe(303);
     expect(store.rivers.findBySlug(LOCAL_OWNER, 'mine')?.opmlUrl).toBe(ADAS);
+  });
+});
+
+describe('the homepage', () => {
+  it('tells someone who is not signed in what RiverWomp is, and how to sign in', async () => {
+    const res = await app.request('/');
+    expect(res.status).toBe(200);
+    const page = await pageText(res);
+    expect(page).toContain('river-of-news feed reader');
+    expect(page).toContain('href="/auth/login?return_to=%2F"');
+  });
+
+  it('tells site owners how RiverWomp identifies itself', async () => {
+    const { userAgent } = openConfig();
+    expect(userAgent).toMatch(/^RiverWomp\/\S+ \(\+https:\/\/river\.wompland\.com\)$/);
+    expect(await pageText(app.request('/'))).toContain(
+      `<code class="font-mono">${userAgent}</code>`,
+    );
+  });
+
+  it('runs no scripts and loads nothing from elsewhere', async () => {
+    const csp = (await app.request('/')).headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).not.toContain('script-src');
+  });
+
+  it('gives way to the person’s rivers once they are signed in', async () => {
+    expect(await pageText(ada.get('/'))).toContain('Your rivers');
+  });
+
+  it('is not shown when RiverWomp runs open', async () => {
+    expect(await pageText(setup({ store }).app.request('/'))).toContain('Your rivers');
   });
 });
 
