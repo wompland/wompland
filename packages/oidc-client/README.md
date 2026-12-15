@@ -41,6 +41,10 @@ if (config !== undefined) {
 requests 401. Someone who may not use the womp gets a "No access" page when
 they come back from AuthWomp. Key anything you store on `sub`.
 
+`await signIn.signedIn(c)` tells whether a request comes from someone signed
+in, without sending them to sign in or setting `c.var.user`. Use it to show a
+public page, such as a homepage, to people who are not signed in.
+
 ## Asking another womp
 
 Every womp gets the same `sub` for a person, so one womp can ask another for

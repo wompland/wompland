@@ -16,12 +16,13 @@ import { LOCAL_OWNER, ownerId, type OwnerId } from '../owner.ts';
 import type { Push } from '../push/index.ts';
 import type { FeedRecord } from '../types.ts';
 import { apiRoutes } from './api.ts';
+import { homepage } from './home.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
 import { publicRoutes } from './public.ts';
 import { createSocketHub, MAX_FRAME_BYTES } from './socket.ts';
 
 /** The part of the sign-in client the app uses. */
-export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'accessToken'>;
+export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn' | 'accessToken'>;
 
 export interface AppDeps {
   store: Store;
@@ -104,6 +105,7 @@ export function createApp(deps: AppDeps): {
   const { signIn } = deps;
   if (signIn !== undefined) {
     app.route('/', signIn.routes);
+    app.get('/', homepage(signIn, deps.config.userAgent));
     app.use('*', signIn.requireUser);
   }
   app.use('*', async (c, next) => {

@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import type { OidcEnv } from '@wompland/oidc-client';
 import { OidcClient } from '@wompland/oidc-client';
+import { Hono } from 'hono';
 import { blogrollPipe, chain, publish, source, transform } from '../core/pipe-fixtures.ts';
 import type { PipeDraft } from '../core/pipe.ts';
 import type { Run } from '../core/run.ts';
 import { fixture, stubContext } from '../core/testing.ts';
+import type { SignIn } from './app.ts';
 import { createApp } from './app.ts';
 import { Runner } from './runner.ts';
 import { Store } from './store.ts';
@@ -21,10 +24,16 @@ let store: Store;
 let context: ReturnType<typeof stubContext>;
 let app: ReturnType<typeof createApp>;
 
+const USER_AGENT = 'TubeWomp/1.2.3 (+https://tube.wompland.com)';
+
 beforeEach(() => {
   store = new Store(':memory:');
   context = stubContext(pages);
-  app = createApp({ store, runner: new Runner({ store, fetch: context.fetch }) });
+  app = createApp({
+    store,
+    runner: new Runner({ store, fetch: context.fetch }),
+    userAgent: USER_AGENT,
+  });
 });
 
 afterEach(() => store.close());
@@ -184,14 +193,70 @@ describe('the TubeWomp server', () => {
       runner: new Runner({ store, fetch: context.fetch }),
       signIn,
       adminDir: join(import.meta.dirname, '../admin/public'),
+      userAgent: USER_AGENT,
     });
     assert.equal((await locked.request('/api/pipes')).status, 401);
-    const page = await locked.request('/', { headers: { accept: 'text/html' } });
-    assert.equal(page.headers.get('location'), '/auth/login?return_to=%2F');
+    const page = await locked.request('/pipes', { headers: { accept: 'text/html' } });
+    assert.equal(page.headers.get('location'), '/auth/login?return_to=%2Fpipes');
     assert.equal((await locked.request('/p/local/missing')).status, 404);
     assert.equal((await locked.request('/health')).status, 200);
     assert.equal((await locked.request('/shared/opml-lists')).status, 401);
     assert.equal((await locked.request('/favicon.svg')).status, 200);
     assert.equal((await locked.request('/horizontal.svg')).status, 401);
+  });
+});
+
+/** Sign-in is tested in @wompland/oidc-client. Here the `x-person` header says who is asking. */
+const headerSignIn: SignIn = {
+  routes: new Hono<OidcEnv>(),
+  requireUser: async (c, next) => {
+    const sub = c.req.header('x-person');
+    if (sub === undefined) return c.redirect('/auth/login');
+    c.set('user', { sub, confirmedAt: 0 });
+    await next();
+  },
+  signedIn: (c) => Promise.resolve(c.req.header('x-person') !== undefined),
+  appUrl: 'https://tube.example',
+  bearerSubject: () => Promise.resolve(undefined),
+};
+
+describe('the homepage', () => {
+  const withSignIn = () =>
+    createApp({
+      store,
+      runner: new Runner({ store, fetch: context.fetch }),
+      signIn: headerSignIn,
+      adminDir: join(import.meta.dirname, '../admin'),
+      userAgent: USER_AGENT,
+    });
+
+  it('tells a visitor who is not signed in what TubeWomp is, and how to sign in', async () => {
+    const response = await withSignIn().request('/', { headers: { accept: 'text/html' } });
+    assert.equal(response.status, 200);
+    const body = await response.text();
+    assert.match(body, /turns web pages into feeds/);
+    assert.match(body, /href="\/auth\/login\?return_to=%2F"/);
+  });
+
+  it('tells site owners how TubeWomp identifies itself and how to keep it out', async () => {
+    const body = await (await withSignIn().request('/')).text();
+    assert.ok(body.includes(USER_AGENT));
+    assert.match(body, /User-agent: TubeWomp\s+Disallow: \//);
+  });
+
+  it('shows the admin to someone signed in', async () => {
+    const response = await withSignIn().request('/', { headers: { 'x-person': 'user-ada' } });
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /<div id="root">/);
+  });
+
+  it('is the admin when sign-in is off', async () => {
+    const open = createApp({
+      store,
+      runner: new Runner({ store, fetch: context.fetch }),
+      adminDir: join(import.meta.dirname, '../admin'),
+      userAgent: USER_AGENT,
+    });
+    assert.match(await (await open.request('/')).text(), /<div id="root">/);
   });
 });

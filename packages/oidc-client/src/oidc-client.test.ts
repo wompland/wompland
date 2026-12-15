@@ -150,6 +150,7 @@ beforeEach(() => {
   app.get('/api/secret', (c) => c.json({ for: c.var.user.sub }));
   app.get('/', (c) => c.text('home'));
   womps = new Hono()
+    .get('/signed-in', async (c) => c.json({ signedIn: await client.signedIn(c) }))
     .get('/ask', async (c) => c.json({ token: (await client.accessToken(c)) ?? null }))
     .get('/answer', async (c) => c.json({ sub: (await client.bearerSubject(c)) ?? null }));
 });
@@ -305,6 +306,28 @@ describe('GET /auth/apps', () => {
 
   it('needs a session', async () => {
     assert.equal((await app.request('/auth/apps')).status, 401);
+  });
+});
+
+describe('telling whether a request is signed in', () => {
+  const signedIn = async (headers: Record<string, string>) =>
+    (await womps.request('/signed-in', { headers })).json();
+
+  it('says yes to someone signed in', async () => {
+    assert.deepEqual(await signedIn({ cookie: cookiesFrom(await signIn()) }), { signedIn: true });
+  });
+
+  it('says no to someone with no session, without sending them to sign in', async () => {
+    const response = await womps.request('/signed-in', { headers: PAGE });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { signedIn: false });
+  });
+
+  it('says no once the person may no longer use the app', async () => {
+    const cookie = cookiesFrom(await signIn());
+    provider.recheck = 'refuse';
+    pass(15 * MINUTE + 1);
+    assert.deepEqual(await signedIn({ cookie }), { signedIn: false });
   });
 });
 
