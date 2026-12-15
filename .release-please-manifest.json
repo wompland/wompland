@@ -6,5 +6,5 @@
   "packages/oidc-client": "0.8.0",
   "packages/telemetry": "0.3.2",
   "sites/branding": "0.2.2",
-  "sites/homepage": "0.3.0"
+  "sites/homepage": "0.3.1"
 }
