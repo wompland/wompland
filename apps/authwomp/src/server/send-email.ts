@@ -100,13 +100,16 @@ async function send({ deps, mailer, bearer, template }: Send, body: unknown): Pr
   const sendId = deps.store.templateSends.record(sender);
   try {
     await sendToEach(mailer, envelopeOf(template, builtIns['user.email']), email);
-    return { result: 'sent' };
   } catch (error) {
     if (!(error instanceof MailError)) throw error;
     log.error(`Template email ${template.key} not sent`, error);
     deps.store.templateSends.forget(sendId);
     return { result: 'mail_failed' };
   }
+  if (template.addSenderTo !== undefined) {
+    deps.store.groups.addMember(template.addSenderTo, bearer.user.id);
+  }
+  return { result: 'sent' };
 }
 
 function answer(c: Context, outcome: Outcome): Response {

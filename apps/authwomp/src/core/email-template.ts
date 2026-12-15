@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ClientId } from './ids.ts';
+import type { ClientId, GroupId } from './ids.ts';
 
 /** A template's name in `POST /email/:key`: a lowercase letter, then letters, digits and hyphens. */
 export type TemplateKey = string & { readonly __brand: 'TemplateKey' };
@@ -27,6 +27,8 @@ export interface EmailTemplate {
   replyToSignedInUser: boolean;
   /** The apps that may send it. With none, no app may. */
   allowedClientIds: ClientId[];
+  /** The group the person joins once it is sent, if any. */
+  addSenderTo?: GroupId;
 }
 
 /** What an admin typed into the template form. */
@@ -138,8 +140,10 @@ export function renderTemplate(
   return { subject, text, html: escapeHtml(text).replace(/\r?\n/g, '<br>\n') };
 }
 
-/** The template an admin typed, without the apps that may send it. Throws an InvalidTemplateError. */
-export function parseTemplateForm(form: TemplateForm): Omit<EmailTemplate, 'allowedClientIds'> {
+/** The template an admin typed, without the apps and group it names. Throws an InvalidTemplateError. */
+export function parseTemplateForm(
+  form: TemplateForm,
+): Omit<EmailTemplate, 'allowedClientIds' | 'addSenderTo'> {
   const key = form.key.trim();
   if (!isTemplateKey(key)) {
     throw new InvalidTemplateError(

@@ -301,7 +301,8 @@ such as "is in Beta", that an admin sets up for the app on purpose.
 
 An admin writes a template in `/admin`: a key, a plain-text subject and body
 with `{{ field }}` placeholders, fixed recipients, whether it also goes to the
-signed-in person, whether replies go to them, and the apps that may send it.
+signed-in person, whether replies go to them, the apps that may send it, and
+optionally a group to add the sender to after sending.
 The fields a caller must send are the placeholders without a dot. They are
 derived from the subject and body each time, never stored as a second list
 that could drift. `{{user.name}}`, `{{user.email}}`, `{{user.username}}` and
@@ -326,6 +327,13 @@ learns its fields:
 | 429    | `{"error":"rate_limited","retryAfter"}` and `Retry-After`                 | Over 1 a minute or 5 an hour for this person and template.                                   |
 | 502    | `{"error":"mail_failed"}`                                                 | The mailer failed. The send does not count toward the limits.                                |
 | 202    | `{"sent":true}`                                                           | Sent.                                                                                        |
+
+Only a send that answers 202 adds the sender to the template's group, if it
+has one. Someone already in the group stays in it, so sending again is fine.
+No other answer changes anyone's groups. Deleting the group clears the
+template's setting (`ON DELETE SET NULL`), and the template keeps working
+without it. With the `groups` scope, an app can then see that the person has
+sent the template, for example to show that they have applied.
 
 Each recipient gets their own message, so no one sees another's address.
 Values in the subject have line breaks turned into spaces. The HTML part is

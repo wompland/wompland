@@ -115,7 +115,8 @@ export const TABLES = `
     to_signed_in_user INTEGER NOT NULL,
     reply_to_signed_in_user INTEGER NOT NULL,
     created_by TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    add_sender_to TEXT REFERENCES user_groups (id) ON DELETE SET NULL
   );
   CREATE TABLE IF NOT EXISTS email_template_clients (
     template_key TEXT NOT NULL REFERENCES email_templates (key) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -144,6 +145,7 @@ export const ADDED_COLUMNS = [
   ['clients', 'home_url', 'TEXT'],
   ['clients', 'logo_url', 'TEXT'],
   ['access_tokens', 'code_hash', "TEXT NOT NULL DEFAULT ''"],
+  ['email_templates', 'add_sender_to', 'TEXT REFERENCES user_groups (id) ON DELETE SET NULL'],
 ] as const;
 
 /** Indexes on added columns, made once the columns are there. */
