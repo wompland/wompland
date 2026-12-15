@@ -234,7 +234,8 @@ label[for] {
 :where(:root:not([data-beta='applied'])) .if-applied,
 :where(:root:not([data-beta='admitted'])) .if-admitted { display: none; visibility: hidden; }
 
-/* The homepage stacks its beta lines in one cell, so the line can change after load without moving anything. */
+/* The homepage stacks its beta lines in one cell, so the line can change after load without moving anything.
+   Its hidden lines keep their box but stay invisible, which is why the rule above uses :where. */
 .beta-line { display: grid; }
 .beta-line > * { grid-area: 1 / 1; display: block; }
 
