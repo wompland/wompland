@@ -230,9 +230,13 @@ label[for] {
 }
 
 /* The inline script in <head> marks a browser that has applied for the beta, before first paint. */
-[data-beta] .if-new,
-:root:not([data-beta='applied']) .if-applied,
-:root:not([data-beta='admitted']) .if-admitted { display: none; }
+:where([data-beta]) .if-new,
+:where(:root:not([data-beta='applied'])) .if-applied,
+:where(:root:not([data-beta='admitted'])) .if-admitted { display: none; visibility: hidden; }
+
+/* The homepage stacks its beta lines in one cell, so the line can change after load without moving anything. */
+.beta-line { display: grid; }
+.beta-line > * { grid-area: 1 / 1; display: block; }
 
 .hint { font-size: 0.9375rem; color: var(--muted); }
 
