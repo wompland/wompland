@@ -5,6 +5,7 @@ export const TABLES = `
     username TEXT,
     picture TEXT,
     is_admin INTEGER NOT NULL,
+    primary_email TEXT,
     created_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS identities (
@@ -141,6 +142,7 @@ export const TABLES = `
 /** Columns added since a table was first released, for databases made before them. */
 export const ADDED_COLUMNS = [
   ['users', 'username', 'TEXT'],
+  ['users', 'primary_email', 'TEXT'],
   ['clients', 'access', "TEXT NOT NULL DEFAULT 'everyone'"],
   ['clients', 'home_url', 'TEXT'],
   ['clients', 'logo_url', 'TEXT'],

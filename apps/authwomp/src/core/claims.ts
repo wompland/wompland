@@ -1,5 +1,6 @@
 import type { Identity, User } from './account.ts';
 import type { UserId } from './ids.ts';
+import { emailOf, recentFirst } from './profile.ts';
 
 export const SCOPES = ['openid', 'profile', 'email', 'groups'] as const;
 export type Scope = (typeof SCOPES)[number];
@@ -39,7 +40,7 @@ export function claimsFor({ user, identities, groupNames }: ClaimSource, scopes:
     if (profile !== undefined) claims.profile = profile;
   }
   if (scopes.includes('email')) {
-    const email = latestVerifiedEmail(identities);
+    const email = emailOf(user, identities);
     if (email !== undefined) {
       claims.email = email;
       claims.email_verified = true;
@@ -47,14 +48,4 @@ export function claimsFor({ user, identities, groupNames }: ClaimSource, scopes:
   }
   if (scopes.includes('groups')) claims.groups = groupNames.toSorted();
   return claims;
-}
-
-/** The person's email: the first verified one of the most recently used identity that has one. */
-export function latestVerifiedEmail(identities: Identity[]): string | undefined {
-  return recentFirst(identities).find((identity) => identity.verifiedEmails.length > 0)
-    ?.verifiedEmails[0];
-}
-
-function recentFirst(identities: Identity[]): Identity[] {
-  return identities.toSorted((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt));
 }

@@ -32,6 +32,10 @@ src/
   core/                   pure logic, no I/O, unit tested
     ids.ts                branded ids and random token helpers
     account.ts            User, Identity, UpstreamProfile, resolveAccount()
+    profile.ts            every profile rule: missingFromProfile(), display
+                          name and username parsing, checkName(),
+                          checkUsername(), checkPrimaryEmail(), emailOf(),
+                          usernameSuggestions(), and the messages they give
     authorize.ts          parseAuthorizationRequest() -> AuthorizationRequest
     access.ts             Group, AppAccess, mayUse(): who may use an app
     client.ts             Client, redirect URI matching, secret checks
@@ -66,10 +70,11 @@ src/
     email-login.ts        sign-in by email link
     provider-login.ts     sign-in with GitHub or WordPress.com
     complete-sign-in.ts   completeSignIn(): where both of those end
-    account-steps.ts      missingSteps(), continueAfterSignIn(): what an
-                          account still needs before it continues to an app
-    welcome.ts            /account/welcome: asks for those, then continues
-    profile.ts            checkName(), checkUsername(): one place for both
+    account-steps.ts      continueAfterSignIn(): the welcome page first while
+                          a profile is missing something
+    welcome.ts            /account/welcome: asks for it, then continues
+    profile.ts            core/profile.ts with the store: missingSteps(),
+                          usernameCheck(), saveUsername(), savePrimaryEmail()
     account.ts            /account: profile, linked sign-ins, passkeys
     notices.ts            the messages /account shows after a change
     admin.ts              /admin, for admins only; its parts are
@@ -95,6 +100,7 @@ interface User {
   name: string;
   username?: string; // unique, missing until picked
   picture?: string;
+  primaryEmail?: string; // chosen on /account; see emailOf
   isAdmin: boolean;
   createdAt: string;
 }
@@ -285,7 +291,12 @@ such as "is in Beta", that an admin sets up for the app on purpose.
   Bearer token and returns the same scoped claims.
 - **Claims**: `sub` is the user id, and the only claim apps should key on.
   `profile` adds `name`, `picture` and `profile`. `email` adds `email` and
-  `email_verified: true` from the most recently used verified email.
+  `email_verified: true` for the address `emailOf` picks: the person's
+  primary email while one of their identities still has it verified,
+  otherwise the first verified email of the most recently used identity
+  that has one. `{{user.email}}` and the welcome page use the same function.
+  Removing the identity that holds the primary email falls back on its own,
+  because the choice is made each time.
   `groups` adds `groups`: the names of the groups the person is in, sorted,
   and `[]` when they are in none. Without the scope there is no `groups`
   claim. Like other claims it is in the ID token and `/userinfo`, and an app
@@ -299,7 +310,11 @@ such as "is in Beta", that an admin sets up for the app on purpose.
   `sub`. An app that redirects from old usernames keeps that history itself.
 - **Display name**: `name` is set from the first sign-in (the service's name,
   then its username, then the part of a verified email before the @) and the
-  person can change it on `/account`. `parseDisplayName` trims it, makes each
+  person can change it on `/account`, in the Profile card with the username
+  (read-only there, changed on `/account/username`, which warns that old
+  URLs may break) and the primary email (a choice once there are two
+  verified addresses, saved by `POST /account/primary-email`, which refuses
+  an address the person has not verified). `parseDisplayName` trims it, makes each
   run of whitespace one space, and allows 1 to 80 characters with no control
   characters. Apps see a new name at the person's next sign-in, or when they next refresh.
 - **Keys**: one RS256 key pair, created on first start and stored in SQLite.
@@ -310,8 +325,17 @@ such as "is in Beta", that an admin sets up for the app on purpose.
 Apps put the username in public URLs and need a way to reach the person, so
 an account needs a username and a verified email (the one the `email` claim
 gives) before it continues to any app. Without a mailer AuthWomp cannot
-verify an email, so then it needs only the username. `missingSteps` says
-what is missing.
+verify an email, so then it needs only the username. `missingFromProfile`
+in `core/profile.ts` says what is missing, and nothing else asks.
+
+Every profile rule lives once in `core/profile.ts`, with the message it
+gives: display names, usernames (length, characters, reserved names, and
+whether someone else holds one), the primary email, and which email Womps
+get. The welcome page, `/account`, `/account/username` and the username
+check endpoint all use them, so they refuse the same values with the same
+words. Form attributes such as `maxlength` come from the same constants.
+`/account/username` and the welcome page save a username through one
+function, `saveUsername`.
 
 `continueAfterSignIn` sends a person whose account is missing something to
 `/account/welcome?return_to=<where they were going>` instead. Every sign-in
@@ -327,19 +351,20 @@ The page shows what is missing, both at once when both are:
 - **Name and username.** The name is filled in with the current one, and the
   username with the first free one made from the name or the part of the
   email before the @ (`usernameSuggestions`), or left empty. There is no
-  skip: a username is required. Saving uses the same checks as `/account`
-  (`checkName`, `checkUsername`). A wrong value shows the page again with
+  skip: a username is required. Saving uses the same checks as `/account`. A wrong value shows the page again with
   the message and what was typed, and saves nothing. With JavaScript,
   `username-check.ts` asks `GET /account/username-check?username=` as the
   person types and when the field loses focus, shows what is wrong next to
-  it, and keeps the button disabled until the username is free. That
-  endpoint answers only a signed-in session, with no CORS, and counts the
-  person's own username as free.
+  it, and keeps the button disabled until the username is free. The rules
+  stay on the server. That endpoint answers only a signed-in session, with
+  no CORS, and counts the person's own username as free.
+  `/account/username` uses the same field and script.
 - **Email.** The person types an address and gets a link through
   `sendEmailLink`, the same flow and limits as adding an address on
   `/account`: the link is bound to this browser and links the address to
   the signed-in account. The page says to check email and stays. The
-  link's ticket returns to the welcome page with the same continuation.
+  link's ticket returns to the welcome page with the same continuation, and
+  makes the address the primary email.
 
 After each save, and when the link is opened, the person comes back to the
 page, which continues once nothing is missing. The continuation passes

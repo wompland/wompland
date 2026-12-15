@@ -1,11 +1,10 @@
 import { html } from 'hono/html';
 import type { User } from '../core/account.ts';
-import { DISPLAY_NAME_MAX, USERNAME_MAX } from '../core/account.ts';
+import type { ProfileStep } from '../core/profile.ts';
+import { DISPLAY_NAME_MAX } from '../core/profile.ts';
 import type { Html } from './layout.ts';
 import { layout } from './layout.ts';
-
-/** Something an account needs before the person continues to an app. */
-export type AccountStep = 'username' | 'email';
+import { usernameField } from './username-field.ts';
 
 /** How asking for an email link went, for the page it sends the person back to. */
 export type EmailLinkState = 'sent' | 'failed';
@@ -13,7 +12,7 @@ export type EmailLinkState = 'sent' | 'failed';
 export interface WelcomePageProps {
   user: User;
   /** At least one. */
-  steps: AccountStep[];
+  steps: ProfileStep[];
   /** Where the person goes once the account has everything, already checked. */
   continuation: string;
   values: { name: string; username: string; email: string };
@@ -38,7 +37,7 @@ export function welcomePage(props: WelcomePageProps): Html {
   );
 }
 
-function introOf(steps: AccountStep[]): string {
+function introOf(steps: ProfileStep[]): string {
   if (steps.length === 2) {
     return 'WompLand apps need a username and a confirmed email address before you continue.';
   }
@@ -77,26 +76,7 @@ function usernameCard({ values, errors, continuation }: WelcomePageProps): Html 
         Your username is yours alone and the same on every Womp. It is public: what you publish has
         it in the URL.
       </p>
-      <label class="floating-label">
-        <span>Username</span>
-        <input
-          class="input input-bordered input-sm w-full"
-          type="text"
-          name="username"
-          value="${values.username}"
-          placeholder="Username"
-          minlength="2"
-          maxlength="${USERNAME_MAX}"
-          autocapitalize="none"
-          autocomplete="username"
-          spellcheck="false"
-          aria-describedby="username-message"
-          required
-        />
-      </label>
-      <p class="text-error text-small" id="username-message" data-username-message role="status">
-        ${errors?.username ?? ''}
-      </p>
+      ${usernameField({ value: values.username, error: errors?.username })}
       <div class="card-actions">
         <button class="btn btn-primary" type="submit">Continue</button>
       </div>

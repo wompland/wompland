@@ -2,11 +2,12 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { EmailLinkState, WelcomePageProps } from '../ui/welcome.ts';
 import { welcomePage } from '../ui/welcome.ts';
-import { continuationOf, missingSteps, welcomeUrl } from './account-steps.ts';
+import { continuationOf, welcomeUrl } from './account-steps.ts';
 import type { AppDeps } from './app.ts';
 import { sendEmailLink } from './email-login.ts';
 import { parseEmail, stringField } from './form.ts';
-import { checkName, checkUsername, PROFILE_PROBLEMS, suggestedUsername } from './profile.ts';
+import { checkName, PROFILE_PROBLEMS } from '../core/profile.ts';
+import { missingSteps, saveUsername, suggestedUsername, usernameCheck } from './profile.ts';
 import type { CurrentSession } from './session.ts';
 
 type WelcomeEnv = { Variables: { session: CurrentSession } };
@@ -40,8 +41,11 @@ export function welcomeRoutes(deps: AppDeps): Hono<WelcomeEnv> {
       username: stringField(form, 'username') ?? '',
       email: '',
     };
+    // The name is checked first and saved last, so a wrong username saves nothing.
     const name = checkName(values.name);
-    const username = checkUsername(deps.store, user, values.username);
+    const username = name.ok
+      ? saveUsername(deps.store, user, values.username)
+      : usernameCheck(deps.store, user, values.username);
     if (!name.ok || !username.ok) {
       return showAgain(c, deps, {
         continuation,
@@ -53,7 +57,6 @@ export function welcomeRoutes(deps: AppDeps): Hono<WelcomeEnv> {
       });
     }
     deps.store.accounts.rename(user.id, name.value);
-    deps.store.accounts.setUsername(user.id, username.value);
     return c.redirect(welcomeUrl(continuation));
   });
 
@@ -79,6 +82,7 @@ export function welcomeRoutes(deps: AppDeps): Hono<WelcomeEnv> {
       email,
       returnTo: welcomeUrl(continuation),
       linkingUserId: user.id,
+      makesPrimaryEmail: true,
     });
     return c.redirect(welcomeUrl(continuation, result === 'failed' ? 'failed' : 'sent'));
   });

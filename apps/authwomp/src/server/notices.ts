@@ -1,5 +1,5 @@
 import type { Notice } from '../ui/account.ts';
-import { PROFILE_PROBLEMS } from './profile.ts';
+import { PROFILE_PROBLEMS } from '../core/profile.ts';
 
 /** Messages that a redirect asks /account to show, by name, so a link cannot inject text. */
 const NOTICES = {
@@ -8,13 +8,9 @@ const NOTICES = {
   renamed: { tone: 'success', text: 'Name saved. Womps see it within 15 minutes.' },
   'bad-name': { tone: 'warning', text: `${PROFILE_PROBLEMS['bad-name']} Your name is unchanged.` },
   'username-saved': { tone: 'success', text: 'Username saved. Womps see it within 15 minutes.' },
-  'bad-username': {
-    tone: 'warning',
-    text: `${PROFILE_PROBLEMS['bad-username']} Your username is unchanged.`,
-  },
-  'username-taken': {
-    tone: 'warning',
-    text: `${PROFILE_PROBLEMS['username-taken']} Your username is unchanged.`,
+  'primary-email-saved': {
+    tone: 'success',
+    text: 'Primary email saved. Womps see it within 15 minutes.',
   },
   'passkey-added': { tone: 'success', text: 'Passkey added. You can now sign in with it.' },
   'passkey-removed': { tone: 'success', text: 'Passkey removed.' },

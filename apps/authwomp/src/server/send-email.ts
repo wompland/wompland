@@ -1,7 +1,7 @@
 import { log } from '@wompland/telemetry';
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { latestVerifiedEmail } from '../core/claims.ts';
+import { emailOf } from '../core/profile.ts';
 import type {
   BuiltInField,
   BuiltInValues,
@@ -122,7 +122,7 @@ function answer(c: Context, outcome: Outcome): Response {
 function builtInValuesOf(deps: AppDeps, { user, client }: Bearer): BuiltInValues {
   return {
     'user.name': user.name,
-    'user.email': latestVerifiedEmail(deps.store.accounts.listIdentities(user.id)),
+    'user.email': emailOf(user, deps.store.accounts.listIdentities(user.id)),
     'user.username': user.username,
     'app.name': client.name,
   };

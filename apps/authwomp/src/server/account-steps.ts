@@ -1,22 +1,10 @@
 import type { User } from '../core/account.ts';
-import { latestVerifiedEmail } from '../core/claims.ts';
 import { DEFAULT_RETURN_TO, safeReturnTo } from '../core/return-to.ts';
-import type { AccountStep, EmailLinkState } from '../ui/welcome.ts';
+import type { EmailLinkState } from '../ui/welcome.ts';
 import type { AppDeps } from './app.ts';
+import { missingSteps } from './profile.ts';
 
 export const WELCOME_PATH = '/account/welcome';
-
-/**
- * What the account still needs before the person continues to an app. A
- * verified email is only asked for when AuthWomp has a mailer to verify it.
- */
-export function missingSteps(deps: AppDeps, user: User): AccountStep[] {
-  const steps: AccountStep[] = [];
-  if (user.username === undefined) steps.push('username');
-  const email = latestVerifiedEmail(deps.store.accounts.listIdentities(user.id));
-  if (deps.mailer !== undefined && email === undefined) steps.push('email');
-  return steps;
-}
 
 /** Where a signed-in person goes next: `returnTo`, or the welcome page first while their account is missing something. */
 export function continueAfterSignIn(deps: AppDeps, user: User, returnTo: string): string {

@@ -110,4 +110,17 @@ describe('claimsFor', () => {
       groups: [],
     });
   });
+
+  it('gives the primary email while it is still verified, and the most recent one after', () => {
+    const chosen = { ...user, primaryEmail: 'ada@github.example' };
+    assert.equal(
+      claimsFor({ user: chosen, identities: [github, email], groupNames: [] }, ['openid', 'email'])
+        .email,
+      'ada@github.example',
+    );
+    assert.equal(
+      claimsFor({ user: chosen, identities: [email], groupNames: [] }, ['openid', 'email']).email,
+      'ada@mail.example',
+    );
+  });
 });

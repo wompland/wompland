@@ -292,6 +292,7 @@ describe('an account without a verified email', () => {
 
     const confirmed = await followEmailLink(browser);
     assert.equal(t.store.accounts.findIdentityOwner('email', 'ada@example.com'), ada.user.id);
+    assert.equal(t.store.accounts.get(ada.user.id).primaryEmail, 'ada@example.com');
     const { path, response } = await browser.follow(confirmed.headers.get('location') ?? '');
     assert.equal(path, authorizeUrl());
     codeAt(response);
@@ -371,3 +372,44 @@ describe('GET /account/username-check', () => {
 function escapeHtml(text: string): string {
   return text.replaceAll('&', '&amp;');
 }
+
+describe('the finish page and the account page', () => {
+  it('refuse the same usernames and names with the same words', async () => {
+    const ada = signIn(t, { name: 'Ada', username: null });
+    signIn(t, { name: 'Bob', username: 'bob' });
+    const browser = new Browser(ada.cookie);
+    const problem = (page: string) =>
+      /id="username-message"[^>]*>\s*([^<]*?)\s*</.exec(page)?.[1] ?? '';
+    for (const username of ['', 'x', 'No Spaces!', 'admin', 'a--b', 'x'.repeat(31), 'BOB']) {
+      const finish = await browser.post('/account/welcome', {
+        name: 'Ada',
+        username,
+        return_to: '/account',
+      });
+      const change = await browser.post('/account/username', { username });
+      const check = (await (
+        await browser.get(`/account/username-check?${new URLSearchParams({ username }).toString()}`)
+      ).json()) as { message: string };
+      assert.equal(finish.status, 400, username);
+      assert.equal(change.status, 400, username);
+      const message = problem(await finish.text());
+      assert.notEqual(message, '', username);
+      assert.equal(problem(await change.text()), message, username);
+      assert.equal(check.message, message, username);
+    }
+    for (const name of ['', '   ', 'x'.repeat(81), 'a\u0007b']) {
+      const finish = await browser.post('/account/welcome', {
+        name,
+        username: 'ada',
+        return_to: '/account',
+      });
+      const notice = await browser.post('/account/name', { name });
+      const account = await (await browser.get(notice.headers.get('location') ?? '')).text();
+      const message = /<p class="text-error text-small" role="alert">([^<]*)<\/p>/.exec(
+        await finish.text(),
+      )?.[1];
+      assert.ok(message, JSON.stringify(name));
+      assert.ok(account.includes(message), JSON.stringify(name));
+    }
+  });
+});

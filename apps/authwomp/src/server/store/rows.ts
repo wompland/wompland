@@ -30,6 +30,7 @@ export const userRowSchema: z.ZodType<User, unknown> = z
     name: z.string(),
     username: optionalText,
     picture: optionalText,
+    primary_email: optionalText,
     is_admin: z.number(),
     created_at: z.string(),
   })
@@ -42,6 +43,7 @@ export const userRowSchema: z.ZodType<User, unknown> = z
     };
     if (row.username !== undefined) user.username = row.username;
     if (row.picture !== undefined) user.picture = row.picture;
+    if (row.primary_email !== undefined) user.primaryEmail = row.primary_email;
     return user;
   });
 

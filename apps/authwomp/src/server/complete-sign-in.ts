@@ -1,7 +1,8 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
 import type { AccountDecision, UpstreamProfile, User } from '../core/account.ts';
-import { parseDisplayName, resolveAccount } from '../core/account.ts';
+import { resolveAccount } from '../core/account.ts';
+import { parseDisplayName } from '../core/profile.ts';
 import type { UserId } from '../core/ids.ts';
 import { messagePage } from '../ui/layout.ts';
 import type { AppDeps } from './app.ts';
@@ -14,6 +15,8 @@ export interface SignInTarget {
   returnTo: string;
   /** Set when a signed-in user is adding this sign-in to their account. */
   linkingUserId?: UserId | undefined;
+  /** Makes the sign-in's verified email the account's primary email. */
+  makesPrimaryEmail?: boolean | undefined;
 }
 
 export const signInTargetSchema = z.object({
@@ -22,6 +25,7 @@ export const signInTargetSchema = z.object({
     .string()
     .optional()
     .transform((id) => id as UserId | undefined),
+  makesPrimaryEmail: z.boolean().optional(),
 });
 
 /**
@@ -56,6 +60,10 @@ export function completeSignIn(
   deps.metrics.signIn(profile.provider, decision.kind);
   if (decision.kind === 'conflict') return alreadyLinked(c, current?.user);
   const userId = recordSignIn(store, profile, decision);
+  const [email] = profile.verifiedEmails;
+  if (target.makesPrimaryEmail === true && email !== undefined) {
+    store.accounts.setPrimaryEmail(userId, email);
+  }
   if (linkingUserId !== undefined) return c.redirect(target.returnTo);
   sessions.start(c, userId);
   return c.redirect(continueAfterSignIn(deps, store.accounts.get(userId), target.returnTo));
