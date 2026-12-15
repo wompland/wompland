@@ -16,7 +16,7 @@ Primary: indie writers and hobbyists running personal blogs, digital gardens, an
 
 ## Product Purpose
 
-WompLand is a family of small CMS/publishing apps. Each app ("Womp") does one publishing job and is named for it: `<Job>Womp`, as in TubeWomp. This repository is the WompLand branding toolkit. The chosen identity is Modular: every brand's mark is a glyph built from module shapes (cells, quarter rings, filled quarter circles) on a palette-colored tile, beside its name in Archivo 600. The toolkit manages the master WompLand brand and creates and customizes sub-brands. Rejected directions (Seed Packet, Webring, Letterpress, the original module-alphabet wordmark) are kept in archive/.
+WompLand is a family of small CMS/publishing apps. Each app ("Womp") does one publishing job and is named for it: `<Job>Womp`, as in TubeWomp. This repository is the WompLand branding toolkit. The chosen identity is Modular: every brand's mark is a glyph built from module shapes (cells, quarter rings, filled quarter circles) on a palette-colored tile, beside its name in Archivo 600. The toolkit manages the master WompLand brand and creates and customizes sub-brands. Rejected directions (Seed Packet, Webring, Letterpress, the original module-alphabet wordmark) were deleted; they remain in git history.
 
 ## Positioning
 

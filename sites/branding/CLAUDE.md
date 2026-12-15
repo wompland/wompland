@@ -31,7 +31,6 @@ It is served as static files. A deploy builds a `branding-v*` release tag on the
 - `vite/brand-pages.mjs` serves each brand guide at `/brands/<slug>/` from the one template `toolkit/brand.html` (dev middleware; at build, a copy per brand in `dist/brands/<slug>/index.html` with the brand's title, note and favicon in the head). The old `/toolkit/brand.html?brand=<slug>` redirects (in the page in dev, a 301 in `deploy/Caddyfile` in production), and the built template is not shipped.
 - `vite/brands-plugin.mjs` is the dev-only save API (`/__brands`) the editor uses; it validates, writes atomically, regenerates and fires the `wompland:brands` HMR event.
 - Pages: `index.html`, `system/index.html`, `usage/index.html`, the guide template `toolkit/brand.html` and the editor `toolkit/edit.html`; scripts and CSS in `src/toolkit/`. Read pages share `base.css` + `sheet.css`, plus the masthead and footer: `<!-- partial:masthead current="/path" -->` and `<!-- partial:footer -->` are replaced with `src/partials/*.html` (`vite/partials.mjs`); `current` marks the nav link for that page's section.
-- `archive/` holds the retired identity explorations; see `archive/README.md`. Not part of the build.
 
 ## Rules when changing things
 
