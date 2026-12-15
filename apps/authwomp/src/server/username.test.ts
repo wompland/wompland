@@ -114,7 +114,7 @@ describe('usernames', () => {
     assert.ok(config.claims_supported.includes('preferred_username'));
   });
 
-  it('opens a database from before usernames, and keeps them unique in it', () => {
+  it('opens a database from before usernames and primary emails, and keeps usernames unique', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'authwomp-')), 'old.db');
     const old = new DatabaseSync(path);
     old.exec(`CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL, picture TEXT,
@@ -128,6 +128,8 @@ describe('usernames', () => {
     store.accounts.setUsername('u1' as UserId, 'ada');
     assert.equal(store.accounts.findByUsername('ada')?.id, 'u1');
     assert.throws(() => store.accounts.setUsername('u2' as UserId, 'ada'), /UNIQUE/);
+    store.accounts.setPrimaryEmail('u1' as UserId, 'ada@example.com');
+    assert.equal(store.accounts.get('u1' as UserId).primaryEmail, 'ada@example.com');
     store.close();
   });
 });
