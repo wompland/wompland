@@ -16,4 +16,4 @@ Routes and reshapes web content, in the spirit of Yahoo Pipes. You join blocks i
 
 A feed reader that shows the newest posts first. Point a river at an OPML list, such as one you publish with TubeWomp, and you get a public river page and a blogroll you can embed on your own site.
 
-Both Womps are in a private beta. [Apply for private beta access](https://wompland.com/beta/).
+The Womps are in a private beta. [Apply for private beta access](https://wompland.com/beta/).
