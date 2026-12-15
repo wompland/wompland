@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.0](https://github.com/wompland/wompland/compare/authwomp-v1.5.2...authwomp-v1.6.0) (2026-12-15)
+
+
+### Features
+
+* **authwomp:** email templates and POST /email/:key ([f6f36bf](https://github.com/wompland/wompland/commit/f6f36bf2a72aa0fd68eed26546e3d88489c99922))
+* **authwomp:** let admins write email templates ([21c755e](https://github.com/wompland/wompland/commit/21c755eb1fc1c0c74a342964aa54ec1b6c5a6653))
+* **authwomp:** let mailers send a reply-to address ([7fbfc18](https://github.com/wompland/wompland/commit/7fbfc180bc67f57590569917ef02a73b0f5e4743))
+* **authwomp:** let other origins read Retry-After from POST /email/:key ([c057403](https://github.com/wompland/wompland/commit/c057403caefe9b65c95550a332131d3d0ae11c2c))
+* **authwomp:** parse, check and render email templates ([6019d51](https://github.com/wompland/wompland/commit/6019d5147d2c989231d37e2241d14d6e755cedc9))
+* **authwomp:** send admin-defined email templates with POST /email/:key ([00ee526](https://github.com/wompland/wompland/commit/00ee5263bdf0ff27fca2189cf18d18e56ffa7c3d))
+* **authwomp:** store email templates and their sends ([469a9eb](https://github.com/wompland/wompland/commit/469a9eb59256c773c6709bf96f2c7c65a2c7e458))
+
 ## [1.5.2](https://github.com/wompland/wompland/compare/authwomp-v1.5.1...authwomp-v1.5.2) (2026-12-13)
 
 
