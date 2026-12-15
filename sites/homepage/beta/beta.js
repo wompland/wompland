@@ -1,11 +1,13 @@
 import { finishSignIn, isSignInCallback, isSignInCancelled, startSignIn } from './auth.js';
-import { applicantsGroup, betaHintKey, testersGroup } from './config.js';
 import { SendError, sendTemplateEmail } from './email.js';
+import { betaStageOf, rememberBetaHint } from './hint.js';
+import { checkSignIn, handCallbackToParent, isSilentCallbackFrame } from './silent.js';
 
 /**
  * @typedef {{ token: string, name: string, email: string }} Session
  * @typedef {{ why: string }} Application
- * @typedef {{ kind: 'signedOut' }
+ * @typedef {{ kind: 'checking' }
+ *   | { kind: 'signedOut' }
  *   | { kind: 'signingIn' }
  *   | { kind: 'needsEmail', name: string }
  *   | { kind: 'admitted', name: string }
@@ -20,6 +22,7 @@ const EMPTY_DRAFT = { why: '' };
 
 /** Which panel each state shows. Sending keeps the form on screen, locked. */
 const PANEL_OF = {
+  checking: 'checking',
   signedOut: 'signedOut',
   signingIn: 'signingIn',
   needsEmail: 'needsEmail',
@@ -61,30 +64,20 @@ const page = {
   failure: document.querySelector('[data-failure]'),
 };
 
-/** @type {BetaState} */
-let state = { kind: 'signedOut' };
+/**
+ * The page's HTML starts on the checking panel.
+ * @type {BetaState}
+ */
+let state = { kind: 'checking' };
 
 /** @param {BetaState} next */
 function transition(next) {
   const panelChanged = PANEL_OF[next.kind] !== PANEL_OF[state.kind];
   state = next;
-  rememberBetaHint(BETA_HINT[state.kind]);
+  const hint = BETA_HINT[state.kind];
+  if (hint !== undefined) rememberBetaHint(hint);
   render(state);
   if (panelChanged) focusPanel(PANEL_OF[state.kind]);
-}
-
-/**
- * A hint for this browser only: sign-in stays the source of truth.
- * @param {'applied' | 'admitted' | null | undefined} hint
- */
-function rememberBetaHint(hint) {
-  if (hint === undefined) return;
-  try {
-    if (hint === null) localStorage.removeItem(betaHintKey);
-    else localStorage.setItem(betaHintKey, hint);
-  } catch {
-    // Storage can be blocked. The hint is a nicety, so the page carries on without it.
-  }
 }
 
 /** @param {BetaState} current */
@@ -141,15 +134,22 @@ async function completeSignIn(callbackUrl) {
   }
 }
 
+/** Someone already signed in to AuthWomp skips the sign-in step. */
+async function checkSignedIn() {
+  const check = await checkSignIn();
+  transition(check.kind === 'signedIn' ? stateForUser(check.user) : { kind: 'signedOut' });
+}
+
 /**
- * Someone let in is told so even if they also applied, and an applicant is never asked twice.
+ * Someone let in is told so even without an email, and an applicant is never asked twice.
  * @param {import('./auth.js').SignedInUser} user
  * @returns {BetaState}
  */
 function stateForUser({ token, name, email, groups }) {
-  if (groups.includes(testersGroup)) return { kind: 'admitted', name };
+  const stage = betaStageOf(groups);
+  if (stage === 'admitted') return { kind: 'admitted', name };
   if (!email) return { kind: 'needsEmail', name };
-  if (groups.includes(applicantsGroup)) return { kind: 'applied', email };
+  if (stage === 'applied') return { kind: 'applied', email };
   return { kind: 'ready', session: { token, name, email }, draft: EMPTY_DRAFT };
 }
 
@@ -217,5 +217,6 @@ document.querySelector('[data-action="retry"]').addEventListener('click', () => 
 page.form.addEventListener('submit', (event) => void apply(event));
 
 const here = new URL(location.href);
-if (isSignInCallback(here)) void completeSignIn(here);
-else render(state);
+if (isSilentCallbackFrame()) handCallbackToParent();
+else if (isSignInCallback(here)) void completeSignIn(here);
+else void checkSignedIn();

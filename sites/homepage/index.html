@@ -20,6 +20,7 @@
       if (beta === 'applied' || beta === 'admitted') document.documentElement.dataset.beta = beta;
     } catch {}
   </script>
+  <script type="module" src="/home.js"></script>
   <link rel="alternate" type="text/markdown" href="/index.md" title="WompLand (markdown)">
   <link rel="describedby" href="/llms.txt" title="WompLand for LLMs">
   <script type="application/ld+json">
@@ -65,9 +66,11 @@
         </li>
       </ul>
       <p class="lede">WompLand is in a private beta.</p>
-      <p class="if-new"><a class="button" href="/beta/">Apply for private beta access</a></p>
-      <p class="if-applied">You’ve applied for the beta. <a href="/beta/">Check your application</a></p>
-      <p class="if-admitted">You’re in the beta. <a href="/beta/">Open WompLand</a></p>
+      <div class="beta-line">
+        <p class="if-new"><a class="button" href="/beta/">Apply for private beta access</a></p>
+        <p class="if-applied">You’ve applied for the beta. <a href="/beta/">Check your application</a></p>
+        <p class="if-admitted">You’re in the beta. <a href="/beta/">Open WompLand</a></p>
+      </div>
     </div>
     <div class="field" aria-hidden="true">
       <img src="/assets/brand/glyph.svg" alt="" width="72" height="72">

@@ -19,6 +19,12 @@
       if (beta === 'applied' || beta === 'admitted') document.documentElement.dataset.beta = beta;
     } catch {}
   </script>
+  <noscript>
+    <style>
+      .panel[data-panel='checking'] { display: none; }
+      .panel[data-panel='signedOut'][hidden] { display: grid; }
+    </style>
+  </noscript>
   <link rel="alternate" type="text/markdown" href="/beta/index.md" title="Apply for the WompLand private beta (markdown)">
   <script type="module" src="/beta/beta.js"></script>
 </head>
@@ -28,7 +34,11 @@
       <a class="back" href="/">← WompLand</a>
       <h1>Private beta</h1>
 
-      <section class="panel" data-panel="signedOut" aria-labelledby="signed-out-title">
+      <section class="panel" data-panel="checking">
+        <p class="hint">Checking whether you’re signed in…</p>
+      </section>
+
+      <section class="panel" data-panel="signedOut" aria-labelledby="signed-out-title" hidden>
         <h2 id="signed-out-title" tabindex="-1">Apply to try WompLand</h2>
         <p>WompLand is in a private beta. To apply, sign in with your WompLand account, then tell us what you would use WompLand for. If you don’t have an account yet, signing in creates one.</p>
         <noscript><p>The application form needs JavaScript.</p></noscript>
