@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { User } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
+import { AccountBlockedError } from './errors.ts';
 import type { Store } from './store/store.ts';
 import { SESSION_LIFETIME_MS } from './store/sessions.ts';
 
@@ -31,8 +32,9 @@ export class Sessions {
     return { user: this.#store.accounts.get(session.userId), authTime: session.authTime };
   }
 
-  /** Signs the browser in as `userId`, replacing any session it had. */
+  /** Signs the browser in as `userId`, replacing any session it had. A blocked account gets no session. */
   start(c: Context, userId: UserId): void {
+    if (this.#store.accounts.get(userId).blockedAt !== undefined) throw new AccountBlockedError();
     this.end(c);
     setCookie(c, SESSION_COOKIE, this.#store.sessions.create(userId), {
       httpOnly: true,
