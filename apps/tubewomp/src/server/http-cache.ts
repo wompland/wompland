@@ -52,8 +52,8 @@ function cachedBody(cached: CachedResponse): Response {
   const headers = new Headers();
   if (cached.contentType !== undefined) headers.set('content-type', cached.contentType);
   const response = new Response(cached.body, { status: 200, headers });
-  // Callers resolve relative links against where the page ended up.
-  Object.defineProperty(response, 'url', { value: cached.finalUrl });
+  // Callers resolve relative links against where the page ended up. Configurable, so politeFetch can set it to the hop it sent.
+  Object.defineProperty(response, 'url', { value: cached.finalUrl, configurable: true });
   return response;
 }
 

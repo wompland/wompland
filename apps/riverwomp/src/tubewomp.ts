@@ -22,10 +22,15 @@ const responseSchema = z.object({
 export async function fetchOpmlLists(
   tubewompUrl: string,
   accessToken: string,
+  userAgent: string,
 ): Promise<PublishedOpmlList[]> {
   const url = `${tubewompUrl}/shared/opml-lists`;
   const response = await fetch(url, {
-    headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' },
+    headers: {
+      authorization: `Bearer ${accessToken}`,
+      accept: 'application/json',
+      'user-agent': userAgent,
+    },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);

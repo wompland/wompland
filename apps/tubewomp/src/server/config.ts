@@ -3,6 +3,8 @@ import type { OidcConfig } from '@wompland/oidc-client';
 import { loadOidcConfig } from '@wompland/oidc-client';
 import { z } from 'zod';
 
+import manifest from '../../package.json' with { type: 'json' };
+
 export interface Config {
   port: number;
   databasePath: string;
@@ -10,6 +12,8 @@ export interface Config {
   signIn: OidcConfig | undefined;
   /** Whether to send traces and metrics; the OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
   telemetry: boolean;
+  /** Sent with every page and robots.txt request. */
+  userAgent: string;
 }
 
 const environmentSchema = z.object({
@@ -38,5 +42,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     databasePath: resolve(vars.TUBEWOMP_DB),
     signIn,
     telemetry: vars.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined,
+    userAgent: `TubeWomp/${manifest.version} (+https://tube.wompland.com)`,
   };
 }
