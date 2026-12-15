@@ -3,7 +3,7 @@ import { SendError, sendTemplateEmail } from './email.js';
 
 /**
  * @typedef {{ token: string, name: string, email: string }} Session
- * @typedef {{ womps: string[], why: string }} Application
+ * @typedef {{ why: string }} Application
  * @typedef {{ kind: 'signedOut' }
  *   | { kind: 'signingIn' }
  *   | { kind: 'needsEmail', name: string }
@@ -13,7 +13,7 @@ import { SendError, sendTemplateEmail } from './email.js';
  *   | { kind: 'failed', message: string, retry: BetaState }} BetaState
  */
 
-const EMPTY_DRAFT = { womps: [], why: '' };
+const EMPTY_DRAFT = { why: '' };
 
 /** Which panel each state shows. Sending keeps the form on screen, locked. */
 const PANEL_OF = {
@@ -47,7 +47,6 @@ const page = {
   email: document.querySelector('[data-email]'),
   form: document.querySelector('#application'),
   controls: document.querySelector('#application fieldset'),
-  womps: document.querySelectorAll('input[name="womps"]'),
   why: document.querySelector('#why'),
   submit: document.querySelector('#application button[type="submit"]'),
   failure: document.querySelector('[data-failure]'),
@@ -82,7 +81,6 @@ function renderForm(current) {
   page.controls.disabled = sending;
   page.form.setAttribute('aria-busy', String(sending));
   page.submit.textContent = sending ? 'Sending…' : 'Send application';
-  for (const box of page.womps) box.checked = current.draft.womps.includes(box.value);
   page.why.value = current.draft.why;
 }
 
@@ -127,7 +125,7 @@ function stateForUser({ token, name, email }) {
 /** @param {SubmitEvent} event */
 async function apply(event) {
   event.preventDefault();
-  if (state.kind !== 'ready' || !hasChosenAWomp()) return;
+  if (state.kind !== 'ready') return;
 
   const { session } = state;
   const draft = readDraft();
@@ -146,9 +144,8 @@ async function apply(event) {
  * @param {Application} draft
  */
 async function sendApplication(token, draft) {
-  const values = { womps: draft.womps.join(', '), why: draft.why };
-  await sendTemplateEmail('beta-application', token, values);
-  await sendTemplateEmail('beta-confirmation', token, values).catch(() => {});
+  await sendTemplateEmail('beta-application', token, draft);
+  await sendTemplateEmail('beta-confirmation', token, draft).catch(() => {});
 }
 
 /**
@@ -177,17 +174,7 @@ function sendFailureMessage({ status, retryAfterSeconds }) {
 
 /** @returns {Application} */
 function readDraft() {
-  return {
-    womps: [...page.womps].filter((box) => box.checked).map((box) => box.value),
-    why: page.why.value.trim(),
-  };
-}
-
-function hasChosenAWomp() {
-  const [first] = page.womps;
-  const chosen = [...page.womps].some((box) => box.checked);
-  first.setCustomValidity(chosen ? '' : 'Choose at least one Womp.');
-  return first.reportValidity();
+  return { why: page.why.value.trim() };
 }
 
 for (const button of document.querySelectorAll('[data-action="sign-in"]')) {
@@ -196,8 +183,6 @@ for (const button of document.querySelectorAll('[data-action="sign-in"]')) {
 document.querySelector('[data-action="retry"]').addEventListener('click', () => {
   if (state.kind === 'failed') transition(state.retry);
 });
-for (const box of page.womps)
-  box.addEventListener('change', () => page.womps[0].setCustomValidity(''));
 page.form.addEventListener('submit', (event) => void apply(event));
 
 const here = new URL(location.href);
