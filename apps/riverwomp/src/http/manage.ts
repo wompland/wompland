@@ -69,12 +69,12 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
 
   /** The form works without TubeWomp, so a failure there is only logged and said. */
   async function offer(c: Context<ManageEnv>): Promise<TubeWompOffer> {
-    const { tubewompUrl } = deps.config;
+    const { tubewompUrl, userAgent } = deps.config;
     const token = await deps.signIn?.accessToken(c);
     if (tubewompUrl === undefined || token === undefined) return { kind: 'off' };
     const followed = new Set(store.rivers.listFor(c.var.owner).map((river) => river.opmlUrl));
     try {
-      const lists = await fetchOpmlLists(tubewompUrl, token);
+      const lists = await fetchOpmlLists(tubewompUrl, token, userAgent);
       return {
         kind: 'lists',
         lists: lists.filter(({ url }) => !followed.has(url)).map(formForPublishedList),
