@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/wompland/wompland/compare/oidc-client-v0.7.0...oidc-client-v0.8.0) (2026-12-15)
+
+
+### Features
+
+* **oidc-client:** tell whether a request is signed in ([4324e32](https://github.com/wompland/wompland/commit/4324e32568a844c39e25e33884ea768096c9e716))
+
 ## [0.7.0](https://github.com/wompland/wompland/compare/oidc-client-v0.6.0...oidc-client-v0.7.0) (2026-12-13)
 
 
