@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.1](https://github.com/wompland/wompland/compare/branding-v0.2.0...branding-v0.2.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **branding:** hold reading text to 68 characters and stop stray last words ([ad94142](https://github.com/wompland/wompland/commit/ad941423e1086b22077e7ed715c4a1d76ee320b6))
+* **branding:** hold reading text to 68 characters and stop stray last words ([fc2665e](https://github.com/wompland/wompland/commit/fc2665ed7a06dd3e79b645909496abd5bc6d438e))
+* **branding:** match the design sidecar to the 68-character measure ([8f3c7a8](https://github.com/wompland/wompland/commit/8f3c7a8f9cdc58a4ce1783470f21e6f309dcb5ef))
+
 ## [0.2.0](https://github.com/wompland/wompland/compare/branding-v0.1.0...branding-v0.2.0) (2026-12-13)
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.0](https://github.com/wompland/wompland/compare/tubewomp-v1.8.0...tubewomp-v1.9.0) (2026-12-15)
+
+
+### Features
+
+* **tubewomp:** obey robots.txt and Crawl-delay when fetching pages ([a411b55](https://github.com/wompland/wompland/commit/a411b558218f1436ee0e1df55f40b0d5a38bf22e))
+* **tubewomp:** show a homepage to visitors who aren't signed in ([c008a36](https://github.com/wompland/wompland/commit/c008a3694c244de8545119e88d4f2e5cca861a55))
+
 ## [1.8.0](https://github.com/wompland/wompland/compare/tubewomp-v1.7.0...tubewomp-v1.8.0) (2026-12-13)
 
 

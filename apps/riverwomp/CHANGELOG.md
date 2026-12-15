@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.1.0](https://github.com/wompland/wompland/compare/riverwomp-v1.0.2...riverwomp-v1.1.0) (2026-12-15)
+
+
+### Features
+
+* **riverwomp:** show a homepage to visitors who aren't signed in ([5d31d5c](https://github.com/wompland/wompland/commit/5d31d5c05bf1466fdb6d09a6e48ae5397fe8e8a3))
+* **riverwomp:** treat a permanently redirected feed as one feed ([1a84583](https://github.com/wompland/wompland/commit/1a84583a18d28bb6cecd69c1f6732cb7679c8743))
+* **riverwomp:** treat a permanently redirected feed as one feed ([6a6ac51](https://github.com/wompland/wompland/commit/6a6ac51614fd9249f437aff7f4d84eb5462adf18))
+
+
+### Bug Fixes
+
+* **riverwomp:** send RiverWomp's user agent to TubeWomp ([5344d59](https://github.com/wompland/wompland/commit/5344d59d861ea0885f84d0fe87ed65cf05a0379d))
+* **riverwomp:** stop polling a feed that answers 410 Gone ([b272519](https://github.com/wompland/wompland/commit/b272519a510ebb396c95b8b3c56ad801dff3ac3c))
+* **riverwomp:** stop polling a feed that answers 410 Gone ([06abd79](https://github.com/wompland/wompland/commit/06abd7959be836b5058230c6dc2f66f20de6dd5d)), refs [#61](https://github.com/wompland/wompland/issues/61)
+
 ## [1.0.2](https://github.com/wompland/wompland/compare/riverwomp-v1.0.1...riverwomp-v1.0.2) (2026-12-14)
 
 
