@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.1](https://github.com/wompland/wompland/compare/homepage-v0.2.0...homepage-v0.2.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **homepage:** keep button hover text readable ([e0784da](https://github.com/wompland/wompland/commit/e0784dac9e903cf5fd95ad5b1590a6edc7c98a46))
+* **homepage:** sign in with the registered AuthWomp client ([415d0f8](https://github.com/wompland/wompland/commit/415d0f8b8d8f7f002dd3cbc20cc792ef73351957))
+* **homepage:** sign in with the registered AuthWomp client ([8f493a4](https://github.com/wompland/wompland/commit/8f493a42de47a51fa206761f8e8d07e9d3843c68))
+
 ## [0.2.0](https://github.com/wompland/wompland/compare/homepage-v0.1.0...homepage-v0.2.0) (2026-12-15)
 
 
