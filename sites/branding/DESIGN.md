@@ -249,7 +249,7 @@ These are assignments in `brands/*.json`, editable in the toolkit, not fixed tok
 - **Wordmark** (`wordmark`): Archivo 600, as written, -0.01em; sized by the lockup (cap height 5u) and outlined in files.
 - **Display** (`display`): one per page, the opener line ("Three modules. One mark. Every Womp." on the system guide).
 - **Headline** (`headline`, 40px), **Title large** (`title-lg`, 28px, plate heads) and **Title** (`title`, 22px, sub-heads, the editor's brand name and dialog heads).
-- **Body** (`body`): 18px / 1.6 on a 68ch measure. The editor sets its whole surface at 15px (`small`).
+- **Body** (`body`): 18px / 1.6 on a 68-character measure (`--measure`, 53ch: Archivo letters average narrower than the zero `ch` measures). The editor sets its whole surface at 15px (`small`).
 - **Small** (`small`): captions, metadata, table cells, navigation, buttons.
 - **Label** (`label`, uppercase, +0.04em): spec labels, table heads, the mode toggle, editor section labels. Identifiers inside labels keep their real case.
 - **Code** (`code`): 14px code blocks and snippets.

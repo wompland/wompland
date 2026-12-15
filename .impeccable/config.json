@@ -1,0 +1,22 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": ["sites/branding/src/toolkit/guide.css"],
+        "createdAt": "2026-12-15T13:21:23.029Z",
+        "reason": "Claude triage: guide.css L88 is a 2px column-group divider in the contrast-gate table, not an accent bar on a rounded box; the toolkit uses square corners throughout per DESIGN.md"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": ["sites/branding/system/index.html"],
+        "createdAt": "2026-12-15T13:22:50.977Z",
+        "reason": "Claude triage: detector measured every role at 16px because the page links its CSS by a root-absolute path only the Vite dev server resolves; real sizes are body 18px, h2 28px, display 40-64px (1.56x+ steps)"
+      }
+    ]
+  }
+}

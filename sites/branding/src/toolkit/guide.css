@@ -79,7 +79,7 @@ pre.code { margin-top: 1.2em; padding: 14px 18px; background: var(--color-base-2
 /* Install */
 .snippet + .snippet { margin-top: calc(var(--u) * 5); }
 .snippet-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.snippet > p { margin-top: 6px; max-width: 68ch; }
+.snippet > p { margin-top: 6px; max-width: var(--measure); }
 .snippet pre.code { max-height: 22rem; overflow: auto; }
 .copy-status { font-weight: 600; }
 

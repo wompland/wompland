@@ -3,6 +3,7 @@
 
 /* Rendered markdown: one reading column on the plate body. */
 .usage-body { max-width: 72ch; }
+.usage-body :is(p, li) { max-width: var(--measure); }
 .usage-body > * + * { margin-top: 1em; }
 .usage-body ul, .usage-body ol { padding-left: 1.25em; }
 .usage-body ul { list-style: square; }
