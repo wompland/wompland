@@ -170,7 +170,7 @@ a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 0.15e
   .womp p { grid-column: 1 / -1; margin-block-start: 0.5rem; }
 }
 
-h3 {
+.womp-name {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 700;
