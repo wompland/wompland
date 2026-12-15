@@ -103,6 +103,7 @@ interface User {
   primaryEmail?: string; // chosen on /account; see emailOf
   isAdmin: boolean;
   createdAt: string;
+  blockedAt?: string; // set while an admin has blocked the account
 }
 
 type ProviderId = 'github' | 'wordpress' | 'email';
@@ -215,6 +216,30 @@ sign in. Linking can happen automatically through a verified email, so
 removing is how a person detaches a sign-in they did not add or no longer
 control. A removed identity is forgotten, so signing in with it again is
 treated like any new sign-in.
+
+### Blocking and deleting accounts
+
+An admin can block a person from their page in `/admin`, to stop spam and
+keep a way back. A blocked person is one whose `blockedAt` is set; there is
+no other status. Blocking ends their sessions and revokes their codes, access
+tokens and refresh tokens, in one transaction, so every app's next call with
+those tokens gets `invalid_token` or `invalid_grant`. Every way to sign in
+(a provider, an email link, a passkey) ends in `Sessions.start`, which throws
+`AccountBlockedError` for a blocked account, so no session starts and the
+person sees "This account is blocked." Unblocking clears `blockedAt`; the
+person then signs in as before.
+
+Deleting is for good, such as to reset a test account. After a confirmation
+page, `Store.deleteAccount` removes the user, their identities, passkeys,
+group memberships, sessions, codes and tokens, template sends and tickets, in
+one transaction. The apps and email templates they created stay, and
+`created_by` passes to the admin who deleted them, so it always names an
+account that exists. Signing in again with the same provider or email makes a
+new account with a new id. Data in other Womps, such as TubeWomp pipes and
+RiverWomp rivers, is not removed and stays keyed to the old id.
+
+An admin cannot block or delete their own account. Since the admin acting is
+then always left, this also keeps the last admin.
 
 ### Groups and access
 
