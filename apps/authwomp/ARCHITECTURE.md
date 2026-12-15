@@ -66,6 +66,10 @@ src/
     email-login.ts        sign-in by email link
     provider-login.ts     sign-in with GitHub or WordPress.com
     complete-sign-in.ts   completeSignIn(): where both of those end
+    account-steps.ts      missingSteps(), continueAfterSignIn(): what an
+                          account still needs before it continues to an app
+    welcome.ts            /account/welcome: asks for those, then continues
+    profile.ts            checkName(), checkUsername(): one place for both
     account.ts            /account: profile, linked sign-ins, passkeys
     notices.ts            the messages /account shows after a change
     admin.ts              /admin, for admins only; its parts are
@@ -75,7 +79,8 @@ src/
     mail/                 mailer.ts, smtp.ts, brevo.ts, console.ts
   ui/                     hono/html pages and the Layout
   client/                 browser code built by Vite: styles.css (Tailwind,
-                          DaisyUI, the AuthWomp theme) and passkeys.ts
+                          DaisyUI, the AuthWomp theme), passkeys.ts and
+                          username-check.ts
   public/                 brand files copied from sites/branding
 ```
 
@@ -236,7 +241,10 @@ such as "is in Beta", that an admin sets up for the app on purpose.
 - **Authorize** (`GET /authorize`). An unknown `client_id` or a `redirect_uri`
   that is not registered shows an error page and never redirects. Every other
   error redirects to the client with `error` and `state`. Without a session it
-  redirects to `/login?return_to=<this /authorize URL>`. With one it issues a
+  redirects to `/login?return_to=<this /authorize URL>`. With one, for an
+  account that is missing a username or a verified email, it redirects to
+  `/account/welcome?return_to=<this /authorize URL>` (see
+  [Finishing an account](#finishing-an-account)). Otherwise it issues a
   code. Registered clients are first-party, so there is no consent screen.
 - **Codes** are random, stored as a SHA-256 hash, single use, and expire after
   60 seconds. A second use of a code is refused and revokes the access token
@@ -282,8 +290,8 @@ such as "is in Beta", that an admin sets up for the app on purpose.
   and `[]` when they are in none. Without the scope there is no `groups`
   claim. Like other claims it is in the ID token and `/userinfo`, and an app
   sees a change at the person's next sign-in or refresh.
-- **Username**: `profile` also adds `preferred_username` once the person has
-  picked a username on `/account`. It is AuthWomp's own, never a GitHub or
+- **Username**: `profile` also adds `preferred_username`. Every account
+  picks a username before any app gets a code for it, so apps always see one. It is AuthWomp's own, never a GitHub or
   WordPress.com login, and no two people have the same one. Apps may put it in
   public URLs, so `parseUsername` allows 2 to 30 lowercase letters, digits and
   single hyphens, and refuses a few names that would pass for WompLand. People
@@ -296,6 +304,47 @@ such as "is in Beta", that an admin sets up for the app on purpose.
   characters. Apps see a new name at the person's next sign-in, or when they next refresh.
 - **Keys**: one RS256 key pair, created on first start and stored in SQLite.
   Rotation can come later; `kid` is set so it can.
+
+## Finishing an account
+
+Apps put the username in public URLs and need a way to reach the person, so
+an account needs a username and a verified email (the one the `email` claim
+gives) before it continues to any app. Without a mailer AuthWomp cannot
+verify an email, so then it needs only the username. `missingSteps` says
+what is missing.
+
+`continueAfterSignIn` sends a person whose account is missing something to
+`/account/welcome?return_to=<where they were going>` instead. Every sign-in
+that starts a session goes through it (email link, GitHub, WordPress.com,
+passkey, and `/login` for someone already signed in), and so does
+`/authorize`, so an existing account gets the page at its next sign-in and
+no app ever gets a code for an incomplete account. `/account`, `/admin` and
+sign-out are not gated, and the page has the usual header that links to
+them.
+
+The page shows what is missing, both at once when both are:
+
+- **Name and username.** The name is filled in with the current one, and the
+  username with the first free one made from the name or the part of the
+  email before the @ (`usernameSuggestions`), or left empty. There is no
+  skip: a username is required. Saving uses the same checks as `/account`
+  (`checkName`, `checkUsername`). A wrong value shows the page again with
+  the message and what was typed, and saves nothing. With JavaScript,
+  `username-check.ts` asks `GET /account/username-check?username=` as the
+  person types and when the field loses focus, shows what is wrong next to
+  it, and keeps the button disabled until the username is free. That
+  endpoint answers only a signed-in session, with no CORS, and counts the
+  person's own username as free.
+- **Email.** The person types an address and gets a link through
+  `sendEmailLink`, the same flow and limits as adding an address on
+  `/account`: the link is bound to this browser and links the address to
+  the signed-in account. The page says to check email and stays. The
+  link's ticket returns to the welcome page with the same continuation.
+
+After each save, and when the link is opened, the person comes back to the
+page, which continues once nothing is missing. The continuation passes
+`safeReturnTo`, and a continuation back to the page itself becomes
+`/account`, so the page cannot loop and never sends anyone off AuthWomp.
 
 ## Email templates
 
@@ -355,7 +404,8 @@ every template's list.
   them. `Cross-Origin-Resource-Policy` is `same-site`, so that other womps can
   show AuthWomp's mark in their app menus. There is no `form-action`, because sign-in forms redirect on to
   GitHub, WordPress.com and client apps.
-- `return_to` is only ever a path on AuthWomp, never another origin.
+- `return_to` is only ever a path on AuthWomp, never another origin. That
+  includes the welcome page's continuation.
 - Upstream OAuth `state`, email link tokens and passkey challenges are
   one-time **tickets** in one store table: a hashed id, a kind, JSON data and
   an expiry. Email links expire after 15 minutes, the others after 10.
@@ -384,7 +434,8 @@ every template's list.
   PKCE, so its provider leaves it out.
 - Pages are server-rendered with `hono/html` templates, which escape what
   they interpolate, and work without JavaScript,
-  except passkeys, which need the WebAuthn browser API. Node strips types but
+  except passkeys, which need the WebAuthn browser API. The welcome page's
+  username check only adds to a form that the server checks anyway. Node strips types but
   does not compile JSX, so `hono/jsx` would need a build step for the server.
 
 ## Configuration
@@ -396,7 +447,7 @@ every template's list.
 | `AUTHWOMP_DB`                                    | Default `data/authwomp.db`.                                                                                                                                                                                              |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`       | Turns on GitHub sign-in.                                                                                                                                                                                                 |
 | `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | Turns on WordPress.com sign-in.                                                                                                                                                                                          |
-| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev, and refuses to start unless the issuer's host is `localhost` or `127.0.0.1`.                                                           |
+| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev, and refuses to start unless the issuer's host is `localhost` or `127.0.0.1`. Without it, accounts need no verified email.              |
 | `SMTP_URL`                                       | With `smtp`: `smtps://user:pass@host:465`.                                                                                                                                                                               |
 | `BREVO_API_KEY`                                  | With `brevo`.                                                                                                                                                                                                            |
 | `AUTHWOMP_MAIL_FROM`                             | Sender address, with `smtp` or `brevo`.                                                                                                                                                                                  |

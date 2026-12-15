@@ -144,3 +144,32 @@ export function parseUsername(raw: string): string | undefined {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(username)) return undefined;
   return RESERVED_USERNAMES.has(username) ? undefined : username;
 }
+
+const SUGGESTION_SUFFIXES = ['', '-2', '-3', '-4', '-5', '-6', '-7', '-8', '-9'];
+
+/**
+ * Usernames to offer someone, best first, made from `sources` such as their
+ * name and the part of their email before the @. Each source that makes a
+ * valid username comes first as it is, then with -2 to -9 on the end.
+ */
+export function usernameSuggestions(sources: string[]): string[] {
+  const bases = new Set(sources.flatMap((source) => parseUsername(slugOf(source)) ?? []));
+  return SUGGESTION_SUFFIXES.flatMap((suffix) =>
+    [...bases].flatMap((base) => parseUsername(withSuffix(base, suffix)) ?? []),
+  );
+}
+
+/** Lowercase letters and digits, with single hyphens for everything else. Accents are dropped. */
+function slugOf(text: string): string {
+  return text
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, USERNAME_MAX)
+    .replace(/^-+|-+$/g, '');
+}
+
+function withSuffix(base: string, suffix: string): string {
+  return base.slice(0, USERNAME_MAX - suffix.length).replace(/-+$/, '') + suffix;
+}

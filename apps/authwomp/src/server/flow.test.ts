@@ -147,7 +147,7 @@ describe('the authorization code flow', () => {
     assert.equal(payload.exp, t.clock.now() / 1000 + 3600);
     assert.equal(payload['auth_time'], t.clock.now() / 1000);
     assert.equal(payload['name'], 'Ada Lovelace');
-    assert.equal(payload['preferred_username'], undefined);
+    assert.equal(payload['preferred_username'], ada.user.username);
     assert.equal(payload['email'], 'ada@example.com');
     assert.equal(payload['email_verified'], true);
 
@@ -158,6 +158,7 @@ describe('the authorization code flow', () => {
     assert.deepEqual(await userinfo.json(), {
       sub: ada.user.id,
       name: 'Ada Lovelace',
+      preferred_username: ada.user.username,
       email: 'ada@example.com',
       email_verified: true,
     });

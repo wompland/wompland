@@ -1,22 +1,20 @@
 import type { Notice } from '../ui/account.ts';
+import { PROFILE_PROBLEMS } from './profile.ts';
 
 /** Messages that a redirect asks /account to show, by name, so a link cannot inject text. */
 const NOTICES = {
   linked: { tone: 'success', text: 'Sign-in added. You can now use it to sign in to WompLand.' },
   'identity-removed': { tone: 'success', text: 'Sign-in removed.' },
   renamed: { tone: 'success', text: 'Name saved. Womps see it within 15 minutes.' },
-  'bad-name': {
-    tone: 'warning',
-    text: 'Names need 1 to 80 characters, with no control characters. Your name is unchanged.',
-  },
+  'bad-name': { tone: 'warning', text: `${PROFILE_PROBLEMS['bad-name']} Your name is unchanged.` },
   'username-saved': { tone: 'success', text: 'Username saved. Womps see it within 15 minutes.' },
   'bad-username': {
     tone: 'warning',
-    text: 'Usernames need 2 to 30 letters and digits, with single hyphens between them if you like. A few names are reserved. Your username is unchanged.',
+    text: `${PROFILE_PROBLEMS['bad-username']} Your username is unchanged.`,
   },
   'username-taken': {
     tone: 'warning',
-    text: 'Someone else has that username. Your username is unchanged.',
+    text: `${PROFILE_PROBLEMS['username-taken']} Your username is unchanged.`,
   },
   'passkey-added': { tone: 'success', text: 'Passkey added. You can now sign in with it.' },
   'passkey-removed': { tone: 'success', text: 'Passkey removed.' },

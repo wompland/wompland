@@ -33,7 +33,7 @@ const PROVIDER_LABELS: Record<ProviderId, string> = {
 export function accountPage(props: AccountPageProps): Html {
   const { user } = props;
   return layout(
-    { title: 'Your account', user, passkeys: true },
+    { title: 'Your account', user, script: 'passkeys' },
     html`${
         props.notice === undefined
           ? ''

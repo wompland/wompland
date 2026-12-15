@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import type { ProviderId, SignInMethods } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
-import { canRemoveSignIn, parseDisplayName, parseUsername, PROVIDER_IDS } from '../core/account.ts';
+import { canRemoveSignIn, PROVIDER_IDS } from '../core/account.ts';
 import { accountPage } from '../ui/account.ts';
 import type { AppDeps } from './app.ts';
 import { appsFor } from './apps.ts';
@@ -14,8 +14,10 @@ import type { NoticeName } from './notices.ts';
 import { accountWith, findNotice } from './notices.ts';
 import type { Passkeys } from './passkeys.ts';
 import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
+import { checkName, checkUsername, PROFILE_PROBLEMS } from './profile.ts';
 import { startUpstreamSignIn } from './provider-login.ts';
 import type { CurrentSession, Sessions } from './session.ts';
+import { welcomeRoutes } from './welcome.ts';
 
 type AccountEnv = { Variables: { session: CurrentSession } };
 
@@ -55,23 +57,31 @@ export function accountRoutes(
   });
 
   routes.post('/name', async (c) => {
-    const name = parseDisplayName(stringField(await c.req.parseBody(), 'name') ?? '');
-    if (name === undefined) return c.redirect(accountWith('bad-name'));
-    deps.store.accounts.rename(c.var.session.user.id, name);
+    const name = checkName(stringField(await c.req.parseBody(), 'name') ?? '');
+    if (!name.ok) return c.redirect(accountWith(name.problem));
+    deps.store.accounts.rename(c.var.session.user.id, name.value);
     return c.redirect(accountWith('renamed'));
   });
 
   routes.post('/username', async (c) => {
     const { user } = c.var.session;
-    const username = parseUsername(stringField(await c.req.parseBody(), 'username') ?? '');
-    if (username === undefined) return c.redirect(accountWith('bad-username'));
-    const holder = deps.store.accounts.findByUsername(username);
-    if (holder !== undefined && holder.id !== user.id) {
-      return c.redirect(accountWith('username-taken'));
-    }
-    deps.store.accounts.setUsername(user.id, username);
+    const raw = stringField(await c.req.parseBody(), 'username') ?? '';
+    const username = checkUsername(deps.store, user, raw);
+    if (!username.ok) return c.redirect(accountWith(username.problem));
+    deps.store.accounts.setUsername(user.id, username.value);
     return c.redirect(accountWith('username-saved'));
   });
+
+  /** Whether the person could take a username, for forms that check as they are filled in. */
+  routes.get('/username-check', (c) => {
+    const username = checkUsername(deps.store, c.var.session.user, c.req.query('username') ?? '');
+    c.header('Cache-Control', 'no-store');
+    return c.json(
+      username.ok ? { ok: true } : { ok: false, message: PROFILE_PROBLEMS[username.problem] },
+    );
+  });
+
+  routes.route('/welcome', welcomeRoutes(deps));
 
   routes.post('/passkeys/options', async (c) =>
     c.json(await passkeys.registrationOptions(c.var.session.user)),

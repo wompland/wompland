@@ -15,7 +15,7 @@ beforeEach(async () => {
   mailer = new FakeMailer();
   t = await createTestApp({ mailer });
   client = registerClient(t, 'public');
-  ada = signIn(t, { name: 'Ada' });
+  ada = signIn(t, { name: 'Ada', username: null });
   t.store.accounts.recordIdentity(ada.user.id, {
     provider: 'github',
     subject: '42',

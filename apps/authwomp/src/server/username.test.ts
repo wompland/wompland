@@ -15,8 +15,8 @@ let bob: SignedIn;
 
 beforeEach(async () => {
   t = await createTestApp();
-  ada = signIn(t, { name: 'Ada' });
-  bob = signIn(t, { name: 'Bob' });
+  ada = signIn(t, { name: 'Ada', username: null });
+  bob = signIn(t, { name: 'Bob', username: null });
 });
 
 /** Posts the form and returns the notice it leads to. */

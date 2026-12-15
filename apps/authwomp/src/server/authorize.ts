@@ -6,6 +6,7 @@ import { messagePage } from '../ui/layout.ts';
 import type { AppDeps } from './app.ts';
 import { userMayUse } from './apps.ts';
 import type { CurrentSession, Sessions } from './session.ts';
+import { continueAfterSignIn } from './account-steps.ts';
 
 /** GET /authorize: sends a signed-in person back to the app with a code, or to sign in first. */
 export function authorize(
@@ -39,6 +40,10 @@ export function authorize(
     const message = `This account may not use ${request.client.name}.`;
     return c.redirect(redirectWithError(params, new OAuthError('access_denied', message, true)));
   }
+  // No app gets a code for an account that is missing a username or email.
+  const continuation = url.pathname + url.search;
+  const next = continueAfterSignIn(deps, session.user, continuation);
+  if (next !== continuation) return c.redirect(next);
   return c.redirect(issueCode(deps, request, session));
 }
 

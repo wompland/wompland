@@ -134,13 +134,24 @@ export interface SignedIn {
   cookie: string;
 }
 
-/** Creates a user with a session, as if they had just signed in. */
-export function signIn(t: TestApp, user: { name?: string; isAdmin?: boolean } = {}): SignedIn {
+let usernames = 0;
+
+/**
+ * Creates a user with a session, as if they had just signed in. They get a
+ * username of their own unless `username` is null, as a new account has none.
+ */
+export function signIn(
+  t: TestApp,
+  user: { name?: string; isAdmin?: boolean; username?: string | null } = {},
+): SignedIn {
   const created = t.store.accounts.create({
     name: user.name ?? 'Ada',
     isAdmin: user.isAdmin ?? false,
   });
-  return { user: created, cookie: `${SESSION_COOKIE}=${t.store.sessions.create(created.id)}` };
+  const username = user.username === undefined ? `womper-${++usernames}` : user.username;
+  if (username !== null) t.store.accounts.setUsername(created.id, username);
+  const signedIn = t.store.accounts.get(created.id);
+  return { user: signedIn, cookie: `${SESSION_COOKIE}=${t.store.sessions.create(created.id)}` };
 }
 
 export const CLIENT_SECRET = 'client-secret';

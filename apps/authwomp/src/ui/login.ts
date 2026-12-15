@@ -16,7 +16,7 @@ export interface LoginPageProps {
 export function loginPage(props: LoginPageProps): Html {
   const { returnTo } = props;
   return layout(
-    { title: 'Sign in', passkeys: true },
+    { title: 'Sign in', script: 'passkeys' },
     html`<section class="card bg-base-100 border-base-300 border-2">
       <div class="card-body gap-6">
         <div>

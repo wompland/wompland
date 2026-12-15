@@ -7,6 +7,7 @@ import { messagePage } from '../ui/layout.ts';
 import type { AppDeps } from './app.ts';
 import type { Sessions } from './session.ts';
 import type { Store } from './store/store.ts';
+import { continueAfterSignIn } from './account-steps.ts';
 
 /** Where a sign-in goes once the person has proved who they are. */
 export interface SignInTarget {
@@ -25,7 +26,9 @@ export const signInTargetSchema = z.object({
 
 /**
  * Applies resolveAccount to a confirmed upstream profile: signs the browser
- * in, or attaches the sign-in to the account that is linking it.
+ * in, or attaches the sign-in to the account that is linking it. A person
+ * signing in whose account still needs a username or email goes to the
+ * welcome page before the target.
  */
 export function completeSignIn(
   c: Context,
@@ -53,8 +56,9 @@ export function completeSignIn(
   deps.metrics.signIn(profile.provider, decision.kind);
   if (decision.kind === 'conflict') return alreadyLinked(c, current?.user);
   const userId = recordSignIn(store, profile, decision);
-  if (linkingUserId === undefined) sessions.start(c, userId);
-  return c.redirect(target.returnTo);
+  if (linkingUserId !== undefined) return c.redirect(target.returnTo);
+  sessions.start(c, userId);
+  return c.redirect(continueAfterSignIn(deps, store.accounts.get(userId), target.returnTo));
 }
 
 /** Records the sign-in on the account it belongs to, which may be new, and returns that account. */

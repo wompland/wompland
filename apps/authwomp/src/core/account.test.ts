@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { AccountFacts } from './account.ts';
-import { canRemoveSignIn, parseDisplayName, parseUsername, resolveAccount } from './account.ts';
+import {
+  canRemoveSignIn,
+  parseDisplayName,
+  parseUsername,
+  resolveAccount,
+  usernameSuggestions,
+} from './account.ts';
 import type { UserId } from './ids.ts';
 
 const ada = 'ada' as UserId;
@@ -143,5 +149,27 @@ describe('parseUsername', () => {
 
   it('refuses names that would pass for WompLand', () => {
     assert.equal(parseUsername('Admin'), undefined);
+  });
+});
+
+describe('usernameSuggestions', () => {
+  it('makes usernames from names and email parts, then numbered ones', () => {
+    assert.deepEqual(usernameSuggestions(['Zoë Ångström', 'zoe.a']).slice(0, 4), [
+      'zoe-angstrom',
+      'zoe-a',
+      'zoe-angstrom-2',
+      'zoe-a-2',
+    ]);
+  });
+
+  it('skips sources that make no valid username, and repeats', () => {
+    assert.deepEqual(usernameSuggestions(['a', 'admin', '!!!']), []);
+    assert.equal(usernameSuggestions(['Ada', 'ada']).length, 9);
+  });
+
+  it('keeps long suggestions within the length limit', () => {
+    for (const suggestion of usernameSuggestions(['x'.repeat(40)])) {
+      assert.ok(suggestion.length <= 30, suggestion);
+    }
   });
 });
