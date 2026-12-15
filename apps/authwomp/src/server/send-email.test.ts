@@ -85,8 +85,29 @@ describe('POST /email/:key', () => {
         'access-control-request-headers': 'authorization, content-type',
       },
     });
+    assert.equal(response.status, 204);
     assert.equal(response.headers.get('access-control-allow-origin'), '*');
-    assert.match(response.headers.get('access-control-allow-headers') ?? '', /authorization/);
+    assert.match(response.headers.get('access-control-allow-methods') ?? '', /POST/);
+    assert.match(
+      response.headers.get('access-control-allow-headers') ?? '',
+      /authorization,\s*content-type/,
+    );
+  });
+
+  it('lets other origins read Retry-After on a 429', async () => {
+    await send();
+    const response = await t.app.request('/email/beta', {
+      method: 'POST',
+      headers: {
+        origin: 'https://wompland.example',
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ why: 'Fun' }),
+    });
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get('access-control-allow-origin'), '*');
+    assert.equal(response.headers.get('access-control-expose-headers'), 'Retry-After');
   });
 
   it('refuses a request without a valid token with 401', async () => {

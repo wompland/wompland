@@ -11,9 +11,11 @@ import { token } from './token.ts';
 export function oidcRoutes(deps: AppDeps, sessions: Sessions): Hono {
   const routes = new Hono();
   // Single-page clients call these from their own origin.
-  for (const path of ['/.well-known/*', '/jwks', '/token', '/userinfo', '/apps', '/email/*']) {
+  for (const path of ['/.well-known/*', '/jwks', '/token', '/userinfo', '/apps']) {
     routes.use(path, cors());
   }
+  // A page that is told to wait reads how long from Retry-After.
+  routes.use('/email/*', cors({ exposeHeaders: ['Retry-After'] }));
 
   routes.get('/.well-known/openid-configuration', (c) => c.json(discovery(deps.issuer)));
   routes.get('/jwks', (c) => c.json(deps.signingKey.jwks()));
