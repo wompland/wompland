@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.0](https://github.com/wompland/wompland/compare/oidc-client-v0.8.0...oidc-client-v0.9.0) (2026-12-15)
+
+
+### Features
+
+* **oidc-client:** sign people in silently when AuthWomp knows them ([21e8e79](https://github.com/wompland/wompland/commit/21e8e79457c48cc23c4f40e20b23a12f4c0ed10d))
+* **oidc-client:** sign people in silently when AuthWomp knows them ([e0b663b](https://github.com/wompland/wompland/commit/e0b663b5540fd49086c8cfade214463c898ebd89))
+
 ## [0.8.0](https://github.com/wompland/wompland/compare/oidc-client-v0.7.0...oidc-client-v0.8.0) (2026-12-15)
 
 

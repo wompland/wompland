@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/wompland/wompland/compare/riverwomp-v1.1.0...riverwomp-v1.2.0) (2026-12-15)
+
+
+### Features
+
+* **oidc-client:** sign people in silently when AuthWomp knows them ([21e8e79](https://github.com/wompland/wompland/commit/21e8e79457c48cc23c4f40e20b23a12f4c0ed10d))
+* **riverwomp:** sign in people AuthWomp already knows ([20812da](https://github.com/wompland/wompland/commit/20812da3c44adc95372ce97702f8d62bfb8bb3e8))
+
 ## [1.1.0](https://github.com/wompland/wompland/compare/riverwomp-v1.0.2...riverwomp-v1.1.0) (2026-12-15)
 
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0](https://github.com/wompland/wompland/compare/homepage-v0.3.1...homepage-v0.4.0) (2026-12-15)
+
+
+### Features
+
+* **homepage:** know who is signed in to AuthWomp without a click ([cfd0796](https://github.com/wompland/wompland/commit/cfd079604f5686e5a2cb7ac92fbc599923cdf452))
+* **homepage:** show the beta line for whoever is signed in to AuthWomp ([a523fc9](https://github.com/wompland/wompland/commit/a523fc91e44161508006e1b876634e1a10c58ad8))
+* **homepage:** skip the sign-in step on /beta/ for people signed in to AuthWomp ([37eb630](https://github.com/wompland/wompland/commit/37eb6303641dceb8ab089161ba9ae0d8644deb6b))
+
+
+### Bug Fixes
+
+* **homepage:** tell testers they're in, not that they applied ([0a4f70d](https://github.com/wompland/wompland/commit/0a4f70dd6d8677ef5e3eb58301faf828c775d89e))
+* **homepage:** tell testers they're in, not that they applied ([def45e3](https://github.com/wompland/wompland/commit/def45e3f0205f0b71a2b9c7a05b0899577a7c214))
+
 ## [0.3.1](https://github.com/wompland/wompland/compare/homepage-v0.3.0...homepage-v0.3.1) (2026-12-15)
 
 
