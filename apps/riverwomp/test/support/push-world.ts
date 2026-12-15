@@ -34,6 +34,8 @@ export const remote = {
   documents: {} as Record<string, string>,
   /** Documents answered with 410 Gone. */
   gone: [] as string[],
+  /** Documents answered with a 301 to the document named. */
+  moved: {} as Record<string, string>,
   /** Each document request, as `<name> <status>`. */
   served: [] as string[],
 };
@@ -104,6 +106,11 @@ function remoteServer(): Hono {
   app.post('/broken', (c) => c.text('nope', 500));
   app.get('/docs/:name', (c) => {
     const name = c.req.param('name');
+    const movedTo = remote.moved[name];
+    if (movedTo !== undefined) {
+      remote.served.push(`${name} 301`);
+      return c.body(null, 301, { location: movedTo });
+    }
     if (remote.gone.includes(name)) {
       remote.served.push(`${name} 410`);
       return c.body(null, 410);
@@ -206,6 +213,7 @@ export function usePushWorld(): void {
       unsubscribeVerified: null,
       documents: {},
       gone: [],
+      moved: {},
       served: [],
     });
     world.notified = [];

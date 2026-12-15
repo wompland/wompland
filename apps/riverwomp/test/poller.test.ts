@@ -305,6 +305,231 @@ describe.each([403, 404])('a feed that answers %i', (status) => {
   });
 });
 
+describe('a feed that moved permanently', () => {
+  const [A, B] = [() => list('/a.xml'), () => list('/b.xml')];
+  let announced: string[];
+  const moved = (path: string, to: string, status = 301) =>
+    replies.set(path, { status, headers: { location: to } });
+  const membersOf = (opmlPath: string) =>
+    store.feeds.forList(list(opmlPath)).map((feed) => feed.feedUrl);
+  const riverGuids = (opmlPath: string) =>
+    store.items.forRiver(list(opmlPath), '1970-01-01T00:00:00.000Z', 100).map((i) => i.guid);
+
+  beforeEach(async () => {
+    await feedsChecked();
+    await poller.stop();
+    announced = startPoller();
+    hits.clear();
+  });
+
+  describe('to a URL River has no feed for', () => {
+    beforeEach(async () => {
+      replies.set('/new-a.xml', { status: 200, body: RSS });
+      moved('/a.xml', '/new-a.xml');
+      await poller.checkFeed(A());
+    });
+
+    it('keeps the feed and its items under the new URL, in the same place in the list', () => {
+      expect(membersOf('/list.opml')).toEqual([list('/new-a.xml'), B()]);
+      expect(store.feeds.get(A())).toBeUndefined();
+      expect(store.items.forFeed(list('/new-a.xml'), 10)).toHaveLength(1);
+    });
+
+    it('announces the feed under the new URL, though no item changed', () => {
+      expect(announced).toEqual([list('/new-a.xml')]);
+    });
+
+    it('stays one feed when the list, which still names the old URL, changes', async () => {
+      replies.set('/c.xml', { status: 200, body: RSS });
+      replies.set('/list.opml', { status: 200, body: opml('/a.xml', '/b.xml', '/c.xml') });
+      await poller.refreshList(list('/list.opml'));
+      await poller.checkFeed(list('/c.xml'));
+      expect(membersOf('/list.opml')).toEqual([list('/new-a.xml'), B(), list('/c.xml')]);
+      expect(store.feeds.get(A())).toBeUndefined();
+      expect(hits.get('/a.xml')).toBe(1);
+    });
+
+    it('is checked at the new URL when a push notification names the old one', async () => {
+      await poller.stop();
+      startPoller({ fetchConcurrency: 1 });
+      now += 2 * DAY;
+      hits.clear();
+      poller.notify(A());
+      await earlierFetchesDone();
+      expect(hits.get('/new-a.xml')).toBe(1);
+      expect(hits.get('/a.xml')).toBeUndefined();
+    });
+
+    it('is checked at the new URL when asked for by the old one', async () => {
+      now += 2 * DAY;
+      hits.clear();
+      await poller.checkFeed(A());
+      expect(hits.get('/new-a.xml')).toBe(1);
+      expect(hits.get('/a.xml')).toBeUndefined();
+    });
+
+    it('moves back to its old URL, which is then no alias', async () => {
+      replies.set('/a.xml', { status: 200, body: RSS });
+      moved('/new-a.xml', '/a.xml');
+      await poller.checkFeed(list('/new-a.xml'));
+      expect(store.feedAliases.canonical(A())).toBe(A());
+      expect(store.feedAliases.canonical(list('/new-a.xml'))).toBe(A());
+      expect(membersOf('/list.opml')).toEqual([A(), B()]);
+      moved('/a.xml', '/newer-a.xml');
+      replies.set('/newer-a.xml', { status: 200, body: RSS });
+      await poller.checkFeed(A());
+      expect(membersOf('/list.opml')).toEqual([list('/newer-a.xml'), B()]);
+    });
+
+    it('moves again, with its old URL, when the new URL moves', async () => {
+      replies.set('/newer-a.xml', { status: 200, body: RSS });
+      moved('/new-a.xml', '/newer-a.xml');
+      await poller.checkFeed(list('/new-a.xml'));
+      expect(store.feedAliases.canonical(A())).toBe(list('/newer-a.xml'));
+      expect(membersOf('/list.opml')).toEqual([list('/newer-a.xml'), B()]);
+    });
+  });
+
+  it('follows a chain of 308s to its end', async () => {
+    replies.set('/c.xml', { status: 200, body: RSS });
+    moved('/a.xml', '/hop.xml', 308);
+    moved('/hop.xml', '/c.xml', 308);
+    await poller.checkFeed(A());
+    expect(membersOf('/list.opml')).toEqual([list('/c.xml'), B()]);
+  });
+
+  it('moves no further than a 302 that follows the 301', async () => {
+    replies.set('/c.xml', { status: 200, body: RSS });
+    moved('/a.xml', '/hop.xml');
+    moved('/hop.xml', '/c.xml', 302);
+    await poller.checkFeed(A());
+    expect(membersOf('/list.opml')).toEqual([list('/hop.xml'), B()]);
+  });
+
+  it('merges into a feed of the same list, which then shows each item once', async () => {
+    moved('/a.xml', '/b.xml');
+    await poller.checkFeed(A());
+    expect(membersOf('/list.opml')).toEqual([B()]);
+    expect(riverGuids('/list.opml')).toEqual(['1']);
+  });
+
+  it('stays one member of a list that still names both its URLs', async () => {
+    moved('/a.xml', '/b.xml');
+    await poller.checkFeed(A());
+    replies.set('/list.opml', { status: 200, body: opml('/a.xml', '/c.xml', '/b.xml') });
+    await poller.refreshList(list('/list.opml'));
+    expect(membersOf('/list.opml')).toEqual([B(), list('/c.xml')]);
+  });
+
+  it('does not bring back an undated item the sweep removed', async () => {
+    now += 31 * DAY;
+    sweep();
+    replies.set('/new-a.xml', { status: 200, body: RSS });
+    moved('/a.xml', '/new-a.xml');
+    await poller.checkFeed(A());
+    expect(membersOf('/list.opml')).toEqual([list('/new-a.xml'), B()]);
+    expect(store.items.forFeed(list('/new-a.xml'), 10)).toEqual([]);
+  });
+
+  it('merges into a gone feed and polls it again, since it answered', async () => {
+    replies.set('/b.xml', { status: 410 });
+    await poller.checkFeed(B());
+    replies.set('/b.xml', { status: 200, body: RSS });
+    moved('/a.xml', '/b.xml');
+    await poller.checkFeed(A());
+    const due = store.feeds.due(new Date(now + DAY).toISOString(), 10).map((f) => f.feedUrl);
+    expect(due).toEqual([B()]);
+    expect(store.feeds.get(B())?.errorString).toBeNull();
+  });
+
+  it('merges into a feed of another list, and each list keeps it', async () => {
+    replies.set('/other.opml', { status: 200, body: opml('/c.xml') });
+    replies.set('/c.xml', { status: 200, body: RSS });
+    followOnly('/list.opml', '/other.opml');
+    await poller.refreshList(list('/other.opml'));
+    await poller.checkFeed(list('/c.xml'));
+    moved('/c.xml', '/a.xml');
+    await poller.checkFeed(list('/c.xml'));
+    expect(membersOf('/other.opml')).toEqual([A()]);
+    expect(membersOf('/list.opml')).toEqual([A(), B()]);
+    expect(riverGuids('/other.opml')).toEqual(['1']);
+  });
+
+  describe('from a feed with items the new URL does not serve', () => {
+    const FAKE_RSS =
+      '<?xml version="1.0"?><rss version="2.0"><channel><title>Fake</title><link>https://fake.example/</link><description>Fake</description><item><guid>1</guid><title>One</title></item><item><guid>fake</guid><title>Fake</title></item></channel></rss>';
+    const BARE_RSS =
+      '<?xml version="1.0"?><rss version="2.0"><channel><item><guid>1</guid><title>One</title></item></channel></rss>';
+
+    beforeEach(async () => {
+      replies.set('/other.opml', { status: 200, body: opml('/c.xml') });
+      replies.set('/c.xml', { status: 200, body: FAKE_RSS });
+      followOnly('/list.opml', '/other.opml');
+      await poller.refreshList(list('/other.opml'));
+      await poller.checkFeed(list('/c.xml'));
+    });
+
+    it('brings none of them into a feed of another list', async () => {
+      moved('/c.xml', '/b.xml');
+      await poller.checkFeed(list('/c.xml'));
+      expect(store.items.forFeed(B(), 10).map((item) => item.guid)).toEqual(['1']);
+      expect(riverGuids('/other.opml')).toEqual(['1']);
+    });
+
+    it('keeps only the items the new URL serves, when River has no feed for it', async () => {
+      replies.set('/new-c.xml', { status: 200, body: RSS });
+      moved('/c.xml', '/new-c.xml');
+      await poller.checkFeed(list('/c.xml'));
+      const guids = store.items.forFeed(list('/new-c.xml'), 10).map((item) => item.guid);
+      expect(guids).toEqual(['1']);
+    });
+
+    it('forgets the swept guids the new URL does not serve', async () => {
+      now += 31 * DAY;
+      sweep();
+      replies.set('/new-c.xml', { status: 200, body: RSS });
+      moved('/c.xml', '/new-c.xml');
+      await poller.checkFeed(list('/c.xml'));
+      replies.set('/new-c.xml', { status: 200, body: FAKE_RSS });
+      await poller.checkFeed(list('/new-c.xml'));
+      const guids = store.items.forFeed(list('/new-c.xml'), 10).map((item) => item.guid);
+      expect(guids).toEqual(['fake']);
+    });
+
+    it('takes no title, link or description from the old URL', async () => {
+      replies.set('/new-c.xml', { status: 200, body: BARE_RSS });
+      moved('/c.xml', '/new-c.xml');
+      await poller.checkFeed(list('/c.xml'));
+      const feed = store.feeds.get(list('/new-c.xml'));
+      expect(feed).toMatchObject({ title: '/c.xml', htmlUrl: '', description: '' });
+    });
+  });
+
+  it('keeps an item both URLs serve as first received, not as a new post', async () => {
+    const received = store.items.forFeed(A(), 10).map((item) => item.whenReceived);
+    now += DAY;
+    replies.set('/new-a.xml', { status: 200, body: RSS });
+    moved('/a.xml', '/new-a.xml');
+    await poller.checkFeed(A());
+    const items = store.items.forFeed(list('/new-a.xml'), 10);
+    expect(items.map((item) => item.whenReceived)).toEqual(received);
+    expect(received).toEqual([new Date(START).toISOString()]);
+  });
+
+  it.each([
+    ['an HTML page', { status: 200, body: '<!DOCTYPE html><html></html>' }],
+    ['a server error', { status: 500 }],
+    ['a body that is no feed', { status: 200, body: 'not a feed' }],
+  ])('stays where it is when it moves to %s', async (_what, answer) => {
+    replies.set('/broken.xml', answer);
+    moved('/a.xml', '/broken.xml');
+    await poller.checkFeed(A());
+    expect(membersOf('/list.opml')).toEqual([A(), B()]);
+    expect(store.feedAliases.canonical(A())).toBe(A());
+    expect(store.feeds.get(A())?.errorString).not.toBeNull();
+  });
+});
+
 describe('stop', () => {
   it('aborts running fetches, drops queued ones, and records no error', async () => {
     await feedsChecked();

@@ -96,6 +96,19 @@ describe('FeedLand API', () => {
     });
   });
 
+  it.each(['/getfeed', '/getfeeditems'])(
+    '%s answers for a feed under its old URL',
+    async (path) => {
+      const { app, deps } = setup();
+      const MOVED = 'https://a.example/rss';
+      const served = new Set(deps.store.items.forFeed(A, 100).map((item) => item.guid));
+      deps.store.feedAliases.move(A, MOVED, served);
+      const res = await app.request(`${path}?url=${q(A)}`);
+      expect(res.status).toBe(200);
+      expect(JSON.stringify(await res.json())).toContain(MOVED);
+    },
+  );
+
   it('getfeeditems returns newest first, honours maxItems, and caps it at 100', async () => {
     const { app } = setup();
     const items = async (params: string) =>

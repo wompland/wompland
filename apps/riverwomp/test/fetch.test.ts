@@ -46,6 +46,10 @@ function negotiatingServer(): Hono {
     c.html('\ufeff <!-- a --> <!---->\n<!DOCTYPE html><html></html>'),
   );
   app.get('/gone', (c) => c.body('removed', 410));
+  // Redirects with the status in the path, to the `to` query parameter as given.
+  app.get('/redirect/:status', (c) =>
+    c.body(null, Number(c.req.param('status')) as 301, { location: c.req.query('to') ?? '' }),
+  );
   app.get('/throttled/:status/:retryAfter', (c) => {
     const headers: Record<string, string> = {
       'retry-after': decodeURIComponent(c.req.param('retryAfter')),
@@ -149,5 +153,75 @@ describe('fetchDocument', () => {
     const result = await fetchDocument({ url: `${base}/throttled/${path}`, accept: '*/*' }, limits);
     expect(result).toMatchObject({ kind: 'error' });
     expect(result).not.toHaveProperty('retryAfterMs');
+  });
+});
+
+/** A path that answers `status` with a Location of `to`, which may itself redirect. */
+const redirect = (status: number, to: string) => `/redirect/${status}?to=${encodeURIComponent(to)}`;
+
+describe('fetchDocument across redirects', () => {
+  const feed = '/mislabelled';
+  const fetchPath = (path: string) =>
+    fetchDocument({ url: `${base}${path}`, accept: ACCEPT.feed }, limits);
+
+  it.each([301, 308])('reports where a %i moved the document', async (status) => {
+    const result = await fetchPath(redirect(status, feed));
+    expect(result).toMatchObject({
+      kind: 'ok',
+      movedTo: `${base}${feed}`,
+      finalUrl: `${base}${feed}`,
+    });
+  });
+
+  it('follows a chain of permanent redirects to its end', async () => {
+    const result = await fetchPath(redirect(308, redirect(301, feed)));
+    expect(result).toMatchObject({ movedTo: `${base}${feed}` });
+  });
+
+  it('ends the move at the first redirect that is not permanent', async () => {
+    const moved = redirect(302, feed);
+    const result = await fetchPath(redirect(301, moved));
+    expect(result).toMatchObject({ movedTo: `${base}${moved}`, finalUrl: `${base}${feed}` });
+  });
+
+  it.each([302, 303, 307])('reports no move for a %i', async (status) => {
+    const result = await fetchPath(redirect(status, feed));
+    expect(result).toMatchObject({ kind: 'ok', finalUrl: `${base}${feed}` });
+    expect(result).not.toHaveProperty('movedTo');
+  });
+
+  it('resolves a relative Location against the hop that sent it', async () => {
+    const result = await fetchPath(redirect(301, '../mislabelled'));
+    expect(result).toMatchObject({ movedTo: `${base}${feed}` });
+  });
+
+  it('sends the stored validators to the first hop only', async () => {
+    const url = `${base}${redirect(301, '/list.opml')}`;
+    const result = await fetchDocument({ url, accept: ACCEPT.opml, etag: '"v1"' }, limits);
+    expect(result).toMatchObject({ kind: 'ok', etag: '"v1"' });
+  });
+
+  it('sends every hop through the outbound guard', async () => {
+    const asked: string[] = [];
+    const watched = {
+      ...limits,
+      outbound: (url: string, init?: RequestInit) => {
+        asked.push(url);
+        return limits.outbound(url, init);
+      },
+    };
+    await fetchDocument({ url: `${base}${redirect(302, feed)}`, accept: ACCEPT.feed }, watched);
+    expect(asked).toEqual([`${base}${redirect(302, feed)}`, `${base}${feed}`]);
+  });
+
+  it('gives up after ten redirects', async () => {
+    let path = feed;
+    for (let hop = 0; hop < 11; hop++) path = redirect(302, path);
+    expect(await fetchPath(path)).toEqual({ kind: 'error', message: 'More than 10 redirects' });
+  });
+
+  it('refuses a redirect to a scheme other than http and https', async () => {
+    const result = await fetchPath(redirect(301, 'file:///etc/passwd'));
+    expect(result).toMatchObject({ kind: 'error', message: expect.stringContaining('file:') });
   });
 });

@@ -36,21 +36,40 @@ export class FeedChecker {
       this.fail(state, `Unparseable feed: ${parsed.message}`);
       return;
     }
-    await this.store(feedUrl, parsed, result);
+    const storedAt = result.movedTo ? await this.move(feedUrl, result.movedTo, parsed) : feedUrl;
+    const changed = this.record(storedAt, parsed, result);
+    if (changed > 0 || storedAt !== feedUrl) this.announce(storedAt);
+    await this.syncPush(storedAt, parsed);
   }
 
-  private async store(feedUrl: string, feed: ParsedFeed, result: FetchedDocument): Promise<void> {
-    const { store, push, clock, config } = this.ctx;
+  /**
+   * Trusted only once the new URL served a feed. The old URL's push registration is
+   * released, and the sync after this fetch registers the new one. Returns the URL the
+   * feed is kept under now.
+   */
+  private async move(from: string, to: string, served: ParsedFeed): Promise<string> {
+    const guids = new Set(served.items.map((item) => item.guid));
+    const target = this.ctx.store.feedAliases.move(from, to, guids);
+    this.ctx.log(`feed ${from}: moved permanently to ${target}`);
+    await this.ctx.push.drop(from);
+    return target;
+  }
+
+  /** Returns how many items were new or changed. */
+  private record(feedUrl: string, feed: ParsedFeed, result: FetchedDocument): number {
+    const { clock, config } = this.ctx;
     const meta = {
       ...this.nextAfterSuccess(feedUrl),
       ...validators(result),
       oldestAllowed: clock.iso(-config.itemTtlMs),
     };
-    const changed = store.feeds.recordFetched(feedUrl, feed, meta);
-    if (changed > 0) this.announce(feedUrl);
-    await push.syncFeed(feedUrl, feed);
+    return this.ctx.store.feeds.recordFetched(feedUrl, feed, meta);
+  }
+
+  private async syncPush(feedUrl: string, feed: ParsedFeed): Promise<void> {
+    await this.ctx.push.syncFeed(feedUrl, feed);
     if (this.hasLivePush(feedUrl)) {
-      store.feeds.setNextCheck(feedUrl, this.nextAfterSuccess(feedUrl).nextCheckAt);
+      this.ctx.store.feeds.setNextCheck(feedUrl, this.nextAfterSuccess(feedUrl).nextCheckAt);
     }
   }
 

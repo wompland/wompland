@@ -1,5 +1,6 @@
 import type { IsoDate, OpmlEntry, OpmlOutline } from '../types.ts';
 import { nullableString, type Database, type Row } from './database.ts';
+import type { FeedAliasRepository } from './feed-aliases.ts';
 import { storedError } from '../parse/limits.ts';
 
 export interface ListRow {
@@ -36,9 +37,11 @@ const UNCHANGED: MemberChange = { joined: [], left: [], created: 0 };
 
 export class ListRepository {
   private readonly db: Database;
+  private readonly aliases: FeedAliasRepository;
 
-  constructor(db: Database) {
+  constructor(db: Database, aliases: FeedAliasRepository) {
     this.db = db;
+    this.aliases = aliases;
   }
 
   /**
@@ -147,8 +150,12 @@ export class ListRepository {
       .map(toOutline);
   }
 
-  /** Replaces the list's members, unless `outlines` are the members it has. */
-  updateMembers(opmlUrl: string, outlines: OpmlOutline[], now: IsoDate): MemberChange {
+  /**
+   * Replaces the list's members, unless the `named` outlines are its members. A feed that
+   * moved is kept under its new URL, once, however many of its URLs the list names.
+   */
+  updateMembers(opmlUrl: string, named: OpmlOutline[], now: IsoDate): MemberChange {
+    const outlines = this.canonicalOutlines(named);
     const before = this.members(opmlUrl);
     if (sameMembers(before, outlines)) return UNCHANGED;
     const created = this.writeMembers(opmlUrl, outlines, now);
@@ -159,6 +166,16 @@ export class ListRepository {
       left: [...was].filter((url) => !is.has(url)),
       created,
     };
+  }
+
+  /** The first outline for each feed, under the URL the feed is kept under. */
+  private canonicalOutlines(named: OpmlOutline[]): OpmlOutline[] {
+    const feeds = new Map<string, OpmlOutline>();
+    for (const outline of named) {
+      const xmlUrl = this.aliases.canonical(outline.xmlUrl);
+      if (!feeds.has(xmlUrl)) feeds.set(xmlUrl, { ...outline, xmlUrl });
+    }
+    return [...feeds.values()];
   }
 
   private writeMembers(opmlUrl: string, outlines: OpmlOutline[], now: IsoDate): number {

@@ -163,6 +163,28 @@ describe('a pushed feed that answers 410 Gone', () => {
   });
 });
 
+describe('a pushed feed that moves permanently', () => {
+  const movedUrl = () => `${world.base}/docs/moved.xml`;
+
+  beforeEach(async () => {
+    serveWebSubFeed();
+    await pollEverything();
+    remote.documents['moved.xml'] = remote.documents['feed.xml']!.replace(feedUrl(), movedUrl());
+    remote.moved['feed.xml'] = 'moved.xml';
+    remote.hub = [];
+    await poller?.checkFeed(feedUrl());
+  });
+
+  it('unsubscribes the old URL from its hub and subscribes the new one', () => {
+    expect(remote.hub.map((r) => [r.form['hub.mode'], r.form['hub.topic']])).toEqual([
+      ['unsubscribe', feedUrl()],
+      ['subscribe', movedUrl()],
+    ]);
+    expect(world.store.subscriptions.get(feedUrl())).toBeUndefined();
+    expect(world.store.subscriptions.isLive(movedUrl(), iso(0))).toBe(true);
+  });
+});
+
 describe('a database from before feeds stored their push details', () => {
   let dir: string;
 

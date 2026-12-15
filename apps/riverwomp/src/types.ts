@@ -83,7 +83,13 @@ export type FetchResult =
       etag?: string;
       lastModified?: string;
       linkHeader?: string;
+      /** The last redirect hop's URL. Relative links resolve against it. */
       finalUrl: string;
+      /**
+       * Where an unbroken run of 301 and 308 redirects from the request URL led, when
+       * that is somewhere else. The first other redirect ends the run.
+       */
+      movedTo?: string;
     }
   | { kind: 'not-modified' }
   /** A 410: the publisher removed the document for good. */
