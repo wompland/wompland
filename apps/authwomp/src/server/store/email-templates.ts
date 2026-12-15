@@ -81,6 +81,13 @@ export class EmailTemplateStore {
     });
   }
 
+  /** Credits the templates `from` wrote to `to`. */
+  reassignCreator(from: UserId, to: UserId): void {
+    this.#db
+      .prepare('UPDATE email_templates SET created_by = ? WHERE created_by = ?')
+      .run(to, from);
+  }
+
   delete(key: TemplateKey): void {
     this.get(key);
     this.#db.prepare('DELETE FROM email_templates WHERE key = ?').run(key);

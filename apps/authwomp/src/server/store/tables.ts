@@ -6,7 +6,8 @@ export const TABLES = `
     picture TEXT,
     is_admin INTEGER NOT NULL,
     primary_email TEXT,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    blocked_at TEXT
   );
   CREATE TABLE IF NOT EXISTS identities (
     provider TEXT NOT NULL,
@@ -143,6 +144,7 @@ export const TABLES = `
 export const ADDED_COLUMNS = [
   ['users', 'username', 'TEXT'],
   ['users', 'primary_email', 'TEXT'],
+  ['users', 'blocked_at', 'TEXT'],
   ['clients', 'access', "TEXT NOT NULL DEFAULT 'everyone'"],
   ['clients', 'home_url', 'TEXT'],
   ['clients', 'logo_url', 'TEXT'],

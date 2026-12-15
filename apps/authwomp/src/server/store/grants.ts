@@ -102,6 +102,13 @@ export class GrantStore {
     return { ...codeRowSchema.parse(row), codeHash };
   }
 
+  /** Revokes every code and token the user holds, for every app. */
+  revokeAllFor(userId: UserId): void {
+    for (const table of ['codes', 'access_tokens', 'refresh_tokens']) {
+      this.#db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
+    }
+  }
+
   createAccessToken(grant: TokenGrant): string {
     this.#db.deleteExpired();
     const token = randomToken();

@@ -86,6 +86,30 @@ export class AccountStore {
     this.#db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(isAdmin ? 1 : 0, id);
   }
 
+  /** Blocks the account. Blocking it again keeps the time it was first blocked. */
+  block(id: UserId): void {
+    this.get(id);
+    this.#db
+      .prepare('UPDATE users SET blocked_at = COALESCE(blocked_at, ?) WHERE id = ?')
+      .run(this.#db.timestamp(), id);
+  }
+
+  unblock(id: UserId): void {
+    this.get(id);
+    this.#db.prepare('UPDATE users SET blocked_at = NULL WHERE id = ?').run(id);
+  }
+
+  /** Deletes the user with their identities, passkeys and group memberships. */
+  delete(id: UserId): void {
+    this.get(id);
+    this.#db.transaction(() => {
+      this.#db.prepare('DELETE FROM identities WHERE user_id = ?').run(id);
+      this.#db.prepare('DELETE FROM passkeys WHERE user_id = ?').run(id);
+      this.#db.prepare('DELETE FROM group_members WHERE user_id = ?').run(id);
+      this.#db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    });
+  }
+
   findIdentityOwner(provider: ProviderId, subject: string): UserId | undefined {
     const row = this.#db
       .prepare('SELECT * FROM identities WHERE provider = ? AND subject = ?')

@@ -33,6 +33,7 @@ export const userRowSchema: z.ZodType<User, unknown> = z
     primary_email: optionalText,
     is_admin: z.number(),
     created_at: z.string(),
+    blocked_at: optionalText,
   })
   .transform((row) => {
     const user: User = {
@@ -44,6 +45,7 @@ export const userRowSchema: z.ZodType<User, unknown> = z
     if (row.username !== undefined) user.username = row.username;
     if (row.picture !== undefined) user.picture = row.picture;
     if (row.primary_email !== undefined) user.primaryEmail = row.primary_email;
+    if (row.blocked_at !== undefined) user.blockedAt = row.blocked_at;
     return user;
   });
 

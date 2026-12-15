@@ -13,6 +13,8 @@ export interface User {
   primaryEmail?: string;
   isAdmin: boolean;
   createdAt: string;
+  /** When an admin blocked the account. A blocked person cannot sign in until it is unblocked. */
+  blockedAt?: string;
 }
 
 /**
