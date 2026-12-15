@@ -24,6 +24,9 @@ export interface FetchedFeedMeta extends ItemWindow, CheckOutcome {
   lastModified?: string;
 }
 
+/** What a feed shows, once it answered 410 Gone, in place of its last error. */
+const GONE_ERROR = 'Gone (HTTP 410): no longer polled';
+
 /** Joins in the OPML outline so an unfetched feed still has a title and link. */
 const SELECT_WITH_OUTLINE = `
   SELECT f.*, lf.title AS opml_title, lf.html_url AS opml_html_url,
@@ -60,12 +63,12 @@ export class FeedRepository {
     );
   }
 
-  /** Listed feeds whose next check has come, soonest first. */
+  /** Listed feeds that are not gone and whose next check has come, soonest first. */
   due(now: IsoDate, limit: number): FeedPollState[] {
     return this.db
       .all(
         `SELECT f.* FROM feeds f
-         WHERE f.next_check_at <= ?
+         WHERE f.next_check_at <= ? AND f.gone_at IS NULL
            AND EXISTS (SELECT 1 FROM list_feeds lf WHERE lf.feed_url = f.feed_url)
          ORDER BY f.next_check_at LIMIT ?`,
         now,
@@ -74,8 +77,9 @@ export class FeedRepository {
       .map(toPollState);
   }
 
+  /** A gone feed has none, so nothing fetches it again: not the timer, a push or a list. */
   pollState(feedUrl: string): FeedPollState | undefined {
-    const row = this.db.get('SELECT * FROM feeds WHERE feed_url = ?', feedUrl);
+    const row = this.db.get('SELECT * FROM feeds WHERE feed_url = ? AND gone_at IS NULL', feedUrl);
     return row && toPollState(row);
   }
 
@@ -112,6 +116,18 @@ export class FeedRepository {
       outcome.now,
       outcome.nextCheckAt,
       storedError(outcome.message),
+      feedUrl,
+    );
+  }
+
+  recordGone(feedUrl: string, now: IsoDate): void {
+    this.db.run(
+      `UPDATE feeds SET gone_at = ?, when_checked = ?, ct_errors = ct_errors + 1,
+         ct_consecutive_errors = ct_consecutive_errors + 1, error_string = ?
+       WHERE feed_url = ?`,
+      now,
+      now,
+      GONE_ERROR,
       feedUrl,
     );
   }

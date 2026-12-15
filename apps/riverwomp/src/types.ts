@@ -86,6 +86,8 @@ export type FetchResult =
       finalUrl: string;
     }
   | { kind: 'not-modified' }
+  /** A 410: the publisher removed the document for good. */
+  | { kind: 'gone' }
   | {
       kind: 'error';
       message: string;

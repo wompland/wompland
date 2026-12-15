@@ -32,6 +32,8 @@ export const remote = {
   unsubscribeVerified: null as boolean | null,
   /** Lists and feeds served at `/docs/<name>`, answering 304 when the ETag matches. */
   documents: {} as Record<string, string>,
+  /** Documents answered with 410 Gone. */
+  gone: [] as string[],
   /** Each document request, as `<name> <status>`. */
   served: [] as string[],
 };
@@ -102,6 +104,10 @@ function remoteServer(): Hono {
   app.post('/broken', (c) => c.text('nope', 500));
   app.get('/docs/:name', (c) => {
     const name = c.req.param('name');
+    if (remote.gone.includes(name)) {
+      remote.served.push(`${name} 410`);
+      return c.body(null, 410);
+    }
     const body = remote.documents[name] ?? '';
     const etag = etagOf(body);
     const status = c.req.header('if-none-match') === etag ? 304 : 200;
@@ -199,6 +205,7 @@ export function usePushWorld(): void {
       hubVerifies: true,
       unsubscribeVerified: null,
       documents: {},
+      gone: [],
       served: [],
     });
     world.notified = [];

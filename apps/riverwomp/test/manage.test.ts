@@ -93,6 +93,12 @@ describe('the homepage', () => {
     );
   });
 
+  it('tells site owners how to make RiverWomp stop polling a feed', async () => {
+    const page = await pageText(app.request('/'));
+    expect(page).toContain('To stop it polling a feed, answer that feed’s URL with');
+    expect(page).toContain('<code class="font-mono whitespace-nowrap">410 Gone</code>');
+  });
+
   it('runs no scripts and loads nothing from elsewhere', async () => {
     const csp = (await app.request('/')).headers.get('content-security-policy') ?? '';
     expect(csp).toContain("default-src 'none'");

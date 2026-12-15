@@ -274,4 +274,9 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX usernames_by_owner ON usernames (owner, confirmed_at);
   `,
+  `
+  -- When a feed answered 410 Gone. River never checks a gone feed again, but keeps it
+  -- and its items until it leaves every list and is swept.
+  ALTER TABLE feeds ADD COLUMN gone_at TEXT;
+  `,
 ];

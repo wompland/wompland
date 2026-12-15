@@ -28,6 +28,8 @@ export function homePage(userAgent: string): Html {
         <p>It identifies itself as <code class="font-mono">${userAgent}</code>.</p>
         <p>
           Like other feed readers, it acts for its subscribers and doesn’t read robots.txt.
+          To stop it polling a feed, answer that feed’s URL with
+          <code class="font-mono whitespace-nowrap">410 Gone</code>.
         </p>
         <p>
           Questions or problems:
