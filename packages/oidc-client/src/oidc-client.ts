@@ -109,6 +109,11 @@ export class OidcClient {
     return this.#config.appUrl;
   }
 
+  /** Whether the request comes from someone the provider still lets use the womp. */
+  async signedIn(c: Context): Promise<boolean> {
+    return (await this.#currentSession(c)) !== undefined;
+  }
+
   /** The signed-in person's access token, for asking another womp on their behalf. */
   async accessToken(c: Context): Promise<string | undefined> {
     return (await this.#currentSession(c))?.accessToken;
