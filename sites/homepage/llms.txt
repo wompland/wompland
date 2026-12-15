@@ -1,10 +1,11 @@
 # WompLand
 
-> WompLand is a family of small, self-hosted publishing apps, the Womps, each doing one publishing job. The site is a coming-soon page for now.
+> WompLand is a family of small, self-hosted publishing apps, the Womps, each doing one publishing job. TubeWomp routes and reshapes web content into feeds and OPML lists. RiverWomp is a feed reader that shows the newest posts first. Both are in a private beta, and one WompLand account signs you in to every Womp.
 
 ## Pages
 
-- [WompLand](https://wompland.com/index.md): the landing page.
+- [WompLand](https://wompland.com/index.md): what each Womp does.
+- [Private beta](https://wompland.com/beta/index.md): how to apply for beta access.
 
 ## Related
 
