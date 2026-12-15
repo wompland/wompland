@@ -13,6 +13,8 @@ export interface AuthorizationRequest {
   nonce?: string;
   /** S256 only. */
   codeChallenge: string;
+  /** `prompt=none`: answer with a code or an error, never with a page. */
+  silent: boolean;
 }
 
 const SINGLE_VALUE_PARAMS = [
@@ -24,6 +26,7 @@ const SINGLE_VALUE_PARAMS = [
   'nonce',
   'code_challenge',
   'code_challenge_method',
+  'prompt',
 ];
 const S256_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 
@@ -57,7 +60,14 @@ export function parseAuthorizationRequest(
     throw fail('invalid_request', 'code_challenge must be a base64url SHA-256 hash.');
   }
 
-  const request: AuthorizationRequest = { ...trusted, scopes, codeChallenge };
+  const prompts = (params.get('prompt') ?? '').split(' ').filter((value) => value !== '');
+  // OpenID Connect Core 3.1.2.1: none may not be combined with another value.
+  if (prompts.includes('none') && prompts.length > 1) {
+    throw fail('invalid_request', 'prompt=none cannot be combined with other values.');
+  }
+
+  const silent = prompts.includes('none');
+  const request: AuthorizationRequest = { ...trusted, scopes, codeChallenge, silent };
   const state = params.get('state');
   const nonce = params.get('nonce');
   if (state !== null) request.state = state;

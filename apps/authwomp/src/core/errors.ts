@@ -5,6 +5,8 @@ export type OAuthErrorCode =
   | 'invalid_grant'
   | 'invalid_scope'
   | 'invalid_token'
+  | 'interaction_required'
+  | 'login_required'
   | 'unsupported_response_type'
   | 'unsupported_grant_type';
 

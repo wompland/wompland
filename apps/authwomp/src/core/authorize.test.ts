@@ -52,7 +52,18 @@ describe('parseAuthorizationRequest', () => {
       state: 'xyz',
       nonce: 'n-1',
       codeChallenge: challenge,
+      silent: false,
     });
+  });
+
+  it('is silent for prompt=none only', () => {
+    const silentFor = (prompt: string) =>
+      parseAuthorizationRequest(params({ prompt }), client).silent;
+    assert.equal(silentFor('none'), true);
+    assert.equal(silentFor('login'), false);
+    assert.equal(silentFor('consent'), false);
+    assert.equal(silentFor('select_account'), false);
+    assert.equal(silentFor('unknown'), false);
   });
 
   it('leaves out state and nonce when the client sent none', () => {
@@ -111,6 +122,8 @@ describe('parseAuthorizationRequest', () => {
       ['a malformed code_challenge', { code_challenge: 'short' }, 'invalid_request'],
       ['a missing code_challenge_method', { code_challenge_method: null }, 'invalid_request'],
       ['the plain PKCE method', { code_challenge_method: 'plain' }, 'invalid_request'],
+      ['prompt=none with another value', { prompt: 'none login' }, 'invalid_request'],
+      ['prompt=none named twice', { prompt: 'none none' }, 'invalid_request'],
     ];
     for (const [name, overrides, code] of cases) {
       it(`for ${name}`, () => {
