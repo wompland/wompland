@@ -1,7 +1,7 @@
 import type { Identity, User } from './account.ts';
 import type { UserId } from './ids.ts';
 
-export const SCOPES = ['openid', 'profile', 'email'] as const;
+export const SCOPES = ['openid', 'profile', 'email', 'groups'] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export interface Claims {
@@ -12,14 +12,22 @@ export interface Claims {
   profile?: string;
   email?: string;
   email_verified?: true;
+  groups?: string[];
+}
+
+/** What claims can be made from: the account, its sign-ins and the names of its groups. */
+export interface ClaimSource {
+  user: User;
+  identities: Identity[];
+  groupNames: string[];
 }
 
 /**
- * The claims `scopes` allow about `user`. The profile URL and email come from
+ * The claims `scopes` allow about a person. The profile URL and email come from
  * the most recently used identity that has one. `preferred_username` is only
  * ever the WompLand username, never a GitHub or WordPress.com login.
  */
-export function claimsFor(user: User, identities: Identity[], scopes: Scope[]): Claims {
+export function claimsFor({ user, identities, groupNames }: ClaimSource, scopes: Scope[]): Claims {
   const claims: Claims = { sub: user.id };
   if (scopes.includes('profile')) {
     claims.name = user.name;
@@ -37,6 +45,7 @@ export function claimsFor(user: User, identities: Identity[], scopes: Scope[]): 
       claims.email_verified = true;
     }
   }
+  if (scopes.includes('groups')) claims.groups = groupNames.toSorted();
   return claims;
 }
 

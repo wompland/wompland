@@ -58,6 +58,7 @@ function discovery(issuer: string) {
       'profile',
       'email',
       'email_verified',
+      'groups',
     ],
   };
 }

@@ -39,41 +39,75 @@ const email = identity({
 
 describe('claimsFor', () => {
   it('gives only sub for the openid scope', () => {
-    assert.deepEqual(claimsFor(user, [github, email], ['openid']), { sub: 'ada' });
+    assert.deepEqual(claimsFor({ user, identities: [github, email], groupNames: [] }, ['openid']), {
+      sub: 'ada',
+    });
   });
 
   it('adds the profile claims for the profile scope', () => {
-    assert.deepEqual(claimsFor(user, [github, email], ['openid', 'profile']), {
-      sub: 'ada',
-      name: 'Ada Lovelace',
-      picture: 'https://img.example/ada.png',
-      profile: 'https://github.com/ada',
-    });
+    assert.deepEqual(
+      claimsFor({ user, identities: [github, email], groupNames: [] }, ['openid', 'profile']),
+      {
+        sub: 'ada',
+        name: 'Ada Lovelace',
+        picture: 'https://img.example/ada.png',
+        profile: 'https://github.com/ada',
+      },
+    );
   });
 
   it('gives the WompLand username for the profile scope only', () => {
     const named = { ...user, username: 'countess' };
-    assert.equal(claimsFor(named, [github], ['openid', 'profile']).preferred_username, 'countess');
-    assert.deepEqual(claimsFor(named, [github], ['openid']), { sub: 'ada' });
+    assert.equal(
+      claimsFor({ user: named, identities: [github], groupNames: [] }, ['openid', 'profile'])
+        .preferred_username,
+      'countess',
+    );
+    assert.deepEqual(claimsFor({ user: named, identities: [github], groupNames: [] }, ['openid']), {
+      sub: 'ada',
+    });
   });
 
   it('gives the verified email of the most recently used identity for the email scope', () => {
-    assert.deepEqual(claimsFor(user, [github, email], ['openid', 'email']), {
-      sub: 'ada',
-      email: 'ada@mail.example',
-      email_verified: true,
-    });
+    assert.deepEqual(
+      claimsFor({ user, identities: [github, email], groupNames: [] }, ['openid', 'email']),
+      {
+        sub: 'ada',
+        email: 'ada@mail.example',
+        email_verified: true,
+      },
+    );
   });
 
   it('skips identities without a verified email', () => {
     const unverified = identity({ lastUsedAt: '2026-02-01T00:00:00.000Z' });
     assert.equal(
-      claimsFor(user, [github, unverified], ['openid', 'email']).email,
+      claimsFor({ user, identities: [github, unverified], groupNames: [] }, ['openid', 'email'])
+        .email,
       'ada@github.example',
     );
   });
 
   it('leaves out email when no identity has a verified one', () => {
-    assert.deepEqual(claimsFor(user, [identity({})], ['openid', 'email']), { sub: 'ada' });
+    assert.deepEqual(
+      claimsFor({ user, identities: [identity({})], groupNames: [] }, ['openid', 'email']),
+      { sub: 'ada' },
+    );
+  });
+
+  it("gives the person's group names, sorted, for the groups scope only", () => {
+    const source = { user, identities: [github], groupNames: ['Standard', 'Beta', 'Guest'] };
+    assert.deepEqual(claimsFor(source, ['openid', 'groups']), {
+      sub: 'ada',
+      groups: ['Beta', 'Guest', 'Standard'],
+    });
+    assert.deepEqual(claimsFor(source, ['openid', 'profile']).groups, undefined);
+  });
+
+  it('gives an empty list for the groups scope when the person is in no group', () => {
+    assert.deepEqual(claimsFor({ user, identities: [], groupNames: [] }, ['openid', 'groups']), {
+      sub: 'ada',
+      groups: [],
+    });
   });
 });

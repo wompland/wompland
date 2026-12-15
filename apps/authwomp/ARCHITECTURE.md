@@ -36,7 +36,7 @@ src/
     access.ts             Group, AppAccess, mayUse(): who may use an app
     client.ts             Client, redirect URI matching, secret checks
     pkce.ts               verifyPkce()
-    claims.ts             claimsFor(user, identities, scopes)
+    claims.ts             claimsFor({ user, identities, groupNames }, scopes)
     errors.ts             OAuthError (code, description, redirectable)
     email-template.ts     EmailTemplate: placeholders, required fields, rendering
   server/
@@ -57,6 +57,7 @@ src/
     authorize.ts          /authorize
     token.ts              /token
     bearer.ts             /userinfo and /apps, for an access token
+    claims.ts             claimsOf(): gathers what claimsFor needs from the store
     send-email.ts         POST /email/:key: an app sends an email template
     apps.ts               userMayUse(), and appsFor(): a person's app menu
     end-session.ts        /end-session: RP-initiated logout
@@ -219,15 +220,16 @@ own list of people:
 - `/token` refuses their codes and refresh tokens with `invalid_grant`.
 - `/userinfo` and `/apps` refuse their access tokens.
 
-Group names are not in the claims. An app that needs to treat people
-differently should get roles of its own here, assigned to groups, so that
-renaming or splitting a group does not break it.
+An app that asks for the `groups` scope gets the names of the person's
+groups in a `groups` claim. Admins can rename groups, so an app that keys on
+a name breaks when that group is renamed: use the claim for simple gates,
+such as "is in Beta", that an admin sets up for the app on purpose.
 
 ## Protocol
 
 - **Discovery** lists only what is implemented: `response_types_supported:
 ["code"]`, `grant_types_supported: ["authorization_code", "refresh_token"]`,
-  `code_challenge_methods_supported: ["S256"]`, scopes `openid profile email`,
+  `code_challenge_methods_supported: ["S256"]`, scopes `openid profile email groups`,
   `token_endpoint_auth_methods_supported: ["client_secret_basic",
 "client_secret_post", "none"]`, `id_token_signing_alg_values_supported:
 ["RS256"]`.
@@ -276,6 +278,10 @@ renaming or splitting a group does not break it.
 - **Claims**: `sub` is the user id, and the only claim apps should key on.
   `profile` adds `name`, `picture` and `profile`. `email` adds `email` and
   `email_verified: true` from the most recently used verified email.
+  `groups` adds `groups`: the names of the groups the person is in, sorted,
+  and `[]` when they are in none. Without the scope there is no `groups`
+  claim. Like other claims it is in the ID token and `/userinfo`, and an app
+  sees a change at the person's next sign-in or refresh.
 - **Username**: `profile` also adds `preferred_username` once the person has
   picked a username on `/account`. It is AuthWomp's own, never a GitHub or
   WordPress.com login, and no two people have the same one. Apps may put it in
