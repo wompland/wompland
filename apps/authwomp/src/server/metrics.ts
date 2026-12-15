@@ -15,6 +15,10 @@ export type TemplateEmailResult =
   | 'rate_limited'
   | 'mail_failed';
 
+/** What /authorize answered a `prompt=none` request with. */
+export type SilentSignInResult =
+  'code' | 'login_required' | 'interaction_required' | 'access_denied';
+
 /**
  * What AuthWomp counts. No attribute names a person: methods, results,
  * client ids and template keys only.
@@ -24,6 +28,7 @@ export class AuthMetrics {
   readonly #emailLinks: Counter;
   readonly #tokens: Counter;
   readonly #templateEmails: Counter;
+  readonly #silentSignIns: Counter;
 
   constructor(meter: Meter) {
     this.#signIns = meter.createCounter('authwomp.sign_ins', {
@@ -37,6 +42,9 @@ export class AuthMetrics {
     });
     this.#templateEmails = meter.createCounter('authwomp.template_emails', {
       description: 'Template emails apps asked to send, by template and result',
+    });
+    this.#silentSignIns = meter.createCounter('authwomp.silent_sign_ins', {
+      description: 'prompt=none authorization requests, by client and result',
     });
   }
 
@@ -54,6 +62,10 @@ export class AuthMetrics {
 
   tokenRefused(error: OAuthErrorCode): void {
     this.#tokens.add(1, { result: error });
+  }
+
+  silentSignIn(clientId: string, result: SilentSignInResult): void {
+    this.#silentSignIns.add(1, { result, client_id: clientId });
   }
 
   templateEmail(key: TemplateKey, result: TemplateEmailResult): void {

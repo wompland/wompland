@@ -265,7 +265,8 @@ such as "is in Beta", that an admin sets up for the app on purpose.
 
 - **Discovery** lists only what is implemented: `response_types_supported:
 ["code"]`, `grant_types_supported: ["authorization_code", "refresh_token"]`,
-  `code_challenge_methods_supported: ["S256"]`, scopes `openid profile email groups`,
+  `code_challenge_methods_supported: ["S256"]`, `prompt_values_supported:
+["none"]`, scopes `openid profile email groups`,
   `token_endpoint_auth_methods_supported: ["client_secret_basic",
 "client_secret_post", "none"]`, `id_token_signing_alg_values_supported:
 ["RS256"]`.
@@ -277,6 +278,8 @@ such as "is in Beta", that an admin sets up for the app on purpose.
   `/account/welcome?return_to=<this /authorize URL>` (see
   [Finishing an account](#finishing-an-account)). Otherwise it issues a
   code. Registered clients are first-party, so there is no consent screen.
+  `prompt=none` never shows a page (see [Silent sign-in](#silent-sign-in)).
+  Other `prompt` values, such as `login` and `consent`, are ignored.
 - **Codes** are random, stored as a SHA-256 hash, single use, and expire after
   60 seconds. A second use of a code is refused and revokes the access token
   and refresh token its first use issued, since a reused code means it
@@ -344,6 +347,41 @@ such as "is in Beta", that an admin sets up for the app on purpose.
   characters. Apps see a new name at the person's next sign-in, or when they next refresh.
 - **Keys**: one RS256 key pair, created on first start and stored in SQLite.
   Rotation can come later; `kid` is set so it can.
+
+## Silent sign-in
+
+A person signed in to AuthWomp is signed in to every womp without clicking
+"Sign in", as with Google accounts and Gmail. Server-side womps send
+`/authorize` with `prompt=none` (OpenID Connect Core 3.1.2.1) on a visit
+without a session of their own. wompland.com is static, so it loads the same
+request in a hidden iframe.
+
+With `prompt=none`, `/authorize` never renders HTML. An unknown client or a
+`redirect_uri` that is not registered still gets the error page and no
+redirect. Every other request gets a 302 to `redirect_uri` with `state` and
+one of:
+
+| Case                                                      | Answer                                     |
+| --------------------------------------------------------- | ------------------------------------------ |
+| Signed in, account finished, allowed to use the client    | `code`, issued exactly as without `prompt` |
+| No session, or the session's account is blocked           | `error=login_required`                     |
+| Signed in, but the account is missing a username or email | `error=interaction_required`               |
+| Signed in, but not allowed to use the client              | `error=access_denied`, as without `prompt` |
+| Any other request error, such as bad PKCE parameters      | the same error as without `prompt`         |
+| `prompt` names `none` with another value                  | `error=invalid_request`                    |
+
+A repeated `prompt` parameter is `invalid_request`, like any other repeated
+parameter. `Sessions.current` never returns a blocked account, so a blocked
+person is signed out everywhere even if a session survived the block.
+
+The iframe works without relaxing any framing header. The 302 carries
+`X-Frame-Options: DENY` and `frame-ancestors 'none'` like every response,
+but Chromium checks them only on the document that ends up in the frame,
+which is the client's page. wompland.com is same-site with auth.wompland.com, so the
+`SameSite=Lax` session cookie is sent on the framed request. A page on
+another site gets `login_required`, because the cookie is not sent. This was
+checked in Chromium 151 with Playwright; every AuthWomp HTML page, `/login`
+included, still refuses to load in a frame.
 
 ## Finishing an account
 
@@ -523,8 +561,10 @@ named by `@wompland/telemetry`:
 - Counters: `authwomp.sign_ins` by method and result (`signIn`, `link`,
   `create`, `conflict`, `failed`), `authwomp.email_links` by result (`sent`,
   `limited`, `failed`), `authwomp.tokens` by result (`issued` with the
-  client id, or the OAuth error code), and `authwomp.template_emails` by
-  template key and result (`sent`, or the error code).
+  client id, or the OAuth error code), `authwomp.silent_sign_ins` by client
+  id and result (`code`, `login_required`, `interaction_required`,
+  `access_denied`), and `authwomp.template_emails` by template key and result
+  (`sent`, or the error code).
 - Logs: startup, unexpected errors, failed sign-ins at GitHub or
   WordPress.com, and email links that were not sent. `log` takes out email
   addresses and URL query strings. The development mailer prints sign-in links
