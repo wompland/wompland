@@ -96,9 +96,9 @@ async function send({ deps, mailer, bearer, template }: Send, body: unknown): Pr
   const sender = { userId: bearer.user.id, key: template.key };
   const wait = waitBeforeSending(deps, sender);
   if (wait > 0) return { result: 'rate_limited', retryAfter: Math.ceil(wait / 1000) };
+  const email = renderTemplate(template, { ...builtIns, ...values });
   const sendId = deps.store.templateSends.record(sender);
   try {
-    const email = renderTemplate(template, { ...builtIns, ...values });
     await sendToEach(mailer, envelopeOf(template, builtIns['user.email']), email);
     return { result: 'sent' };
   } catch (error) {
