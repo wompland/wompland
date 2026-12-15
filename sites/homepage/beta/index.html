@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apply for the WompLand private beta</title>
+  <meta name="description" content="Sign in with a WompLand account and apply to try TubeWomp and RiverWomp in the private beta.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1D1E20" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" href="/assets/fonts/archivo-latin-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="alternate" type="text/markdown" href="/beta/index.md" title="Apply for the WompLand private beta (markdown)">
+  <script type="module" src="/beta/beta.js"></script>
+</head>
+<body>
+  <main class="plate">
+    <div class="copy">
+      <a class="back" href="/">← WompLand</a>
+      <h1>Private beta</h1>
+
+      <section class="panel" data-panel="signedOut" aria-labelledby="signed-out-title">
+        <h2 id="signed-out-title" tabindex="-1">Apply to try the Womps</h2>
+        <p>TubeWomp and RiverWomp are in a private beta. To apply, sign in with your WompLand account, then tell us which Womps you want to try and why. If you don’t have an account yet, signing in creates one.</p>
+        <noscript><p>The application form needs JavaScript.</p></noscript>
+        <div class="actions">
+          <button class="button" type="button" data-action="sign-in">Sign in to apply</button>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="signingIn" aria-labelledby="signing-in-title" hidden>
+        <h2 id="signing-in-title" tabindex="-1">Signing you in…</h2>
+        <p role="status">This takes a moment.</p>
+      </section>
+
+      <section class="panel" data-panel="needsEmail" aria-labelledby="needs-email-title" hidden>
+        <h2 id="needs-email-title" tabindex="-1">Add an email address first</h2>
+        <p>Hi <span data-name></span>. Your WompLand account doesn’t have an email address yet, and we need one to reply to your application. Add one on your account page, then sign in here again.</p>
+        <div class="actions">
+          <a class="button" href="https://auth.wompland.com/account">Open your account page</a>
+          <button class="button button-outline" type="button" data-action="sign-in">Sign in again</button>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="form" aria-labelledby="form-title" hidden>
+        <h2 id="form-title" tabindex="-1">Tell us about you</h2>
+        <p>Hi <span data-name></span>. We’ll reply to <strong data-email></strong>.</p>
+        <form id="application">
+          <fieldset>
+            <fieldset>
+              <legend>Which Womps do you want to try?</legend>
+              <div class="choices">
+                <label class="choice">
+                  <input type="checkbox" name="womps" value="TubeWomp">
+                  <img src="/assets/brand/tubewomp-mark.svg" alt="" width="40" height="40">
+                  <span>TubeWomp</span>
+                </label>
+                <label class="choice">
+                  <input type="checkbox" name="womps" value="RiverWomp">
+                  <img src="/assets/brand/riverwomp-mark.svg" alt="" width="40" height="40">
+                  <span>RiverWomp</span>
+                </label>
+              </div>
+            </fieldset>
+            <label for="why">What would you use them for?</label>
+            <textarea id="why" name="why" rows="6" maxlength="4000" required aria-describedby="why-hint"></textarea>
+            <p class="hint" id="why-hint">A few sentences is plenty.</p>
+            <div class="actions">
+              <button class="button" type="submit">Send application</button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <section class="panel" data-panel="sent" aria-labelledby="sent-title" hidden>
+        <h2 id="sent-title" tabindex="-1">Application sent</h2>
+        <p>Thanks for applying. We’ll reply by email.</p>
+        <p><a href="/">Back to WompLand</a></p>
+      </section>
+
+      <section class="panel" data-panel="failed" aria-labelledby="failed-title" hidden>
+        <h2 id="failed-title" tabindex="-1">That didn’t work</h2>
+        <p data-failure></p>
+        <div class="actions">
+          <button class="button" type="button" data-action="retry">Try again</button>
+        </div>
+      </section>
+    </div>
+    <div class="field" aria-hidden="true">
+      <img src="/assets/brand/glyph.svg" alt="" width="72" height="72">
+    </div>
+  </main>
+</body>
+</html>
