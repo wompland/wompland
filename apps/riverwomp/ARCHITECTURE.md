@@ -38,6 +38,13 @@ both give a 404, so the pages never confirm that an account exists.
 `createApp` registers the public routes first, then sign-in, then the pages
 that need it. A route added after sign-in is private unless someone moves it.
 
+Someone already signed in to AuthWomp is signed in when they open RiverWomp,
+with no "Sign in" click, through the client's silent sign-in. Their browser
+makes one round trip to AuthWomp with `prompt=none`. Visitors AuthWomp does
+not know see the homepage, and crawlers always get it with a 200. Only page
+loads that reach sign-in are redirected, so the public routes above never
+are.
+
 ## Code
 
 - `src/db`: SQLite. `Store` gives one repository per table or concern, and
