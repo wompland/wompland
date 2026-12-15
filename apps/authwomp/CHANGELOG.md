@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.7.0](https://github.com/wompland/wompland/compare/authwomp-v1.6.0...authwomp-v1.7.0) (2026-12-15)
+
+
+### Features
+
+* **authwomp:** add a groups scope that puts group names in the claims ([392423f](https://github.com/wompland/wompland/commit/392423faac89a05b13d3ada6dfc9784951483c5d))
+* **authwomp:** add the sender to a group after a template email is sent ([5a4534a](https://github.com/wompland/wompland/commit/5a4534a8a952a28554e8b209cccb88d33ab5a525))
+* **authwomp:** ask for a username and email before continuing to an app ([920b8e6](https://github.com/wompland/wompland/commit/920b8e6153cd6cef8a05e66dcb6f38d3bb796441))
+* **authwomp:** finish-your-account page, groups claim, join a group on send ([0ed4c69](https://github.com/wompland/wompland/commit/0ed4c6964f218efec5c0ea896fd7b1767a6bc6ad))
+* **authwomp:** let admins delete and block accounts ([4943e63](https://github.com/wompland/wompland/commit/4943e6359efce3f3420c7624aaa2845d5a7a1e00))
+* **authwomp:** let admins delete and block accounts ([5b3b9cb](https://github.com/wompland/wompland/commit/5b3b9cbb55d09091a0b17572c19d47a16b3ba836))
+* **authwomp:** profile card with a primary email, and a page to change the username ([b145459](https://github.com/wompland/wompland/commit/b145459284225f072a12322ef0b80be614e12ff7))
+* **authwomp:** refuse sign-in to blocked accounts ([e17c013](https://github.com/wompland/wompland/commit/e17c013a4123042bdb9aa233af9b06e9d2a72feb))
+* **authwomp:** store blocked accounts and delete accounts with their data ([43cc0f7](https://github.com/wompland/wompland/commit/43cc0f7a1651e3844bb3cb14d8282bde94da5fb4))
+
+
+### Bug Fixes
+
+* **authwomp:** keep the welcome page's button enabled when the username field blurs unchanged ([dde6616](https://github.com/wompland/wompland/commit/dde66160003b3be3f0837d3e2b354fd767ed43ed))
+
 ## [1.6.0](https://github.com/wompland/wompland/compare/authwomp-v1.5.2...authwomp-v1.6.0) (2026-12-15)
 
 

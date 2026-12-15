@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2](https://github.com/wompland/wompland/compare/branding-v0.2.1...branding-v0.2.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **branding:** stop calling the Womps self-hosted ([aa57cc5](https://github.com/wompland/wompland/commit/aa57cc5c54037e4fa02b0c5f67a1a8062836c1e1))
+* stop calling the Womps self-hosted ([bcd5dde](https://github.com/wompland/wompland/commit/bcd5ddea8b3e03c69c34398b2097c52d36ddcb67))
+
 ## [0.2.1](https://github.com/wompland/wompland/compare/branding-v0.2.0...branding-v0.2.1) (2026-12-15)
 
 

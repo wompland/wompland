@@ -1,10 +1,10 @@
 {
-  "apps/authwomp": "1.6.0",
+  "apps/authwomp": "1.7.0",
   "apps/tubewomp": "1.9.0",
   "apps/riverwomp": "1.1.0",
   "packages/domain": "1.2.0",
   "packages/oidc-client": "0.8.0",
   "packages/telemetry": "0.3.2",
-  "sites/branding": "0.2.1",
-  "sites/homepage": "0.2.1"
+  "sites/branding": "0.2.2",
+  "sites/homepage": "0.3.0"
 }
