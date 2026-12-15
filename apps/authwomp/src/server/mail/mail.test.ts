@@ -34,6 +34,12 @@ describe('consoleMailer', () => {
     await consoleMailer((line) => lines.push(line)).send(message);
     assert.match(lines.join('\n'), /ada@example\.com[\s\S]*https:\/\/auth\.example\/x/);
   });
+
+  it('logs where replies go', async () => {
+    const lines: string[] = [];
+    await consoleMailer((line) => lines.push(line)).send({ ...message, replyTo: 'bo@example.com' });
+    assert.match(lines.join('\n'), /reply to bo@example\.com/);
+  });
 });
 
 describe('the SMTP mailer', () => {
@@ -53,6 +59,24 @@ describe('the SMTP mailer', () => {
     assert.deepEqual(mail['to'], [{ address: 'ada@example.com', name: '' }]);
     assert.equal(mail['subject'], 'Your link');
     assert.equal(mail['html'], message.html);
+  });
+
+  it('hands nodemailer the reply-to address', async () => {
+    const transport = createTransport({ jsonTransport: true });
+    let sent = '';
+    const recording = {
+      sendMail: async (mail: Parameters<typeof transport.sendMail>[0]) => {
+        const info = await transport.sendMail(mail);
+        sent = String(info.message);
+        return info;
+      },
+    };
+    await transportMailer(recording, 'auth@example.com').send({
+      ...message,
+      replyTo: 'bo@example.com',
+    });
+    const mail = JSON.parse(sent) as Record<string, unknown>;
+    assert.deepEqual(mail['replyTo'], [{ address: 'bo@example.com', name: '' }]);
   });
 
   it('reports a failed delivery as a MailError', async () => {
@@ -86,6 +110,17 @@ describe('the Brevo mailer', () => {
       subject: 'Your link',
       htmlContent: message.html,
       textContent: message.text,
+    });
+  });
+
+  it('sends the reply-to address to Brevo', async () => {
+    const { fetcher, requests } = fakeBrevo(201);
+    await brevoMailer('key-1', 'auth@example.com', fetcher).send({
+      ...message,
+      replyTo: 'bo@example.com',
+    });
+    assert.deepEqual((requests[0]?.body as Record<string, unknown>)['replyTo'], {
+      email: 'bo@example.com',
     });
   });
 
