@@ -1,4 +1,5 @@
 import { finishSignIn, isSignInCallback, isSignInCancelled, startSignIn } from './auth.js';
+import { applicantsGroup, testersGroup } from './config.js';
 import { SendError, sendTemplateEmail } from './email.js';
 
 /**
@@ -7,6 +8,8 @@ import { SendError, sendTemplateEmail } from './email.js';
  * @typedef {{ kind: 'signedOut' }
  *   | { kind: 'signingIn' }
  *   | { kind: 'needsEmail', name: string }
+ *   | { kind: 'admitted', name: string }
+ *   | { kind: 'applied', email: string }
  *   | { kind: 'ready', session: Session, draft: Application }
  *   | { kind: 'sending', session: Session, draft: Application }
  *   | { kind: 'sent' }
@@ -20,6 +23,8 @@ const PANEL_OF = {
   signedOut: 'signedOut',
   signingIn: 'signingIn',
   needsEmail: 'needsEmail',
+  admitted: 'admitted',
+  applied: 'applied',
   ready: 'form',
   sending: 'form',
   sent: 'sent',
@@ -45,6 +50,7 @@ const page = {
   panels: document.querySelectorAll('[data-panel]'),
   name: document.querySelectorAll('[data-name]'),
   email: document.querySelector('[data-email]'),
+  appliedEmail: document.querySelector('[data-applied-email]'),
   form: document.querySelector('#application'),
   controls: document.querySelector('#application fieldset'),
   why: document.querySelector('#why'),
@@ -68,7 +74,8 @@ function render(current) {
   const shown = PANEL_OF[current.kind];
   for (const panel of page.panels) panel.hidden = panel.dataset.panel !== shown;
 
-  if (current.kind === 'needsEmail') fillName(current.name);
+  if (current.kind === 'needsEmail' || current.kind === 'admitted') fillName(current.name);
+  if (current.kind === 'applied') page.appliedEmail.textContent = current.email;
   if (current.kind === 'ready' || current.kind === 'sending') renderForm(current);
   if (current.kind === 'failed') page.failure.textContent = current.message;
 }
@@ -116,9 +123,15 @@ async function completeSignIn(callbackUrl) {
   }
 }
 
-/** @param {import('./auth.js').SignedInUser} user */
-function stateForUser({ token, name, email }) {
+/**
+ * Someone let in is told so even if they also applied, and an applicant is never asked twice.
+ * @param {import('./auth.js').SignedInUser} user
+ * @returns {BetaState}
+ */
+function stateForUser({ token, name, email, groups }) {
+  if (groups.includes(testersGroup)) return { kind: 'admitted', name };
   if (!email) return { kind: 'needsEmail', name };
+  if (groups.includes(applicantsGroup)) return { kind: 'applied', email };
   return { kind: 'ready', session: { token, name, email }, draft: EMPTY_DRAFT };
 }
 
