@@ -5,3 +5,7 @@ dist/
 .env
 .env.*
 .DS_Store
+
+# Design check state (impeccable); config.json is shared
+.impeccable/hook.cache.json
+.impeccable/config.local.json
