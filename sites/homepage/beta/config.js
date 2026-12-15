@@ -13,7 +13,8 @@ export const applicantsGroup = 'Applicants';
 export const testersGroup = 'Testers';
 
 /**
- * Remembers in this browser that someone has applied, so the homepage and the signed-out beta
- * page can say so. The inline scripts in /index.html and /beta/index.html read it before first paint.
+ * Remembers in this browser how far someone has come, 'applied' or 'admitted', so the homepage
+ * and the signed-out beta page can say so. The inline scripts in /index.html and
+ * /beta/index.html read it before first paint.
  */
-export const appliedHint = { key: 'wompland.beta', value: 'applied' };
+export const betaHintKey = 'wompland.beta';

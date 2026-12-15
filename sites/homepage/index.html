@@ -16,7 +16,8 @@
   <link rel="stylesheet" href="/styles.css">
   <script>
     try {
-      if (localStorage.getItem('wompland.beta') === 'applied') document.documentElement.dataset.beta = 'applied';
+      const beta = localStorage.getItem('wompland.beta');
+      if (beta === 'applied' || beta === 'admitted') document.documentElement.dataset.beta = beta;
     } catch {}
   </script>
   <link rel="alternate" type="text/markdown" href="/index.md" title="WompLand (markdown)">
@@ -66,6 +67,7 @@
       <p class="lede">WompLand is in a private beta.</p>
       <p class="if-new"><a class="button" href="/beta/">Apply for private beta access</a></p>
       <p class="if-applied">You’ve applied for the beta. <a href="/beta/">Check your application</a></p>
+      <p class="if-admitted">You’re in the beta. <a href="/beta/">Open WompLand</a></p>
     </div>
     <div class="field" aria-hidden="true">
       <img src="/assets/brand/glyph.svg" alt="" width="72" height="72">

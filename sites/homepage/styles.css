@@ -230,8 +230,9 @@ label[for] {
 }
 
 /* The inline script in <head> marks a browser that has applied for the beta, before first paint. */
-[data-beta='applied'] .if-new,
-:root:not([data-beta='applied']) .if-applied { display: none; }
+[data-beta] .if-new,
+:root:not([data-beta='applied']) .if-applied,
+:root:not([data-beta='admitted']) .if-admitted { display: none; }
 
 .hint { font-size: 0.9375rem; color: var(--muted); }
 
