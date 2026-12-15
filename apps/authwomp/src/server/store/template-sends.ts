@@ -35,6 +35,10 @@ export class TemplateSendStore {
     this.#db.prepare('DELETE FROM template_sends WHERE rowid = ?').run(id);
   }
 
+  forgetAllFor(userId: UserId): void {
+    this.#db.prepare('DELETE FROM template_sends WHERE user_id = ?').run(userId);
+  }
+
   /** When this person sent this template in the last `withinMs`, oldest first, in milliseconds since the epoch. */
   sentWithin(sender: TemplateSender, withinMs: number): number[] {
     return this.#db

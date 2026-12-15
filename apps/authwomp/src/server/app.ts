@@ -9,7 +9,7 @@ import { messagePage } from '../ui/layout.ts';
 import { accountRoutes } from './account.ts';
 import { adminRoutes } from './admin.ts';
 import { endSessionRoutes } from './end-session.ts';
-import { NotFoundError } from './errors.ts';
+import { AccountBlockedError, NotFoundError } from './errors.ts';
 import type { SigningKey } from './keys.ts';
 import { loginRoutes } from './login.ts';
 import type { Mailer } from './mail/mailer.ts';
@@ -68,6 +68,10 @@ export function createApp(deps: AppDeps): Hono {
     if (error instanceof HTTPException) return error.getResponse();
     if (error instanceof z.ZodError) {
       return c.html(messagePage({ title: 'Bad request', message: z.prettifyError(error) }), 400);
+    }
+    if (error instanceof AccountBlockedError) {
+      const next = { href: '/login', label: 'Back to sign-in' };
+      return c.html(messagePage({ title: 'Sign-in failed', message: error.message, next }), 403);
     }
     if (error instanceof NotFoundError) {
       return c.html(messagePage({ title: 'Not found', message: error.message }), 404);

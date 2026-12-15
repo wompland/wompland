@@ -102,6 +102,11 @@ export class ClientStore {
     for (const groupId of new Set(access.groupIds)) add.run(id, groupId);
   }
 
+  /** Credits the apps `from` registered to `to`. */
+  reassignCreator(from: UserId, to: UserId): void {
+    this.#db.prepare('UPDATE clients SET created_by = ? WHERE created_by = ?').run(to, from);
+  }
+
   setSecretHash(id: ClientId, secretHash: string | null): void {
     this.get(id);
     this.#db.prepare('UPDATE clients SET secret_hash = ? WHERE id = ?').run(secretHash, id);

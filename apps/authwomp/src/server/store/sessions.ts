@@ -37,6 +37,11 @@ export class SessionStore {
     return { userId: row['user_id'] as UserId, authTime: Number(row['auth_time']) };
   }
 
+  /** Signs the user out of every browser. */
+  deleteAllFor(userId: UserId): void {
+    this.#db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+  }
+
   delete(id: string): void {
     this.#db.prepare('DELETE FROM sessions WHERE id_hash = ?').run(hashToken(id));
   }

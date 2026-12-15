@@ -44,6 +44,7 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
         users: store.accounts.list(),
         groups: store.groups.list(),
         groupIdsByUser: store.groups.idsByUser(),
+        showBlocked: c.req.query('people') === 'blocked',
       }),
     ),
   );

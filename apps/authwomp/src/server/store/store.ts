@@ -1,3 +1,4 @@
+import type { UserId } from '../../core/ids.ts';
 import { AccountStore } from './accounts.ts';
 import { ClientStore } from './clients.ts';
 import { Database } from './database.ts';
@@ -38,6 +39,35 @@ export class Store {
     this.templateSends = new TemplateSendStore(this.#db);
     this.signingKeys = new SigningKeyStore(this.#db);
     this.groups.addStartingGroups();
+  }
+
+  /** Blocks the account and signs it out of AuthWomp and every app. */
+  blockAccount(id: UserId): void {
+    this.#db.transaction(() => {
+      this.accounts.block(id);
+      this.#signOutEverywhere(id);
+    });
+  }
+
+  /**
+   * Deletes the account and everything keyed to it. The apps and email
+   * templates it created stay, credited to `heir`, so that every creator is
+   * someone who still has an account.
+   */
+  deleteAccount(id: UserId, heir: UserId): void {
+    this.#db.transaction(() => {
+      this.#signOutEverywhere(id);
+      this.tickets.deleteFor(id);
+      this.templateSends.forgetAllFor(id);
+      this.clients.reassignCreator(id, heir);
+      this.emailTemplates.reassignCreator(id, heir);
+      this.accounts.delete(id);
+    });
+  }
+
+  #signOutEverywhere(id: UserId): void {
+    this.sessions.deleteAllFor(id);
+    this.grants.revokeAllFor(id);
   }
 
   close(): void {

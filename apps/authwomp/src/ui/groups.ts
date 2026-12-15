@@ -5,6 +5,7 @@ import type { User } from '../core/account.ts';
 import type { GroupId } from '../core/ids.ts';
 import type { Html } from './layout.ts';
 import { layout } from './layout.ts';
+import { personAccessCard } from './people.ts';
 
 export function groupsCard(groups: Group[]): Html {
   return html`<section class="card bg-base-100 border-base-300 border-2">
@@ -99,7 +100,10 @@ export function userGroupsPage(props: {
     html`<a class="link text-small" href="/admin">Back to admin</a>
       <section class="card bg-base-100 border-base-300 border-2">
         <form class="card-body gap-4" method="post" action="/admin/users/${person.id}/groups">
-          <h1 class="text-h2 font-bold">${person.name}</h1>
+          <h1 class="text-h2 font-bold">
+            ${person.name}
+            ${person.blockedAt === undefined ? '' : html`<span class="badge badge-warning align-middle">Blocked</span>`}
+          </h1>
           <p class="text-small">Account id <code class="font-mono">${person.id}</code></p>
           ${
             person.isAdmin
@@ -119,7 +123,8 @@ export function userGroupsPage(props: {
             <button class="btn btn-primary" type="submit">Save</button>
           </div>
         </form>
-      </section>`,
+      </section>
+      ${personAccessCard(props.user, person)}`,
   );
 }
 

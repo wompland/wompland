@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import type { ClientId, UserId } from '../../core/ids.ts';
 import type { UpstreamProfile } from '../../core/account.ts';
@@ -135,5 +139,20 @@ describe('Store', () => {
       { provider: 'github', subject: '1', verifiedEmails: [] },
     );
     assert.equal(store.accounts.count(), 1);
+  });
+
+  it('adds the blocked column to a database made before it', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'authwomp-')), 'old.db');
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT NOT NULL, username TEXT,
+      picture TEXT, is_admin INTEGER NOT NULL, created_at TEXT NOT NULL);
+      INSERT INTO users VALUES ('u1', 'Ada', NULL, NULL, 1, '2025-01-01T00:00:00.000Z');`);
+    old.close();
+    const reopened = new Store(path, clock.now);
+    const ada = 'u1' as UserId;
+    assert.equal(reopened.accounts.get(ada).blockedAt, undefined);
+    reopened.accounts.block(ada);
+    assert.equal(reopened.accounts.get(ada).blockedAt, new Date(clock.now()).toISOString());
+    reopened.close();
   });
 });

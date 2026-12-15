@@ -17,6 +17,8 @@ export function adminPage(props: {
   users: User[];
   groups: Group[];
   groupIdsByUser: Map<UserId, GroupId[]>;
+  /** Lists blocked people instead of everyone else. */
+  showBlocked: boolean;
 }): Html {
   const groupNames = (user: User) => {
     const memberOf = props.groupIdsByUser.get(user.id) ?? [];
@@ -26,7 +28,7 @@ export function adminPage(props: {
     { title: 'Admin', user: props.user },
     html`<h1 class="text-h1 font-extrabold">Admin</h1>
       ${clientsCard(props.clients, props.groups)} ${templatesCard(props.templates, props.mailOn)}
-      ${groupsCard(props.groups)} ${usersCard(props.user, props.users, groupNames)}`,
+      ${groupsCard(props.groups)} ${usersCard(props, groupNames)}`,
   );
 }
 
@@ -71,10 +73,31 @@ function clientKind(client: Client): string {
   return client.secretHash === null ? 'Public' : 'Confidential';
 }
 
-function usersCard(self: User, users: User[], groupNames: (user: User) => string[]): Html {
-  return html`<section class="card bg-base-100 border-base-300 border-2">
+function usersCard(
+  props: { user: User; users: User[]; showBlocked: boolean },
+  groupNames: (user: User) => string[],
+): Html {
+  const self = props.user;
+  const blocked = props.users.filter((user) => user.blockedAt !== undefined);
+  const active = props.users.filter((user) => user.blockedAt === undefined);
+  const users = props.showBlocked ? blocked : active;
+  return html`<section class="card bg-base-100 border-base-300 border-2" id="people">
     <div class="card-body gap-4">
-      <h2 class="text-h3 font-bold">People</h2>
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <h2 class="text-h3 font-bold">People</h2>
+        <div role="tablist" class="tabs tabs-border tabs-sm">
+          <a role="tab" class="tab ${props.showBlocked ? '' : 'tab-active'}" href="/admin#people"
+            >Active (${active.length})</a
+          >
+          <a
+            role="tab"
+            class="tab ${props.showBlocked ? 'tab-active' : ''}"
+            href="/admin?people=blocked#people"
+            >Blocked (${blocked.length})</a
+          >
+        </div>
+      </div>
+      ${users.length === 0 ? html`<p class="text-base-content/70">No one is blocked.</p>` : ''}
       <ul class="divide-base-300 divide-y-2">
         ${users.map(
           (user) =>

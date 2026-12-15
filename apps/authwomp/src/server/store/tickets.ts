@@ -1,4 +1,5 @@
 import type { SQLOutputValue } from 'node:sqlite';
+import type { UserId } from '../../core/ids.ts';
 import { hashToken, randomToken } from '../../core/ids.ts';
 import type { Database } from './database.ts';
 
@@ -48,6 +49,16 @@ export class TicketStore {
         .prepare('DELETE FROM tickets WHERE id_hash = ? RETURNING kind, data, expires_at')
         .get(hashToken(id)),
     );
+  }
+
+  /** Deletes the tickets of sign-ins the user was adding to their account, and their passkey requests. */
+  deleteFor(userId: UserId): void {
+    this.#db
+      .prepare(
+        `DELETE FROM tickets
+         WHERE json_extract(data, '$.userId') = ? OR json_extract(data, '$.linkingUserId') = ?`,
+      )
+      .run(userId, userId);
   }
 
   #ticketData(kind: TicketKind, row: Record<string, SQLOutputValue> | undefined): unknown {

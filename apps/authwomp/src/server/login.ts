@@ -4,6 +4,7 @@ import type { UserId } from '../core/ids.ts';
 import { safeReturnTo } from '../core/return-to.ts';
 import { loginPage } from '../ui/login.ts';
 import type { AppDeps } from './app.ts';
+import { AccountBlockedError } from './errors.ts';
 import { emailLoginRoutes } from './email-login.ts';
 import type { Passkeys } from './passkeys.ts';
 import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
@@ -44,9 +45,9 @@ export function loginRoutes(deps: AppDeps, sessions: Sessions, passkeys: Passkey
       userId = await passkeys.signIn(posted.data);
       sessions.start(c, userId);
     } catch (error) {
-      if (!(error instanceof PasskeyError)) throw error;
+      if (!(error instanceof PasskeyError || error instanceof AccountBlockedError)) throw error;
       deps.metrics.signIn('passkey', 'failed');
-      return c.json({ error: error.message }, 400);
+      return c.json({ error: error.message }, error instanceof AccountBlockedError ? 403 : 400);
     }
     deps.metrics.signIn('passkey', 'signIn');
     const returnTo = safeReturnTo(posted.data.returnTo);
