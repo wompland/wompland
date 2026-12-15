@@ -201,9 +201,10 @@ h3 {
   cursor: pointer;
 }
 
-.button:hover:not(:disabled) { background: var(--field); border-color: var(--field); color: var(--field-glyph); }
+.button:hover:not(:disabled) { background: var(--base-100); color: var(--content); }
 
 .button-outline { background: transparent; color: var(--content); }
+.button-outline:hover:not(:disabled) { background: var(--content); color: var(--base-100); }
 
 .button:disabled { cursor: progress; opacity: 0.6; }
 
