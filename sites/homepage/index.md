@@ -1,6 +1,6 @@
 # WompLand
 
-WompLand is a family of small, self-hosted publishing apps called Womps. Each Womp does one publishing job, and one WompLand account signs you in to all of them.
+WompLand is a family of small publishing apps called Womps. Each Womp does one publishing job, and one WompLand account signs you in to all of them.
 
 ## The Womps
 
