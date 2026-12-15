@@ -11,3 +11,9 @@ export const redirectUri = new URL('/beta/', location.origin).href;
 /** The AuthWomp groups that say how far someone has come: applied, then let in. */
 export const applicantsGroup = 'Applicants';
 export const testersGroup = 'Testers';
+
+/**
+ * Remembers in this browser that someone has applied, so the homepage and the signed-out beta
+ * page can say so. The inline scripts in /index.html and /beta/index.html read it before first paint.
+ */
+export const appliedHint = { key: 'wompland.beta', value: 'applied' };

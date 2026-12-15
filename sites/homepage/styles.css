@@ -229,6 +229,10 @@ label[for] {
   font-weight: 600;
 }
 
+/* The inline script in <head> marks a browser that has applied for the beta, before first paint. */
+[data-beta='applied'] .if-new,
+:root:not([data-beta='applied']) .if-applied { display: none; }
+
 .hint { font-size: 0.9375rem; color: var(--muted); }
 
 textarea {
