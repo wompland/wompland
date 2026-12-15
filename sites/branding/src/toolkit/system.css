@@ -48,11 +48,11 @@
 .womp-art .g-line { stroke: rgb(0 0 0 / 0.16); }
 .womp-lockup svg { display: block; height: 40px; width: auto; max-width: 100%; }
 .howto { border: 2px solid var(--rule); padding: calc(var(--u) * 3); }
-.howto-steps { list-style: decimal; padding-left: 1.4em; display: grid; gap: 10px; max-width: 68ch; }
+.howto-steps { list-style: decimal; padding-left: 1.4em; display: grid; gap: 10px; max-width: var(--measure); }
 .howto-steps a { color: var(--color-primary); }
 
 /* Palette */
-.rules { display: grid; gap: 14px; max-width: 68ch; list-style: decimal; padding-left: 1.4em; }
+.rules { display: grid; gap: 14px; max-width: var(--measure); list-style: decimal; padding-left: 1.4em; }
 .rules b { font-weight: 700; }
 .pal-ground { place-items: stretch; }
 .pal-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 16px 12px; }

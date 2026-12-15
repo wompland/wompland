@@ -28,6 +28,8 @@
   --t-h2: 1.75rem;
   --t-h1: 2.5rem;
   --t-display: 4rem;
+  /* 68 characters of Archivo: ch is the width of a zero, wider than the average letter. */
+  --measure: 53ch;
   --rule: var(--color-base-content);
 }
 
@@ -41,6 +43,9 @@
     color: var(--color-base-content);
     -webkit-font-smoothing: antialiased;
   }
+  p, li { text-wrap: pretty; }
+  /* Long URLs and paths in running text break rather than push past a phone screen. */
+  :not(pre) > code { overflow-wrap: anywhere; }
   ::selection { background: var(--color-base-content); color: var(--color-base-100); }
   :focus-visible { outline: 3px solid var(--color-base-content); outline-offset: 2px; }
   a { text-underline-offset: 0.2em; }

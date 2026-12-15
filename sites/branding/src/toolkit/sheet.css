@@ -28,7 +28,7 @@
   .cap code { text-transform: none; letter-spacing: 0; }
   .small { font-size: var(--t-small); line-height: 1.5; }
   .muted { color: var(--muted); }
-  .measure { max-width: 68ch; }
+  .measure { max-width: var(--measure); }
   .num { font-variant-numeric: tabular-nums lining-nums; }
 }
 
