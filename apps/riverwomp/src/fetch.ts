@@ -29,19 +29,33 @@ export interface FetchLimits {
 type FetchError = Extract<FetchResult, { kind: 'error' }>;
 type Rejection = Extract<FetchResult, { kind: 'error' | 'gone' }>;
 
+const MAX_REDIRECTS = 10;
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+const PERMANENT_REDIRECTS = new Set([301, 308]);
+
+/** The response at the end of a redirect chain, and where it was found. */
+interface Arrival {
+  response: Response;
+  /** The last hop's URL. */
+  url: string;
+  /** Where an unbroken run of permanent redirects from the request URL led. */
+  permanentUrl: string;
+}
+
 export async function fetchDocument(
   request: FetchRequest,
   limits: FetchLimits,
 ): Promise<FetchResult> {
-  const response = await send(request, limits);
-  if ('kind' in response) return response;
+  const arrival = await followRedirects(request, limits);
+  if ('kind' in arrival) return arrival;
+  const { response } = arrival;
   if (response.status === 304) return { kind: 'not-modified' };
   const rejection = rejectionFor(response);
   if (rejection) {
     await response.body?.cancel();
     return rejection;
   }
-  const document = await readDocument(response, request.url, limits.maxBytes);
+  const document = await readDocument(response, arrival.url, limits.maxBytes);
   if (document.kind === 'ok' && isHtmlDocument(document.body)) {
     const wanted = request.accept.split(',')[0];
     return {
@@ -49,22 +63,65 @@ export async function fetchDocument(
       message: `Got an HTML page, not the document requested (Accept: ${wanted})`,
     };
   }
-  return document;
+  if (document.kind !== 'ok' || arrival.permanentUrl === request.url) return document;
+  return { ...document, movedTo: arrival.permanentUrl };
 }
 
-async function send(request: FetchRequest, limits: FetchLimits): Promise<Response | FetchError> {
+/**
+ * Follows redirects one hop at a time, so the chain's statuses are known. Each hop goes
+ * through `limits.outbound`, which checks the address it connects to. Validators are
+ * sent on the first hop only: they describe the copy stored for the request URL. One
+ * timeout covers the whole chain and the body.
+ */
+async function followRedirects(
+  request: FetchRequest,
+  limits: FetchLimits,
+): Promise<Arrival | FetchError> {
+  let url = request.url;
+  let permanentUrl = request.url;
+  let unbroken = true;
+  const signal = AbortSignal.timeout(limits.timeoutMs);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const headers = requestHeaders(
+      hop === 0 ? request : { accept: request.accept },
+      limits.userAgent,
+    );
+    const response = await send(url, { headers, signal }, limits);
+    if ('kind' in response) return response;
+    const location = REDIRECTS.has(response.status) ? response.headers.get('location') : null;
+    if (location === null) return { response, url, permanentUrl };
+    await response.body?.cancel();
+    const next = redirectTarget(location, url);
+    if (typeof next !== 'string') return next;
+    unbroken &&= PERMANENT_REDIRECTS.has(response.status);
+    if (unbroken) permanentUrl = next;
+    url = next;
+  }
+  return { kind: 'error', message: `More than ${MAX_REDIRECTS} redirects` };
+}
+
+function redirectTarget(location: string, from: string): string | FetchError {
+  const target = URL.parse(location, from);
+  if (target?.protocol === 'http:' || target?.protocol === 'https:') return target.href;
+  return { kind: 'error', message: `Redirected to an unsupported location: ${location}` };
+}
+
+async function send(
+  url: string,
+  init: { headers: Record<string, string>; signal: AbortSignal },
+  limits: FetchLimits,
+): Promise<Response | FetchError> {
   try {
-    return await limits.outbound(request.url, {
-      headers: requestHeaders(request, limits.userAgent),
-      redirect: 'follow',
-      signal: AbortSignal.timeout(limits.timeoutMs),
-    });
+    return await limits.outbound(url, { ...init, redirect: 'manual' });
   } catch (err) {
     return { kind: 'error', message: describeNetworkError(err) };
   }
 }
 
-function requestHeaders(request: FetchRequest, userAgent: string): Record<string, string> {
+function requestHeaders(
+  request: Omit<FetchRequest, 'url'>,
+  userAgent: string,
+): Record<string, string> {
   const headers: Record<string, string> = {
     accept: request.accept,
     'user-agent': userAgent,
@@ -144,7 +201,7 @@ async function readDocument(
     kind: 'ok',
     body,
     contentType,
-    finalUrl: response.url || url,
+    finalUrl: url,
     ...cacheHeaders(response),
   };
 }

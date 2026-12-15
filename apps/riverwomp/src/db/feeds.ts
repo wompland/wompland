@@ -132,7 +132,10 @@ export class FeedRepository {
     );
   }
 
-  /** Stores a fetched feed and its items. Returns how many items were new or changed. */
+  /**
+   * Stores a fetched feed and its items, and clears any gone mark, since the feed
+   * answered. Returns how many items were new or changed.
+   */
   recordFetched(feedUrl: string, feed: ParsedFeed, meta: FetchedFeedMeta): number {
     return this.db.transaction(() => {
       const firstFetch = !this.wasFetched(feedUrl);
@@ -177,7 +180,7 @@ export class FeedRepository {
          title = COALESCE(NULLIF(?, ''), title), html_url = COALESCE(NULLIF(?, ''), html_url),
          description = COALESCE(?, description), pub_date = ?, when_checked = ?,
          next_check_at = ?, etag = ?, last_modified = ?, ct_consecutive_errors = 0,
-         error_string = NULL, fetched = 1, push_json = ?
+         error_string = NULL, fetched = 1, push_json = ?, gone_at = NULL
        WHERE feed_url = ?`,
       feed.title ?? '',
       feed.link ?? '',

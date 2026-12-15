@@ -59,7 +59,7 @@ function feedEndpoint(
   return (c) => {
     const url = c.req.query('url');
     if (!url) return sendError(c, 400, 'The url parameter is required.');
-    return handle(deps, c, url);
+    return handle(deps, c, deps.store.feedAliases.canonical(url));
   };
 }
 

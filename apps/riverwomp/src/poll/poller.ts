@@ -54,7 +54,9 @@ export class Poller {
     });
   }
 
-  checkFeed(feedUrl: string): Promise<void> {
+  /** A feed that moved is checked at the URL it moved to. */
+  checkFeed(url: string): Promise<void> {
+    const feedUrl = this.ctx.store.feedAliases.canonical(url);
     return this.limiter.run(`feed:${feedUrl}`, () => this.feeds.check(feedUrl));
   }
 
@@ -65,7 +67,7 @@ export class Poller {
   notify(resourceUrl: string): void {
     const list = this.ctx.store.lists.get(resourceUrl);
     if (list) this.notifyList(list);
-    else this.notifyFeed(resourceUrl);
+    else this.notifyFeed(this.ctx.store.feedAliases.canonical(resourceUrl));
   }
 
   /**

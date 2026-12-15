@@ -279,4 +279,13 @@ export const MIGRATIONS: readonly string[] = [
   -- and its items until it leaves every list and is swept.
   ALTER TABLE feeds ADD COLUMN gone_at TEXT;
   `,
+  `
+  -- Old URLs of feeds that moved with a permanent redirect, each naming the feed's URL
+  -- now. Every alias names a feed row directly, never another alias.
+  CREATE TABLE feed_aliases (
+    alias_url TEXT PRIMARY KEY,
+    feed_url TEXT NOT NULL REFERENCES feeds(feed_url) ON DELETE CASCADE
+  );
+  CREATE INDEX feed_aliases_feed ON feed_aliases(feed_url);
+  `,
 ];

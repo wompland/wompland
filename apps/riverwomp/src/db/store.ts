@@ -1,6 +1,7 @@
 import { RENDER_VERSION } from '../render/item-body.ts';
 import type { IsoDate, OpmlOutline } from '../types.ts';
 import { Database } from './database.ts';
+import { FeedAliasRepository } from './feed-aliases.ts';
 import { FeedRepository } from './feeds.ts';
 import { IncludeRepository, type IncludeCheck } from './includes.ts';
 import { ItemRepository } from './items.ts';
@@ -42,6 +43,7 @@ export class Store {
   readonly lists: ListRepository;
   readonly includes: IncludeRepository;
   readonly feeds: FeedRepository;
+  readonly feedAliases: FeedAliasRepository;
   readonly items: ItemRepository;
   readonly subscriptions: SubscriptionRepository;
   readonly settings: SettingsRepository;
@@ -51,7 +53,8 @@ export class Store {
     this.db = new Database(path);
     this.rivers = new RiverRepository(this.db);
     this.usernames = new UsernameRepository(this.db);
-    this.lists = new ListRepository(this.db);
+    this.feedAliases = new FeedAliasRepository(this.db);
+    this.lists = new ListRepository(this.db, this.feedAliases);
     this.includes = new IncludeRepository(this.db);
     this.items = new ItemRepository(this.db);
     this.feeds = new FeedRepository(this.db, this.items);
