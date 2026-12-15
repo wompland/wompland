@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.8.0](https://github.com/wompland/wompland/compare/authwomp-v1.7.0...authwomp-v1.8.0) (2026-12-15)
+
+
+### Features
+
+* **authwomp:** answer prompt=none without showing a page ([697a6cb](https://github.com/wompland/wompland/commit/697a6cb613ad6c1273a3b2cd80e841a716531bc6))
+* **authwomp:** parse the prompt parameter of authorization requests ([7761e3d](https://github.com/wompland/wompland/commit/7761e3d5d77b29397ff81a5d57300058dddf3418))
+* **authwomp:** silent sign-in with prompt=none ([cedc190](https://github.com/wompland/wompland/commit/cedc1904d95a85c9921a5ae8488f739afeb3fbf3))
+
 ## [1.7.0](https://github.com/wompland/wompland/compare/authwomp-v1.6.0...authwomp-v1.7.0) (2026-12-15)
 
 

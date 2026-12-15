@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.0](https://github.com/wompland/wompland/compare/tubewomp-v1.9.0...tubewomp-v1.10.0) (2026-12-15)
+
+
+### Features
+
+* **oidc-client:** sign people in silently when AuthWomp knows them ([21e8e79](https://github.com/wompland/wompland/commit/21e8e79457c48cc23c4f40e20b23a12f4c0ed10d))
+* **tubewomp:** sign in people AuthWomp already knows ([266b83e](https://github.com/wompland/wompland/commit/266b83e07c57ca6deb533affcb34cf78875661e6))
+
 ## [1.9.0](https://github.com/wompland/wompland/compare/tubewomp-v1.8.0...tubewomp-v1.9.0) (2026-12-15)
 
 
