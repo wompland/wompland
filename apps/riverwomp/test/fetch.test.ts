@@ -45,6 +45,7 @@ function negotiatingServer(): Hono {
   app.get('/commented-page', (c) =>
     c.html('\ufeff <!-- a --> <!---->\n<!DOCTYPE html><html></html>'),
   );
+  app.get('/gone', (c) => c.body('removed', 410));
   app.get('/throttled/:status/:retryAfter', (c) => {
     const headers: Record<string, string> = {
       'retry-after': decodeURIComponent(c.req.param('retryAfter')),
@@ -108,6 +109,11 @@ describe('fetchDocument', () => {
   it('returns not-modified for a matching etag', async () => {
     const request = { url: `${base}/list.opml`, accept: ACCEPT.opml, etag: '"v1"' };
     expect(await fetchDocument(request, limits)).toEqual({ kind: 'not-modified' });
+  });
+
+  it('reports a 410 as gone, not as an error', async () => {
+    const result = await fetchDocument({ url: `${base}/gone`, accept: ACCEPT.feed }, limits);
+    expect(result).toEqual({ kind: 'gone' });
   });
 
   it('refuses bodies over the size limit', async () => {

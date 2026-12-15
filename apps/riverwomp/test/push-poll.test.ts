@@ -139,6 +139,30 @@ describe('push registration for a list and feed that answer 304', () => {
   });
 });
 
+describe('a pushed feed that answers 410 Gone', () => {
+  beforeEach(async () => {
+    serveWebSubFeed();
+    await pollEverything();
+    remote.gone = ['feed.xml'];
+    remote.hub = [];
+    await poller?.checkFeed(feedUrl());
+  });
+
+  it('unsubscribes from its hub and keeps no registration', () => {
+    expect(remote.hub.map((r) => [r.form['hub.mode'], r.form['hub.topic']])).toEqual([
+      ['unsubscribe', feedUrl()],
+    ]);
+    expect(world.store.subscriptions.get(feedUrl())).toBeUndefined();
+  });
+
+  it('is not renewed when its lease runs out', async () => {
+    remote.hub = [];
+    world.clock += 2 * HOUR;
+    await world.push.renewDue();
+    expect(remote.hub.map((r) => r.form['hub.topic'])).not.toContain(feedUrl());
+  });
+});
+
 describe('a database from before feeds stored their push details', () => {
   let dir: string;
 

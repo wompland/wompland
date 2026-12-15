@@ -26,6 +26,7 @@ export class FeedChecker {
     );
     if (this.stop.aborted) return;
     if (result.kind === 'not-modified') return this.unchanged(state);
+    if (result.kind === 'gone') return this.gone(feedUrl);
     if (result.kind === 'error') {
       this.fail(state, result.message, result.retryAfterMs);
       return;
@@ -58,6 +59,12 @@ export class FeedChecker {
     if (state.push) await this.ctx.push.syncFeed(state.feedUrl, state.push);
     const next = this.nextAfterSuccess(state.feedUrl);
     this.ctx.store.feeds.recordNotModified(state.feedUrl, next);
+  }
+
+  /** Push for a gone feed is released too: its hub or cloud has nothing left to send. */
+  private async gone(feedUrl: string): Promise<void> {
+    this.ctx.store.feeds.recordGone(feedUrl, this.ctx.clock.iso());
+    await this.ctx.push.drop(feedUrl);
   }
 
   private announce(feedUrl: string): void {

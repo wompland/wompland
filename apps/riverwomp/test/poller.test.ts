@@ -263,6 +263,48 @@ describe('a feed that fails', () => {
   });
 });
 
+describe('a feed that answers 410 Gone', () => {
+  const feed = () => list('/a.xml');
+  const dueAt = (offset: number) =>
+    store.feeds.due(new Date(now + offset).toISOString(), 10).map((f) => f.feedUrl);
+
+  beforeEach(async () => {
+    await feedsChecked();
+    replies.set('/a.xml', { status: 410 });
+    await poller.checkFeed(feed());
+    hits.clear();
+  });
+
+  it('shows as gone, and keeps its items and its place in the list', () => {
+    expect(store.feeds.get(feed())?.errorString).toBe('Gone (HTTP 410): no longer polled');
+    expect(store.feeds.forList(list('/list.opml')).map((f) => f.feedUrl)).toContain(feed());
+    expect(store.items.forFeed(feed(), 10)).toHaveLength(1);
+  });
+
+  it('is never due again, however long passes', () => {
+    expect(dueAt(365 * DAY)).not.toContain(feed());
+    expect(dueAt(365 * DAY)).toContain(list('/b.xml'));
+  });
+
+  it('is not fetched again by a push notification or a direct check', async () => {
+    now += 2 * DAY;
+    poller.notify(feed());
+    await poller.checkFeed(feed());
+    expect(hits.get('/a.xml')).toBeUndefined();
+  });
+});
+
+describe.each([403, 404])('a feed that answers %i', (status) => {
+  it('backs off and is tried again', async () => {
+    await feedsChecked();
+    replies.set('/a.xml', { status });
+    await poller.checkFeed(list('/a.xml'));
+    const due = store.feeds.due(new Date(now + DAY).toISOString(), 10).map((f) => f.feedUrl);
+    expect(due).toContain(list('/a.xml'));
+    expect(store.feeds.get(list('/a.xml'))?.errorString).toBe(`HTTP ${status}`);
+  });
+});
+
 describe('stop', () => {
   it('aborts running fetches, drops queued ones, and records no error', async () => {
     await feedsChecked();

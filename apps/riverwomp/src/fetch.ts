@@ -27,6 +27,7 @@ export interface FetchLimits {
 }
 
 type FetchError = Extract<FetchResult, { kind: 'error' }>;
+type Rejection = Extract<FetchResult, { kind: 'error' | 'gone' }>;
 
 export async function fetchDocument(
   request: FetchRequest,
@@ -73,8 +74,9 @@ function requestHeaders(request: FetchRequest, userAgent: string): Record<string
   return headers;
 }
 
-function rejectionFor(response: Response): FetchError | undefined {
+function rejectionFor(response: Response): Rejection | undefined {
   if (response.ok) return undefined;
+  if (response.status === 410) return { kind: 'gone' };
   const rejection: FetchError = {
     kind: 'error',
     message: `HTTP ${response.status}`,
