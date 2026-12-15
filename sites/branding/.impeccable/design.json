@@ -910,7 +910,7 @@
       },
       "body": {
         "displayName": "Body",
-        "purpose": "18px reading at 68ch."
+        "purpose": "18px reading on a 68-character measure (--measure, 53ch)."
       },
       "small": {
         "displayName": "Small",
