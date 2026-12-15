@@ -9,6 +9,8 @@ export interface User {
   /** Unique, and the same on every Womp. Missing until the person picks one. */
   username?: string;
   picture?: string;
+  /** The verified email the person chose for Womps to use, if they chose one. See emailOf. */
+  primaryEmail?: string;
   isAdmin: boolean;
   createdAt: string;
 }
@@ -98,49 +100,4 @@ export interface SignInMethods {
 /** A user keeps at least one way to sign in, so removing one never locks them out. */
 export function canRemoveSignIn(methods: SignInMethods): boolean {
   return methods.identities + methods.passkeys > 1;
-}
-
-export const DISPLAY_NAME_MAX = 80;
-
-/**
- * A display name as people typed it or a sign-in service sent it: trimmed,
- * with each run of whitespace made one space. Undefined when nothing is left,
- * it runs past DISPLAY_NAME_MAX characters, or it holds control characters.
- */
-export function parseDisplayName(raw: string): string | undefined {
-  const name = raw.replace(/\s+/gu, ' ').trim();
-  const length = [...name].length;
-  if (length === 0 || length > DISPLAY_NAME_MAX || /\p{Cc}/u.test(name)) return undefined;
-  return name;
-}
-
-export const USERNAME_MAX = 30;
-
-/** Names that would pass for WompLand itself. */
-const RESERVED_USERNAMES = new Set([
-  'admin',
-  'authwomp',
-  'help',
-  'official',
-  'riverwomp',
-  'root',
-  'security',
-  'support',
-  'system',
-  'tubewomp',
-  'womp',
-  'wompland',
-]);
-
-/**
- * A username as people typed it, lowercased and trimmed. It goes in URLs, so
- * only letters, digits and single hyphens between them are allowed. At
- * USERNAME_MAX characters it is always shorter than a user id, so a URL that
- * takes either one is never ambiguous.
- */
-export function parseUsername(raw: string): string | undefined {
-  const username = raw.trim().toLowerCase();
-  if (username.length < 2 || username.length > USERNAME_MAX) return undefined;
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(username)) return undefined;
-  return RESERVED_USERNAMES.has(username) ? undefined : username;
 }

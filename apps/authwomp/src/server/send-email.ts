@@ -1,7 +1,7 @@
 import { log } from '@wompland/telemetry';
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { latestVerifiedEmail } from '../core/claims.ts';
+import { emailOf } from '../core/profile.ts';
 import type {
   BuiltInField,
   BuiltInValues,
@@ -100,13 +100,16 @@ async function send({ deps, mailer, bearer, template }: Send, body: unknown): Pr
   const sendId = deps.store.templateSends.record(sender);
   try {
     await sendToEach(mailer, envelopeOf(template, builtIns['user.email']), email);
-    return { result: 'sent' };
   } catch (error) {
     if (!(error instanceof MailError)) throw error;
     log.error(`Template email ${template.key} not sent`, error);
     deps.store.templateSends.forget(sendId);
     return { result: 'mail_failed' };
   }
+  if (template.addSenderTo !== undefined) {
+    deps.store.groups.addMember(template.addSenderTo, bearer.user.id);
+  }
+  return { result: 'sent' };
 }
 
 function answer(c: Context, outcome: Outcome): Response {
@@ -119,7 +122,7 @@ function answer(c: Context, outcome: Outcome): Response {
 function builtInValuesOf(deps: AppDeps, { user, client }: Bearer): BuiltInValues {
   return {
     'user.name': user.name,
-    'user.email': latestVerifiedEmail(deps.store.accounts.listIdentities(user.id)),
+    'user.email': emailOf(user, deps.store.accounts.listIdentities(user.id)),
     'user.username': user.username,
     'app.name': client.name,
   };

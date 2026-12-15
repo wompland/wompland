@@ -7,8 +7,8 @@ export interface LayoutProps {
   title: string;
   /** The signed-in user, who gets the account menu. */
   user?: User | undefined;
-  /** Loads the passkey script, the only JavaScript AuthWomp has. */
-  passkeys?: boolean;
+  /** The page's one script, if it has one. Every page works without it but passkeys. */
+  script?: 'passkeys' | 'username-check' | undefined;
 }
 
 export function layout(props: LayoutProps, body: Html): Html {
@@ -24,9 +24,9 @@ export function layout(props: LayoutProps, body: Html): Html {
         <link rel="manifest" href="/site.webmanifest" />
         <link rel="stylesheet" href="/assets/styles.css" />
         ${
-          props.passkeys === true
-            ? html`<script type="module" src="/assets/passkeys.js"></script>`
-            : ''
+          props.script === undefined
+            ? ''
+            : html`<script type="module" src="/assets/${props.script}.js"></script>`
         }
       </head>
       <body class="bg-base-200 text-body min-h-screen">

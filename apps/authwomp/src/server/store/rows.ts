@@ -30,6 +30,7 @@ export const userRowSchema: z.ZodType<User, unknown> = z
     name: z.string(),
     username: optionalText,
     picture: optionalText,
+    primary_email: optionalText,
     is_admin: z.number(),
     created_at: z.string(),
   })
@@ -42,6 +43,7 @@ export const userRowSchema: z.ZodType<User, unknown> = z
     };
     if (row.username !== undefined) user.username = row.username;
     if (row.picture !== undefined) user.picture = row.picture;
+    if (row.primary_email !== undefined) user.primaryEmail = row.primary_email;
     return user;
   });
 
@@ -186,12 +188,17 @@ export const emailTemplateRowSchema: z.ZodType<EmailTemplate, unknown> = z
     to_signed_in_user: z.number(),
     reply_to_signed_in_user: z.number(),
     client_ids: jsonColumn(z.array(clientId)),
+    add_sender_to: groupId.nullable(),
   })
-  .transform((row) => ({
-    key: row.key,
-    subject: row.subject,
-    body: row.body,
-    to: { addresses: row.to_addresses, signedInUser: row.to_signed_in_user === 1 },
-    replyToSignedInUser: row.reply_to_signed_in_user === 1,
-    allowedClientIds: row.client_ids,
-  }));
+  .transform((row) => {
+    const template: EmailTemplate = {
+      key: row.key,
+      subject: row.subject,
+      body: row.body,
+      to: { addresses: row.to_addresses, signedInUser: row.to_signed_in_user === 1 },
+      replyToSignedInUser: row.reply_to_signed_in_user === 1,
+      allowedClientIds: row.client_ids,
+    };
+    if (row.add_sender_to !== null) template.addSenderTo = row.add_sender_to;
+    return template;
+  });

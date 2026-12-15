@@ -1,9 +1,9 @@
 import type { Context } from 'hono';
 import type { User } from '../core/account.ts';
-import { claimsFor } from '../core/claims.ts';
 import type { Client } from '../core/client.ts';
 import type { AppDeps } from './app.ts';
 import { appsFor, userMayUse } from './apps.ts';
+import { claimsOf } from './claims.ts';
 import type { TokenGrant } from './store/grants.ts';
 
 /** /userinfo: the claims the token allows about the person. */
@@ -12,7 +12,7 @@ export function userinfo(c: Context, deps: AppDeps): Response {
   if (bearer === undefined) return invalidToken(c);
   const { user, grant } = bearer;
   c.header('Cache-Control', 'no-store');
-  return c.json(claimsFor(user, deps.store.accounts.listIdentities(user.id), grant.scopes));
+  return c.json(claimsOf(deps.store, user, grant.scopes));
 }
 
 /** GET /apps: the person's account, then the apps they may use, so that every app can show the same menu. */

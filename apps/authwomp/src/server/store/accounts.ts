@@ -75,6 +75,12 @@ export class AccountStore {
     this.#db.prepare('UPDATE users SET username = ? WHERE id = ?').run(username, id);
   }
 
+  /** Makes `email` the user's primary email. It should be one of their verified ones; emailOf checks. */
+  setPrimaryEmail(id: UserId, email: string): void {
+    this.get(id);
+    this.#db.prepare('UPDATE users SET primary_email = ? WHERE id = ?').run(email, id);
+  }
+
   setAdmin(id: UserId, isAdmin: boolean): void {
     this.get(id);
     this.#db.prepare('UPDATE users SET is_admin = ? WHERE id = ?').run(isAdmin ? 1 : 0, id);

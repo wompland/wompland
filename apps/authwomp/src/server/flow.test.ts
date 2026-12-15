@@ -147,7 +147,7 @@ describe('the authorization code flow', () => {
     assert.equal(payload.exp, t.clock.now() / 1000 + 3600);
     assert.equal(payload['auth_time'], t.clock.now() / 1000);
     assert.equal(payload['name'], 'Ada Lovelace');
-    assert.equal(payload['preferred_username'], undefined);
+    assert.equal(payload['preferred_username'], ada.user.username);
     assert.equal(payload['email'], 'ada@example.com');
     assert.equal(payload['email_verified'], true);
 
@@ -158,6 +158,7 @@ describe('the authorization code flow', () => {
     assert.deepEqual(await userinfo.json(), {
       sub: ada.user.id,
       name: 'Ada Lovelace',
+      preferred_username: ada.user.username,
       email: 'ada@example.com',
       email_verified: true,
     });
@@ -170,6 +171,37 @@ describe('the authorization code flow', () => {
       headers: { authorization: `Bearer ${body.access_token}` },
     });
     assert.deepEqual(await userinfo.json(), { sub: ada.user.id });
+  });
+
+  it("gives the names of the person's groups, sorted, for the groups scope", async () => {
+    const beta = t.store.groups.create('Beta');
+    const guest = t.store.groups.findByName('Guest') ?? assert.fail('no Guest group');
+    t.store.groups.setFor(ada.user.id, [guest.id, beta.id]);
+    const body = (await (
+      await redeem(await codeFor(authorizeUrl({ scope: 'openid groups' })))
+    ).json()) as { access_token: string; id_token: string; scope: string };
+    assert.equal(body.scope, 'openid groups');
+    const { payload } = await jwtVerify(body.id_token, await jwks(), {
+      currentDate: new Date(t.clock.now()),
+    });
+    assert.deepEqual(payload['groups'], ['Beta', 'Guest']);
+    const userinfo = await t.app.request('/userinfo', {
+      headers: { authorization: `Bearer ${body.access_token}` },
+    });
+    assert.deepEqual(await userinfo.json(), { sub: ada.user.id, groups: ['Beta', 'Guest'] });
+  });
+
+  it('gives no groups claim without the groups scope, and ignores unknown scopes', async () => {
+    t.store.groups.setFor(ada.user.id, [t.store.groups.create('Beta').id]);
+    const code = await codeFor(authorizeUrl({ scope: 'openid profile nonsense' }));
+    const body = (await (await redeem(code)).json()) as { access_token: string; scope: string };
+    assert.equal(body.scope, 'openid profile');
+    const userinfo = (await (
+      await t.app.request('/userinfo', {
+        headers: { authorization: `Bearer ${body.access_token}` },
+      })
+    ).json()) as Record<string, unknown>;
+    assert.equal(userinfo['groups'], undefined);
   });
 
   it('rejects an id token whose exp has passed', async () => {

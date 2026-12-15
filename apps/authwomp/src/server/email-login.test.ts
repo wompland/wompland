@@ -49,7 +49,7 @@ describe('signing in with an email link', () => {
     assert.doesNotMatch(await (await without.app.request('/login')).text(), /Email me/);
   });
 
-  it('emails a link that signs in a new user with a verified email', async () => {
+  it('emails a link that signs in a new user with a verified email, who then picks a username', async () => {
     const sent = await post('/login/email', {
       email: 'Ada@Example.com',
       return_to: '/authorize?x=1',
@@ -60,7 +60,10 @@ describe('signing in with an email link', () => {
 
     const response = await followLink();
     assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), '/authorize?x=1');
+    assert.equal(
+      response.headers.get('location'),
+      '/account/welcome?return_to=%2Fauthorize%3Fx%3D1',
+    );
     sessionCookieOf(response);
     const [user] = t.store.accounts.list();
     assert.equal(user?.name, 'ada');

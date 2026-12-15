@@ -55,6 +55,35 @@ describe('/admin/email-templates', () => {
     assert.match(await page('/admin'), /beta-application/);
   });
 
+  it('offers the groups a sender can be added to, with none chosen by default', async () => {
+    const form = await page('/admin/email-templates/new');
+    assert.match(form, /After sending, add the sender to group/);
+    assert.match(form, /<option value="" selected>None<\/option>/);
+    for (const { name } of t.store.groups.list())
+      assert.match(form, new RegExp(`>\\s*${name}\\s*<`));
+  });
+
+  it('saves the group a sender joins, and clears it when the group is deleted', async () => {
+    const beta = t.store.groups.create('Beta');
+    await post('/admin/email-templates', { ...BETA, add_sender_to: beta.id });
+    assert.equal(t.store.emailTemplates.get('beta-application').addSenderTo, beta.id);
+    assert.match(
+      await page('/admin/email-templates/beta-application'),
+      new RegExp(`<option value="${beta.id}" selected>`),
+    );
+    await post(`/admin/groups/${beta.id}/delete`, {});
+    assert.equal(t.store.emailTemplates.get('beta-application').addSenderTo, undefined);
+    assert.match(
+      await page('/admin/email-templates/beta-application'),
+      /<option value="" selected>None<\/option>/,
+    );
+  });
+
+  it('saves no group for a group deleted while the form was open', async () => {
+    await post('/admin/email-templates', { ...BETA, add_sender_to: 'deleted-meanwhile' });
+    assert.equal(t.store.emailTemplates.get('beta-application').addSenderTo, undefined);
+  });
+
   it('shows the fields apps must send', async () => {
     await post('/admin/email-templates', BETA);
     const form = await page('/admin/email-templates/beta-application');

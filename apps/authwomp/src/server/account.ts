@@ -3,8 +3,10 @@ import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import type { ProviderId, SignInMethods } from '../core/account.ts';
 import type { UserId } from '../core/ids.ts';
-import { canRemoveSignIn, parseDisplayName, parseUsername, PROVIDER_IDS } from '../core/account.ts';
+import { canRemoveSignIn, PROVIDER_IDS } from '../core/account.ts';
+import { checkName, emailOf, PROFILE_PROBLEMS, verifiedEmailsOf } from '../core/profile.ts';
 import { accountPage } from '../ui/account.ts';
+import { usernamePage } from '../ui/username.ts';
 import type { AppDeps } from './app.ts';
 import { appsFor } from './apps.ts';
 import { signInFailed } from './complete-sign-in.ts';
@@ -14,8 +16,10 @@ import type { NoticeName } from './notices.ts';
 import { accountWith, findNotice } from './notices.ts';
 import type { Passkeys } from './passkeys.ts';
 import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
+import { savePrimaryEmail, saveUsername, suggestedUsername, usernameCheck } from './profile.ts';
 import { startUpstreamSignIn } from './provider-login.ts';
 import type { CurrentSession, Sessions } from './session.ts';
+import { welcomeRoutes } from './welcome.ts';
 
 type AccountEnv = { Variables: { session: CurrentSession } };
 
@@ -40,10 +44,13 @@ export function accountRoutes(
 
   routes.get('/', (c) => {
     const { user } = c.var.session;
+    const identities = deps.store.accounts.listIdentities(user.id);
     return c.html(
       accountPage({
         user,
-        identities: deps.store.accounts.listIdentities(user.id),
+        identities,
+        emails: verifiedEmailsOf(identities),
+        email: emailOf(user, identities),
         passkeys: deps.store.accounts.listPasskeys(user.id),
         canRemove: canRemoveSignIn(signInMethods(deps, user.id)),
         providers: deps.providers.map(({ id, label }) => ({ id, label })),
@@ -55,23 +62,49 @@ export function accountRoutes(
   });
 
   routes.post('/name', async (c) => {
-    const name = parseDisplayName(stringField(await c.req.parseBody(), 'name') ?? '');
-    if (name === undefined) return c.redirect(accountWith('bad-name'));
-    deps.store.accounts.rename(c.var.session.user.id, name);
+    const name = checkName(stringField(await c.req.parseBody(), 'name') ?? '');
+    if (!name.ok) return c.redirect(accountWith(name.problem));
+    deps.store.accounts.rename(c.var.session.user.id, name.value);
     return c.redirect(accountWith('renamed'));
+  });
+
+  routes.get('/username', (c) => {
+    const { user } = c.var.session;
+    const value = user.username ?? suggestedUsername(deps.store, user) ?? '';
+    return c.html(usernamePage({ user, value }));
   });
 
   routes.post('/username', async (c) => {
     const { user } = c.var.session;
-    const username = parseUsername(stringField(await c.req.parseBody(), 'username') ?? '');
-    if (username === undefined) return c.redirect(accountWith('bad-username'));
-    const holder = deps.store.accounts.findByUsername(username);
-    if (holder !== undefined && holder.id !== user.id) {
-      return c.redirect(accountWith('username-taken'));
+    const raw = stringField(await c.req.parseBody(), 'username') ?? '';
+    const username = saveUsername(deps.store, user, raw);
+    if (!username.ok) {
+      return c.html(
+        usernamePage({ user, value: raw, error: PROFILE_PROBLEMS[username.problem] }),
+        400,
+      );
     }
-    deps.store.accounts.setUsername(user.id, username);
     return c.redirect(accountWith('username-saved'));
   });
+
+  routes.post('/primary-email', async (c) => {
+    const { user } = c.var.session;
+    const raw = stringField(await c.req.parseBody(), 'email') ?? '';
+    const email = savePrimaryEmail(deps.store, user, raw);
+    if (!email.ok) return c.text(PROFILE_PROBLEMS[email.problem], 400);
+    return c.redirect(accountWith('primary-email-saved'));
+  });
+
+  /** Whether the person could take a username, for forms that check as they are filled in. */
+  routes.get('/username-check', (c) => {
+    const username = usernameCheck(deps.store, c.var.session.user, c.req.query('username') ?? '');
+    c.header('Cache-Control', 'no-store');
+    return c.json(
+      username.ok ? { ok: true } : { ok: false, message: PROFILE_PROBLEMS[username.problem] },
+    );
+  });
+
+  routes.route('/welcome', welcomeRoutes(deps));
 
   routes.post('/passkeys/options', async (c) =>
     c.json(await passkeys.registrationOptions(c.var.session.user)),

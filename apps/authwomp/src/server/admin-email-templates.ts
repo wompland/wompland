@@ -7,7 +7,7 @@ import type { ClientId } from '../core/ids.ts';
 import type { TemplateFormProps, TemplateFormValues } from '../ui/email-templates.ts';
 import { templateFormPage } from '../ui/email-templates.ts';
 import type { AdminEnv } from './admin-form.ts';
-import { checkboxValues } from './admin-form.ts';
+import { checkboxValues, knownGroups } from './admin-form.ts';
 import type { Store } from './store/store.ts';
 
 const templateFormSchema = z.object({
@@ -18,6 +18,7 @@ const templateFormSchema = z.object({
   to_signed_in_user: z.string().optional(),
   reply_to_signed_in_user: z.string().optional(),
   clients: checkboxValues,
+  add_sender_to: z.string().default(''),
 });
 
 const NEW_TEMPLATE: TemplateFormValues = {
@@ -28,6 +29,7 @@ const NEW_TEMPLATE: TemplateFormValues = {
   toSignedInUser: false,
   replyToSignedInUser: false,
   clientIds: [],
+  addSenderTo: undefined,
 };
 
 /** The email templates apps may send, for admins. `mailOn` is whether a mailer is configured. */
@@ -35,16 +37,22 @@ export function adminEmailTemplateRoutes(store: Store, mailOn: boolean): Hono<Ad
   const routes = new Hono<AdminEnv>();
   const page = (
     c: Context<AdminEnv>,
-    form: Omit<TemplateFormProps, 'user' | 'clients' | 'mailOn'>,
+    form: Omit<TemplateFormProps, 'user' | 'clients' | 'groups' | 'mailOn'>,
   ) =>
-    templateFormPage({ ...form, user: c.var.session.user, clients: store.clients.list(), mailOn });
+    templateFormPage({
+      ...form,
+      user: c.var.session.user,
+      clients: store.clients.list(),
+      groups: store.groups.list(),
+      mailOn,
+    });
 
   /** Saves the form as a new template, or over `editing`, or shows it again with what is wrong. */
   async function save(c: Context<AdminEnv>, editing?: EmailTemplate): Promise<Response> {
     const values = await templateForm(c, store);
     let template: EmailTemplate;
     try {
-      template = { ...parseTemplateForm(values), allowedClientIds: values.clientIds };
+      template = templateOf(values);
       assertKeyIsFree(store, template, editing);
     } catch (error) {
       if (!(error instanceof InvalidTemplateError)) throw error;
@@ -72,6 +80,15 @@ export function adminEmailTemplateRoutes(store: Store, mailOn: boolean): Hono<Ad
   return routes;
 }
 
+function templateOf(values: TemplateFormValues): EmailTemplate {
+  const template: EmailTemplate = {
+    ...parseTemplateForm(values),
+    allowedClientIds: values.clientIds,
+  };
+  if (values.addSenderTo !== undefined) template.addSenderTo = values.addSenderTo;
+  return template;
+}
+
 function assertKeyIsFree(store: Store, template: EmailTemplate, editing?: EmailTemplate): void {
   if (template.key === editing?.key) return;
   if (store.emailTemplates.find(template.key) !== undefined) {
@@ -89,6 +106,7 @@ async function templateForm(c: Context, store: Store): Promise<TemplateFormValue
     toSignedInUser: form.to_signed_in_user !== undefined,
     replyToSignedInUser: form.reply_to_signed_in_user !== undefined,
     clientIds: knownClients(store, form.clients),
+    addSenderTo: knownGroups(store, [form.add_sender_to])[0],
   };
 }
 
@@ -109,5 +127,6 @@ function formValuesOf(template: EmailTemplate): TemplateFormValues {
     toSignedInUser: template.to.signedInUser,
     replyToSignedInUser: template.replyToSignedInUser,
     clientIds: template.allowedClientIds,
+    addSenderTo: template.addSenderTo,
   };
 }

@@ -1,7 +1,7 @@
 import { html } from 'hono/html';
 import type { MenuApp } from '../core/access.ts';
 import type { Identity, Passkey, ProviderId, User } from '../core/account.ts';
-import { DISPLAY_NAME_MAX, USERNAME_MAX } from '../core/account.ts';
+import { DISPLAY_NAME_MAX } from '../core/profile.ts';
 import type { Html } from './layout.ts';
 import { layout } from './layout.ts';
 import type { SignInOption } from './login.ts';
@@ -12,6 +12,10 @@ export interface AccountPageProps {
   passkeys: Passkey[];
   providers: SignInOption[];
   apps: MenuApp[];
+  /** Every verified email the person has, to choose the primary one from. */
+  emails: string[];
+  /** The email Womps get, from emailOf. */
+  email: string | undefined;
   emailEnabled: boolean;
   /** False when the user has one way to sign in left, so it cannot be removed. */
   canRemove: boolean;
@@ -33,7 +37,7 @@ const PROVIDER_LABELS: Record<ProviderId, string> = {
 export function accountPage(props: AccountPageProps): Html {
   const { user } = props;
   return layout(
-    { title: 'Your account', user, passkeys: true },
+    { title: 'Your account', user, script: 'passkeys' },
     html`${
         props.notice === undefined
           ? ''
@@ -58,7 +62,7 @@ export function accountPage(props: AccountPageProps): Html {
           </p>
         </div>
       </section>
-      ${appsCard(props.apps)} ${nameCard(user)} ${usernameCard(user)} ${signInsCard(props)}
+      ${appsCard(props.apps)} ${profileCard(props)} ${signInsCard(props)}
       ${passkeysCard(props.passkeys, props.canRemove)}`,
   );
 }
@@ -94,67 +98,75 @@ function appsCard(apps: MenuApp[]): Html {
   </section>`;
 }
 
-function nameCard(user: User): Html {
+function profileCard(props: AccountPageProps): Html {
   return html`<section class="card bg-base-100 border-base-300 border-2">
-    <form class="card-body gap-4" method="post" action="/account/name">
-      <h2 class="text-h3 font-bold">Your name</h2>
-      <p class="text-base-content/70">Every Womp you sign in to shows this name.</p>
-      <div class="flex flex-wrap items-end gap-2">
-        <label class="floating-label grow">
-          <span>Name</span>
-          <input
-            class="input input-bordered input-sm w-full"
-            type="text"
-            name="name"
-            value="${user.name}"
-            maxlength="${DISPLAY_NAME_MAX}"
-            autocomplete="name"
-            required
-          />
-        </label>
-        <button class="btn btn-sm btn-outline" type="submit">Save name</button>
-      </div>
-    </form>
+    <div class="card-body gap-4">
+      <h2 class="text-h3 font-bold">Profile</h2>
+      <p class="text-base-content/70">Every Womp you sign in to shows these.</p>
+      <dl class="divide-base-300 divide-y-2">
+        ${profileRow('Name', nameForm(props.user))}
+        ${profileRow('Username', usernameValue(props.user))}
+        ${profileRow('Email', emailValue(props.emails, props.email))}
+      </dl>
+    </div>
   </section>`;
 }
 
-function usernameCard(user: User): Html {
-  return html`<section class="card bg-base-100 border-base-300 border-2">
-    <form class="card-body gap-4" method="post" action="/account/username">
-      <h2 class="text-h3 font-bold">Your username</h2>
-      <p class="text-base-content/70">
-        Yours alone, and the same on every Womp. It is public: what you publish has it in the URL.
-      </p>
-      ${
-        user.username === undefined
-          ? ''
-          : html`<p class="alert alert-warning" id="username-warning">
-              Changing this might break your published URLs. The old ones redirect to the new ones
-              only until someone else takes your old username.
-            </p>`
-      }
-      <div class="flex flex-wrap items-end gap-2">
-        <label class="floating-label grow">
-          <span>Username</span>
-          <input
-            class="input input-bordered input-sm w-full"
-            type="text"
-            name="username"
-            value="${user.username ?? ''}"
-            placeholder="Username"
-            minlength="2"
-            maxlength="${USERNAME_MAX}"
-            autocapitalize="none"
-            autocomplete="username"
-            spellcheck="false"
-            ${user.username === undefined ? '' : html`aria-describedby="username-warning"`}
-            required
-          />
-        </label>
-        <button class="btn btn-sm btn-outline" type="submit">Save username</button>
-      </div>
-    </form>
-  </section>`;
+/** One labelled row of the profile: the label above the value on phones, beside it on wider screens. */
+function profileRow(label: string, value: Html): Html {
+  return html`<div class="grid gap-2 py-3 sm:grid-cols-[7rem_1fr] sm:items-center sm:gap-4">
+    <dt class="caps-label">${label}</dt>
+    <dd>${value}</dd>
+  </div>`;
+}
+
+function nameForm(user: User): Html {
+  return html`<form class="flex items-center gap-2" method="post" action="/account/name">
+    <input
+      class="input input-bordered input-sm min-w-0 flex-1"
+      type="text"
+      name="name"
+      value="${user.name}"
+      maxlength="${DISPLAY_NAME_MAX}"
+      autocomplete="name"
+      aria-label="Name"
+      required
+    />
+    <button class="btn btn-sm btn-outline" type="submit">Save name</button>
+  </form>`;
+}
+
+function usernameValue(user: User): Html {
+  return html`<div class="flex flex-wrap items-center justify-between gap-2">
+    ${
+      user.username === undefined
+        ? html`<span class="text-base-content/70">None yet</span>`
+        : html`<span class="font-mono">@${user.username}</span>`
+    }
+    <a class="btn btn-sm btn-outline" href="/account/username">
+      ${user.username === undefined ? 'Pick a username' : 'Change username'}
+    </a>
+  </div>`;
+}
+
+function emailValue(emails: string[], email: string | undefined): Html {
+  if (email === undefined) {
+    return html`<span class="text-base-content/70">No confirmed email yet</span>`;
+  }
+  if (emails.length < 2) return html`<span>${email}</span>`;
+  return html`<form class="flex items-center gap-2" method="post" action="/account/primary-email">
+    <select
+      class="select select-bordered select-sm min-w-0 flex-1"
+      name="email"
+      aria-label="Primary email"
+    >
+      ${emails.map(
+        (option) =>
+          html`<option value="${option}" ${option === email ? 'selected' : ''}>${option}</option>`,
+      )}
+    </select>
+    <button class="btn btn-sm btn-outline" type="submit">Save email</button>
+  </form>`;
 }
 
 function signInsCard(props: AccountPageProps): Html {

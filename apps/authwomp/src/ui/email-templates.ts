@@ -1,9 +1,10 @@
 import { html } from 'hono/html';
+import type { Group } from '../core/access.ts';
 import type { User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
 import type { EmailTemplate, TemplateForm } from '../core/email-template.ts';
 import { BUILT_IN_FIELDS, placeholdersOf } from '../core/email-template.ts';
-import type { ClientId } from '../core/ids.ts';
+import type { ClientId, GroupId } from '../core/ids.ts';
 import type { Html } from './layout.ts';
 import { layout } from './layout.ts';
 
@@ -50,12 +51,14 @@ function noMailBanner(mailOn: boolean): Html | string {
 
 export interface TemplateFormValues extends TemplateForm {
   clientIds: ClientId[];
+  addSenderTo: GroupId | undefined;
 }
 
 export interface TemplateFormProps {
   user: User;
   values: TemplateFormValues;
   clients: Client[];
+  groups: Group[];
   mailOn: boolean;
   template?: EmailTemplate | undefined;
   error?: string | undefined;
@@ -127,6 +130,7 @@ ${values.toAddresses}</textarea>
           ${checkbox('to_signed_in_user', values.toSignedInUser, 'Also send to the signed-in person')}
           ${checkbox('reply_to_signed_in_user', values.replyToSignedInUser, 'Replies go to the signed-in person')}
           ${clientsFieldset(props.clients, values.clientIds)}
+          ${groupSelect(props.groups, values.addSenderTo)}
           <div class="card-actions">
             <button class="btn btn-primary" type="submit">
               ${template === undefined ? 'Add' : 'Save'}
@@ -184,6 +188,24 @@ function clientsFieldset(clients: Client[], checked: ClientId[]): Html {
     )}
     <span class="text-label text-base-content/70">With none chosen, no app may send it.</span>
   </fieldset>`;
+}
+
+function groupSelect(groups: Group[], selected: GroupId | undefined): Html {
+  return html`<label class="flex flex-col gap-1">
+    <span class="caps-label">After sending, add the sender to group</span>
+    <select class="select select-bordered w-full" name="add_sender_to">
+      <option value="" ${selected === undefined ? 'selected' : ''}>None</option>
+      ${groups.map(
+        (group) =>
+          html`<option value="${group.id}" ${group.id === selected ? 'selected' : ''}>
+            ${group.name}
+          </option>`,
+      )}
+    </select>
+    <span class="text-label text-base-content/70">
+      Only after it is sent. Someone already in the group stays in it.
+    </span>
+  </label>`;
 }
 
 function deleteCard(template: EmailTemplate): Html {

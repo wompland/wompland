@@ -1,13 +1,13 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
 import type { User } from '../core/account.ts';
-import { claimsFor } from '../core/claims.ts';
 import type { Client } from '../core/client.ts';
 import { authenticateClient } from '../core/client.ts';
 import { OAuthError } from '../core/errors.ts';
 import { verifyPkce } from '../core/pkce.ts';
 import type { AppDeps } from './app.ts';
 import { userMayUse } from './apps.ts';
+import { claimsOf } from './claims.ts';
 import type { CodeGrant, RefreshGrant } from './store/grants.ts';
 import { ACCESS_TOKEN_LIFETIME_MS } from './store/grants.ts';
 
@@ -125,10 +125,9 @@ interface SignInGrant {
 /** Stores the access token before it awaits anything. */
 async function tokensFor(deps: AppDeps, { client, user, grant }: SignInGrant) {
   const accessToken = deps.store.grants.createAccessToken(grant);
-  const identities = deps.store.accounts.listIdentities(user.id);
   const now = Math.floor(deps.now() / 1000);
   const idToken = await deps.signingKey.sign({
-    ...claimsFor(user, identities, grant.scopes),
+    ...claimsOf(deps.store, user, grant.scopes),
     iss: deps.issuer,
     aud: client.id,
     iat: now,

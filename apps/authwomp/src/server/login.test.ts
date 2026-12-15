@@ -107,10 +107,13 @@ describe('signing in with a sign-in service', () => {
     assert.equal(response.status, 403);
   });
 
-  it('creates the first user as an admin, signs them in and returns them', async () => {
+  it('creates the first user as an admin, signs them in and asks for a username on the way back', async () => {
     const response = await signInWith(ada, '/authorize?client_id=x');
     assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), '/authorize?client_id=x');
+    assert.equal(
+      response.headers.get('location'),
+      '/account/welcome?return_to=%2Fauthorize%3Fclient_id%3Dx',
+    );
     const [user] = t.store.accounts.list();
     assert.equal(user?.name, 'Ada Lovelace');
     assert.equal(user?.isAdmin, true);
@@ -158,7 +161,7 @@ describe('signing in with a sign-in service', () => {
 
   it('never returns to another site', async () => {
     const response = await signInWith(ada, 'https://evil.example/');
-    assert.equal(response.headers.get('location'), '/account');
+    assert.equal(response.headers.get('location'), '/account/welcome?return_to=%2Faccount');
   });
 
   it('refuses a state that was already used', async () => {

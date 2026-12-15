@@ -76,6 +76,27 @@ export class GroupStore {
       .map((row) => row['group_id'] as GroupId);
   }
 
+  /** The names of the groups `userId` is in. */
+  namesOf(userId: UserId): string[] {
+    return this.#db
+      .prepare(
+        `SELECT name FROM user_groups JOIN group_members ON group_members.group_id = user_groups.id
+         WHERE group_members.user_id = ?`,
+      )
+      .all(userId)
+      .map((row) => row['name'] as string);
+  }
+
+  /** Puts `userId` in the group. Already being in it, or the group being gone, is fine. */
+  addMember(groupId: GroupId, userId: UserId): void {
+    this.#db
+      .prepare(
+        `INSERT OR IGNORE INTO group_members (group_id, user_id)
+         SELECT id, ? FROM user_groups WHERE id = ?`,
+      )
+      .run(userId, groupId);
+  }
+
   setFor(userId: UserId, groupIds: GroupId[]): void {
     this.#db.transaction(() => {
       this.#db.prepare('DELETE FROM group_members WHERE user_id = ?').run(userId);

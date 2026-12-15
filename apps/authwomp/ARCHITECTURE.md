@@ -32,11 +32,15 @@ src/
   core/                   pure logic, no I/O, unit tested
     ids.ts                branded ids and random token helpers
     account.ts            User, Identity, UpstreamProfile, resolveAccount()
+    profile.ts            every profile rule: missingFromProfile(), display
+                          name and username parsing, checkName(),
+                          checkUsername(), checkPrimaryEmail(), emailOf(),
+                          usernameSuggestions(), and the messages they give
     authorize.ts          parseAuthorizationRequest() -> AuthorizationRequest
     access.ts             Group, AppAccess, mayUse(): who may use an app
     client.ts             Client, redirect URI matching, secret checks
     pkce.ts               verifyPkce()
-    claims.ts             claimsFor(user, identities, scopes)
+    claims.ts             claimsFor({ user, identities, groupNames }, scopes)
     errors.ts             OAuthError (code, description, redirectable)
     email-template.ts     EmailTemplate: placeholders, required fields, rendering
   server/
@@ -57,6 +61,7 @@ src/
     authorize.ts          /authorize
     token.ts              /token
     bearer.ts             /userinfo and /apps, for an access token
+    claims.ts             claimsOf(): gathers what claimsFor needs from the store
     send-email.ts         POST /email/:key: an app sends an email template
     apps.ts               userMayUse(), and appsFor(): a person's app menu
     end-session.ts        /end-session: RP-initiated logout
@@ -65,6 +70,11 @@ src/
     email-login.ts        sign-in by email link
     provider-login.ts     sign-in with GitHub or WordPress.com
     complete-sign-in.ts   completeSignIn(): where both of those end
+    account-steps.ts      continueAfterSignIn(): the welcome page first while
+                          a profile is missing something
+    welcome.ts            /account/welcome: asks for it, then continues
+    profile.ts            core/profile.ts with the store: missingSteps(),
+                          usernameCheck(), saveUsername(), savePrimaryEmail()
     account.ts            /account: profile, linked sign-ins, passkeys
     notices.ts            the messages /account shows after a change
     admin.ts              /admin, for admins only; its parts are
@@ -74,7 +84,8 @@ src/
     mail/                 mailer.ts, smtp.ts, brevo.ts, console.ts
   ui/                     hono/html pages and the Layout
   client/                 browser code built by Vite: styles.css (Tailwind,
-                          DaisyUI, the AuthWomp theme) and passkeys.ts
+                          DaisyUI, the AuthWomp theme), passkeys.ts and
+                          username-check.ts
   public/                 brand files copied from sites/branding
 ```
 
@@ -89,6 +100,7 @@ interface User {
   name: string;
   username?: string; // unique, missing until picked
   picture?: string;
+  primaryEmail?: string; // chosen on /account; see emailOf
   isAdmin: boolean;
   createdAt: string;
 }
@@ -219,22 +231,26 @@ own list of people:
 - `/token` refuses their codes and refresh tokens with `invalid_grant`.
 - `/userinfo` and `/apps` refuse their access tokens.
 
-Group names are not in the claims. An app that needs to treat people
-differently should get roles of its own here, assigned to groups, so that
-renaming or splitting a group does not break it.
+An app that asks for the `groups` scope gets the names of the person's
+groups in a `groups` claim. Admins can rename groups, so an app that keys on
+a name breaks when that group is renamed: use the claim for simple gates,
+such as "is in Beta", that an admin sets up for the app on purpose.
 
 ## Protocol
 
 - **Discovery** lists only what is implemented: `response_types_supported:
 ["code"]`, `grant_types_supported: ["authorization_code", "refresh_token"]`,
-  `code_challenge_methods_supported: ["S256"]`, scopes `openid profile email`,
+  `code_challenge_methods_supported: ["S256"]`, scopes `openid profile email groups`,
   `token_endpoint_auth_methods_supported: ["client_secret_basic",
 "client_secret_post", "none"]`, `id_token_signing_alg_values_supported:
 ["RS256"]`.
 - **Authorize** (`GET /authorize`). An unknown `client_id` or a `redirect_uri`
   that is not registered shows an error page and never redirects. Every other
   error redirects to the client with `error` and `state`. Without a session it
-  redirects to `/login?return_to=<this /authorize URL>`. With one it issues a
+  redirects to `/login?return_to=<this /authorize URL>`. With one, for an
+  account that is missing a username or a verified email, it redirects to
+  `/account/welcome?return_to=<this /authorize URL>` (see
+  [Finishing an account](#finishing-an-account)). Otherwise it issues a
   code. Registered clients are first-party, so there is no consent screen.
 - **Codes** are random, stored as a SHA-256 hash, single use, and expire after
   60 seconds. A second use of a code is refused and revokes the access token
@@ -275,9 +291,18 @@ renaming or splitting a group does not break it.
   Bearer token and returns the same scoped claims.
 - **Claims**: `sub` is the user id, and the only claim apps should key on.
   `profile` adds `name`, `picture` and `profile`. `email` adds `email` and
-  `email_verified: true` from the most recently used verified email.
-- **Username**: `profile` also adds `preferred_username` once the person has
-  picked a username on `/account`. It is AuthWomp's own, never a GitHub or
+  `email_verified: true` for the address `emailOf` picks: the person's
+  primary email while one of their identities still has it verified,
+  otherwise the first verified email of the most recently used identity
+  that has one. `{{user.email}}` and the welcome page use the same function.
+  Removing the identity that holds the primary email falls back on its own,
+  because the choice is made each time.
+  `groups` adds `groups`: the names of the groups the person is in, sorted,
+  and `[]` when they are in none. Without the scope there is no `groups`
+  claim. Like other claims it is in the ID token and `/userinfo`, and an app
+  sees a change at the person's next sign-in or refresh.
+- **Username**: `profile` also adds `preferred_username`. Every account
+  picks a username before any app gets a code for it, so apps always see one. It is AuthWomp's own, never a GitHub or
   WordPress.com login, and no two people have the same one. Apps may put it in
   public URLs, so `parseUsername` allows 2 to 30 lowercase letters, digits and
   single hyphens, and refuses a few names that would pass for WompLand. People
@@ -285,17 +310,73 @@ renaming or splitting a group does not break it.
   `sub`. An app that redirects from old usernames keeps that history itself.
 - **Display name**: `name` is set from the first sign-in (the service's name,
   then its username, then the part of a verified email before the @) and the
-  person can change it on `/account`. `parseDisplayName` trims it, makes each
+  person can change it on `/account`, in the Profile card with the username
+  (read-only there, changed on `/account/username`, which warns that old
+  URLs may break) and the primary email (a choice once there are two
+  verified addresses, saved by `POST /account/primary-email`, which refuses
+  an address the person has not verified). `parseDisplayName` trims it, makes each
   run of whitespace one space, and allows 1 to 80 characters with no control
   characters. Apps see a new name at the person's next sign-in, or when they next refresh.
 - **Keys**: one RS256 key pair, created on first start and stored in SQLite.
   Rotation can come later; `kid` is set so it can.
 
+## Finishing an account
+
+Apps put the username in public URLs and need a way to reach the person, so
+an account needs a username and a verified email (the one the `email` claim
+gives) before it continues to any app. Without a mailer AuthWomp cannot
+verify an email, so then it needs only the username. `missingFromProfile`
+in `core/profile.ts` says what is missing, and nothing else asks.
+
+Every profile rule lives once in `core/profile.ts`, with the message it
+gives: display names, usernames (length, characters, reserved names, and
+whether someone else holds one), the primary email, and which email Womps
+get. The welcome page, `/account`, `/account/username` and the username
+check endpoint all use them, so they refuse the same values with the same
+words. Form attributes such as `maxlength` come from the same constants.
+`/account/username` and the welcome page save a username through one
+function, `saveUsername`.
+
+`continueAfterSignIn` sends a person whose account is missing something to
+`/account/welcome?return_to=<where they were going>` instead. Every sign-in
+that starts a session goes through it (email link, GitHub, WordPress.com,
+passkey, and `/login` for someone already signed in), and so does
+`/authorize`, so an existing account gets the page at its next sign-in and
+no app ever gets a code for an incomplete account. `/account`, `/admin` and
+sign-out are not gated, and the page has the usual header that links to
+them.
+
+The page shows what is missing, both at once when both are:
+
+- **Name and username.** The name is filled in with the current one, and the
+  username with the first free one made from the name or the part of the
+  email before the @ (`usernameSuggestions`), or left empty. There is no
+  skip: a username is required. Saving uses the same checks as `/account`. A wrong value shows the page again with
+  the message and what was typed, and saves nothing. With JavaScript,
+  `username-check.ts` asks `GET /account/username-check?username=` as the
+  person types and when the field loses focus, shows what is wrong next to
+  it, and keeps the button disabled until the username is free. The rules
+  stay on the server. That endpoint answers only a signed-in session, with
+  no CORS, and counts the person's own username as free.
+  `/account/username` uses the same field and script.
+- **Email.** The person types an address and gets a link through
+  `sendEmailLink`, the same flow and limits as adding an address on
+  `/account`: the link is bound to this browser and links the address to
+  the signed-in account. The page says to check email and stays. The
+  link's ticket returns to the welcome page with the same continuation, and
+  makes the address the primary email.
+
+After each save, and when the link is opened, the person comes back to the
+page, which continues once nothing is missing. The continuation passes
+`safeReturnTo`, and a continuation back to the page itself becomes
+`/account`, so the page cannot loop and never sends anyone off AuthWomp.
+
 ## Email templates
 
 An admin writes a template in `/admin`: a key, a plain-text subject and body
 with `{{ field }}` placeholders, fixed recipients, whether it also goes to the
-signed-in person, whether replies go to them, and the apps that may send it.
+signed-in person, whether replies go to them, the apps that may send it, and
+optionally a group to add the sender to after sending.
 The fields a caller must send are the placeholders without a dot. They are
 derived from the subject and body each time, never stored as a second list
 that could drift. `{{user.name}}`, `{{user.email}}`, `{{user.username}}` and
@@ -321,6 +402,13 @@ learns its fields:
 | 502    | `{"error":"mail_failed"}`                                                 | The mailer failed. The send does not count toward the limits.                                |
 | 202    | `{"sent":true}`                                                           | Sent.                                                                                        |
 
+Only a send that answers 202 adds the sender to the template's group, if it
+has one. Someone already in the group stays in it, so sending again is fine.
+No other answer changes anyone's groups. Deleting the group clears the
+template's setting (`ON DELETE SET NULL`), and the template keeps working
+without it. With the `groups` scope, an app can then see that the person has
+sent the template, for example to show that they have applied.
+
 Each recipient gets their own message, so no one sees another's address.
 Values in the subject have line breaks turned into spaces. The HTML part is
 the escaped text with line breaks as `<br>`. Deleting an app takes it off
@@ -341,7 +429,8 @@ every template's list.
   them. `Cross-Origin-Resource-Policy` is `same-site`, so that other womps can
   show AuthWomp's mark in their app menus. There is no `form-action`, because sign-in forms redirect on to
   GitHub, WordPress.com and client apps.
-- `return_to` is only ever a path on AuthWomp, never another origin.
+- `return_to` is only ever a path on AuthWomp, never another origin. That
+  includes the welcome page's continuation.
 - Upstream OAuth `state`, email link tokens and passkey challenges are
   one-time **tickets** in one store table: a hashed id, a kind, JSON data and
   an expiry. Email links expire after 15 minutes, the others after 10.
@@ -370,7 +459,8 @@ every template's list.
   PKCE, so its provider leaves it out.
 - Pages are server-rendered with `hono/html` templates, which escape what
   they interpolate, and work without JavaScript,
-  except passkeys, which need the WebAuthn browser API. Node strips types but
+  except passkeys, which need the WebAuthn browser API. The welcome page's
+  username check only adds to a form that the server checks anyway. Node strips types but
   does not compile JSX, so `hono/jsx` would need a build step for the server.
 
 ## Configuration
@@ -382,7 +472,7 @@ every template's list.
 | `AUTHWOMP_DB`                                    | Default `data/authwomp.db`.                                                                                                                                                                                              |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`       | Turns on GitHub sign-in.                                                                                                                                                                                                 |
 | `WORDPRESS_CLIENT_ID`, `WORDPRESS_CLIENT_SECRET` | Turns on WordPress.com sign-in.                                                                                                                                                                                          |
-| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev, and refuses to start unless the issuer's host is `localhost` or `127.0.0.1`.                                                           |
+| `AUTHWOMP_MAIL`                                  | `smtp`, `brevo` or `console`. Turns on email links. `console` logs them, for dev, and refuses to start unless the issuer's host is `localhost` or `127.0.0.1`. Without it, accounts need no verified email.              |
 | `SMTP_URL`                                       | With `smtp`: `smtps://user:pass@host:465`.                                                                                                                                                                               |
 | `BREVO_API_KEY`                                  | With `brevo`.                                                                                                                                                                                                            |
 | `AUTHWOMP_MAIL_FROM`                             | Sender address, with `smtp` or `brevo`.                                                                                                                                                                                  |

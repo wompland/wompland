@@ -68,6 +68,14 @@ describe('EmailTemplateStore', () => {
     assert.deepEqual(store.emailTemplates.get('beta').allowedClientIds, []);
   });
 
+  it('keeps the group a sender joins, and clears it when the group is deleted', () => {
+    const beta = store.groups.create('Beta');
+    store.emailTemplates.create(template({ addSenderTo: beta.id }), adminId);
+    assert.equal(store.emailTemplates.get('beta').addSenderTo, beta.id);
+    store.groups.delete(beta.id);
+    assert.deepEqual(store.emailTemplates.get('beta'), template());
+  });
+
   it('deletes a template', () => {
     store.emailTemplates.create(template(), adminId);
     store.emailTemplates.delete('beta' as TemplateKey);
@@ -113,6 +121,27 @@ describe('a database from before email templates', () => {
     const saved = template({ allowedClientIds: ['c1' as ClientId] });
     reopened.emailTemplates.create(saved, adminId);
     assert.deepEqual(reopened.emailTemplates.get('beta'), saved);
+    reopened.close();
+  });
+});
+
+describe('a database from before templates could add the sender to a group', () => {
+  it('opens with the column added, cleared when its group is deleted', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'authwomp-')), 'old.db');
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE email_templates (key TEXT PRIMARY KEY, subject TEXT NOT NULL,
+      body TEXT NOT NULL, to_addresses TEXT NOT NULL, to_signed_in_user INTEGER NOT NULL,
+      reply_to_signed_in_user INTEGER NOT NULL, created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL)`);
+    old.exec(`INSERT INTO email_templates VALUES ('old', 'Hi', 'Body', '["a@example.com"]', 0, 0,
+      'u1', 'now')`);
+    old.close();
+    const reopened = new Store(path);
+    assert.equal(reopened.emailTemplates.get('old').addSenderTo, undefined);
+    const beta = reopened.groups.create('Beta');
+    reopened.emailTemplates.create(template({ addSenderTo: beta.id }), adminId);
+    reopened.groups.delete(beta.id);
+    assert.equal(reopened.emailTemplates.get('beta').addSenderTo, undefined);
     reopened.close();
   });
 });

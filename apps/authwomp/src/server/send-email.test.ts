@@ -15,7 +15,7 @@ beforeEach(async () => {
   mailer = new FakeMailer();
   t = await createTestApp({ mailer });
   client = registerClient(t, 'public');
-  ada = signIn(t, { name: 'Ada' });
+  ada = signIn(t, { name: 'Ada', username: null });
   t.store.accounts.recordIdentity(ada.user.id, {
     provider: 'github',
     subject: '42',
@@ -55,6 +55,17 @@ async function send(body: unknown = { why: 'Fun' }, key = 'beta', bearer = token
     headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
+}
+
+/** Saves the template so that sending it adds the sender to a new Beta group, and returns that group's members. */
+function addSenderToBeta(overrides: Partial<EmailTemplate> = {}): () => string[] {
+  const beta = t.store.groups.create('Beta');
+  t.store.emailTemplates.delete('beta' as TemplateKey);
+  saveTemplate({ addSenderTo: beta.id, ...overrides });
+  return () =>
+    [...t.store.groups.idsByUser()].flatMap(([userId, ids]) =>
+      ids.includes(beta.id) ? [userId] : [],
+    );
 }
 
 describe('POST /email/:key', () => {
@@ -231,5 +242,50 @@ describe('POST /email/:key', () => {
     assert.deepEqual(await failed.json(), { error: 'mail_failed' });
     mailer.failing = false;
     assert.equal((await send()).status, 202);
+  });
+});
+
+describe('a template that adds the sender to a group', () => {
+  it('adds them once it is sent, and again is fine', async () => {
+    const members = addSenderToBeta();
+    assert.equal((await send()).status, 202);
+    assert.deepEqual(members(), [ada.user.id]);
+    t.clock.advance(60_000);
+    assert.equal((await send()).status, 202);
+    assert.deepEqual(members(), [ada.user.id]);
+  });
+
+  it('adds no one when the app may not send it (403)', async () => {
+    const members = addSenderToBeta();
+    const response = await send({ why: 'Fun' }, 'beta', tokenFor(registerClient(t, 'public')));
+    assert.equal(response.status, 403);
+    assert.deepEqual(members(), []);
+  });
+
+  it('adds no one when the fields are wrong (400)', async () => {
+    const members = addSenderToBeta();
+    assert.equal((await send({})).status, 400);
+    assert.deepEqual(members(), []);
+  });
+
+  it('adds no one when the person lacks a built-in field (422)', async () => {
+    const members = addSenderToBeta({ body: '{{user.username}}' });
+    assert.equal((await send({})).status, 422);
+    assert.deepEqual(members(), []);
+  });
+
+  it('adds no one when the send is rate limited (429)', async () => {
+    const members = addSenderToBeta();
+    assert.equal((await send()).status, 202);
+    t.store.groups.setFor(ada.user.id, []);
+    assert.equal((await send()).status, 429);
+    assert.deepEqual(members(), []);
+  });
+
+  it('adds no one when the mail is not sent (502)', async () => {
+    const members = addSenderToBeta();
+    mailer.failing = true;
+    assert.equal((await send()).status, 502);
+    assert.deepEqual(members(), []);
   });
 });

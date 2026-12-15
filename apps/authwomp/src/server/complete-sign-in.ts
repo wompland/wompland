@@ -1,18 +1,22 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
 import type { AccountDecision, UpstreamProfile, User } from '../core/account.ts';
-import { parseDisplayName, resolveAccount } from '../core/account.ts';
+import { resolveAccount } from '../core/account.ts';
+import { parseDisplayName } from '../core/profile.ts';
 import type { UserId } from '../core/ids.ts';
 import { messagePage } from '../ui/layout.ts';
 import type { AppDeps } from './app.ts';
 import type { Sessions } from './session.ts';
 import type { Store } from './store/store.ts';
+import { continueAfterSignIn } from './account-steps.ts';
 
 /** Where a sign-in goes once the person has proved who they are. */
 export interface SignInTarget {
   returnTo: string;
   /** Set when a signed-in user is adding this sign-in to their account. */
   linkingUserId?: UserId | undefined;
+  /** Makes the sign-in's verified email the account's primary email. */
+  makesPrimaryEmail?: boolean | undefined;
 }
 
 export const signInTargetSchema = z.object({
@@ -21,11 +25,14 @@ export const signInTargetSchema = z.object({
     .string()
     .optional()
     .transform((id) => id as UserId | undefined),
+  makesPrimaryEmail: z.boolean().optional(),
 });
 
 /**
  * Applies resolveAccount to a confirmed upstream profile: signs the browser
- * in, or attaches the sign-in to the account that is linking it.
+ * in, or attaches the sign-in to the account that is linking it. A person
+ * signing in whose account still needs a username or email goes to the
+ * welcome page before the target.
  */
 export function completeSignIn(
   c: Context,
@@ -53,8 +60,13 @@ export function completeSignIn(
   deps.metrics.signIn(profile.provider, decision.kind);
   if (decision.kind === 'conflict') return alreadyLinked(c, current?.user);
   const userId = recordSignIn(store, profile, decision);
-  if (linkingUserId === undefined) sessions.start(c, userId);
-  return c.redirect(target.returnTo);
+  const [email] = profile.verifiedEmails;
+  if (target.makesPrimaryEmail === true && email !== undefined) {
+    store.accounts.setPrimaryEmail(userId, email);
+  }
+  if (linkingUserId !== undefined) return c.redirect(target.returnTo);
+  sessions.start(c, userId);
+  return c.redirect(continueAfterSignIn(deps, store.accounts.get(userId), target.returnTo));
 }
 
 /** Records the sign-in on the account it belongs to, which may be new, and returns that account. */

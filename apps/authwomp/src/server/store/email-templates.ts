@@ -39,8 +39,8 @@ export class EmailTemplateStore {
       this.#db
         .prepare(
           `INSERT INTO email_templates (key, subject, body, to_addresses, to_signed_in_user,
-             reply_to_signed_in_user, created_by, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+             reply_to_signed_in_user, add_sender_to, created_by, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           template.key,
@@ -49,6 +49,7 @@ export class EmailTemplateStore {
           JSON.stringify(template.to.addresses),
           template.to.signedInUser ? 1 : 0,
           template.replyToSignedInUser ? 1 : 0,
+          template.addSenderTo ?? null,
           createdBy,
           this.#db.timestamp(),
         );
@@ -63,7 +64,7 @@ export class EmailTemplateStore {
       this.#db
         .prepare(
           `UPDATE email_templates SET key = ?, subject = ?, body = ?, to_addresses = ?,
-             to_signed_in_user = ?, reply_to_signed_in_user = ?
+             to_signed_in_user = ?, reply_to_signed_in_user = ?, add_sender_to = ?
            WHERE key = ?`,
         )
         .run(
@@ -73,6 +74,7 @@ export class EmailTemplateStore {
           JSON.stringify(template.to.addresses),
           template.to.signedInUser ? 1 : 0,
           template.replyToSignedInUser ? 1 : 0,
+          template.addSenderTo ?? null,
           key,
         );
       this.#setClients(template);
