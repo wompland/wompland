@@ -34,6 +34,7 @@ const app = createApp({
       ? undefined
       : new OidcClient({ config: config.signIn, cookiePrefix: 'tubewomp' }),
   adminDir: existsSync(adminDir) ? adminDir : undefined,
+  userAgent: config.userAgent,
 });
 const stopScheduler = startScheduler(store, runner, SCHEDULER_TICK_MS);
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

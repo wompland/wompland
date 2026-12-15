@@ -5,17 +5,26 @@ import { Hono } from 'hono';
 import type { ApiEnv } from './api.ts';
 import { apiRoutes } from './api.ts';
 import { errorResponse } from './errors.ts';
+import { homepage } from './home.ts';
 import { publishedRoutes } from './published.ts';
 import type { Runner } from './runner.ts';
 import { sharedRoutes } from './shared.ts';
 import type { OwnerId, Store } from './store.ts';
 import { LOCAL_OWNER, ownerId } from './store.ts';
 
+/** The part of the sign-in client the app uses. */
+export type SignIn = Pick<
+  OidcClient,
+  'routes' | 'requireUser' | 'signedIn' | 'appUrl' | 'bearerSubject'
+>;
+
 export interface AppOptions {
   store: Store;
   runner: Runner;
   /** When set, the admin and /api need a signed-in, allowed user. */
-  signIn?: OidcClient | undefined;
+  signIn?: SignIn | undefined;
+  /** Shown on the homepage, so site owners can match it to their logs. */
+  userAgent: string;
   /** The built admin, served at /. */
   adminDir?: string | undefined;
 }
@@ -35,6 +44,7 @@ export function createApp(options: AppOptions): Hono<OidcEnv & ApiEnv> {
   if (signIn !== undefined) {
     app.route('/shared', sharedRoutes(options.store, signIn));
     app.route('/', signIn.routes);
+    app.get('/', homepage(signIn, options.userAgent));
     app.use('*', signIn.requireUser);
   }
   app.use('/api/*', async (c, next) => {
