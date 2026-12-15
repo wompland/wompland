@@ -8,8 +8,8 @@ export type TemplateKey = string & { readonly __brand: 'TemplateKey' };
 export const BUILT_IN_FIELDS = ['user.name', 'user.email', 'user.username', 'app.name'] as const;
 export type BuiltInField = (typeof BUILT_IN_FIELDS)[number];
 
-/** The built-in values AuthWomp knows for one send. A person may have no email or username. */
-export type BuiltInValues = Partial<Record<BuiltInField, string>>;
+/** The built-in values for one send. A person may have no verified email or username yet. */
+export type BuiltInValues = Record<BuiltInField, string | undefined>;
 
 export interface EmailTemplate {
   key: TemplateKey;
@@ -131,7 +131,7 @@ export function parseCallerValues(t: EmailTemplate, body: unknown): Record<strin
  */
 export function renderTemplate(
   t: Pick<EmailTemplate, 'subject' | 'body'>,
-  values: Record<string, string>,
+  values: Record<string, string | undefined>,
 ): RenderedEmail {
   const subject = fill(t.subject, (name) => valueOf(values, name).replace(/[\r\n]+/g, ' '));
   const text = fill(t.body, (name) => valueOf(values, name));
@@ -173,7 +173,7 @@ function fill(text: string, valueFor: (name: string) => string): string {
   return text.replace(PLACEHOLDER, (_match, name: string) => valueFor(name));
 }
 
-function valueOf(values: Record<string, string>, name: string): string {
+function valueOf(values: Record<string, string | undefined>, name: string): string {
   const value = values[name];
   if (value === undefined) throw new Error(`No value for {{${name}}}`);
   return value;

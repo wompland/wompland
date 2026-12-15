@@ -4,13 +4,14 @@ import { SCOPES } from '../core/claims.ts';
 import type { AppDeps } from './app.ts';
 import { authorize } from './authorize.ts';
 import { appMenu, userinfo } from './bearer.ts';
+import { sendTemplateEmail } from './send-email.ts';
 import type { Sessions } from './session.ts';
 import { token } from './token.ts';
 
 export function oidcRoutes(deps: AppDeps, sessions: Sessions): Hono {
   const routes = new Hono();
   // Single-page clients call these from their own origin.
-  for (const path of ['/.well-known/*', '/jwks', '/token', '/userinfo', '/apps']) {
+  for (const path of ['/.well-known/*', '/jwks', '/token', '/userinfo', '/apps', '/email/*']) {
     routes.use(path, cors());
   }
 
@@ -20,6 +21,7 @@ export function oidcRoutes(deps: AppDeps, sessions: Sessions): Hono {
   routes.post('/token', (c) => token(c, deps));
   routes.on(['GET', 'POST'], '/userinfo', (c) => userinfo(c, deps));
   routes.get('/apps', (c) => appMenu(c, deps));
+  routes.post('/email/:key', (c) => sendTemplateEmail(c, deps));
   return routes;
 }
 
