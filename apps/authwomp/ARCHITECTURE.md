@@ -38,6 +38,7 @@ src/
     pkce.ts               verifyPkce()
     claims.ts             claimsFor(user, identities, scopes)
     errors.ts             OAuthError (code, description, redirectable)
+    email-template.ts     EmailTemplate: placeholders, required fields, rendering
   server/
     main.ts               reads config, wires dependencies, serves
     config.ts             zod-parsed environment, the only reader of process.env
@@ -47,7 +48,8 @@ src/
     store/                node:sqlite; the only owner of persisted state.
                           store.ts opens the database and holds one class for
                           each kind of data: accounts, groups, clients,
-                          sessions, grants, tickets, email sends, signing keys
+                          sessions, grants, tickets, email sends, email
+                          templates, template sends, signing keys
     keys.ts               signing key: load or create, sign, publish JWKS
     session.ts            browser session cookie for AuthWomp itself
     oidc.ts               /.well-known/openid-configuration, /jwks, and the
@@ -55,6 +57,7 @@ src/
     authorize.ts          /authorize
     token.ts              /token
     bearer.ts             /userinfo and /apps, for an access token
+    send-email.ts         POST /email/:key: an app sends an email template
     apps.ts               userMayUse(), and appsFor(): a person's app menu
     end-session.ts        /end-session: RP-initiated logout
     login.ts              /login, /logout, passkey sign-in, and the routes of
@@ -65,7 +68,8 @@ src/
     account.ts            /account: profile, linked sign-ins, passkeys
     notices.ts            the messages /account shows after a change
     admin.ts              /admin, for admins only; its parts are
-                          admin-clients.ts, admin-groups.ts, admin-people.ts
+                          admin-clients.ts, admin-email-templates.ts,
+                          admin-groups.ts, admin-people.ts
     providers/            github.ts, wordpress.ts: OAuthProvider
     mail/                 mailer.ts, smtp.ts, brevo.ts, console.ts
   ui/                     hono/html pages and the Layout
@@ -264,6 +268,9 @@ renaming or splitting a group does not break it.
   origin of one of the client's redirect URIs: clients are first-party and
   admin-registered, so the origin already says what belongs to the app. A URI
   on any other origin gets an error page and no redirect.
+- **Email templates** (`POST /email/:key`) is not part of OpenID Connect. It
+  lets an app send an email an admin wrote in `/admin`, so that AuthWomp
+  stays free of any one app's logic. See [Email templates](#email-templates).
 - **Userinfo** (`GET` or `POST /userinfo`) accepts the access token as a
   Bearer token and returns the same scoped claims.
 - **Claims**: `sub` is the user id, and the only claim apps should key on.
@@ -283,6 +290,41 @@ renaming or splitting a group does not break it.
   characters. Apps see a new name at the person's next sign-in, or when they next refresh.
 - **Keys**: one RS256 key pair, created on first start and stored in SQLite.
   Rotation can come later; `kid` is set so it can.
+
+## Email templates
+
+An admin writes a template in `/admin`: a key, a plain-text subject and body
+with `{{ field }}` placeholders, fixed recipients, whether it also goes to the
+signed-in person, whether replies go to them, and the apps that may send it.
+The fields a caller must send are the placeholders without a dot. They are
+derived from the subject and body each time, never stored as a second list
+that could drift. `{{user.name}}`, `{{user.email}}`, `{{user.username}}` and
+`{{app.name}}` are built in: AuthWomp fills them from the access token's
+person and app, and a caller cannot set them. `user.email` is the same
+address the `email` claim gives.
+
+An app calls `POST /email/:key` with the person's access token as a Bearer
+token and a JSON object of field values (10 000 characters each at most). It
+answers CORS requests and exposes `Retry-After` to them. It needs no cookie, so there is no CSRF check. The
+checks run in this order, so that only an app allowed to send a template
+learns its fields:
+
+| Status | Body                                                                      | When                                                                                         |
+| ------ | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 401    | `{"error":"invalid_token", "error_description"}`                          | The token is missing, expired, or the person may no longer use its app.                      |
+| 503    | `{"error":"mail_unavailable"}`                                            | No mailer is configured.                                                                     |
+| 404    | `{"error":"unknown_template","key"}`                                      | No template has this key.                                                                    |
+| 403    | `{"error":"app_not_allowed"}`                                             | The token's app is not one the template allows.                                              |
+| 422    | `{"error":"missing_user_field","field"}`                                  | The template needs a built-in the person lacks, such as `user.email` with no verified email. |
+| 400    | `{"error":"invalid_fields","missing","unexpected","tooLong","notString"}` | The body does not fit the fields. A body that is not a JSON object has no fields.            |
+| 429    | `{"error":"rate_limited","retryAfter"}` and `Retry-After`                 | Over 1 a minute or 5 an hour for this person and template.                                   |
+| 502    | `{"error":"mail_failed"}`                                                 | The mailer failed. The send does not count toward the limits.                                |
+| 202    | `{"sent":true}`                                                           | Sent.                                                                                        |
+
+Each recipient gets their own message, so no one sees another's address.
+Values in the subject have line breaks turned into spaces. The HTML part is
+the escaped text with line breaks as `<br>`. Deleting an app takes it off
+every template's list.
 
 ## Browser side
 
@@ -365,8 +407,9 @@ named by `@wompland/telemetry`:
 - `http.server.request.duration` and active requests, by route.
 - Counters: `authwomp.sign_ins` by method and result (`signIn`, `link`,
   `create`, `conflict`, `failed`), `authwomp.email_links` by result (`sent`,
-  `limited`, `failed`), and `authwomp.tokens` by result (`issued` with the
-  client id, or the OAuth error code).
+  `limited`, `failed`), `authwomp.tokens` by result (`issued` with the
+  client id, or the OAuth error code), and `authwomp.template_emails` by
+  template key and result (`sent`, or the error code).
 - Logs: startup, unexpected errors, failed sign-ins at GitHub or
   WordPress.com, and email links that were not sent. `log` takes out email
   addresses and URL query strings. The development mailer prints sign-in links
