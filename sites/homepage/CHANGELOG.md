@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.1](https://github.com/wompland/wompland/compare/homepage-v0.3.0...homepage-v0.3.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **homepage:** ask what people would use WompLand for ([3afeae0](https://github.com/wompland/wompland/commit/3afeae02c8ab0dd0b39edfcfccd32469006445ba))
+* **homepage:** ask what people would use WompLand for ([6c95ff9](https://github.com/wompland/wompland/commit/6c95ff9893169d8ef8f0f45692f642191f58c579))
+* **homepage:** drop the Womps heading and say WompLand ([fbdb5a9](https://github.com/wompland/wompland/commit/fbdb5a92c77ff091f0d1a34aab48063cc8655b27))
+* **homepage:** say WompLand is in private beta ([c0de49c](https://github.com/wompland/wompland/commit/c0de49c08501e52b0d801cb609bfe95e8d9e8f97))
+
 ## [0.3.0](https://github.com/wompland/wompland/compare/homepage-v0.2.1...homepage-v0.3.0) (2026-12-15)
 
 
