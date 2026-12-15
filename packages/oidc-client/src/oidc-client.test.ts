@@ -476,7 +476,8 @@ describe('OidcClient', () => {
 
   it('ignores a sign-in cookie passed off as a session', async () => {
     const login = await app.request('/auth/login');
-    const signInCookie = cookiesFrom(login).replace('app_sign_in=', 'app_session=');
+    const signInCookie = cookiesFrom(login).replace(/^app_sign_in_[\w-]+=/, 'app_session=');
+    assert.match(signInCookie, /^app_session=./);
     const response = await app.request('/api/secret', { headers: { cookie: signInCookie } });
     assert.equal(response.status, 401);
   });
@@ -552,5 +553,192 @@ describe('OidcClient', () => {
       },
     });
     assert.equal(response.status, 403);
+  });
+});
+
+describe('silent sign-in', () => {
+  /** What a browser sends when the person opens a page. */
+  const NAVIGATION = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
+  let silent: Hono<OidcEnv>;
+  /** The cookies this browser holds, by name. */
+  let jar: Map<string, string>;
+
+  beforeEach(() => {
+    const client = new OidcClient({
+      config,
+      cookiePrefix: 'app',
+      silentSignIn: true,
+      fetch: provider.fetch,
+      now: () => now,
+    });
+    silent = new Hono<OidcEnv>()
+      .get('/published/:name', (c) => c.text('public'))
+      .route('/', client.routes)
+      .get('/', async (c) => c.text((await client.signedIn(c)) ? 'home' : 'landing'))
+      .use('*', client.requireUser)
+      .get('/api/secret', (c) => c.json({ for: c.var.user.sub }));
+    jar = new Map();
+  });
+
+  /** A request from this browser, which keeps the cookies it is given. */
+  async function browse(path: string, init: RequestInit = {}): Promise<Response> {
+    const cookie = [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+    const headers = { ...NAVIGATION, ...(cookie && { cookie }), ...init.headers };
+    const response = await silent.request(path, { ...init, headers });
+    for (const set of response.headers.getSetCookie()) {
+      const [name = '', value = ''] = (set.split(';')[0] ?? '').split('=');
+      if (value === '') jar.delete(name);
+      else jar.set(name, value);
+    }
+    return response;
+  }
+
+  /** Plays AuthWomp's part for the authorize URL a response sent the browser to. */
+  function answerAs(response: Response, answer: { code: string } | { error: string }) {
+    const authorize = new URL(response.headers.get('location') ?? '');
+    provider.codeChallenge = authorize.searchParams.get('code_challenge') ?? '';
+    provider.nonce = authorize.searchParams.get('nonce') ?? '';
+    const state = authorize.searchParams.get('state') ?? '';
+    return browse(`/auth/callback?${new URLSearchParams({ ...answer, state }).toString()}`);
+  }
+
+  it('sends a page load with no session to the provider, asking it not to show anything', async () => {
+    const response = await browse('/?view=all');
+    assert.equal(response.status, 302);
+    const authorize = new URL(response.headers.get('location') ?? '');
+    assert.equal(authorize.origin + authorize.pathname, `${ISSUER}/authorize`);
+    const params = Object.fromEntries(authorize.searchParams);
+    assert.equal(params.prompt, 'none');
+    assert.equal(params.code_challenge_method, 'S256');
+    assert.ok(params.state && params.nonce && params.code_challenge);
+  });
+
+  it('signs in someone the provider knows and goes back to the page', async () => {
+    const callback = await answerAs(await browse('/?view=all'), { code: 'the-code' });
+    assert.equal(callback.headers.get('location'), '/?view=all');
+    assert.equal(await (await browse('/')).text(), 'home');
+  });
+
+  for (const error of ['login_required', 'interaction_required', 'access_denied', 'server_error']) {
+    it(`goes back to the page signed out, with no error page, on ${error}`, async () => {
+      const callback = await answerAs(await browse('/?view=all'), { error });
+      assert.equal(callback.status, 302);
+      assert.equal(callback.headers.get('location'), '/?view=all');
+      const page = await browse('/?view=all');
+      assert.equal(page.status, 200);
+      assert.equal(await page.text(), 'landing');
+    });
+  }
+
+  it('goes back to the page signed out when the provider refuses the code', async () => {
+    const callback = await answerAs(await browse('/'), { code: 'stale-code' });
+    assert.equal(callback.headers.get('location'), '/');
+    assert.equal(await (await browse('/')).text(), 'landing');
+  });
+
+  it('tries again once the browser forgets the attempt', async () => {
+    await answerAs(await browse('/'), { error: 'login_required' });
+    assert.equal((await browse('/')).status, 200);
+    // The browser forgets the cookie when its Max-Age runs out.
+    jar.delete('app_stay_signed_out');
+    assert.equal((await browse('/')).status, 302);
+  });
+
+  it('lets the browser forget the attempt after five minutes', async () => {
+    const response = await browse('/');
+    const cookie = response.headers
+      .getSetCookie()
+      .find((c) => c.startsWith('app_stay_signed_out='));
+    assert.match(cookie ?? '', /Max-Age=300/);
+  });
+
+  it('never loops for a browser that keeps no cookies', async () => {
+    const response = await browse('/');
+    jar.clear();
+    const callback = await answerAs(response, { error: 'login_required' });
+    assert.equal(callback.status, 400);
+  });
+
+  it('finishes sign-ins started in two tabs at once', async () => {
+    const first = await browse('/one');
+    jar.delete('app_stay_signed_out');
+    const second = await browse('/two');
+    assert.equal(
+      (await answerAs(second, { error: 'login_required' })).headers.get('location'),
+      '/two',
+    );
+    assert.equal((await answerAs(first, { code: 'the-code' })).headers.get('location'), '/one');
+  });
+
+  it('leaves crawlers, link unfurlers and scripts on the page itself', async () => {
+    for (const headers of [{}, { accept: 'text/html' }, { 'sec-fetch-dest': 'iframe' }]) {
+      const response = await silent.request('/', { headers });
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), 'landing');
+    }
+  });
+
+  it('leaves prefetches alone', async () => {
+    const response = await browse('/', { headers: { 'sec-purpose': 'prefetch' } });
+    assert.equal(response.status, 200);
+  });
+
+  it('leaves anything but GET alone', async () => {
+    assert.equal((await browse('/', { method: 'POST' })).status, 401);
+  });
+
+  it('answers API and asset requests as before', async () => {
+    const api = { 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' };
+    assert.equal((await browse('/api/secret', { headers: api })).status, 401);
+    const script = { 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'script' };
+    assert.equal((await browse('/app.js', { headers: script })).status, 401);
+  });
+
+  it('never touches routes registered before it', async () => {
+    const response = await browse('/published/ada');
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.headers.getSetCookie(), []);
+  });
+
+  it('leaves its own routes alone', async () => {
+    const response = await browse('/auth/signed-out');
+    assert.equal(response.status, 200);
+  });
+
+  it('lets someone signed in through', async () => {
+    await answerAs(await browse('/'), { code: 'the-code' });
+    const response = await browse('/');
+    assert.equal(await response.text(), 'home');
+    assert.deepEqual(response.headers.getSetCookie(), []);
+  });
+
+  describe('after signing out', () => {
+    beforeEach(async () => {
+      await answerAs(await browse('/'), { code: 'the-code' });
+      await browse('/auth/logout', {
+        method: 'POST',
+        headers: { origin: APP_URL, 'content-type': 'application/x-www-form-urlencoded' },
+      });
+    });
+
+    it('does not sign the person straight back in while the browser stays open', async () => {
+      const response = await browse('/');
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), 'landing');
+    });
+
+    it('keeps the person signed out until the browser closes, not for a set time', async () => {
+      pass(DAY);
+      assert.equal((await browse('/')).status, 200);
+    });
+
+    it('signs in again when the person asks, and then silently again after the session ends', async () => {
+      const login = await browse('/auth/login?return_to=%2F');
+      const callback = await answerAs(login, { code: 'the-code' });
+      assert.equal(callback.headers.get('location'), '/');
+      assert.equal(await (await browse('/')).text(), 'home');
+      jar.delete('app_session');
+      assert.equal((await browse('/')).status, 302);
+    });
   });
 });

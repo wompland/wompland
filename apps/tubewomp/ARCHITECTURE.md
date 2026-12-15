@@ -406,6 +406,13 @@ and `/api/*` to anyone, for local use, so a lost `.env` on the server cannot
 leave them open. Published URLs under
 `/p/` are always public.
 
+Someone already signed in to AuthWomp is signed in when they open TubeWomp,
+with no "Sign in" click, through the client's silent sign-in. Their browser
+makes one round trip to AuthWomp with `prompt=none`. Visitors AuthWomp does
+not know see the homepage, and crawlers always get it with a 200. Published
+URLs, `/health`, `/favicon.svg` and `/shared/*` come before sign-in in
+`createApp`, so they are never redirected.
+
 Other womps can ask for a person's published OPML lists at
 `GET /shared/opml-lists`, as RiverWomp does to offer them as rivers. The asking
 womp sends the person's AuthWomp access token, and TubeWomp asks AuthWomp whose

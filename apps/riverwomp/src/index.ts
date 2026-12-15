@@ -37,7 +37,9 @@ function main(): void {
     config,
     push,
     syncLists: () => untraced(() => poller.syncLists()),
-    signIn: config.signIn && new OidcClient({ config: config.signIn, cookiePrefix: 'riverwomp' }),
+    signIn:
+      config.signIn &&
+      new OidcClient({ config: config.signIn, cookiePrefix: 'riverwomp', silentSignIn: true }),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   const poller = new Poller({

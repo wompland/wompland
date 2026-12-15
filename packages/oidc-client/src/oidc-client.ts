@@ -17,6 +17,8 @@ import { Sealer } from './sealed.ts';
 
 const SESSION_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 const SIGN_IN_LIFETIME_SECONDS = 10 * 60;
+/** How long after a silent sign-in comes back empty-handed before the womp tries another. */
+const SILENT_RETRY_SECONDS = 5 * 60;
 
 /** Who is signed in, from the claims AuthWomp gives for the `openid profile email` scopes. */
 export interface SignedInUser {
@@ -40,6 +42,13 @@ export interface OidcClientOptions {
   config: OidcConfig;
   /** Names this womp's cookies, such as `tubewomp`, so womps on one host keep apart. */
   cookiePrefix: string;
+  /**
+   * Signs in someone AuthWomp already knows when they open a page of the womp,
+   * without asking, like Gmail does for a Google account. Routes registered
+   * before `routes` are never affected, so mount `routes` after every public
+   * route.
+   */
+  silentSignIn?: boolean;
   fetch?: typeof fetch;
   now?: () => Date;
 }
@@ -57,6 +66,8 @@ const attemptSchema = z.object({
   nonce: z.string(),
   codeVerifier: z.string(),
   returnTo: z.string(),
+  /** Asked with `prompt=none`, so any answer but a code means "not signed in". */
+  silent: z.boolean(),
 });
 type SignInAttempt = z.infer<typeof attemptSchema>;
 
@@ -73,6 +84,9 @@ export class OidcClient {
   readonly #sealer: Sealer;
   readonly #sessionCookie: string;
   readonly #signInCookie: string;
+  /** While set, the womp makes no silent sign-in, so people stay signed out. */
+  readonly #staySignedOutCookie: string;
+  readonly #silentSignIn: boolean;
   readonly #secure: boolean;
   readonly #now: () => Date;
 
@@ -84,6 +98,8 @@ export class OidcClient {
     this.#sealer = new Sealer(options.config.sessionSecret, this.#now);
     this.#sessionCookie = `${options.cookiePrefix}_session`;
     this.#signInCookie = `${options.cookiePrefix}_sign_in`;
+    this.#staySignedOutCookie = `${options.cookiePrefix}_stay_signed_out`;
+    this.#silentSignIn = options.silentSignIn ?? false;
     this.#secure = options.config.appUrl.startsWith('https:');
     this.routes = this.#createRoutes();
   }
@@ -137,50 +153,100 @@ export class OidcClient {
     routes.get('/auth/me', this.requireUser, (c) => c.json(c.var.user));
     routes.get('/auth/apps', (c) => this.#apps(c));
     routes.get('/auth/signed-out', (c) => c.html(signedOutPage()));
+    if (this.#silentSignIn) routes.use('*', this.#trySilentSignIn);
     return routes;
   }
 
-  async #startSignIn(c: Context): Promise<Response> {
+  #startSignIn(c: Context): Promise<Response> {
+    return this.#sendToProvider(c, {
+      returnTo: safeReturnTo(c.req.query('return_to')),
+      silent: false,
+    });
+  }
+
+  /**
+   * Sends a page load with no session to AuthWomp once, to come back signed in
+   * if AuthWomp knows the person. The stay-signed-out cookie, set before going,
+   * makes the page load normally when they come back without a code.
+   */
+  readonly #trySilentSignIn: MiddlewareHandler<OidcEnv> = async (c, next) => {
+    if (!this.#maySignInSilently(c) || (await this.#currentSession(c)) !== undefined) return next();
+    this.#staySignedOut(c, SILENT_RETRY_SECONDS);
+    const url = new URL(c.req.url);
+    return this.#sendToProvider(c, {
+      returnTo: safeReturnTo(url.pathname + url.search),
+      silent: true,
+    });
+  };
+
+  #maySignInSilently(c: Context): boolean {
+    return (
+      isPageLoad(c) &&
+      !c.req.path.startsWith('/auth/') &&
+      getCookie(c, this.#staySignedOutCookie) === undefined
+    );
+  }
+
+  /** Keeps the womp from signing the person in silently, for `seconds` or else until the browser closes. */
+  #staySignedOut(c: Context, seconds?: number): void {
+    setCookie(c, this.#staySignedOutCookie, '1', {
+      ...this.#cookieOptions('/'),
+      ...(seconds === undefined ? {} : { maxAge: seconds }),
+    });
+  }
+
+  async #sendToProvider(
+    c: Context,
+    goal: Pick<SignInAttempt, 'returnTo' | 'silent'>,
+  ): Promise<Response> {
     const attempt: SignInAttempt = {
       state: randomToken(),
       nonce: randomToken(),
       codeVerifier: randomToken(),
-      returnTo: safeReturnTo(c.req.query('return_to')),
+      ...goal,
     };
     const url = await this.#provider.authorizationUrl({
       state: attempt.state,
       nonce: attempt.nonce,
       code_challenge: await s256(attempt.codeVerifier),
+      ...(attempt.silent ? { prompt: 'none' } : {}),
     });
     setCookie(
       c,
-      this.#signInCookie,
+      this.#attemptCookie(attempt.state),
       await this.#sealer.seal({ ...attempt }, SIGN_IN_LIFETIME_SECONDS),
-      {
-        ...this.#cookieOptions('/auth'),
-        maxAge: SIGN_IN_LIFETIME_SECONDS,
-      },
+      { ...this.#cookieOptions('/auth'), maxAge: SIGN_IN_LIFETIME_SECONDS },
     );
     return c.redirect(url);
   }
 
+  /** One cookie per state, so sign-ins started in several tabs at once each finish. */
+  #attemptCookie(state: string): string {
+    return `${this.#signInCookie}_${state}`;
+  }
+
   async #finishSignIn(c: Context): Promise<Response> {
-    const attempt = parseAttempt(await this.#sealer.unseal(getCookie(c, this.#signInCookie)));
-    deleteCookie(c, this.#signInCookie, this.#cookieOptions('/auth'));
     const { state, code, error } = c.req.query();
+    if (state === undefined || !TOKEN_PATTERN.test(state)) return c.html(signInExpiredPage(), 400);
+    const cookie = this.#attemptCookie(state);
+    const attempt = parseAttempt(await this.#sealer.unseal(getCookie(c, cookie)));
+    deleteCookie(c, cookie, this.#cookieOptions('/auth'));
     if (attempt === undefined || state !== attempt.state) return c.html(signInExpiredPage(), 400);
-    if (error === 'access_denied') return c.html(noAccessPage(), 403);
     if (code === undefined) {
+      if (attempt.silent) return c.redirect(attempt.returnTo);
+      if (error === 'access_denied') return c.html(noAccessPage(), 403);
       const message = `The sign-in service answered ${error ?? 'without a code'}.`;
       return c.html(signInFailedPage(message), 400);
     }
     const { codeVerifier, nonce } = attempt;
     const tokens = await this.#redeem({ code, codeVerifier, nonce });
     if (tokens === undefined) {
+      if (attempt.silent) return c.redirect(attempt.returnTo);
       const message = 'The sign-in service could not confirm who you are. Please try again.';
       return c.html(signInFailedPage(message), 502);
     }
     await this.#startSession(c, tokens);
+    deleteCookie(c, this.#staySignedOutCookie, this.#cookieOptions('/'));
     return c.redirect(attempt.returnTo);
   }
 
@@ -208,11 +274,13 @@ export class OidcClient {
   /**
    * Ends the session here, then at the provider, which sends the person back
    * to /auth/signed-out. Ending only this session would not be enough: the
-   * provider would sign them straight back in.
+   * provider would sign them straight back in. Silent sign-in stays off until
+   * the browser closes, in case the provider does not end its own session.
    */
   async #signOut(c: Context): Promise<Response> {
     const idToken = (await this.#storedSession(c))?.idToken;
     deleteCookie(c, this.#sessionCookie, this.#cookieOptions('/'));
+    this.#staySignedOut(c);
     return c.redirect((await this.#endSessionUrl(idToken)) ?? '/auth/signed-out');
   }
 
@@ -257,6 +325,19 @@ export class OidcClient {
   }
 }
 
+/**
+ * A person's browser loading a page, not a prefetch. Crawlers, link unfurlers and
+ * scripts send no `Sec-Fetch-*` headers, so they always get the page itself.
+ */
+function isPageLoad(c: Context): boolean {
+  return (
+    c.req.method === 'GET' &&
+    c.req.header('sec-fetch-mode') === 'navigate' &&
+    c.req.header('sec-fetch-dest') === 'document' &&
+    c.req.header('sec-purpose') === undefined
+  );
+}
+
 /** Browsers ask for HTML when they load a page; fetch calls from scripts do not. */
 function wantsPage(c: Context): boolean {
   return c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');
@@ -284,6 +365,9 @@ function parseAttempt(payload: JWTPayload | undefined): SignInAttempt | undefine
   const result = attemptSchema.safeParse(payload);
   return result.success ? result.data : undefined;
 }
+
+/** What `randomToken` makes, so a state from the query is safe in a cookie name. */
+const TOKEN_PATTERN = /^[\w-]{43}$/;
 
 function randomToken(): string {
   return base64url(crypto.getRandomValues(new Uint8Array(32)));

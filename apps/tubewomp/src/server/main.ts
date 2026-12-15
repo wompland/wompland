@@ -36,7 +36,7 @@ const app = createApp({
   signIn:
     config.signIn === undefined
       ? undefined
-      : new OidcClient({ config: config.signIn, cookiePrefix: 'tubewomp' }),
+      : new OidcClient({ config: config.signIn, cookiePrefix: 'tubewomp', silentSignIn: true }),
   adminDir: existsSync(adminDir) ? adminDir : undefined,
   userAgent: config.userAgent,
 });
