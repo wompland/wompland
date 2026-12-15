@@ -9,7 +9,7 @@ export interface AdminEnv {
 }
 
 /** Checkboxes named alike arrive as nothing, one string or a list. */
-export const groupIdsField = z
+export const checkboxValues = z
   .union([z.string(), z.array(z.string())])
   .default([])
   .transform((value) => (typeof value === 'string' ? [value] : value));

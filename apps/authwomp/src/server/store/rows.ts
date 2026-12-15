@@ -4,6 +4,7 @@ import type { Identity, Passkey, User } from '../../core/account.ts';
 import { PROVIDER_IDS } from '../../core/account.ts';
 import { SCOPES } from '../../core/claims.ts';
 import type { Client } from '../../core/client.ts';
+import type { EmailTemplate, TemplateKey } from '../../core/email-template.ts';
 import type { ClientId, GroupId, UserId } from '../../core/ids.ts';
 import type { CodeGrant, RefreshGrant, TokenGrant } from './grants.ts';
 
@@ -173,4 +174,24 @@ export const refreshRowSchema: z.ZodType<RefreshGrant, unknown> = z
     scopes: row.scopes,
     authTime: row.auth_time,
     codeHash: row.code_hash,
+  }));
+
+/** `client_ids` is not a column: the store's query gathers it from email_template_clients. */
+export const emailTemplateRowSchema: z.ZodType<EmailTemplate, unknown> = z
+  .object({
+    key: z.string().transform((key) => key as TemplateKey),
+    subject: z.string(),
+    body: z.string(),
+    to_addresses: jsonColumn(z.array(z.string())),
+    to_signed_in_user: z.number(),
+    reply_to_signed_in_user: z.number(),
+    client_ids: jsonColumn(z.array(clientId)),
+  })
+  .transform((row) => ({
+    key: row.key,
+    subject: row.subject,
+    body: row.body,
+    to: { addresses: row.to_addresses, signedInUser: row.to_signed_in_user === 1 },
+    replyToSignedInUser: row.reply_to_signed_in_user === 1,
+    allowedClientIds: row.client_ids,
   }));

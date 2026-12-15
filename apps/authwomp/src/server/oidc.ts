@@ -4,6 +4,7 @@ import { SCOPES } from '../core/claims.ts';
 import type { AppDeps } from './app.ts';
 import { authorize } from './authorize.ts';
 import { appMenu, userinfo } from './bearer.ts';
+import { sendTemplateEmail } from './send-email.ts';
 import type { Sessions } from './session.ts';
 import { token } from './token.ts';
 
@@ -13,6 +14,8 @@ export function oidcRoutes(deps: AppDeps, sessions: Sessions): Hono {
   for (const path of ['/.well-known/*', '/jwks', '/token', '/userinfo', '/apps']) {
     routes.use(path, cors());
   }
+  // A page that is told to wait reads how long from Retry-After.
+  routes.use('/email/*', cors({ exposeHeaders: ['Retry-After'] }));
 
   routes.get('/.well-known/openid-configuration', (c) => c.json(discovery(deps.issuer)));
   routes.get('/jwks', (c) => c.json(deps.signingKey.jwks()));
@@ -20,6 +23,7 @@ export function oidcRoutes(deps: AppDeps, sessions: Sessions): Hono {
   routes.post('/token', (c) => token(c, deps));
   routes.on(['GET', 'POST'], '/userinfo', (c) => userinfo(c, deps));
   routes.get('/apps', (c) => appMenu(c, deps));
+  routes.post('/email/:key', (c) => sendTemplateEmail(c, deps));
   return routes;
 }
 

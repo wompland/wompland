@@ -4,7 +4,8 @@ import type { Mailer } from './mailer.ts';
 export function consoleMailer(log: (text: string) => void = console.log): Mailer {
   return {
     send(message) {
-      log(`Mail to ${message.to}: ${message.subject}\n${message.text}`);
+      const replyTo = message.replyTo === undefined ? '' : ` (reply to ${message.replyTo})`;
+      log(`Mail to ${message.to}${replyTo}: ${message.subject}\n${message.text}`);
       return Promise.resolve();
     },
   };

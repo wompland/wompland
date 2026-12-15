@@ -3,6 +3,8 @@ export interface MailMessage {
   subject: string;
   text: string;
   html: string;
+  /** Where replies go, when not to the sender. */
+  replyTo?: string;
 }
 
 export interface Mailer {

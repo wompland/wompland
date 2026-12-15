@@ -1,19 +1,29 @@
 import type { Counter, Meter } from '@opentelemetry/api';
 import type { AccountDecision, ProviderId } from '../core/account.ts';
+import type { TemplateKey } from '../core/email-template.ts';
 import type { OAuthErrorCode } from '../core/errors.ts';
 
 export type SignInMethod = ProviderId | 'passkey';
 export type SignInResult = AccountDecision['kind'] | 'failed';
 export type EmailLinkResult = 'sent' | 'limited' | 'failed';
+/** `sent`, or the error code `POST /email/:key` answered with. */
+export type TemplateEmailResult =
+  | 'sent'
+  | 'app_not_allowed'
+  | 'missing_user_field'
+  | 'invalid_fields'
+  | 'rate_limited'
+  | 'mail_failed';
 
 /**
- * What AuthWomp counts. No attribute names a person: methods, results and
- * client ids only.
+ * What AuthWomp counts. No attribute names a person: methods, results,
+ * client ids and template keys only.
  */
 export class AuthMetrics {
   readonly #signIns: Counter;
   readonly #emailLinks: Counter;
   readonly #tokens: Counter;
+  readonly #templateEmails: Counter;
 
   constructor(meter: Meter) {
     this.#signIns = meter.createCounter('authwomp.sign_ins', {
@@ -24,6 +34,9 @@ export class AuthMetrics {
     });
     this.#tokens = meter.createCounter('authwomp.tokens', {
       description: 'Token requests from client apps, by result',
+    });
+    this.#templateEmails = meter.createCounter('authwomp.template_emails', {
+      description: 'Template emails apps asked to send, by template and result',
     });
   }
 
@@ -41,5 +54,9 @@ export class AuthMetrics {
 
   tokenRefused(error: OAuthErrorCode): void {
     this.#tokens.add(1, { result: error });
+  }
+
+  templateEmail(key: TemplateKey, result: TemplateEmailResult): void {
+    this.#templateEmails.add(1, { template: key, result });
   }
 }

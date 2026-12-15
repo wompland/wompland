@@ -21,21 +21,31 @@ export interface Claims {
  */
 export function claimsFor(user: User, identities: Identity[], scopes: Scope[]): Claims {
   const claims: Claims = { sub: user.id };
-  const recentFirst = identities.toSorted((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt));
   if (scopes.includes('profile')) {
     claims.name = user.name;
     if (user.username !== undefined) claims.preferred_username = user.username;
     if (user.picture !== undefined) claims.picture = user.picture;
-    const profile = recentFirst.find((identity) => identity.profileUrl !== undefined)?.profileUrl;
+    const profile = recentFirst(identities).find(
+      (identity) => identity.profileUrl !== undefined,
+    )?.profileUrl;
     if (profile !== undefined) claims.profile = profile;
   }
   if (scopes.includes('email')) {
-    const email = recentFirst.find((identity) => identity.verifiedEmails.length > 0)
-      ?.verifiedEmails[0];
+    const email = latestVerifiedEmail(identities);
     if (email !== undefined) {
       claims.email = email;
       claims.email_verified = true;
     }
   }
   return claims;
+}
+
+/** The person's email: the first verified one of the most recently used identity that has one. */
+export function latestVerifiedEmail(identities: Identity[]): string | undefined {
+  return recentFirst(identities).find((identity) => identity.verifiedEmails.length > 0)
+    ?.verifiedEmails[0];
+}
+
+function recentFirst(identities: Identity[]): Identity[] {
+  return identities.toSorted((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt));
 }

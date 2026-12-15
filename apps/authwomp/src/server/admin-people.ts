@@ -4,7 +4,7 @@ import type { UserId } from '../core/ids.ts';
 import { userGroupsPage } from '../ui/groups.ts';
 import { messagePage } from '../ui/layout.ts';
 import type { AdminEnv } from './admin-form.ts';
-import { groupIdsField, knownGroups } from './admin-form.ts';
+import { checkboxValues, knownGroups } from './admin-form.ts';
 import type { Store } from './store/store.ts';
 
 export function adminPeopleRoutes(store: Store): Hono<AdminEnv> {
@@ -24,7 +24,7 @@ export function adminPeopleRoutes(store: Store): Hono<AdminEnv> {
 
   routes.post('/:id/groups', async (c) => {
     const person = store.accounts.get(c.req.param('id') as UserId);
-    const form = z.object({ groups: groupIdsField }).parse(await c.req.parseBody({ all: true }));
+    const form = z.object({ groups: checkboxValues }).parse(await c.req.parseBody({ all: true }));
     store.groups.setFor(person.id, knownGroups(store, form.groups));
     return c.redirect('/admin');
   });

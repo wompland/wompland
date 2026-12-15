@@ -8,7 +8,7 @@ import { hashToken, randomToken } from '../core/ids.ts';
 import type { ClientFormProps, ClientFormValues } from '../ui/admin.ts';
 import { clientFormPage, clientSecretPage } from '../ui/admin.ts';
 import type { AdminEnv } from './admin-form.ts';
-import { groupIdsField, knownGroups } from './admin-form.ts';
+import { checkboxValues, knownGroups } from './admin-form.ts';
 import type { ClientSettings } from './store/clients.ts';
 import type { Store } from './store/store.ts';
 
@@ -17,7 +17,7 @@ const clientFormSchema = z.object({
   redirect_uris: z.string().default(''),
   kind: z.enum(['confidential', 'public']).default('confidential'),
   access: z.enum(['everyone', 'groups']).default('groups'),
-  groups: groupIdsField,
+  groups: checkboxValues,
   home_url: z.string().trim().default(''),
   logo_url: z.string().trim().default(''),
 });

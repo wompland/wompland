@@ -22,6 +22,7 @@ export function brevoMailer(apiKey: string, from: string, fetcher: Fetch): Maile
           subject: message.subject,
           htmlContent: message.html,
           textContent: message.text,
+          ...(message.replyTo === undefined ? {} : { replyTo: { email: message.replyTo } }),
         }),
       });
       if (!response.ok) {

@@ -2,7 +2,9 @@ import { html } from 'hono/html';
 import type { AppAccess, Group } from '../core/access.ts';
 import type { User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
+import type { EmailTemplate } from '../core/email-template.ts';
 import type { GroupId, UserId } from '../core/ids.ts';
+import { templatesCard } from './email-templates.ts';
 import { groupCheckboxes, groupsCard } from './groups.ts';
 import type { Html } from './layout.ts';
 import { layout } from './layout.ts';
@@ -10,6 +12,8 @@ import { layout } from './layout.ts';
 export function adminPage(props: {
   user: User;
   clients: Client[];
+  templates: EmailTemplate[];
+  mailOn: boolean;
   users: User[];
   groups: Group[];
   groupIdsByUser: Map<UserId, GroupId[]>;
@@ -21,8 +25,8 @@ export function adminPage(props: {
   return layout(
     { title: 'Admin', user: props.user },
     html`<h1 class="text-h1 font-extrabold">Admin</h1>
-      ${clientsCard(props.clients, props.groups)} ${groupsCard(props.groups)}
-      ${usersCard(props.user, props.users, groupNames)}`,
+      ${clientsCard(props.clients, props.groups)} ${templatesCard(props.templates, props.mailOn)}
+      ${groupsCard(props.groups)} ${usersCard(props.user, props.users, groupNames)}`,
   );
 }
 

@@ -107,6 +107,28 @@ export const TABLES = `
   );
   CREATE INDEX IF NOT EXISTS email_sends_by_email ON email_sends (email);
   CREATE INDEX IF NOT EXISTS email_sends_by_ip ON email_sends (ip);
+  CREATE TABLE IF NOT EXISTS email_templates (
+    key TEXT PRIMARY KEY,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    to_addresses TEXT NOT NULL,
+    to_signed_in_user INTEGER NOT NULL,
+    reply_to_signed_in_user INTEGER NOT NULL,
+    created_by TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS email_template_clients (
+    template_key TEXT NOT NULL REFERENCES email_templates (key) ON DELETE CASCADE ON UPDATE CASCADE,
+    client_id TEXT NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+    PRIMARY KEY (template_key, client_id)
+  );
+  CREATE TABLE IF NOT EXISTS template_sends (
+    user_id TEXT NOT NULL,
+    template_key TEXT NOT NULL,
+    sent_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS template_sends_by_user ON template_sends (user_id, template_key);
   CREATE TABLE IF NOT EXISTS tickets (
     id_hash TEXT PRIMARY KEY,
     kind TEXT NOT NULL,
@@ -137,5 +159,6 @@ export const EXPIRING_TABLES = [
   'access_tokens',
   'refresh_tokens',
   'email_sends',
+  'template_sends',
   'tickets',
 ] as const;
