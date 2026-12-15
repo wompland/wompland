@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0](https://github.com/wompland/wompland/compare/homepage-v0.2.1...homepage-v0.3.0) (2026-12-15)
+
+
+### Features
+
+* **homepage:** drop the Womp checkboxes from the beta form ([7a25252](https://github.com/wompland/wompland/commit/7a25252cae20f04e0212cc43b9266b228035b30d))
+* **homepage:** remember a beta application in this browser ([f677f39](https://github.com/wompland/wompland/commit/f677f399d2e40a9802484d29ea7bf88d3140b145))
+* **homepage:** remember beta applications and drop the Womp checkboxes ([1411b17](https://github.com/wompland/wompland/commit/1411b1723ab9032fcfb5fb1d7113b298893cfb06))
+* **homepage:** tell beta applicants and testers where they stand ([cf2c5ad](https://github.com/wompland/wompland/commit/cf2c5adabb73c9d3ec270551ed9ee3040c0c4e11))
+
+
+### Bug Fixes
+
+* **homepage:** stop calling the Womps self-hosted ([ecde612](https://github.com/wompland/wompland/commit/ecde61212bb325be1061f917351400c7fcc5b3bf))
+* stop calling the Womps self-hosted ([bcd5dde](https://github.com/wompland/wompland/commit/bcd5ddea8b3e03c69c34398b2097c52d36ddcb67))
+
 ## [0.2.1](https://github.com/wompland/wompland/compare/homepage-v0.2.0...homepage-v0.2.1) (2026-12-15)
 
 
