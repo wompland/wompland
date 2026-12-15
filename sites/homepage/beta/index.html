@@ -13,6 +13,11 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" href="/assets/fonts/archivo-latin-800.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
+  <script>
+    try {
+      if (localStorage.getItem('wompland.beta') === 'applied') document.documentElement.dataset.beta = 'applied';
+    } catch {}
+  </script>
   <link rel="alternate" type="text/markdown" href="/beta/index.md" title="Apply for the WompLand private beta (markdown)">
   <script type="module" src="/beta/beta.js"></script>
 </head>
@@ -24,10 +29,10 @@
 
       <section class="panel" data-panel="signedOut" aria-labelledby="signed-out-title">
         <h2 id="signed-out-title" tabindex="-1">Apply to try the Womps</h2>
-        <p>TubeWomp and RiverWomp are in a private beta. To apply, sign in with your WompLand account, then tell us which Womps you want to try and why. If you don’t have an account yet, signing in creates one.</p>
+        <p>TubeWomp and RiverWomp are in a private beta. To apply, sign in with your WompLand account, then tell us what you would use them for. If you don’t have an account yet, signing in creates one.</p>
         <noscript><p>The application form needs JavaScript.</p></noscript>
         <div class="actions">
-          <button class="button" type="button" data-action="sign-in">Sign in to apply</button>
+          <button class="button" type="button" data-action="sign-in"><span class="if-new">Sign in to apply</span><span class="if-applied">Sign in to check your application</span></button>
         </div>
       </section>
 
@@ -45,27 +50,27 @@
         </div>
       </section>
 
+      <section class="panel" data-panel="admitted" aria-labelledby="admitted-title" hidden>
+        <h2 id="admitted-title" tabindex="-1">You’re in</h2>
+        <p>Hi <span data-name></span>. You’re in the private beta, and your WompLand account signs you in to both Womps.</p>
+        <div class="actions">
+          <a class="button" href="https://tube.wompland.com/">Open TubeWomp</a>
+          <a class="button button-outline" href="https://river.wompland.com/">Open RiverWomp</a>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="applied" aria-labelledby="applied-title" hidden>
+        <h2 id="applied-title" tabindex="-1">You’ve applied</h2>
+        <p>We’ll reply by email to <strong data-applied-email></strong>.</p>
+        <p><a href="/">Back to WompLand</a></p>
+      </section>
+
       <section class="panel" data-panel="form" aria-labelledby="form-title" hidden>
         <h2 id="form-title" tabindex="-1">Tell us about you</h2>
         <p>Hi <span data-name></span>. We’ll reply to <strong data-email></strong>.</p>
         <form id="application">
           <fieldset>
-            <fieldset>
-              <legend>Which Womps do you want to try?</legend>
-              <div class="choices">
-                <label class="choice">
-                  <input type="checkbox" name="womps" value="TubeWomp">
-                  <img src="/assets/brand/tubewomp-mark.svg" alt="" width="40" height="40">
-                  <span>TubeWomp</span>
-                </label>
-                <label class="choice">
-                  <input type="checkbox" name="womps" value="RiverWomp">
-                  <img src="/assets/brand/riverwomp-mark.svg" alt="" width="40" height="40">
-                  <span>RiverWomp</span>
-                </label>
-              </div>
-            </fieldset>
-            <label for="why">What would you use them for?</label>
+            <label for="why">What would you use TubeWomp and RiverWomp for?</label>
             <textarea id="why" name="why" rows="6" maxlength="4000" required aria-describedby="why-hint"></textarea>
             <p class="hint" id="why-hint">A few sentences is plenty.</p>
             <div class="actions">

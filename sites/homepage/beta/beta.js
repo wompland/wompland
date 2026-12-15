@@ -1,30 +1,38 @@
 import { finishSignIn, isSignInCallback, isSignInCancelled, startSignIn } from './auth.js';
+import { appliedHint, applicantsGroup, testersGroup } from './config.js';
 import { SendError, sendTemplateEmail } from './email.js';
 
 /**
  * @typedef {{ token: string, name: string, email: string }} Session
- * @typedef {{ womps: string[], why: string }} Application
+ * @typedef {{ why: string }} Application
  * @typedef {{ kind: 'signedOut' }
  *   | { kind: 'signingIn' }
  *   | { kind: 'needsEmail', name: string }
+ *   | { kind: 'admitted', name: string }
+ *   | { kind: 'applied', email: string }
  *   | { kind: 'ready', session: Session, draft: Application }
  *   | { kind: 'sending', session: Session, draft: Application }
  *   | { kind: 'sent' }
  *   | { kind: 'failed', message: string, retry: BetaState }} BetaState
  */
 
-const EMPTY_DRAFT = { womps: [], why: '' };
+const EMPTY_DRAFT = { why: '' };
 
 /** Which panel each state shows. Sending keeps the form on screen, locked. */
 const PANEL_OF = {
   signedOut: 'signedOut',
   signingIn: 'signingIn',
   needsEmail: 'needsEmail',
+  admitted: 'admitted',
+  applied: 'applied',
   ready: 'form',
   sending: 'form',
   sent: 'sent',
   failed: 'failed',
 };
+
+/** What reaching each state tells us about whether this person has applied. Others tell us nothing. */
+const HAS_APPLIED = { ready: false, applied: true, admitted: true, sent: true };
 
 const SIGN_IN_FAILED = 'We couldn’t sign you in. Please try again.';
 const SIGN_IN_CANCELLED = 'Sign-in was cancelled. You can try again whenever you like.';
@@ -45,9 +53,9 @@ const page = {
   panels: document.querySelectorAll('[data-panel]'),
   name: document.querySelectorAll('[data-name]'),
   email: document.querySelector('[data-email]'),
+  appliedEmail: document.querySelector('[data-applied-email]'),
   form: document.querySelector('#application'),
   controls: document.querySelector('#application fieldset'),
-  womps: document.querySelectorAll('input[name="womps"]'),
   why: document.querySelector('#why'),
   submit: document.querySelector('#application button[type="submit"]'),
   failure: document.querySelector('[data-failure]'),
@@ -60,8 +68,23 @@ let state = { kind: 'signedOut' };
 function transition(next) {
   const panelChanged = PANEL_OF[next.kind] !== PANEL_OF[state.kind];
   state = next;
+  rememberApplied(HAS_APPLIED[state.kind]);
   render(state);
   if (panelChanged) focusPanel(PANEL_OF[state.kind]);
+}
+
+/**
+ * A hint for this browser only: sign-in stays the source of truth.
+ * @param {boolean | undefined} hasApplied
+ */
+function rememberApplied(hasApplied) {
+  if (hasApplied === undefined) return;
+  try {
+    if (hasApplied) localStorage.setItem(appliedHint.key, appliedHint.value);
+    else localStorage.removeItem(appliedHint.key);
+  } catch {
+    // Storage can be blocked. The hint is a nicety, so the page carries on without it.
+  }
 }
 
 /** @param {BetaState} current */
@@ -69,7 +92,8 @@ function render(current) {
   const shown = PANEL_OF[current.kind];
   for (const panel of page.panels) panel.hidden = panel.dataset.panel !== shown;
 
-  if (current.kind === 'needsEmail') fillName(current.name);
+  if (current.kind === 'needsEmail' || current.kind === 'admitted') fillName(current.name);
+  if (current.kind === 'applied') page.appliedEmail.textContent = current.email;
   if (current.kind === 'ready' || current.kind === 'sending') renderForm(current);
   if (current.kind === 'failed') page.failure.textContent = current.message;
 }
@@ -82,7 +106,6 @@ function renderForm(current) {
   page.controls.disabled = sending;
   page.form.setAttribute('aria-busy', String(sending));
   page.submit.textContent = sending ? 'Sending…' : 'Send application';
-  for (const box of page.womps) box.checked = current.draft.womps.includes(box.value);
   page.why.value = current.draft.why;
 }
 
@@ -118,16 +141,22 @@ async function completeSignIn(callbackUrl) {
   }
 }
 
-/** @param {import('./auth.js').SignedInUser} user */
-function stateForUser({ token, name, email }) {
+/**
+ * Someone let in is told so even if they also applied, and an applicant is never asked twice.
+ * @param {import('./auth.js').SignedInUser} user
+ * @returns {BetaState}
+ */
+function stateForUser({ token, name, email, groups }) {
+  if (groups.includes(testersGroup)) return { kind: 'admitted', name };
   if (!email) return { kind: 'needsEmail', name };
+  if (groups.includes(applicantsGroup)) return { kind: 'applied', email };
   return { kind: 'ready', session: { token, name, email }, draft: EMPTY_DRAFT };
 }
 
 /** @param {SubmitEvent} event */
 async function apply(event) {
   event.preventDefault();
-  if (state.kind !== 'ready' || !hasChosenAWomp()) return;
+  if (state.kind !== 'ready') return;
 
   const { session } = state;
   const draft = readDraft();
@@ -146,9 +175,8 @@ async function apply(event) {
  * @param {Application} draft
  */
 async function sendApplication(token, draft) {
-  const values = { womps: draft.womps.join(', '), why: draft.why };
-  await sendTemplateEmail('beta-application', token, values);
-  await sendTemplateEmail('beta-confirmation', token, values).catch(() => {});
+  await sendTemplateEmail('beta-application', token, draft);
+  await sendTemplateEmail('beta-confirmation', token, draft).catch(() => {});
 }
 
 /**
@@ -177,17 +205,7 @@ function sendFailureMessage({ status, retryAfterSeconds }) {
 
 /** @returns {Application} */
 function readDraft() {
-  return {
-    womps: [...page.womps].filter((box) => box.checked).map((box) => box.value),
-    why: page.why.value.trim(),
-  };
-}
-
-function hasChosenAWomp() {
-  const [first] = page.womps;
-  const chosen = [...page.womps].some((box) => box.checked);
-  first.setCustomValidity(chosen ? '' : 'Choose at least one Womp.');
-  return first.reportValidity();
+  return { why: page.why.value.trim() };
 }
 
 for (const button of document.querySelectorAll('[data-action="sign-in"]')) {
@@ -196,8 +214,6 @@ for (const button of document.querySelectorAll('[data-action="sign-in"]')) {
 document.querySelector('[data-action="retry"]').addEventListener('click', () => {
   if (state.kind === 'failed') transition(state.retry);
 });
-for (const box of page.womps)
-  box.addEventListener('change', () => page.womps[0].setCustomValidity(''));
 page.form.addEventListener('submit', (event) => void apply(event));
 
 const here = new URL(location.href);

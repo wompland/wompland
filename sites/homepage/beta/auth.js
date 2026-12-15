@@ -1,12 +1,12 @@
 import * as oauth from '../assets/vendor/oauth4webapi-3.8.9.js';
 import { clientId, issuer, redirectUri } from './config.js';
 
-const SCOPE = 'openid profile email';
+const SCOPE = 'openid profile email groups';
 const PENDING_SIGN_IN = 'beta.pendingSignIn';
 const client = { client_id: clientId };
 
 /**
- * @typedef {{ token: string, name: string, email: string | undefined }} SignedInUser
+ * @typedef {{ token: string, name: string, email: string | undefined, groups: string[] }} SignedInUser
  * The access token stays in memory: callers must never store it.
  */
 
@@ -67,7 +67,13 @@ export async function finishSignIn(callbackUrl) {
     token: tokens.access_token,
     name: user.name ?? user.preferred_username ?? '',
     email: user.email,
+    groups: groupsOf(user),
   };
+}
+
+/** @param {oauth.UserInfoResponse} user */
+function groupsOf(user) {
+  return Array.isArray(user.groups) ? user.groups.filter((group) => typeof group === 'string') : [];
 }
 
 /** @param {unknown} error */
