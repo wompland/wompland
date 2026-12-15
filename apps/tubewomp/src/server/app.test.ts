@@ -260,3 +260,60 @@ describe('the homepage', () => {
     assert.match(await (await open.request('/')).text(), /<div id="root">/);
   });
 });
+
+describe('silent sign-in', () => {
+  const ISSUER = 'https://auth.example';
+  /** What a browser sends when the person opens a page. */
+  const NAVIGATION = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
+  const withSilentSignIn = () =>
+    createApp({
+      store,
+      runner: new Runner({ store, fetch: context.fetch }),
+      signIn: new OidcClient({
+        config: {
+          issuer: ISSUER,
+          clientId: 'tubewomp',
+          clientSecret: 'secret',
+          appUrl: 'https://tube.example',
+          sessionSecret: 'a session secret of at least 32 chars',
+        },
+        cookiePrefix: 'tubewomp',
+        silentSignIn: true,
+        fetch: () =>
+          Promise.resolve(
+            Response.json({
+              issuer: ISSUER,
+              authorization_endpoint: `${ISSUER}/authorize`,
+              token_endpoint: `${ISSUER}/token`,
+              jwks_uri: `${ISSUER}/jwks`,
+            }),
+          ),
+      }),
+      adminDir: join(import.meta.dirname, '../admin/public'),
+      userAgent: USER_AGENT,
+    });
+
+  it('sends a browser opening the homepage to AuthWomp without showing anything', async () => {
+    const response = await withSilentSignIn().request('/', { headers: NAVIGATION });
+    assert.equal(response.status, 302);
+    const authorize = new URL(response.headers.get('location') ?? '');
+    assert.equal(authorize.origin + authorize.pathname, `${ISSUER}/authorize`);
+    assert.equal(authorize.searchParams.get('prompt'), 'none');
+  });
+
+  it('shows the homepage to crawlers and link unfurlers', async () => {
+    const response = await withSilentSignIn().request('/', { headers: { accept: 'text/html' } });
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /turns web pages into feeds/);
+  });
+
+  it('never redirects published URLs, the icon, health checks or other womps', async () => {
+    const app = withSilentSignIn();
+    const statuses = await Promise.all(
+      ['/p/ada/blogroll.opml', '/favicon.svg', '/health', '/shared/opml-lists'].map(
+        async (path) => (await app.request(path, { headers: NAVIGATION })).status,
+      ),
+    );
+    assert.deepEqual(statuses, [404, 200, 200, 401]);
+  });
+});
