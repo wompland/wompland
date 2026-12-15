@@ -45,6 +45,46 @@ they come back from AuthWomp. Key anything you store on `sub`.
 in, without sending them to sign in or setting `c.var.user`. Use it to show a
 public page, such as a homepage, to people who are not signed in.
 
+## Silent sign-in
+
+With `silentSignIn: true`, someone already signed in to AuthWomp is signed in
+to the womp when they open it, with no "Sign in" click, as with a Google
+account and Gmail. A page load with no session goes to AuthWomp once with
+`prompt=none` and comes back to the same page. AuthWomp answers with a code,
+and the person is signed in, or with an error such as `login_required`, and
+the page loads signed out, with no error page.
+
+```ts
+const signIn = new OidcClient({
+  config,
+  cookiePrefix: 'mywomp',
+  silentSignIn: true,
+});
+app.get('/feed.xml', publicFeed); // registered first, so never redirected
+app.route('/', signIn.routes); // tries silent sign-in for what is left
+```
+
+The rules:
+
+- Only a browser loading a page is redirected: a `GET` with
+  `Sec-Fetch-Mode: navigate` and `Sec-Fetch-Dest: document`, and no
+  `Sec-Purpose` (a prefetch). Crawlers, link unfurlers, health checks and
+  `curl` send no such headers, so they always get the page with a 200.
+  Requests from scripts, images and style sheets have another
+  `Sec-Fetch-Dest`.
+- `routes` tries it as middleware for every route registered after it, except
+  `/auth/*`. Routes registered before `routes`, such as published pages, feeds
+  and APIs, never see it.
+- Before going, the womp sets the `<prefix>_stay_signed_out` cookie for five
+  minutes, which stops another attempt. A browser that drops cookies comes
+  back to a "Sign-in expired" page instead of looping.
+- Signing out sets the same cookie until the browser closes, so the womp
+  does not sign the person straight back in, even if AuthWomp kept its own
+  session. Any sign-in clears it, so signing out and back in works.
+
+AuthWomp must support `prompt=none`. One that ignores it shows its sign-in
+page to every visitor.
+
 ## Asking another womp
 
 Every womp gets the same `sub` for a person, so one womp can ask another for
