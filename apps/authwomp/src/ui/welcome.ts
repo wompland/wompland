@@ -147,11 +147,13 @@ function emailLinkNotice(state: EmailLinkState | undefined): Html | string {
       We could not send the email. Please try again in a moment.
     </div>`;
   }
-  return html`<div class="alert alert-success flex-col items-start gap-1" role="status">
-    <span class="font-bold">Check your email</span>
-    <span>
-      We sent you a link. Open it in this browser to confirm the address. It works once and expires
-      in 15 minutes.
-    </span>
+  return html`<div class="alert alert-success" role="status">
+    <div>
+      <p class="font-bold">Check your email</p>
+      <p>
+        We sent you a link. Open it in this browser to confirm the address. It works once and
+        expires in 15 minutes.
+      </p>
+    </div>
   </div>`;
 }

@@ -28,11 +28,22 @@ function watch(form: HTMLFormElement): void {
   if (input === null || message === null || button === null) return;
   let latest = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The last answer, so that leaving the field unchanged (as clicking the button does) keeps it. */
+  let answered: { username: string; result: UsernameCheck } | undefined;
+
+  const show = (result: UsernameCheck): void => {
+    message.textContent = result.ok ? '' : (result.message ?? 'That username cannot be used.');
+    button.disabled = !result.ok;
+  };
 
   const run = async (): Promise<void> => {
     clearTimeout(timer);
-    const asked = ++latest;
     const username = input.value.trim();
+    if (answered?.username === username) {
+      show(answered.result);
+      return;
+    }
+    const asked = ++latest;
     button.disabled = true;
     if (username === '') {
       message.textContent = '';
@@ -41,8 +52,8 @@ function watch(form: HTMLFormElement): void {
     try {
       const result = await check(username);
       if (asked !== latest) return;
-      message.textContent = result.ok ? '' : (result.message ?? 'That username cannot be used.');
-      button.disabled = !result.ok;
+      answered = { username, result };
+      show(result);
     } catch {
       // Leave it to the server, which checks again when the form is sent.
       if (asked === latest) button.disabled = false;
@@ -51,7 +62,7 @@ function watch(form: HTMLFormElement): void {
 
   input.addEventListener('input', () => {
     latest++;
-    button.disabled = true;
+    button.disabled = answered?.username !== input.value.trim() || !answered.result.ok;
     clearTimeout(timer);
     timer = setTimeout(() => void run(), TYPING_PAUSE_MS);
   });
