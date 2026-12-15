@@ -336,6 +336,17 @@ or the containers beside it. It checks the address of every connection, so a
 redirect or a name that resolves to a private address is refused too. This
 also holds in open mode, where a pipe cannot read a site on `localhost`.
 
+**Polite crawling.** `server/polite-fetch.ts` wraps the fetch the runner uses.
+Every request sends `TubeWomp/<version> (+https://tube.wompland.com)` and
+times out after 15 seconds. Before each request it reads the site's
+robots.txt (`server/robots.ts`, RFC 9309, product token `TubeWomp`) and keeps
+it for a day. A path robots.txt disallows is refused. A robots.txt that
+answers 429, 5xx or not at all refuses every path and is asked for again on
+the next request. Any other 4xx allows everything. It follows redirects
+itself, so each hop meets its own site's robots.txt. A `Crawl-delay` spaces
+the requests to that origin, across runs. When the wait would pass a minute,
+the request fails at once instead of holding up the run.
+
 ## Modules
 
 ```

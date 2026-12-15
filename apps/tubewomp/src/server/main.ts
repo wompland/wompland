@@ -6,6 +6,7 @@ import { log, startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { cachingFetch } from './http-cache.ts';
+import { politeFetch } from './polite-fetch.ts';
 import { publicFetch } from './public-fetch.ts';
 import { Runner } from './runner.ts';
 import { startScheduler } from './scheduler.ts';
@@ -25,7 +26,10 @@ const store = new Store(config.databasePath);
 store.failInterruptedRuns();
 store.deleteStale(new Date());
 setInterval(() => store.deleteStale(new Date()), CLEANUP_INTERVAL_MS).unref();
-const runner = new Runner({ store, fetch: cachingFetch(store, publicFetch()) });
+const runner = new Runner({
+  store,
+  fetch: politeFetch({ userAgent: config.userAgent, fetch: cachingFetch(store, publicFetch()) }),
+});
 const app = createApp({
   store,
   runner,
