@@ -41,7 +41,7 @@ const master = brands.find((b) => b.role === 'master');
 const subs = brands.filter((b) => b.role !== 'master');
 const usedBy = (id) => brands.filter((b) => b.color === id).map((b) => b.name);
 
-const SUMMARY = `WompLand is a family of small, self-hosted publishing apps. The master brand is WompLand; each app is a "Womp" named \`<Job>Womp\`. Every brand is an icon built from three modules (a square cell, a quarter ring and a filled quarter circle) on a 7 × 7 field inside a 9 × 9 tile, on one color from a shared palette, beside its name in Archivo 600.`;
+const SUMMARY = `WompLand is a family of small publishing apps. The master brand is WompLand; each app is a "Womp" named \`<Job>Womp\`. Every brand is an icon built from three modules (a square cell, a quarter ring and a filled quarter circle) on a 7 × 7 field inside a 9 × 9 tile, on one color from a shared palette, beside its name in Archivo 600.`;
 
 // ---------- Pages ----------
 
