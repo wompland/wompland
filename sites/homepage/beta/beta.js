@@ -1,5 +1,5 @@
 import { finishSignIn, isSignInCallback, isSignInCancelled, startSignIn } from './auth.js';
-import { appliedHint, applicantsGroup, testersGroup } from './config.js';
+import { applicantsGroup, betaHintKey, testersGroup } from './config.js';
 import { SendError, sendTemplateEmail } from './email.js';
 
 /**
@@ -31,8 +31,8 @@ const PANEL_OF = {
   failed: 'failed',
 };
 
-/** What reaching each state tells us about whether this person has applied. Others tell us nothing. */
-const HAS_APPLIED = { ready: false, applied: true, admitted: true, sent: true };
+/** How far reaching each state shows this person has come; null means not yet. Others tell us nothing. */
+const BETA_HINT = { ready: null, applied: 'applied', sent: 'applied', admitted: 'admitted' };
 
 const SIGN_IN_FAILED = 'We couldn’t sign you in. Please try again.';
 const SIGN_IN_CANCELLED = 'Sign-in was cancelled. You can try again whenever you like.';
@@ -68,20 +68,20 @@ let state = { kind: 'signedOut' };
 function transition(next) {
   const panelChanged = PANEL_OF[next.kind] !== PANEL_OF[state.kind];
   state = next;
-  rememberApplied(HAS_APPLIED[state.kind]);
+  rememberBetaHint(BETA_HINT[state.kind]);
   render(state);
   if (panelChanged) focusPanel(PANEL_OF[state.kind]);
 }
 
 /**
  * A hint for this browser only: sign-in stays the source of truth.
- * @param {boolean | undefined} hasApplied
+ * @param {'applied' | 'admitted' | null | undefined} hint
  */
-function rememberApplied(hasApplied) {
-  if (hasApplied === undefined) return;
+function rememberBetaHint(hint) {
+  if (hint === undefined) return;
   try {
-    if (hasApplied) localStorage.setItem(appliedHint.key, appliedHint.value);
-    else localStorage.removeItem(appliedHint.key);
+    if (hint === null) localStorage.removeItem(betaHintKey);
+    else localStorage.setItem(betaHintKey, hint);
   } catch {
     // Storage can be blocked. The hint is a nicety, so the page carries on without it.
   }
