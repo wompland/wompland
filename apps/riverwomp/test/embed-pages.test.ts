@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { LOCAL_OWNER } from '../src/owner.ts';
 import { openConfig } from './support/config.ts';
 import { seed, setup } from './support/http-app.ts';
+import manifest from '../package.json' with { type: 'json' };
 
 type Node = DefaultTreeAdapterTypes.ChildNode | DefaultTreeAdapterTypes.ParentNode;
 type Element = DefaultTreeAdapterTypes.Element;
@@ -97,8 +98,8 @@ describe('a river’s embed tab', () => {
   it('runs only RiverWomp’s own scripts, which its policy allows', async () => {
     const res = await setup().app.request('/r/local/example/embed');
     expect(scripts(await res.text())).toEqual([
-      '<script type="module" src="/assets/copy-code.js">',
-      '<script type="module" src="/assets/app-menu.js">',
+      `<script type="module" src="/assets/copy-code.js?v=${manifest.version}">`,
+      `<script type="module" src="/assets/app-menu.js?v=${manifest.version}">`,
     ]);
     const policy = res.headers.get('content-security-policy') ?? '';
     expect(policy.split('; ')).toContain("script-src 'self'");
@@ -130,7 +131,9 @@ describe('the embedding guide', () => {
     const page = await res.text();
     expect(codeBlocks(page).join()).toContain('<river-blogroll');
     expect(page).toContain('data-copyable');
-    expect(scripts(page)).toContain('<script type="module" src="/assets/copy-code.js">');
+    expect(scripts(page)).toContain(
+      `<script type="module" src="/assets/copy-code.js?v=${manifest.version}">`,
+    );
     expect(res.headers.get('content-security-policy')?.split('; ')).toContain("script-src 'self'");
   });
 });

@@ -5,7 +5,7 @@ import type { ShownRiver } from '../http/shown-river.ts';
 import { escapeHtml } from '../parse/html.ts';
 import { personPath } from '../river-path.ts';
 import { GUIDE_PATH } from './guide.ts';
-import { pageLayout, type Html } from './layout.ts';
+import { assetUrl, pageLayout, type Html } from './layout.ts';
 
 /** Everything one person follows. */
 export function personPage(name: string, rivers: ShownRiver[]): Html {
@@ -67,7 +67,7 @@ export function blogrollPage(hosted: HostedRiver): Html {
  * default to the server they come from, so the elements need only the list.
  */
 export function embedPage(hosted: HostedRiver): Html {
-  const head = html`<script type="module" src="/assets/copy-code.js"></script>`;
+  const head = html`<script type="module" src="${assetUrl('copy-code.js')}"></script>`;
   return pageLayout(
     { title: `${hosted.river.title}: embed`, head },
     html`${riverHeader('embed', hosted)}

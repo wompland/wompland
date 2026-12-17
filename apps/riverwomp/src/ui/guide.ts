@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { html, raw } from 'hono/html';
 import MarkdownIt from 'markdown-it';
 
-import { pageLayout, type Html } from './layout.ts';
+import { assetUrl, pageLayout, type Html } from './layout.ts';
 
 export const GUIDE_PATH = '/embed';
 
@@ -17,7 +17,7 @@ const GUIDE_FILE = new URL('../../docs/EMBED.md', import.meta.url);
 export function guidePage(): Html {
   const markdown = new MarkdownIt({ linkify: true });
   const body = markdown.render(readFileSync(GUIDE_FILE, 'utf8'));
-  const head = html`<script type="module" src="/assets/copy-code.js"></script>`;
+  const head = html`<script type="module" src="${assetUrl('copy-code.js')}"></script>`;
   return pageLayout(
     { title: 'Embed a blogroll or a river', head },
     html`<article class="guide" data-copyable>${raw(body)}</article>`,
