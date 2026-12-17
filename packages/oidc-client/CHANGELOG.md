@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.1](https://github.com/wompland/wompland/compare/oidc-client-v0.9.0...oidc-client-v0.9.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **oidc-client:** let a public route try silent sign-in ([e678008](https://github.com/wompland/wompland/commit/e678008618ccf668c8bd2a20fab21c176c2f4b05))
+* **riverwomp:** show who is signed in on public river pages ([4575932](https://github.com/wompland/wompland/commit/457593281758564353beb5983618222dd32d38a0))
+
 ## [0.9.0](https://github.com/wompland/wompland/compare/oidc-client-v0.8.0...oidc-client-v0.9.0) (2026-12-15)
 
 

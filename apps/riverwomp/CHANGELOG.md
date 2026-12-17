@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1](https://github.com/wompland/wompland/compare/riverwomp-v1.2.0...riverwomp-v1.2.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **riverwomp:** show who is signed in on public river pages ([4575932](https://github.com/wompland/wompland/commit/457593281758564353beb5983618222dd32d38a0))
+* **riverwomp:** show who is signed in on public river pages ([0ad1c65](https://github.com/wompland/wompland/commit/0ad1c658ce31e8a2ccbb50c29fca04abdbca156d))
+
 ## [1.2.0](https://github.com/wompland/wompland/compare/riverwomp-v1.1.0...riverwomp-v1.2.0) (2026-12-15)
 
 
