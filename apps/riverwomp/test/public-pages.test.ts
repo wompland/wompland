@@ -6,6 +6,7 @@ import type { RiverDraft } from '../src/river-draft.ts';
 import { openConfig } from './support/config.ts';
 import { LIST, OTHER, q, seed, setup } from './support/http-app.ts';
 import { headerSignIn } from './support/sign-in.ts';
+import manifest from '../package.json' with { type: 'json' };
 
 const FORWARDED = { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'river.example' };
 const RIVER = '/r/local/example/';
@@ -48,7 +49,7 @@ describe('hosted pages', () => {
     const res = await setup().app.request(BLOGROLL);
     expect(scripts(await res.text())).toEqual([
       '<script type="module" src="/static/client/river-blogroll.js">',
-      '<script type="module" src="/assets/app-menu.js">',
+      `<script type="module" src="/assets/app-menu.js?v=${manifest.version}">`,
     ]);
     expect(policyOf(res)).toEqual(
       [
@@ -78,7 +79,7 @@ describe('hosted pages', () => {
     const page = await res.text();
     expect(scripts(page)).toEqual([
       '<script type="module" src="/static/client/river-river.js">',
-      '<script type="module" src="/assets/app-menu.js">',
+      `<script type="module" src="/assets/app-menu.js?v=${manifest.version}">`,
     ]);
     expect(page).toContain('<link rel="stylesheet" href="/static/client/river.css" />');
     expect(policyOf(res)).toEqual(
@@ -108,7 +109,12 @@ describe('hosted pages', () => {
       const page = await signedIn.text();
       expect(page).toContain('popovertarget="app-menu"');
       expect(page).toContain('data-app-menu="sign-in"');
-      expect(page).toContain('<script type="module" src="/assets/app-menu.js">');
+      expect(page).toContain(
+        `<script type="module" src="/assets/app-menu.js?v=${manifest.version}">`,
+      );
+      expect(page).toContain(
+        `<link rel="stylesheet" href="/assets/styles.css?v=${manifest.version}" />`,
+      );
       expect(page).toBe(await (await app.request(path)).text());
     },
   );

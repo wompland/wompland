@@ -1,6 +1,16 @@
 import { html } from 'hono/html';
 
+import manifest from '../../package.json' with { type: 'json' };
+
 export type Html = ReturnType<typeof html>;
+
+/**
+ * A file vite builds into /assets, under a URL that changes with each release, so
+ * browsers fetch the new one instead of keeping the copy from before a deploy.
+ */
+export function assetUrl(file: string): string {
+  return `/assets/${file}?v=${manifest.version}`;
+}
 
 export interface LayoutProps {
   title: string;
@@ -19,7 +29,7 @@ export function homeLayout(props: LayoutProps, body: Html): Html {
  * one that fits.
  */
 export function pageLayout({ title, head }: LayoutProps, body: Html): Html {
-  const script = html`<script type="module" src="/assets/app-menu.js"></script>`;
+  const script = html`<script type="module" src="${assetUrl('app-menu.js')}"></script>`;
   return layout({ title, head: html`${head ?? ''}${script}` }, account(), body);
 }
 
@@ -80,7 +90,7 @@ function layout({ title, head }: LayoutProps, account: Html, body: Html): Html {
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/site.webmanifest" />
-        <link rel="stylesheet" href="/assets/styles.css" />
+        <link rel="stylesheet" href="${assetUrl('styles.css')}" />
         ${head ?? ''}
       </head>
       <body class="bg-base-100 text-body text-base-content min-h-screen">
