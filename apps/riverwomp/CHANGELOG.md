@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/wompland/wompland/compare/riverwomp-v1.2.1...riverwomp-v1.3.0) (2026-12-17)
+
+
+### Features
+
+* **riverwomp:** show how to embed a river or blogroll ([19a1d8a](https://github.com/wompland/wompland/commit/19a1d8add578af16d23e8762feec7d13e1ef297d))
+* **riverwomp:** show how to embed a river or blogroll ([b103a13](https://github.com/wompland/wompland/commit/b103a137bd63d3bcf9ac3531aa01a884316e4c83))
+
 ## [1.2.1](https://github.com/wompland/wompland/compare/riverwomp-v1.2.0...riverwomp-v1.2.1) (2026-12-17)
 
 
