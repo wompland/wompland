@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.1](https://github.com/wompland/wompland/compare/authwomp-v1.8.0...authwomp-v1.8.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **authwomp:** give built assets a URL per release ([1271acb](https://github.com/wompland/wompland/commit/1271acb9bd904a8879a78ba012453da8a189e905))
+* **authwomp:** give built assets a URL per release ([bfa68a1](https://github.com/wompland/wompland/commit/bfa68a154e2304868a7a1e1c3705aa4b02af7dd8))
+
 ## [1.8.0](https://github.com/wompland/wompland/compare/authwomp-v1.7.0...authwomp-v1.8.0) (2026-12-15)
 
 
