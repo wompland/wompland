@@ -1,7 +1,7 @@
 import { html } from 'hono/html';
 
 import type { RiverField, RiverForm, RiverFormErrors } from '../river-draft.ts';
-import { managementLayout, type Html } from './layout.ts';
+import { pageLayout, type Html } from './layout.ts';
 
 export interface RiverFormProps {
   values: RiverForm;
@@ -16,8 +16,8 @@ export type TubeWompOffer =
   { kind: 'off' } | { kind: 'unreachable' } | { kind: 'lists'; lists: RiverForm[] };
 
 export function newRiverPage(props: RiverFormProps, offer: TubeWompOffer): Html {
-  return managementLayout(
-    'Add a river',
+  return pageLayout(
+    { title: 'Add a river' },
     html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Add a river</h1>
       ${tubewompSection(offer)} ${riverForm(props, '/rivers', 'Add river')}`,
   );
@@ -55,8 +55,8 @@ function offeredLists(lists: RiverForm[]): Html {
 }
 
 export function editRiverPage(props: RiverFormProps, id: string): Html {
-  return managementLayout(
-    'Edit river',
+  return pageLayout(
+    { title: 'Edit river' },
     html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Edit river</h1>
       ${riverForm(props, `/rivers/${id}`, 'Save')}`,
   );

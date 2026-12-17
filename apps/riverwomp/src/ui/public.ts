@@ -3,12 +3,12 @@ import { html } from 'hono/html';
 import type { ServerOrigin } from '../http/origin.ts';
 import type { ShownRiver } from '../http/shown-river.ts';
 import { personPath } from '../river-path.ts';
-import { publicLayout, type Html } from './layout.ts';
+import { pageLayout, type Html } from './layout.ts';
 
 /** Everything one person follows. */
 export function personPage(name: string, rivers: ShownRiver[]): Html {
   const title = `Rivers by ${name}`;
-  return publicLayout(
+  return pageLayout(
     { title },
     html`<h1 class="text-h1 mb-6 font-bold tracking-tight">${title}</h1>
       <ul class="border-base-content divide-base-content divide-y-2 border-y-2">
@@ -60,7 +60,7 @@ export function blogrollPage(hosted: HostedRiver): Html {
 }
 
 export function notFoundPage(): Html {
-  return publicLayout(
+  return pageLayout(
     { title: 'Not found' },
     html`<h1 class="text-h1 mb-4 font-bold tracking-tight">Not found</h1>
       <p>There is no river here.</p>`,
@@ -73,7 +73,7 @@ type View = 'river' | 'blogroll';
 function hostedPage(view: View, { river, owner }: HostedRiver, element: Html): Html {
   const head = html`<link rel="stylesheet" href="/static/client/river.css" />
     <script type="module" src="/static/client/river-${view}.js"></script>`;
-  return publicLayout(
+  return pageLayout(
     { title: view === 'river' ? river.title : `${river.title}: blogroll`, head },
     html`<p class="text-small mb-4">
         <a class="link" href="${personPath(owner)}">Rivers by ${owner}</a>

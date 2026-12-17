@@ -15,6 +15,7 @@ export const headerSignIn: SignIn = {
     c.set('user', { sub, confirmedAt: Number(confirmedAt ?? 0), ...(username && { username }) });
     await next();
   },
+  silentSignIn: (_c, next) => next(),
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
   accessToken: (c) => Promise.resolve(`token of ${c.req.header('x-person') ?? 'nobody'}`),
 };

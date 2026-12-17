@@ -48,19 +48,65 @@ describe('silent sign-in', () => {
     expect(await res.text()).toContain('river-of-news feed reader');
   });
 
+  it.each(['/r/local/', '/r/local/example/', '/r/local/example/blogroll'])(
+    'sends a browser opening %s to AuthWomp, to come back to the same page',
+    async (path) => {
+      const res = await app.request(path, { headers: NAVIGATION });
+      expect(res.status).toBe(302);
+      const authorize = new URL(res.headers.get('location') ?? '');
+      expect(authorize.origin + authorize.pathname).toBe(`${ISSUER}/authorize`);
+      expect(authorize.searchParams.get('prompt')).toBe('none');
+    },
+  );
+
+  it('shows a river page to a browser that already tried', async () => {
+    const first = await app.request('/r/local/example/', { headers: NAVIGATION });
+    const cookie = first.headers
+      .getSetCookie()
+      .map((set) => set.split(';')[0])
+      .find((pair) => pair?.startsWith('riverwomp_stay_signed_out='));
+    expect(cookie).toBeDefined();
+    const again = await app.request('/r/local/example/', {
+      headers: { ...NAVIGATION, cookie: cookie ?? '' },
+    });
+    expect(again.status).toBe(200);
+  });
+
+  it.each([
+    ['crawlers', {}],
+    ['link unfurlers', { accept: 'text/html' }],
+    [
+      'a site that embeds the river in a frame',
+      { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' },
+    ],
+  ])('shows a river page to %s', async (_who, headers) => {
+    const res = await app.request('/r/local/example/', { headers });
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
   it.each([
     '/healthz',
-    '/r/local/',
-    '/r/local/example/',
-    '/r/local/example/blogroll',
     '/r/local/example/river.json',
+    '/r/local/example/blogroll.json',
     '/static/client/river-river.js',
     `/api/river?url=${encodeURIComponent(LIST)}`,
+    `/getriverfromopml?url=${encodeURIComponent(LIST)}`,
   ])('never redirects %s', async (path) => {
     expect((await app.request(path, { headers: NAVIGATION })).status).toBe(200);
   });
 
   it('never redirects a public address that shows nothing', async () => {
-    expect((await app.request('/r/nobody/nope/', { headers: NAVIGATION })).status).toBe(404);
+    for (const path of [
+      '/r/nobody/',
+      '/r/nobody/nope/',
+      '/r/local/nope/blogroll',
+      '/r/local/nope/river.json',
+    ]) {
+      expect([path, (await app.request(path, { headers: NAVIGATION })).status]).toEqual([
+        path,
+        404,
+      ]);
+    }
   });
 });

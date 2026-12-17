@@ -44,9 +44,9 @@ export interface OidcClientOptions {
   cookiePrefix: string;
   /**
    * Signs in someone AuthWomp already knows when they open a page of the womp,
-   * without asking, like Gmail does for a Google account. Routes registered
-   * before `routes` are never affected, so mount `routes` after every public
-   * route.
+   * without asking, like Gmail does for a Google account. `routes` tries it for
+   * every route registered after it. A route registered before `routes` tries
+   * it only when it puts the client's `silentSignIn` middleware in front.
    */
   silentSignIn?: boolean;
   fetch?: typeof fetch;
@@ -86,7 +86,7 @@ export class OidcClient {
   readonly #signInCookie: string;
   /** While set, the womp makes no silent sign-in, so people stay signed out. */
   readonly #staySignedOutCookie: string;
-  readonly #silentSignIn: boolean;
+  readonly #signsInSilently: boolean;
   readonly #secure: boolean;
   readonly #now: () => Date;
 
@@ -99,7 +99,7 @@ export class OidcClient {
     this.#sessionCookie = `${options.cookiePrefix}_session`;
     this.#signInCookie = `${options.cookiePrefix}_sign_in`;
     this.#staySignedOutCookie = `${options.cookiePrefix}_stay_signed_out`;
-    this.#silentSignIn = options.silentSignIn ?? false;
+    this.#signsInSilently = options.silentSignIn ?? false;
     this.#secure = options.config.appUrl.startsWith('https:');
     this.routes = this.#createRoutes();
   }
@@ -153,7 +153,7 @@ export class OidcClient {
     routes.get('/auth/me', this.requireUser, (c) => c.json(c.var.user));
     routes.get('/auth/apps', (c) => this.#apps(c));
     routes.get('/auth/signed-out', (c) => c.html(signedOutPage()));
-    if (this.#silentSignIn) routes.use('*', this.#trySilentSignIn);
+    routes.use('*', this.silentSignIn);
     return routes;
   }
 
@@ -167,9 +167,10 @@ export class OidcClient {
   /**
    * Sends a page load with no session to AuthWomp once, to come back signed in
    * if AuthWomp knows the person. The stay-signed-out cookie, set before going,
-   * makes the page load normally when they come back without a code.
+   * makes the page load normally when they come back without a code. Lets
+   * every request through when the womp was made without `silentSignIn`.
    */
-  readonly #trySilentSignIn: MiddlewareHandler<OidcEnv> = async (c, next) => {
+  readonly silentSignIn: MiddlewareHandler = async (c, next) => {
     if (!this.#maySignInSilently(c) || (await this.#currentSession(c)) !== undefined) return next();
     this.#staySignedOut(c, SILENT_RETRY_SECONDS);
     const url = new URL(c.req.url);
@@ -181,6 +182,7 @@ export class OidcClient {
 
   #maySignInSilently(c: Context): boolean {
     return (
+      this.#signsInSilently &&
       isPageLoad(c) &&
       !c.req.path.startsWith('/auth/') &&
       getCookie(c, this.#staySignedOutCookie) === undefined

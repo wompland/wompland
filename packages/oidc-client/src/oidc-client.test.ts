@@ -573,6 +573,9 @@ describe('silent sign-in', () => {
     });
     silent = new Hono<OidcEnv>()
       .get('/published/:name', (c) => c.text('public'))
+      .get('/shared/:name', client.silentSignIn, async (c) =>
+        c.text((await client.signedIn(c)) ? 'shared, signed in' : 'shared'),
+      )
       .route('/', client.routes)
       .get('/', async (c) => c.text((await client.signedIn(c)) ? 'home' : 'landing'))
       .use('*', client.requireUser)
@@ -698,6 +701,40 @@ describe('silent sign-in', () => {
     const response = await browse('/published/ada');
     assert.equal(response.status, 200);
     assert.deepEqual(response.headers.getSetCookie(), []);
+  });
+
+  describe('on a route registered before it that asks for it', () => {
+    it('signs in someone the provider knows and goes back to the page', async () => {
+      const response = await browse('/shared/ada');
+      assert.equal(
+        new URL(response.headers.get('location') ?? '').searchParams.get('prompt'),
+        'none',
+      );
+      const callback = await answerAs(response, { code: 'the-code' });
+      assert.equal(callback.headers.get('location'), '/shared/ada');
+      assert.equal(await (await browse('/shared/ada')).text(), 'shared, signed in');
+    });
+
+    it('shows the page to someone the provider does not know, without asking twice', async () => {
+      await answerAs(await browse('/shared/ada'), { error: 'login_required' });
+      const response = await browse('/shared/ada');
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), 'shared');
+    });
+
+    it('leaves a page embedded in a frame on another site alone', async () => {
+      const frame = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' };
+      const response = await browse('/shared/ada', { headers: frame });
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.headers.getSetCookie(), []);
+    });
+
+    it('lets every request through when the womp does not sign in silently', async () => {
+      const client = new OidcClient({ config, cookiePrefix: 'app', fetch: provider.fetch });
+      const shared = new Hono().get('/shared', client.silentSignIn, (c) => c.text('shared'));
+      const response = await shared.request('/shared', { headers: NAVIGATION });
+      assert.equal(response.status, 200);
+    });
   });
 
   it('leaves its own routes alone', async () => {

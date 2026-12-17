@@ -1,4 +1,4 @@
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { cors } from 'hono/cors';
 
 import type { River } from '../db/store.ts';
@@ -13,7 +13,7 @@ import {
 } from '../ui/public.ts';
 import { feedListBody, riverBody, sendError, sendJson } from './api.ts';
 import type { AppDeps } from './app.ts';
-import { blogrollCsp, PLAIN_CSP, riverCsp, setPageHeaders } from './csp.ts';
+import { blogrollCsp, pageCsp, riverCsp, setPageHeaders } from './csp.ts';
 import { serverOrigin, type ServerOrigin } from './origin.ts';
 import { shownRiver } from './shown-river.ts';
 
@@ -25,94 +25,137 @@ const REDIRECT_MAX_AGE_SECONDS = 24 * 60 * 60;
 
 type Reply = Response | Promise<Response>;
 
+/** A person's rivers, under their public name. */
+interface Person {
+  owner: string;
+  rivers: River[];
+}
+
 /** A river and its owner's public name. */
 interface Found {
   river: River;
   owner: string;
 }
 
+/** What the lookups hand to the reply. */
+interface PublicEnv {
+  Variables: { person: Person; found: Found };
+}
+
 /** A page that shows one river through one of the embeds. */
 interface HostedPage {
-  csp: (origin: ServerOrigin) => string;
+  csp: (origin: ServerOrigin, issuer: string | undefined) => string;
   render: (hosted: HostedRiver) => Html;
 }
+
+const letThrough: MiddlewareHandler = (_c, next) => next();
 
 /**
  * Everyone's rivers, at `/r/<username>/<slug>/`, open to anyone. The owner's id and
  * earlier usernames redirect to the current one. An address that shows nothing is a
- * 404 whether or not it names a person, so ids reveal nothing.
+ * 404 whether or not it names a person, so ids reveal nothing. Each page is the same
+ * for everyone, but a person's browser opening one may first sign in silently, so
+ * its header shows who they are.
  */
-export function publicRoutes(deps: AppDeps): Hono {
+export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
   const { store } = deps;
   const { usernames } = store;
+  const issuer = deps.config.signIn?.issuer;
+  const signInSilently = deps.signIn?.silentSignIn ?? letThrough;
 
-  const atPerson = (reply: (c: Context, owner: string, rivers: River[]) => Reply) => {
-    return (c: Context) => {
-      const name = c.req.param('owner') ?? '';
-      const ownerId = usernames.ownerNamed(name);
-      const rivers = store.rivers.listFor(ownerId);
-      if (rivers.length === 0) return notFound(c);
-      const owner = usernames.publicNameOf(ownerId);
-      return name === owner ? reply(c, owner, rivers) : moved(c, personPath(owner));
-    };
+  const notFound = (c: Context): Reply => {
+    setPageHeaders(c, pageCsp(issuer));
+    return c.html(notFoundPage(), 404);
+  };
+
+  const findPerson: MiddlewareHandler<PublicEnv> = async (c, next) => {
+    const name = c.req.param('owner') ?? '';
+    const ownerId = usernames.ownerNamed(name);
+    const rivers = store.rivers.listFor(ownerId);
+    if (rivers.length === 0) return notFound(c);
+    const owner = usernames.publicNameOf(ownerId);
+    if (name !== owner) return moved(c, personPath(owner));
+    c.set('person', { owner, rivers });
+    await next();
   };
 
   /** `file` is what follows the river's path, so a redirect leads to the same one. */
-  const atRiver = (
-    file: string,
-    reply: (c: Context, found: Found) => Reply,
-    missing = notFound,
-  ) => {
-    return (c: Context) => {
+  const findRiver =
+    (file: string, missing: (c: Context) => Reply = notFound): MiddlewareHandler<PublicEnv> =>
+    async (c, next) => {
       const name = c.req.param('owner') ?? '';
       const ownerId = usernames.ownerNamed(name);
       const river = store.rivers.findBySlug(ownerId, c.req.param('slug') ?? '');
       if (!river) return missing(c);
       const owner = usernames.publicNameOf(ownerId);
       if (name !== owner) return moved(c, riverPath(owner, river.slug) + file);
-      return reply(c, { river, owner });
+      c.set('found', { river, owner });
+      await next();
     };
+
+  const person = (c: Context<PublicEnv>) => {
+    const { owner, rivers } = c.var.person;
+    setPageHeaders(c, pageCsp(issuer));
+    return c.html(
+      personPage(
+        owner,
+        rivers.map((river) => shownRiver(store, river)),
+      ),
+    );
   };
 
-  const page = (file: string, { csp, render }: HostedPage) =>
-    atRiver(file, (c, { river, owner }) => {
+  const page =
+    ({ csp, render }: HostedPage) =>
+    (c: Context<PublicEnv>) => {
+      const { river, owner } = c.var.found;
       const origin = serverOrigin(c, deps.config);
-      setPageHeaders(c, csp(origin));
+      setPageHeaders(c, csp(origin, issuer));
       return c.html(render({ river: shownRiver(store, river), owner, origin }));
-    });
+    };
 
-  const json = (file: string, body: (deps: AppDeps, opmlUrl: string) => unknown) =>
-    atRiver(file, (c, { river }) => sendJson(c, body(deps, river.opmlUrl)), missingFile);
+  const json = (body: (deps: AppDeps, opmlUrl: string) => unknown) => (c: Context<PublicEnv>) =>
+    sendJson(c, body(deps, c.var.found.river.opmlUrl));
 
-  const personWithoutSlash = atPerson((c, owner) => moved(c, personPath(owner)));
-  const person = atPerson((c, owner, rivers) => {
-    setPageHeaders(c, PLAIN_CSP);
-    const shown = rivers.map((river) => shownRiver(store, river));
-    return c.html(personPage(owner, shown));
-  });
-  const riverWithoutSlash = atRiver('', (c, { river, owner }) =>
-    moved(c, riverPath(owner, river.slug)),
-  );
+  const personWithoutSlash = (c: Context<PublicEnv>) => moved(c, personPath(c.var.person.owner));
+  const riverWithoutSlash = (c: Context<PublicEnv>) => {
+    const { river, owner } = c.var.found;
+    return moved(c, riverPath(owner, river.slug));
+  };
 
-  return new Hono()
-    .get('/r/:owner', personWithoutSlash)
-    .get('/r/:owner/', person)
-    .get('/r/:owner/:slug', riverWithoutSlash)
-    .get('/r/:owner/:slug/', page('', { csp: riverCsp, render: riverPage }))
-    .get('/r/:owner/:slug/blogroll', page('blogroll', { csp: blogrollCsp, render: blogrollPage }))
-    .get('/r/:owner/:slug/river.json', cors(), json('river.json', riverBody))
-    .get('/r/:owner/:slug/blogroll.json', cors(), json('blogroll.json', feedListBody))
+  return new Hono<PublicEnv>()
+    .get('/r/:owner', findPerson, personWithoutSlash)
+    .get('/r/:owner/', findPerson, signInSilently, person)
+    .get('/r/:owner/:slug', findRiver(''), riverWithoutSlash)
+    .get(
+      '/r/:owner/:slug/',
+      findRiver(''),
+      signInSilently,
+      page({ csp: riverCsp, render: riverPage }),
+    )
+    .get(
+      '/r/:owner/:slug/blogroll',
+      findRiver('blogroll'),
+      signInSilently,
+      page({ csp: blogrollCsp, render: blogrollPage }),
+    )
+    .get(
+      '/r/:owner/:slug/river.json',
+      cors(),
+      findRiver('river.json', missingFile),
+      json(riverBody),
+    )
+    .get(
+      '/r/:owner/:slug/blogroll.json',
+      cors(),
+      findRiver('blogroll.json', missingFile),
+      json(feedListBody),
+    )
     .get('/r/*', notFound);
 }
 
 function moved(c: Context, path: string): Response {
   c.header('Cache-Control', `public, max-age=${REDIRECT_MAX_AGE_SECONDS}`);
   return c.redirect(path, 301);
-}
-
-function notFound(c: Context): Reply {
-  setPageHeaders(c, PLAIN_CSP);
-  return c.html(notFoundPage(), 404);
 }
 
 function missingFile(c: Context): Response {

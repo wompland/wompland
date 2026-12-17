@@ -11,30 +11,32 @@ const BASE = [
   "base-uri 'none'",
 ];
 
-/** What every public page allows. None of them has a form. */
-const COMMON = [...BASE, "form-action 'none'"];
-
 /**
- * The pages behind sign-in. Their app menu shows each womp's logo, from that womp, and
- * signs out with a form that goes on to the sign-in service at `issuer`.
+ * What the header's app menu needs on every page but the homepage: its script,
+ * which asks who is signed in; each womp's logo, from that womp; and the sign-out
+ * form, which goes on to the sign-in service at `issuer`.
  */
-export function managementCsp(issuer: string | undefined): string {
+function appMenu(issuer: string | undefined): string[] {
   const formTargets = issuer === undefined ? [] : [new URL(issuer).origin];
   return [
     ...BASE,
     ['form-action', "'self'", ...formTargets].join(' '),
     "script-src 'self'",
     "img-src 'self' https:",
-    "connect-src 'self'",
-  ].join('; ');
+  ];
 }
 
-/** A page that runs no scripts. */
-export const PLAIN_CSP = [...COMMON, "img-src 'self'"].join('; ');
+/** A page with nothing but the app menu, such as the pages behind sign-in. */
+export function pageCsp(issuer: string | undefined): string {
+  return [...appMenu(issuer), "connect-src 'self'"].join('; ');
+}
+
+/** The homepage runs no scripts and has no form. */
+export const PLAIN_CSP = [...BASE, "form-action 'none'", "img-src 'self'"].join('; ');
 
 /** The blogroll page loads only River's own module and stylesheet. */
-export function blogrollCsp(origin: ServerOrigin): string {
-  return [...COMMON, "script-src 'self'", "img-src 'self'", connectSrc(origin)].join('; ');
+export function blogrollCsp(origin: ServerOrigin, issuer: string | undefined): string {
+  return [...appMenu(issuer), connectSrc(origin)].join('; ');
 }
 
 /**
@@ -44,11 +46,9 @@ export function blogrollCsp(origin: ServerOrigin): string {
  * page, but blocks an `http:` medium that media-src does not list. Item bodies go
  * in through the `river` Trusted Types policy, so no other script can write markup.
  */
-export function riverCsp(origin: ServerOrigin): string {
+export function riverCsp(origin: ServerOrigin, issuer: string | undefined): string {
   return [
-    ...COMMON,
-    "script-src 'self'",
-    "img-src 'self' https:",
+    ...appMenu(issuer),
     'media-src https: http:',
     `connect-src 'self' ${new URL(origin.base).origin}`,
     "require-trusted-types-for 'script'",
