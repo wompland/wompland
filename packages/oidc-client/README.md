@@ -74,7 +74,15 @@ The rules:
   `Sec-Fetch-Dest`.
 - `routes` tries it as middleware for every route registered after it, except
   `/auth/*`. Routes registered before `routes`, such as published pages, feeds
-  and APIs, never see it.
+  and APIs, never see it, unless they put `signIn.silentSignIn` in front:
+
+  ```ts
+  app.get('/p/:slug', signIn.silentSignIn, publishedPage); // a public page that shows who is signed in
+  ```
+
+  The middleware follows the same rules and does nothing when the womp was
+  made without `silentSignIn: true`.
+
 - Before going, the womp sets the `<prefix>_stay_signed_out` cookie for five
   minutes, which stops another attempt. A browser that drops cookies comes
   back to a "Sign-in expired" page instead of looping.
