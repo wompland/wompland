@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import manifest from '../../package.json' with { type: 'json' };
 import { createTestApp, signIn } from './testing.ts';
 
 describe('security headers', () => {
@@ -29,5 +30,14 @@ describe('security headers', () => {
     assert.match(csp, /font-src 'self' data:(;|$)/);
     // Profile pictures come from GitHub and Gravatar.
     assert.match(csp, /img-src 'self' https: data:(;|$)/);
+  });
+});
+
+describe('built assets', () => {
+  it('links the stylesheet and scripts under a URL for this release', async () => {
+    const t = await createTestApp();
+    const page = await (await t.app.request('/login')).text();
+    assert.ok(page.includes(`href="/assets/styles.css?v=${manifest.version}"`), 'stylesheet');
+    assert.ok(page.includes(`src="/assets/passkeys.js?v=${manifest.version}"`), 'script');
   });
 });
