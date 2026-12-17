@@ -103,7 +103,7 @@ describe('usernames', () => {
 
   it('checks the username on the change page as it is typed, with the same script as the finish page', async () => {
     const form = await page(ada, '/account/username');
-    assert.match(form, /src="\/assets\/username-check\.js"/);
+    assert.match(form, /src="\/assets\/username-check\.js\?v=[^"]+"/);
     assert.match(form, /data-username-form/);
     assert.match(form, /data-username-message/);
   });

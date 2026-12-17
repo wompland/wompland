@@ -1,7 +1,16 @@
 import { html } from 'hono/html';
+import manifest from '../../package.json' with { type: 'json' };
 import type { User } from '../core/account.ts';
 
 export type Html = ReturnType<typeof html>;
+
+/**
+ * A file vite builds into /assets, under a URL that changes with each release, so
+ * browsers fetch the new one instead of keeping the copy from before a deploy.
+ */
+function assetUrl(file: string): string {
+  return `/assets/${file}?v=${manifest.version}`;
+}
 
 export interface LayoutProps {
   title: string;
@@ -22,11 +31,11 @@ export function layout(props: LayoutProps, body: Html): Html {
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/site.webmanifest" />
-        <link rel="stylesheet" href="/assets/styles.css" />
+        <link rel="stylesheet" href="${assetUrl('styles.css')}" />
         ${
           props.script === undefined
             ? ''
-            : html`<script type="module" src="/assets/${props.script}.js"></script>`
+            : html`<script type="module" src="${assetUrl(`${props.script}.js`)}"></script>`
         }
       </head>
       <body class="bg-base-200 text-body min-h-screen">
