@@ -3,7 +3,7 @@ import { html } from 'hono/html';
 import type { ShownRiver } from '../http/shown-river.ts';
 import { personPath } from '../river-path.ts';
 import type { IsoDate } from '../types.ts';
-import { managementLayout, type Html } from './layout.ts';
+import { pageLayout, type Html } from './layout.ts';
 import { timeAgo } from './time-ago.ts';
 
 /** One of the person's own rivers, with how its OPML list is doing. */
@@ -17,8 +17,8 @@ export interface OwnRiver extends ShownRiver {
 
 /** Everything the signed-in person follows. */
 export function ownRiversPage(publicName: string, rivers: OwnRiver[], now: Date): Html {
-  return managementLayout(
-    'Your rivers',
+  return pageLayout(
+    { title: 'Your rivers' },
     html`<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-h2 md:text-h1 font-bold tracking-tight">Your rivers</h1>
         <a class="btn btn-primary" href="/rivers/new">Add river</a>
@@ -90,8 +90,8 @@ function actionLink(label: string, href: string, riverTitle: string, style = '')
 
 /** Asks before deleting. */
 export function deleteRiverPage(river: ShownRiver, id: string): Html {
-  return managementLayout(
-    'Delete river',
+  return pageLayout(
+    { title: 'Delete river' },
     html`<h1 class="text-h2 mb-4 font-bold tracking-tight">Delete ${river.title}?</h1>
       <p class="mb-6">
         Its pages and files at <span class="font-mono">${river.path}</span> stop working. Nothing
@@ -106,8 +106,8 @@ export function deleteRiverPage(river: ShownRiver, id: string): Html {
 
 /** A page that says one thing, such as an error. */
 export function messagePage(title: string, message: string): Html {
-  return managementLayout(
-    title,
+  return pageLayout(
+    { title },
     html`<h1 class="text-h2 mb-4 font-bold tracking-tight">${title}</h1>
       <p class="mb-6">${message}</p>
       <a class="btn btn-primary" href="/">Your rivers</a>`,

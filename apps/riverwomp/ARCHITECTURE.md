@@ -41,9 +41,16 @@ that need it. A route added after sign-in is private unless someone moves it.
 Someone already signed in to AuthWomp is signed in when they open RiverWomp,
 with no "Sign in" click, through the client's silent sign-in. Their browser
 makes one round trip to AuthWomp with `prompt=none`. Visitors AuthWomp does
-not know see the homepage, and crawlers always get it with a 200. Only page
-loads that reach sign-in are redirected, so the public routes above never
-are.
+not know see the homepage, and crawlers always get it with a 200. Page loads
+that reach sign-in are redirected, and so are the public pages that show a
+river, a blogroll or a person's rivers, once they know the river or person
+exists. Their JSON, the API, the assets and a 404 never are, and neither is a
+page loaded in a frame.
+
+Public pages are the same for everyone, so caches and embeds can share them.
+Every page but the homepage has both the app menu and a "Sign in" link in its
+header, and `src/client/app-menu.ts` shows the one that fits, from
+`/auth/me`.
 
 ## Code
 

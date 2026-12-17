@@ -5,6 +5,7 @@ import { LOCAL_OWNER, ownerId } from '../src/owner.ts';
 import type { RiverDraft } from '../src/river-draft.ts';
 import { openConfig } from './support/config.ts';
 import { LIST, OTHER, q, seed, setup } from './support/http-app.ts';
+import { headerSignIn } from './support/sign-in.ts';
 
 const FORWARDED = { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'river.example' };
 const RIVER = '/r/local/example/';
@@ -47,18 +48,19 @@ describe('hosted pages', () => {
     const res = await setup().app.request(BLOGROLL);
     expect(scripts(await res.text())).toEqual([
       '<script type="module" src="/static/client/river-blogroll.js">',
+      '<script type="module" src="/assets/app-menu.js">',
     ]);
     expect(policyOf(res)).toEqual(
       [
         "default-src 'none'",
         "manifest-src 'self'",
-        "form-action 'none'",
+        "form-action 'self'",
         "frame-ancestors 'none'",
         "base-uri 'none'",
         "script-src 'self'",
         "style-src 'self'",
         "font-src 'self'",
-        "img-src 'self'",
+        "img-src 'self' https:",
         "connect-src 'self' http://localhost ws://localhost",
       ].sort(),
     );
@@ -74,13 +76,16 @@ describe('hosted pages', () => {
   it('loads nothing but RiverWomp’s own files on the river page, and takes markup only from its policy', async () => {
     const res = await setup().app.request(RIVER);
     const page = await res.text();
-    expect(scripts(page)).toEqual(['<script type="module" src="/static/client/river-river.js">']);
+    expect(scripts(page)).toEqual([
+      '<script type="module" src="/static/client/river-river.js">',
+      '<script type="module" src="/assets/app-menu.js">',
+    ]);
     expect(page).toContain('<link rel="stylesheet" href="/static/client/river.css" />');
     expect(policyOf(res)).toEqual(
       [
         "default-src 'none'",
         "manifest-src 'self'",
-        "form-action 'none'",
+        "form-action 'self'",
         "frame-ancestors 'none'",
         "base-uri 'none'",
         "script-src 'self'",
@@ -93,6 +98,35 @@ describe('hosted pages', () => {
         'trusted-types river',
       ].sort(),
     );
+  });
+
+  it.each([RIVER, BLOGROLL, '/r/local/', '/r/local/nope/'])(
+    'gives %s a header with the app menu and a way to sign in, the same for everyone',
+    async (path) => {
+      const { app } = setup({ signIn: headerSignIn });
+      const signedIn = await app.request(path, { headers: { 'x-person': 'local' } });
+      const page = await signedIn.text();
+      expect(page).toContain('popovertarget="app-menu"');
+      expect(page).toContain('data-app-menu="sign-in"');
+      expect(page).toContain('<script type="module" src="/assets/app-menu.js">');
+      expect(page).toBe(await (await app.request(path)).text());
+    },
+  );
+
+  it('lets the app menu sign out through the sign-in service', async () => {
+    const config = openConfig({
+      OIDC_ISSUER: 'https://auth.example/realm',
+      OIDC_CLIENT_ID: 'riverwomp',
+      OIDC_CLIENT_SECRET: 'secret',
+      APP_URL: 'https://river.example',
+      SESSION_SECRET: 'x'.repeat(32),
+    });
+    const { app } = setup({ config, signIn: headerSignIn });
+    for (const path of [RIVER, BLOGROLL, '/r/local/', '/r/local/nope/']) {
+      expect(policyOf(await app.request(path)), path).toContain(
+        "form-action 'self' https://auth.example",
+      );
+    }
   });
 
   it('ignores X-Forwarded-Proto and X-Forwarded-Host', async () => {

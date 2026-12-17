@@ -23,7 +23,7 @@ import {
 import type { Html } from '../ui/layout.ts';
 import { deleteRiverPage, messagePage, ownRiversPage, type OwnRiver } from '../ui/rivers.ts';
 import type { AppDeps } from './app.ts';
-import { managementCsp, setPageHeaders } from './csp.ts';
+import { pageCsp, setPageHeaders } from './csp.ts';
 import { serverOrigin } from './origin.ts';
 import { shownRiver } from './shown-river.ts';
 
@@ -39,7 +39,7 @@ const MAX_FORM_BYTES = 64 * 1024;
 export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
   const { store } = deps;
   const page = (c: Context, body: Html, status: 200 | 400 | 404 | 409 | 500 = 200) => {
-    setPageHeaders(c, managementCsp(deps.config.signIn?.issuer));
+    setPageHeaders(c, pageCsp(deps.config.signIn?.issuer));
     c.header('Cache-Control', 'private, no-cache');
     return c.html(body, status);
   };

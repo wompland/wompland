@@ -22,7 +22,10 @@ import { publicRoutes } from './public.ts';
 import { createSocketHub, MAX_FRAME_BYTES } from './socket.ts';
 
 /** The part of the sign-in client the app uses. */
-export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn' | 'accessToken'>;
+export type SignIn = Pick<
+  OidcClient,
+  'routes' | 'requireUser' | 'silentSignIn' | 'signedIn' | 'accessToken'
+>;
 
 export interface AppDeps {
   store: Store;

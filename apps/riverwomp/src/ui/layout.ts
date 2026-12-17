@@ -8,20 +8,26 @@ export interface LayoutProps {
   head?: Html;
 }
 
-/** A page anyone may open. It asks nothing about the session, so it can only offer to sign in. */
-export function publicLayout(props: LayoutProps, body: Html): Html {
-  return layout(props, html`<a class="btn btn-ghost btn-sm ml-auto" href="/">Sign in</a>`, body);
-}
-
-/** The homepage, which offers to sign in in its body. */
+/** The homepage, which offers to sign in in its body and runs no script. */
 export function homeLayout(props: LayoutProps, body: Html): Html {
   return layout(props, html``, body);
 }
 
-/** A page for the person who is signed in, with their app menu. */
-export function managementLayout(title: string, body: Html): Html {
-  const head = html`<script type="module" src="/assets/app-menu.js"></script>`;
-  return layout({ title, head }, appMenu(), body);
+/**
+ * Every other page. Its header is the same for everyone, so public pages can be shared,
+ * and holds both the app menu and a way to sign in. src/client/app-menu.ts shows the
+ * one that fits.
+ */
+export function pageLayout({ title, head }: LayoutProps, body: Html): Html {
+  const script = html`<script type="module" src="/assets/app-menu.js"></script>`;
+  return layout({ title, head: html`${head ?? ''}${script}` }, account(), body);
+}
+
+function account(): Html {
+  return html`${appMenu()}
+    <a class="btn btn-ghost btn-sm ml-auto" href="/auth/login" data-app-menu="sign-in" hidden
+      >Sign in</a
+    >`;
 }
 
 /**
