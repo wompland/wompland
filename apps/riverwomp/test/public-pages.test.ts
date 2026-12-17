@@ -100,7 +100,7 @@ describe('hosted pages', () => {
     );
   });
 
-  it.each([RIVER, BLOGROLL, '/r/local/', '/r/local/nope/'])(
+  it.each([RIVER, BLOGROLL, `${RIVER}embed`, '/embed', '/r/local/', '/r/local/nope/'])(
     'gives %s a header with the app menu and a way to sign in, the same for everyone',
     async (path) => {
       const { app } = setup({ signIn: headerSignIn });
@@ -222,6 +222,7 @@ describe('public addresses and usernames', () => {
     ['/news', 'news/'],
     ['/news/', 'news/'],
     ['/news/blogroll', 'news/blogroll'],
+    ['/news/embed', 'news/embed'],
     ['/news/river.json', 'news/river.json'],
     ['/news/blogroll.json', 'news/blogroll.json'],
   ])('redirects /r/<earlier username>%s straight to the newest', async (path, target) => {
@@ -261,6 +262,7 @@ describe('public addresses and usernames', () => {
       '/r/id-ada/nope',
       '/r/id-ada/nope/',
       '/r/id-ada/nope/blogroll',
+      '/r/id-ada/nope/embed',
       '/r/id-ada/news/nope',
       '/r/',
       '/r',

@@ -48,16 +48,19 @@ describe('silent sign-in', () => {
     expect(await res.text()).toContain('river-of-news feed reader');
   });
 
-  it.each(['/r/local/', '/r/local/example/', '/r/local/example/blogroll'])(
-    'sends a browser opening %s to AuthWomp, to come back to the same page',
-    async (path) => {
-      const res = await app.request(path, { headers: NAVIGATION });
-      expect(res.status).toBe(302);
-      const authorize = new URL(res.headers.get('location') ?? '');
-      expect(authorize.origin + authorize.pathname).toBe(`${ISSUER}/authorize`);
-      expect(authorize.searchParams.get('prompt')).toBe('none');
-    },
-  );
+  it.each([
+    '/r/local/',
+    '/r/local/example/',
+    '/r/local/example/blogroll',
+    '/r/local/example/embed',
+    '/embed',
+  ])('sends a browser opening %s to AuthWomp, to come back to the same page', async (path) => {
+    const res = await app.request(path, { headers: NAVIGATION });
+    expect(res.status).toBe(302);
+    const authorize = new URL(res.headers.get('location') ?? '');
+    expect(authorize.origin + authorize.pathname).toBe(`${ISSUER}/authorize`);
+    expect(authorize.searchParams.get('prompt')).toBe('none');
+  });
 
   it('shows a river page to a browser that already tried', async () => {
     const first = await app.request('/r/local/example/', { headers: NAVIGATION });
@@ -79,10 +82,12 @@ describe('silent sign-in', () => {
       'a site that embeds the river in a frame',
       { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' },
     ],
-  ])('shows a river page to %s', async (_who, headers) => {
-    const res = await app.request('/r/local/example/', { headers });
-    expect(res.status).toBe(200);
-    expect(res.headers.getSetCookie()).toEqual([]);
+  ])('shows a river page, its embed tab and the embedding guide to %s', async (_who, headers) => {
+    for (const path of ['/r/local/example/', '/r/local/example/embed', '/embed']) {
+      const res = await app.request(path, { headers });
+      expect([path, res.status]).toEqual([path, 200]);
+      expect(res.headers.getSetCookie()).toEqual([]);
+    }
   });
 
   it.each([
@@ -101,6 +106,7 @@ describe('silent sign-in', () => {
       '/r/nobody/',
       '/r/nobody/nope/',
       '/r/local/nope/blogroll',
+      '/r/local/nope/embed',
       '/r/local/nope/river.json',
     ]) {
       expect([path, (await app.request(path, { headers: NAVIGATION })).status]).toEqual([

@@ -31,6 +31,11 @@ export function pageCsp(issuer: string | undefined): string {
   return [...appMenu(issuer), "connect-src 'self'"].join('; ');
 }
 
+/** The embed page shows its snippets as text, so it needs only what every page does. */
+export function embedCsp(_origin: ServerOrigin, issuer: string | undefined): string {
+  return pageCsp(issuer);
+}
+
 /** The homepage runs no scripts and has no form. */
 export const PLAIN_CSP = [...BASE, "form-action 'none'", "img-src 'self'"].join('; ');
 

@@ -3,9 +3,11 @@ import { cors } from 'hono/cors';
 
 import type { River } from '../db/store.ts';
 import { personPath, riverPath } from '../river-path.ts';
+import { GUIDE_PATH, guidePage } from '../ui/guide.ts';
 import type { Html } from '../ui/layout.ts';
 import {
   blogrollPage,
+  embedPage,
   notFoundPage,
   personPage,
   riverPage,
@@ -13,7 +15,7 @@ import {
 } from '../ui/public.ts';
 import { feedListBody, riverBody, sendError, sendJson } from './api.ts';
 import type { AppDeps } from './app.ts';
-import { blogrollCsp, pageCsp, riverCsp, setPageHeaders } from './csp.ts';
+import { blogrollCsp, embedCsp, pageCsp, riverCsp, setPageHeaders } from './csp.ts';
 import { serverOrigin, type ServerOrigin } from './origin.ts';
 import { shownRiver } from './shown-river.ts';
 
@@ -62,6 +64,7 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
   const { usernames } = store;
   const issuer = deps.config.signIn?.issuer;
   const signInSilently = deps.signIn?.silentSignIn ?? letThrough;
+  const guide = guidePage();
 
   const notFound = (c: Context): Reply => {
     setPageHeaders(c, pageCsp(issuer));
@@ -123,6 +126,10 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
   };
 
   return new Hono<PublicEnv>()
+    .get(GUIDE_PATH, signInSilently, (c) => {
+      setPageHeaders(c, pageCsp(issuer));
+      return c.html(guide);
+    })
     .get('/r/:owner', findPerson, personWithoutSlash)
     .get('/r/:owner/', findPerson, signInSilently, person)
     .get('/r/:owner/:slug', findRiver(''), riverWithoutSlash)
@@ -137,6 +144,12 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
       findRiver('blogroll'),
       signInSilently,
       page({ csp: blogrollCsp, render: blogrollPage }),
+    )
+    .get(
+      '/r/:owner/:slug/embed',
+      findRiver('embed'),
+      signInSilently,
+      page({ csp: embedCsp, render: embedPage }),
     )
     .get(
       '/r/:owner/:slug/river.json',

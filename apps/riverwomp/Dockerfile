@@ -32,6 +32,8 @@ COPY --from=runtime-deps /repo /repo
 COPY --from=build /repo/apps/riverwomp/src /repo/apps/riverwomp/src
 COPY --from=build /repo/apps/riverwomp/dist /repo/apps/riverwomp/dist
 COPY --from=build /repo/apps/riverwomp/public /repo/apps/riverwomp/public
+# The /embed page is docs/EMBED.md.
+COPY --from=build /repo/apps/riverwomp/docs /repo/apps/riverwomp/docs
 WORKDIR /repo/apps/riverwomp
 RUN mkdir /data && chown node:node /data
 USER node

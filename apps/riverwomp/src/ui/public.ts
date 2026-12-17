@@ -2,7 +2,9 @@ import { html } from 'hono/html';
 
 import type { ServerOrigin } from '../http/origin.ts';
 import type { ShownRiver } from '../http/shown-river.ts';
+import { escapeHtml } from '../parse/html.ts';
 import { personPath } from '../river-path.ts';
+import { GUIDE_PATH } from './guide.ts';
 import { pageLayout, type Html } from './layout.ts';
 
 /** Everything one person follows. */
@@ -22,6 +24,7 @@ export function personPage(name: string, rivers: ShownRiver[]): Html {
               <p class="text-small flex gap-4">
                 <a class="link" href="${river.path}blogroll">Blogroll</a>
                 <a class="link" href="${river.opmlUrl}">OPML</a>
+                <a class="link" href="${river.path}embed">Embed</a>
               </p>
             </li>`,
         )}
@@ -59,6 +62,43 @@ export function blogrollPage(hosted: HostedRiver): Html {
   );
 }
 
+/**
+ * The markup another site pastes to show this river's blogroll or river. The modules
+ * default to the server they come from, so the elements need only the list.
+ */
+export function embedPage(hosted: HostedRiver): Html {
+  const head = html`<script type="module" src="/assets/copy-code.js"></script>`;
+  return pageLayout(
+    { title: `${hosted.river.title}: embed`, head },
+    html`${riverHeader('embed', hosted)}
+      <div class="flex flex-col gap-8" data-copyable>
+        <section class="flex flex-col gap-3">
+          <h2 class="text-h3 font-bold">Blogroll</h2>
+          <p>
+            The river's feeds, the most recently updated first. It updates live: when a feed
+            gets new posts, the blogroll shows its new time.
+          </p>
+          <pre><code>${embedSnippet('blogroll', hosted)}</code></pre>
+        </section>
+        <section class="flex flex-col gap-3">
+          <h2 class="text-h3 font-bold">River</h2>
+          <p>The newest posts. It loads them once, and shows new ones when the page reloads.</p>
+          <pre><code>${embedSnippet('river', hosted)}</code></pre>
+        </section>
+        <section class="flex flex-col gap-3">
+          <p>
+            Paste a snippet where the element goes on your page. To use both, keep one of the
+            stylesheet links. The snippets work for as long as this river exists.
+          </p>
+          <p>
+            <a class="link link-primary" href="${GUIDE_PATH}">The embedding guide</a> tells how
+            to style the elements and what your Content Security Policy needs.
+          </p>
+        </section>
+      </div>`,
+  );
+}
+
 export function notFoundPage(): Html {
   return pageLayout(
     { title: 'Not found' },
@@ -67,28 +107,17 @@ export function notFoundPage(): Html {
   );
 }
 
-type View = 'river' | 'blogroll';
+type View = 'river' | 'blogroll' | 'embed';
+type Embedded = Exclude<View, 'embed'>;
 
 /** The style sheet comes after the page's own: see src/client/styles.css. */
-function hostedPage(view: View, { river, owner }: HostedRiver, element: Html): Html {
+function hostedPage(view: Embedded, hosted: HostedRiver, element: Html): Html {
+  const { river } = hosted;
   const head = html`<link rel="stylesheet" href="/static/client/river.css" />
     <script type="module" src="/static/client/river-${view}.js"></script>`;
   return pageLayout(
     { title: view === 'river' ? river.title : `${river.title}: blogroll`, head },
-    html`<p class="text-small mb-4">
-        <a class="link" href="${personPath(owner)}">Rivers by ${owner}</a>
-      </p>
-      <h1 class="text-h2 md:text-h1 font-bold tracking-tight">${river.title}</h1>
-      ${river.description ? html`<p class="mt-3">${river.description}</p>` : ''}
-      <nav
-        aria-label="This river"
-        class="border-base-content text-small mt-4 mb-6 flex flex-wrap gap-x-6 gap-y-2 border-b-2 pb-3"
-      >
-        ${viewLink('River', river.path, view === 'river')}
-        ${viewLink('Blogroll', `${river.path}blogroll`, view === 'blogroll')}
-        <a class="hover:underline" href="${river.opmlUrl}">OPML</a>
-      </nav>
-      ${element}
+    html`${riverHeader(view, hosted)} ${element}
       <noscript>
         <p>
           This page needs JavaScript.
@@ -98,8 +127,42 @@ function hostedPage(view: View, { river, owner }: HostedRiver, element: Html): H
   );
 }
 
+function riverHeader(view: View, { river, owner }: HostedRiver): Html {
+  return html`<p class="text-small mb-4">
+      <a class="link" href="${personPath(owner)}">Rivers by ${owner}</a>
+    </p>
+    <h1 class="text-h2 md:text-h1 font-bold tracking-tight">${river.title}</h1>
+    ${river.description ? html`<p class="mt-3">${river.description}</p>` : ''}
+    <nav
+      aria-label="This river"
+      class="border-base-content text-small mt-4 mb-6 flex flex-wrap gap-x-6 gap-y-2 border-b-2 pb-3"
+    >
+      ${viewLink('River', river.path, view === 'river')}
+      ${viewLink('Blogroll', `${river.path}blogroll`, view === 'blogroll')}
+      <a class="hover:underline" href="${river.opmlUrl}">OPML</a>
+      ${viewLink('Embed', `${river.path}embed`, view === 'embed')}
+    </nav>`;
+}
+
 function viewLink(label: string, href: string, current: boolean): Html {
   return current
     ? html`<a class="font-bold underline" href="${href}" aria-current="page">${label}</a>`
     : html`<a class="hover:underline" href="${href}">${label}</a>`;
+}
+
+function embedSnippet(element: Embedded, { river, origin }: HostedRiver): string {
+  const files = `${origin.base}static/client`;
+  return [
+    '<link',
+    '  rel="stylesheet"',
+    `  href="${files}/river.css"`,
+    '/>',
+    '<script',
+    '  type="module"',
+    `  src="${files}/river-${element}.js"`,
+    '></script>',
+    `<river-${element}`,
+    `  opml="${escapeHtml(river.opmlUrl)}"`,
+    `></river-${element}>`,
+  ].join('\n');
 }
