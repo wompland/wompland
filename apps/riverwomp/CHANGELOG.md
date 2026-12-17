@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/wompland/wompland/compare/riverwomp-v1.3.0...riverwomp-v1.3.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **riverwomp:** give built assets a URL per release ([4db15ea](https://github.com/wompland/wompland/commit/4db15ea9e1701df1d829b3a7c8909a3f61170245))
+* **riverwomp:** give built assets a URL per release ([23e4c71](https://github.com/wompland/wompland/commit/23e4c71b066f5d5acb347d9d957f9a6edc0fa2a0))
+
 ## [1.3.0](https://github.com/wompland/wompland/compare/riverwomp-v1.2.1...riverwomp-v1.3.0) (2026-12-17)
 
 
