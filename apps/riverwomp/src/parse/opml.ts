@@ -5,21 +5,20 @@ import {
   MAX_DESCRIPTION_LENGTH,
   MAX_HEAD_VALUE_LENGTH,
   MAX_TITLE_LENGTH,
-  MAX_URL_LENGTH,
   withoutNul,
 } from './limits.ts';
-import { httpUrl } from './links.ts';
+import { httpUrl, isServableFeedUrl } from './links.ts';
 
 /**
  * Parses an OPML 2.0 (or 1.0) document. Throws when the text isn't OPML.
  * Feed outlines (with an `xmlUrl`) and include outlines are read from any depth, in
  * document order. `title` falls back to `text`, then to the `xmlUrl`. `xmlUrl` is
- * kept exactly as written: clients match on it. An include's `url` is resolved against
+ * never normalized: clients match on it. An include's `url` is resolved against
  * `baseUrl`, the URL the document was read from. Every field is held to its limit in
  * `limits.ts`, and no text holds U+0000.
  */
 export function parseOpml(xml: string, baseUrl?: string): ParsedOpml {
-  const [name, opml] = rootElement(parseXml(withoutNul(xml)));
+  const [name, opml] = rootElement(parseXml(withoutNul(xml), { numericReferences: true }));
   if (name !== 'opml') throw new Error(`not OPML: root is <${name}>`);
   const entries: OpmlEntry[] = [];
   collectEntries(child(opml, 'body'), { baseUrl, into: entries });
@@ -72,13 +71,6 @@ function readInclude(outline: unknown, baseUrl: string | undefined): string | un
   return httpUrl(attr(outline, 'url')?.trim(), baseUrl);
 }
 
-/**
- * Clients match on `xmlUrl` and paste it into `data-feedUrl="..."`, so it is never
- * rewritten: an outline whose `xmlUrl` isn't an http(s) URL free of quotes,
- * brackets, backticks and whitespace, within MAX_URL_LENGTH, is dropped instead.
- */
-const SERVABLE_FEED_URL = /^https?:\/\/[^"'<>`\s]+$/i;
-
 function readOutline(outline: unknown): OpmlOutline | undefined {
   const xmlUrl = attr(outline, 'xmlUrl');
   if (!isServableFeedUrl(xmlUrl)) return undefined;
@@ -89,11 +81,6 @@ function readOutline(outline: unknown): OpmlOutline | undefined {
   if (htmlUrl !== undefined) parsed.htmlUrl = htmlUrl;
   if (description !== undefined) parsed.description = description;
   return parsed;
-}
-
-function isServableFeedUrl(xmlUrl: string | undefined): xmlUrl is string {
-  if (xmlUrl === undefined || xmlUrl.length > MAX_URL_LENGTH) return false;
-  return SERVABLE_FEED_URL.test(xmlUrl) && URL.canParse(xmlUrl);
 }
 
 function outlineTitle(outline: unknown): string | undefined {

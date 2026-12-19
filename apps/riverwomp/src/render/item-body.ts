@@ -1,3 +1,4 @@
+import { decodedLink } from '../parse/decoded-url.ts';
 import { escapeHtml, htmlSafeText, storedMarkup } from '../parse/html.ts';
 import { sanitizeHtml } from '../parse/sanitize.ts';
 import type { ParsedItem } from '../types.ts';
@@ -12,7 +13,7 @@ import { outlineBody } from './outline.ts';
  * with the source fields and descriptions stored: the 3,300 items of three real
  * lists take 0.2 s on a laptop.
  */
-export const RENDER_VERSION = 2;
+export const RENDER_VERSION = 3;
 
 /**
  * Characters of body River stores as markup. A longer one is stored as text, so one
@@ -86,7 +87,7 @@ function titleHtml({ title = '', link }: BodySource): string {
 
 /** A titleless post ends with its site's name, linked, unless its link is its guid. */
 function domainLink({ link, guid }: BodySource): string {
-  if (link === undefined || link === guid || !URL.canParse(link)) return '';
+  if (link === undefined || link === decodedLink(guid) || !URL.canParse(link)) return '';
   const domain = new URL(link).hostname.replace(/^www\./, '');
   return ` <a class="aLink" href="${escapeHtml(link)}">${escapeHtml(domain)}</a>`;
 }

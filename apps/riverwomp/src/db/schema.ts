@@ -288,4 +288,37 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX feed_aliases_feed ON feed_aliases(feed_url);
   `,
+  `
+  -- The parser once left numeric references such as &#038; in URLs, which broke them.
+  -- Posts keep their guid and content_hash, which ParsedItem.undecoded still matches,
+  -- so none comes back as new or changed. Store builds the bodies again.
+  UPDATE items SET link = decoded_link(link) WHERE link LIKE '%&#%';
+  UPDATE items
+    SET enclosure_json = json_set(enclosure_json, '$.url', decoded_link(enclosure_json ->> '$.url'))
+    WHERE enclosure_json LIKE '%&#%';
+  UPDATE feeds SET html_url = decoded_link(html_url) WHERE html_url LIKE '%&#%';
+  -- A list's next fetch is parsed again, for its head and its own copy of each feed.
+  UPDATE lists SET etag = NULL, last_modified = NULL;
+  UPDATE OR IGNORE list_includes SET include_url = decoded_link(include_url)
+    WHERE include_url LIKE '%&#%';
+  UPDATE list_includes SET etag = NULL, last_modified = NULL;
+
+  -- A feed moves to its decoded URL with its lists and posts, as in FeedAliasRepository,
+  -- and is fetched there at once. When that URL has a feed, the two become one.
+  CREATE TEMP TABLE renamed AS
+    SELECT f.feed_url AS old_url, coalesce(a.feed_url, decoded_feed_url(f.feed_url)) AS new_url
+    FROM feeds f LEFT JOIN feed_aliases a ON a.alias_url = decoded_feed_url(f.feed_url)
+    WHERE f.feed_url LIKE '%&#%';
+  DELETE FROM renamed WHERE new_url IN (SELECT old_url FROM renamed);
+  PRAGMA defer_foreign_keys = ON;
+  UPDATE OR IGNORE list_feeds SET feed_url = r.new_url FROM renamed r WHERE feed_url = r.old_url;
+  UPDATE OR IGNORE items SET feed_url = r.new_url FROM renamed r WHERE feed_url = r.old_url;
+  UPDATE OR IGNORE swept_items SET feed_url = r.new_url FROM renamed r WHERE feed_url = r.old_url;
+  UPDATE feed_aliases SET feed_url = r.new_url FROM renamed r WHERE feed_url = r.old_url;
+  UPDATE OR IGNORE feeds SET feed_url = r.new_url, fetched = 0, gone_at = NULL, next_check_at = ''
+    FROM renamed r WHERE feed_url = r.old_url;
+  DELETE FROM feeds WHERE feed_url IN (SELECT old_url FROM renamed);
+  INSERT OR REPLACE INTO feed_aliases (alias_url, feed_url) SELECT old_url, new_url FROM renamed;
+  DROP TABLE renamed;
+  `,
 ];

@@ -10,7 +10,8 @@ import type { Enclosure, ItemRecord, ParsedItem } from '../types.ts';
 import type { Row } from './database.ts';
 
 export function contentHash(item: ParsedItem): string {
-  const { title, link, description, enclosure, markdowntext, outline } = item;
+  const { title, description, markdowntext, outline } = item;
+  const { link, enclosure } = item.undecoded ?? item;
   // Only an item that has them hashes them, so other items stored before these
   // fields existed keep their hash and do not all read as changed.
   const source = markdowntext === undefined && outline === undefined ? [] : [markdowntext, outline];

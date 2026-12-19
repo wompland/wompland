@@ -54,6 +54,12 @@ export interface ParsedItem {
   description?: string;
   pubDate?: IsoDate;
   enclosure?: Enclosure;
+  /**
+   * The link and enclosure with numeric references such as `&#038;` left as written,
+   * when the feed has any. River once stored them so. The guid and the content hash are
+   * made from these, so a post stored then is neither new nor changed.
+   */
+  undecoded?: Pick<ParsedItem, 'link' | 'enclosure'>;
   /** `<source:markdown>` as the feed wrote it. River renders it and never serves it. */
   markdowntext?: string;
   /** `<source:outline>`, likewise. */

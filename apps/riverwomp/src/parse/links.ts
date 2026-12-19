@@ -42,6 +42,18 @@ export function pushUrl(url: string | undefined, base: string | undefined): stri
   return URL.canParse(String(url)) ? url : href;
 }
 
+/**
+ * Clients match on `xmlUrl` and paste it into `data-feedUrl="..."`, so it is never
+ * rewritten: an outline whose `xmlUrl` isn't an http(s) URL free of quotes,
+ * brackets, backticks and whitespace, within MAX_URL_LENGTH, is dropped instead.
+ */
+const SERVABLE_FEED_URL = /^https?:\/\/[^"'<>`\s]+$/i;
+
+export function isServableFeedUrl(xmlUrl: string | undefined): xmlUrl is string {
+  if (xmlUrl === undefined || xmlUrl.length > MAX_URL_LENGTH) return false;
+  return SERVABLE_FEED_URL.test(xmlUrl) && URL.canParse(xmlUrl);
+}
+
 function hasRel(link: unknown, rel: string): boolean {
   const rels = (attr(link, 'rel') ?? 'alternate').toLowerCase().split(/\s+/);
   return rels.includes(rel);

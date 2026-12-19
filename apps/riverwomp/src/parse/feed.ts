@@ -40,8 +40,30 @@ function isJson(body: string, contentType: string): boolean {
   return body.startsWith('{') || /json/i.test(contentType);
 }
 
+/**
+ * Text fields come from a reading that leaves numeric references alone, because
+ * `html.ts` decodes them. A body that has any is parsed again for its URLs.
+ */
 function readXmlFeed(body: string): RawFeed {
-  const [name, root] = rootElement(parseXml(body, [...ATOM_CONTENT_NODES, ...RSS_RAW_NODES]));
+  const feed = readXml(body, false);
+  return body.includes('&#') ? withUrlsOf(readXml(body, true), feed) : feed;
+}
+
+/** `feed` with the URLs of `decoded`, the same document read with its references decoded. */
+function withUrlsOf(decoded: RawFeed, feed: RawFeed): RawFeed {
+  const { link, hub, self, cloud } = decoded;
+  const items = feed.items.map((item, index) => ({
+    ...item,
+    link: decoded.items[index]?.link,
+    enclosure: decoded.items[index]?.enclosure,
+    undecoded: { link: item.link, enclosure: item.enclosure },
+  }));
+  return { ...feed, link, hub, self, cloud, items };
+}
+
+function readXml(body: string, numericReferences: boolean): RawFeed {
+  const stopNodes = [...ATOM_CONTENT_NODES, ...RSS_RAW_NODES];
+  const [name, root] = rootElement(parseXml(body, { stopNodes, numericReferences }));
   const reader = XML_READERS[name.split(':').pop() ?? name];
   if (reader === undefined) throw new Error(`not a feed: root is <${name}>`);
   return reader(root);
