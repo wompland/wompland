@@ -19,6 +19,10 @@
       "component": "riverwomp",
       "changelog-path": "CHANGELOG.md"
     },
+    "apps/opmlwomp": {
+      "component": "opmlwomp",
+      "changelog-path": "CHANGELOG.md"
+    },
     "packages/domain": {
       "component": "domain",
       "changelog-path": "CHANGELOG.md"

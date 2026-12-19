@@ -17,6 +17,7 @@ apps/riverwomp/test/fixtures/
 apps/tubewomp/src/admin/daisyui-theme.css
 apps/authwomp/src/client/daisyui-theme.css
 apps/riverwomp/src/client/daisyui-theme.css
+apps/opmlwomp/src/client/daisyui-theme.css
 
 # Moved in from their own repos; not formatted yet.
 sites/branding/

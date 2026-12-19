@@ -10,6 +10,7 @@
  * - `authwomp`    apps/authwomp
  * - `tubewomp`    apps/tubewomp
  * - `riverwomp`   apps/riverwomp
+ * - `opmlwomp`    apps/opmlwomp
  * - `domain`      packages/domain
  * - `oidc-client` packages/oidc-client
  * - `outbound`    packages/outbound
@@ -33,6 +34,7 @@ export default {
         'authwomp',
         'tubewomp',
         'riverwomp',
+        'opmlwomp',
         'domain',
         'oidc-client',
         'outbound',
