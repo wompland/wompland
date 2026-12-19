@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/wompland/wompland/compare/opmlwomp-v1.0.0...opmlwomp-v1.0.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **opmlwomp:** sign in people AuthWomp already knows ([6b4fb57](https://github.com/wompland/wompland/commit/6b4fb573735709964a10197679fb3c8cbb484de3))
+* **opmlwomp:** sign in people AuthWomp already knows ([cfa293a](https://github.com/wompland/wompland/commit/cfa293a41b8d30b376c577bbda2e34d66b549d30))
+
 ## 1.0.0 (2026-12-19)
 
 
