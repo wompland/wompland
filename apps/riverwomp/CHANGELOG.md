@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.0](https://github.com/wompland/wompland/compare/riverwomp-v1.4.1...riverwomp-v1.5.0) (2026-12-19)
+
+
+### Features
+
+* **riverwomp:** keep a page's own content until an embed loads ([081270f](https://github.com/wompland/wompland/commit/081270ff4bbb79021b17cb388a69563eed9e26c8))
+* **riverwomp:** keep a page's own content until an embed loads ([842078f](https://github.com/wompland/wompland/commit/842078f0b284934319e3a6bdec1141798a94d1e3))
+
 ## [1.4.1](https://github.com/wompland/wompland/compare/riverwomp-v1.4.0...riverwomp-v1.4.1) (2026-12-19)
 
 
