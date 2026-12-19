@@ -64,6 +64,16 @@ describe('an address that is already a feed', () => {
     ]);
   });
 
+  it('decodes an Atom title once, or twice when it is HTML', async () => {
+    const titleOf = async (title: string) => {
+      const feed = `<feed xmlns="http://www.w3.org/2005/Atom">${title}</feed>`;
+      return (await discoverFeeds('https://a.example/', web({ 'https://a.example/': feed })))[0]
+        ?.title;
+    };
+    assert.equal(await titleOf('<title type="html">A &amp;amp; &lt;b>B&lt;/b></title>'), 'A & B');
+    assert.equal(await titleOf('<title>A &amp;amp; B</title>'), 'A &amp; B');
+  });
+
   it('reads JSON Feed', async () => {
     const body = JSON.stringify({
       version: 'https://jsonfeed.org/version/1.1',

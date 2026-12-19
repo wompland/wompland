@@ -1,4 +1,5 @@
 import type { AtomFeed, FeedItem, Rss2Feed } from '@wompland/domain';
+import { htmlText } from './html-text.ts';
 import { atomFeedSchema, rss2FeedSchema } from './schemas.ts';
 import {
   attribute,
@@ -107,14 +108,21 @@ function alternateLink(node: XmlNode): string | undefined {
   return alternate === undefined ? undefined : attribute(alternate, 'href');
 }
 
-/** The title of an RSS 2.0 channel or an Atom feed. */
+/** The title of an RSS 2.0 channel or an Atom feed, as plain text. */
 export function feedTitle(xml: string): string {
   const document = parseXml(xml);
   const title = isElement(document.rss)
     ? childText(childElement(childElement(document, 'rss'), 'channel'), 'title')
-    : childText(childElement(document, 'feed'), 'title');
+    : atomTitle(childElement(document, 'feed'));
   if (title === undefined || title.trim() === '') throw new Error('The feed has no title');
   return title.trim();
+}
+
+/** An Atom title may be HTML, which is then escaped once more than plain text. */
+function atomTitle(feed: XmlNode): string | undefined {
+  const title = childText(feed, 'title');
+  const isHtml = isElement(feed.title) && attribute(feed.title as XmlNode, 'type') === 'html';
+  return title !== undefined && isHtml ? htmlText(title) : title;
 }
 
 function isElement(value: unknown): boolean {
