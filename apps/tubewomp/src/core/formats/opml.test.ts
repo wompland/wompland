@@ -54,4 +54,11 @@ describe('OPML serialization', () => {
       ],
     });
   });
+
+  it('decodes numeric character references in titles and addresses', () => {
+    const { subscriptions } = parseOpml(
+      '<opml><head><title>L</title></head><body><outline text="Chai&#039;s" xmlUrl="https://c.example/?a=1&#038;b=2"/></body></opml>',
+    );
+    assert.deepEqual(subscriptions, [{ title: "Chai's", feedUrl: 'https://c.example/?a=1&b=2' }]);
+  });
 });

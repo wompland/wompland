@@ -10,6 +10,8 @@ const parser = new XMLParser({
   attributeNamePrefix: '@_',
   parseTagValue: false,
   parseAttributeValue: false,
+  // Despite its name, this is also what decodes numeric references such as `&#039;`.
+  htmlEntities: true,
   isArray: (name) => REPEATABLE_ELEMENTS.has(name),
 });
 

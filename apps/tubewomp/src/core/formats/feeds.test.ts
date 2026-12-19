@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { AtomFeed, Rss2Feed, Url } from '@wompland/domain';
-import { parseAtom, parseRss2, serializeAtom, serializeRss2 } from './feeds.ts';
+import { feedTitle, parseAtom, parseRss2, serializeAtom, serializeRss2 } from './feeds.ts';
 
 describe('feed formats', () => {
   it('round-trips an RSS 2.0 feed', () => {
@@ -30,5 +30,23 @@ describe('feed formats', () => {
       items: [{ title: 'Entry', link: 'https://l.example/e' as Url, id: 'urn:e', summary: 'Hi' }],
     };
     assert.deepEqual(parseAtom(serializeAtom(feed)), feed);
+  });
+});
+
+describe('feedTitle', () => {
+  const rss = (title: string) => `<rss><channel><title>${title}</title></channel></rss>`;
+  const atom = (title: string) => `<feed xmlns="http://www.w3.org/2005/Atom">${title}</feed>`;
+
+  it('decodes numeric character references', () => {
+    assert.equal(feedTitle(rss('Chai&#039;s Blog &#8211; &#x1F389;')), "Chai's Blog – 🎉");
+  });
+
+  it('decodes a title once, so one that shows an entity still does', () => {
+    assert.equal(feedTitle(rss('What &amp;#39; means')), 'What &#39; means');
+    assert.equal(feedTitle(atom('<title>Using &amp;amp;</title>')), 'Using &amp;');
+  });
+
+  it('reads an HTML title of an Atom feed as the text it shows', () => {
+    assert.equal(feedTitle(atom('<title type="html">A &amp;amp; &lt;b>B&lt;/b></title>')), 'A & B');
   });
 });
