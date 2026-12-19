@@ -8,10 +8,13 @@
 //   DELETE /__brands/:slug   -> 200 { ok, slug }                     sub-brands only
 // Errors: { ok: false, errors: string[] } with 400 (invalid), 404 (unknown slug), 405, or 500 (regeneration failed).
 // After every successful write the server sends the HMR custom event "wompland:brands" with { action, slug }.
+// Files written to brands/ by anything else (an editor, git, a script) are picked up too: the watcher regenerates
+// every brand and sends the same event for each changed file, with no slug for palette.json, which affects them all.
 import { execFile } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { BRANDS_DIR, readSources } from '../scripts/lib/brand-store.mjs';
 
 const run = promisify(execFile);
 const MAX_BODY = 256 * 1024;
@@ -75,6 +78,34 @@ export default function brandsPlugin() {
         return next;
       };
 
+      const announce = (action, slug) => server.ws.send({ type: 'custom', event: 'wompland:brands', data: { action, slug } });
+
+      // The sources the generated files were last built from, so the watcher skips the API's own writes.
+      let generatedFrom = readSources();
+      // True until a run finishes: a brand may have changed while the server restarted, or a failed run may have
+      // written only some files.
+      let maybeStale = true;
+      const syncFromDisk = async () => {
+        const sources = readSources();
+        const names = new Set([...generatedFrom.keys(), ...sources.keys()]);
+        const changed = [...names].filter((name) => generatedFrom.get(name) !== sources.get(name));
+        if (!changed.length && !maybeStale) return;
+        maybeStale = true;
+        await regenerate();
+        maybeStale = false;
+        for (const name of changed) {
+          const action = !sources.has(name) ? 'delete' : generatedFrom.has(name) ? 'update' : 'create';
+          announce(action, name === 'palette' ? undefined : name);
+        }
+        generatedFrom = sources;
+      };
+      const queueSync = () =>
+        serial(syncFromDisk).catch((e) => server.config.logger.error(`Could not regenerate the brands: ${(e.stderr || e.message).trim()}`));
+      queueSync();
+      server.watcher.on('all', (event, file) => {
+        if (dirname(file) === BRANDS_DIR && file.endsWith('.json')) queueSync();
+      });
+
       async function handle(req, slug) {
         const [store, schema, theme] = await Promise.all([load('scripts/lib/brand-store.mjs'), load('src/brand/schema.js'), load('src/brand/theme.js')]);
         const palette = store.loadPalette();
@@ -105,7 +136,8 @@ export default function brandsPlugin() {
             await regenerate().catch(() => {});
             throw new HttpError(500, [`regeneration failed: ${(e.stderr || e.message).trim()}`]);
           }
-          server.ws.send({ type: 'custom', event: 'wompland:brands', data: { action, slug: brand.slug } });
+          generatedFrom.set(brand.slug, readFileSync(file, 'utf8'));
+          announce(action, brand.slug);
           return generated(brand.slug);
         };
 
@@ -135,7 +167,8 @@ export default function brandsPlugin() {
             } catch (e) {
               throw new HttpError(500, [`regeneration failed: ${(e.stderr || e.message).trim()}`]);
             }
-            server.ws.send({ type: 'custom', event: 'wompland:brands', data: { action: 'delete', slug } });
+            generatedFrom.delete(slug);
+            announce('delete', slug);
             return [200, { ok: true, slug }];
           }
           default:
