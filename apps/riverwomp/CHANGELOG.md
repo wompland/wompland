@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/wompland/wompland/compare/riverwomp-v1.4.0...riverwomp-v1.4.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **riverwomp:** decode numeric references in feed and list links ([9f403c8](https://github.com/wompland/wompland/commit/9f403c87577b04d5d508a824bc94c7cbf725955e))
+* **riverwomp:** decode numeric references in feed and list links ([6695f1c](https://github.com/wompland/wompland/commit/6695f1c84513a1fccd9888ac99e50ffcabdceceb))
+
 ## [1.4.0](https://github.com/wompland/wompland/compare/riverwomp-v1.3.1...riverwomp-v1.4.0) (2026-12-19)
 
 
