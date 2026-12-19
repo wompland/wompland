@@ -44,6 +44,12 @@ the usernames each account has held, so a list's address moves with a rename and
 the old one redirects. Someone else's list answers 404, so its id reveals nothing.
 Published lists are open to anyone who has the address.
 
+## Sharing lists with other womps
+
+`GET /shared/opml-lists` gives a person's lists to another womp they are signed in
+to, as TubeWomp's does. RiverWomp asks it to offer the lists as rivers. The asking
+womp sends the person's AuthWomp access token, and AuthWomp says whose it is.
+
 ## Safety
 
 - People choose the addresses the server fetches, so `@wompland/outbound` refuses

@@ -13,9 +13,10 @@ import { homePage } from '../ui/home.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 import { publishedRoutes } from './published.ts';
+import { sharedRoutes } from './shared.ts';
 
 /** The part of the sign-in client the app uses. */
-export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn'>;
+export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn' | 'bearerSubject'>;
 
 /** The feeds behind an address a person typed, or a `DiscoveryError`. */
 export type FindFeeds = (address: string) => Promise<FoundFeed[]>;
@@ -43,6 +44,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   if (assetsDir !== undefined) app.use(serveStatic({ root: assetsDir }));
   // Everything above answers first, so it stays public.
   if (signIn !== undefined) {
+    app.route('/', sharedRoutes(deps, signIn));
     app.route('/', signIn.routes);
     app.get('/', homepage(signIn, config.userAgent));
     app.use(signIn.requireUser);

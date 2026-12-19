@@ -26,6 +26,8 @@ const headerSignIn: SignIn = {
     c.set('user', { sub, confirmedAt: Number(confirmedAt ?? 0), ...(username && { username }) });
     await next();
   },
+  bearerSubject: (c) =>
+    Promise.resolve(/^Bearer token-of-(.+)$/.exec(c.req.header('authorization') ?? '')?.[1]),
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
 };
 
@@ -247,6 +249,26 @@ describe('adding feeds', () => {
     assert.equal((await ann.post(rename, { title: ' ' })).status, 400);
     await ann.post(rename.replace('rename', 'remove'));
     assert.deepEqual(await titlesAt('/l/ann/blogs.opml'), []);
+  });
+});
+
+describe('sharing lists with other womps', () => {
+  const ask = (authorization?: string) =>
+    app.request('/shared/opml-lists', { headers: authorization ? { authorization } : {} });
+
+  it('gives the lists of the person the token stands for, and no one else’s', async () => {
+    await ann.newList('Blogs');
+    await bob.newList('Secrets');
+    const response = await ask('Bearer token-of-1');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await response.json(), {
+      lists: [{ title: 'Blogs', slug: 'blogs', url: `${ORIGIN}/l/ann/blogs.opml` }],
+    });
+  });
+
+  it('refuses without a good token', async () => {
+    assert.equal((await ask()).status, 401);
+    assert.equal((await ask('Bearer nonsense')).status, 401);
   });
 });
 
