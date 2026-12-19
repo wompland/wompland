@@ -1,5 +1,6 @@
 import type { Url } from '@wompland/domain';
 
+import { htmlText } from '../html-text.ts';
 import { webUrl } from '../web-url.ts';
 import { attribute, child, children, childText, parseXml } from '../xml.ts';
 
@@ -45,9 +46,16 @@ function readAtom(feed: unknown, root: string, url: Url): FeedHead {
   );
   return {
     format: 'Atom',
-    title: childText(feed, `${prefix}title`),
+    title: atomTitle(feed, `${prefix}title`),
     siteUrl: webUrl(attribute(site, 'href'), url),
   };
+}
+
+/** An Atom title may be HTML, which is then escaped once more than plain text. */
+function atomTitle(feed: unknown, name: string): string | undefined {
+  const title = childText(feed, name);
+  const isHtml = attribute(child(feed, name), 'type') === 'html';
+  return title !== undefined && isHtml ? htmlText(title) : title;
 }
 
 function readJsonFeed(text: string, url: Url): FeedHead | undefined {
