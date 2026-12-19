@@ -44,6 +44,9 @@ the usernames each account has held, so a list's address moves with a rename and
 the old one redirects. Someone else's list answers 404, so its id reveals nothing.
 Published lists are open to anyone who has the address.
 
+Someone already signed in to AuthWomp is signed in when they open OpmlWomp, through
+the client's silent sign-in. Anyone else sees the homepage.
+
 ## Sharing lists with other womps
 
 `GET /shared/opml-lists` gives a person's lists to another womp they are signed in

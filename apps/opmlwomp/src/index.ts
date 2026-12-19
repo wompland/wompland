@@ -31,7 +31,9 @@ function main(): void {
     store,
     config,
     findFeeds: feedFinder(config),
-    signIn: config.signIn && new OidcClient({ config: config.signIn, cookiePrefix: 'opmlwomp' }),
+    signIn:
+      config.signIn &&
+      new OidcClient({ config: config.signIn, cookiePrefix: 'opmlwomp', silentSignIn: true }),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, () =>
