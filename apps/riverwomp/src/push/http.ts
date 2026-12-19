@@ -1,6 +1,10 @@
 import type { Config } from '../config.ts';
-import { readLimited, ResponseTooLarge } from '../fetch.ts';
-import { describeNetworkError, outboundFetchFor } from '../net/outbound.ts';
+import {
+  describeNetworkError,
+  outboundFetchFor,
+  readLimited,
+  ResponseTooLarge,
+} from '@wompland/outbound';
 import type { Outcome } from './context.ts';
 
 export interface FormRequest {

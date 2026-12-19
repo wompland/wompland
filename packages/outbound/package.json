@@ -1,0 +1,21 @@
+{
+  "name": "@wompland/outbound",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fetches addresses that people supply, without reaching private networks or reading without end.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "undici": "^8.14.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}

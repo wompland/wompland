@@ -4,7 +4,7 @@ import { Agent, buildConnector, fetch as undiciFetch } from 'undici';
 
 import { isPrivateAddress } from './addresses.ts';
 
-/** Returns true for an address River must not connect to. */
+/** Returns true for an address to refuse. */
 export type AddressPolicy = (ip: string) => boolean;
 
 export type OutboundFetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -15,7 +15,7 @@ let open: OutboundFetch | undefined;
 /**
  * Public addresses only, unless the operator opts out for local development. The
  * dispatcher is explicit, so proxy environment variables are ignored on purpose: a
- * proxy would connect on River's behalf and the address check would never run.
+ * proxy would connect on the womp's behalf and the address check would never run.
  */
 export function outboundFetchFor(config: { allowPrivateNetworks: boolean }): OutboundFetch {
   if (config.allowPrivateNetworks) return (open ??= createOutboundFetch(() => false));
@@ -30,7 +30,10 @@ export function outboundFetchFor(config: { allowPrivateNetworks: boolean }): Out
 export function createOutboundFetch(isBlocked: AddressPolicy): OutboundFetch {
   const dispatcher = new Agent({ connect: guardedConnector(isBlocked) });
   // undici's fetch types differ from the DOM lib's only in name; the objects are the same.
+  // This package has no DOM lib, so only a project that does, such as RiverWomp's client
+  // tests, needs the assertion.
   return (url, init) =>
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     undiciFetch(url, { ...(init as object), dispatcher }) as unknown as Promise<Response>;
 }
 

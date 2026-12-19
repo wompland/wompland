@@ -287,6 +287,9 @@ importers:
       '@wompland/oidc-client':
         specifier: workspace:*
         version: link:../../packages/oidc-client
+      '@wompland/outbound':
+        specifier: workspace:*
+        version: link:../../packages/outbound
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
@@ -302,9 +305,6 @@ importers:
       sanitize-html:
         specifier: ^2.18.2
         version: 2.18.2
-      undici:
-        specifier: ^8.14.1
-        version: 8.14.1
       ws:
         specifier: ^8.19.0
         version: 8.23.2
@@ -481,6 +481,19 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/outbound:
+    dependencies:
+      undici:
+        specifier: ^8.14.1
+        version: 8.14.1
     devDependencies:
       '@types/node':
         specifier: ^26.6.6

@@ -12,6 +12,7 @@
  * - `riverwomp`   apps/riverwomp
  * - `domain`      packages/domain
  * - `oidc-client` packages/oidc-client
+ * - `outbound`    packages/outbound
  * - `telemetry`   packages/telemetry
  * - `branding`    sites/branding
  * - `homepage`    sites/homepage
@@ -34,6 +35,7 @@ export default {
         'riverwomp',
         'domain',
         'oidc-client',
+        'outbound',
         'telemetry',
         'branding',
         'homepage',

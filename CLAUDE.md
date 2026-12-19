@@ -43,6 +43,8 @@ In practice:
   Anything may depend on it, and it depends on nothing.
 - `@wompland/oidc-client`: signs people in to a womp with AuthWomp, and keeps
   their session in a sealed cookie.
+- `@wompland/outbound`: fetches addresses that people supply, refusing private
+  networks and bodies that are too long.
 - `@wompland/telemetry`: starts OpenTelemetry for a womp and traces its Hono
   requests.
 

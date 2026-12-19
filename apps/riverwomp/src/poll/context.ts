@@ -1,7 +1,7 @@
 import type { Config } from '../config.ts';
 import type { Store } from '../db/store.ts';
 import type { FetchLimits } from '../fetch.ts';
-import { outboundFetchFor } from '../net/outbound.ts';
+import { outboundFetchFor } from '@wompland/outbound';
 import type { Push } from '../push/index.ts';
 import type { FeedRecord } from '../types.ts';
 import type { Clock } from './clock.ts';

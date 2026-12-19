@@ -61,8 +61,8 @@ header, and `src/client/app-menu.ts` shows the one that fits, from
 - `src/poll`, `src/parse`: check lists and feeds when they are due, and read
   OPML, RSS, Atom and JSON Feed.
 - `src/push`: rssCloud and WebSub subscriptions, when `APP_URL` is reachable.
-- `src/net`: the only way to fetch an address that a person or a feed supplied.
-  It refuses private networks. `src/tubewomp.ts` uses plain `fetch`, because
+- `@wompland/outbound` is the only way to fetch an address that a person or a
+  feed supplied. It refuses private networks. `src/tubewomp.ts` uses plain `fetch`, because
   its address is the operator's own setting.
 - `src/river-draft.ts`: turns the form into a river to save, or says what is
   wrong with each field.
