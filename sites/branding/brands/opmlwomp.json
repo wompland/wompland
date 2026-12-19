@@ -1,0 +1,21 @@
+{
+  "slug": "opmlwomp",
+  "name": "OpmlWomp",
+  "role": "sub",
+  "color": "copper",
+  "glyph": "pale",
+  "note": "Manages OPML subscription lists. Paste any address and it finds the feed behind it, whether RSS, Atom or JSON, including the feeds for YouTube channels and playlists. When a site has several feeds, you pick which ones to add.",
+  "draft": false,
+  "shapes": [
+    { "type": "cell", "x": 4, "y": 1 },
+    { "type": "cell", "x": 5, "y": 1 },
+    { "type": "cell", "x": 6, "y": 1 },
+    { "type": "cell", "x": 0, "y": 2 },
+    { "type": "cell", "x": 4, "y": 5 },
+    { "type": "cell", "x": 5, "y": 5 },
+    { "type": "cell", "x": 6, "y": 5 },
+    { "type": "cell", "x": 0, "y": 6 },
+    { "type": "ring", "x": 0, "y": 0, "size": 3, "rot": 3 },
+    { "type": "ring", "x": 0, "y": 4, "size": 3, "rot": 3 }
+  ]
+}
