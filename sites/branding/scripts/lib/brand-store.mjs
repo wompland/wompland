@@ -26,6 +26,15 @@ export function loadBrands({ drafts = !PUBLISHING } = {}) {
     .sort((a, b) => (a.role === 'master' ? -1 : b.role === 'master' ? 1 : a.slug.localeCompare(b.slug)));
 }
 
+/** The text of every file in brands/, by name without .json: each brand's slug, and "palette". */
+export function readSources() {
+  return new Map(
+    readdirSync(BRANDS_DIR)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => [f.replace('.json', ''), readFileSync(resolve(BRANDS_DIR, f), 'utf8')]),
+  );
+}
+
 /** Write via a temp file in the same directory, then rename over the target (atomic on one filesystem). */
 export function writeFileAtomic(file, text) {
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
