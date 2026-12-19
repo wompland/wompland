@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.1](https://github.com/wompland/wompland/compare/tubewomp-v1.10.0...tubewomp-v1.10.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **tubewomp:** decode character references in feed titles ([216832d](https://github.com/wompland/wompland/commit/216832d7e8b7ef30ef3e118f5e1929cd38e376ef))
+* **tubewomp:** decode character references in feed titles ([d99c355](https://github.com/wompland/wompland/commit/d99c355d2d8985dfa2d1db48a3c3d9066e8c1374))
+
 ## [1.10.0](https://github.com/wompland/wompland/compare/tubewomp-v1.9.0...tubewomp-v1.10.0) (2026-12-15)
 
 

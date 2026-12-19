@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/wompland/wompland/compare/branding-v0.2.2...branding-v0.3.0) (2026-12-19)
+
+
+### Features
+
+* **branding:** add OpmlWomp ([e428046](https://github.com/wompland/wompland/commit/e428046b55984c47d3dd1571f90b1b8f91ecb01d))
+* **branding:** add OpmlWomp ([821e16d](https://github.com/wompland/wompland/commit/821e16d3f08bbb74a93baf1f0f16232509d4039f))
+
+
+### Bug Fixes
+
+* **branding:** pick up brand files written outside the editor ([da5b87f](https://github.com/wompland/wompland/commit/da5b87fe3997ac75732f9ebba8cda2c5d96a65b1))
+* **branding:** pick up brand files written outside the editor ([26dec02](https://github.com/wompland/wompland/commit/26dec0253ea8618005e75d72803add2ca2a4b226))
+
 ## [0.2.2](https://github.com/wompland/wompland/compare/branding-v0.2.1...branding-v0.2.2) (2026-12-15)
 
 
