@@ -3,6 +3,9 @@
  * What `<river-blogroll>` and `<river-river>` share. Connecting reads the attributes,
  * loads, shows what loaded, and ticks once a minute. Disconnecting aborts all of it,
  * and changing an attribute while connected starts it over.
+ *
+ * Content the page put inside the element shows until the widget has loaded, and
+ * stays when it cannot load. An empty element shows a status message instead.
  */
 
 import { readConfig } from './config.js';
@@ -17,6 +20,8 @@ export class RiverElement extends HTMLElement {
   #started = false;
   /** @type {ReturnType<typeof setInterval> | undefined} */
   #clock;
+  /** @type {ChildNode[] | undefined} What the page put inside, read before the first render. */
+  #fallback;
 
   /** Aborted when the element disconnects. */
   get signal() {
@@ -25,6 +30,7 @@ export class RiverElement extends HTMLElement {
 
   connectedCallback() {
     this.#started = true;
+    this.#fallback ??= hasContent(this) ? [...this.childNodes] : [];
     this.#session = new AbortController();
     this.connect();
     void this.#start();
@@ -54,10 +60,10 @@ export class RiverElement extends HTMLElement {
   async #start() {
     const config = readConfig(this, import.meta.url);
     if (typeof config === 'string') {
-      this.replaceChildren(statusMessage(config, { error: true }));
+      this.#showFailure(config);
       return;
     }
-    this.replaceChildren(statusMessage(`Loading the ${this.noun}…`));
+    this.#showFallbackOr(statusMessage(`Loading the ${this.noun}…`));
     const { signal } = this;
     try {
       await this.render(config);
@@ -66,10 +72,29 @@ export class RiverElement extends HTMLElement {
     } catch (error) {
       if (signal.aborted) return;
       const reason = error instanceof Error ? error.message : String(error);
-      this.replaceChildren(
-        statusMessage(`Could not load the ${this.noun}. ${reason}`, { error: true }),
-      );
+      this.#showFailure(`Could not load the ${this.noun}. ${reason}`);
     }
+  }
+
+  /**
+   * The console gets the reason too, because fallback content hides the message.
+   *
+   * @param {string} reason
+   */
+  #showFailure(reason) {
+    console.warn(`<${this.localName}>: ${reason}`);
+    this.#showFallbackOr(statusMessage(reason, { error: true }));
+  }
+
+  /**
+   * Fallback content already on show is not put in again, which would take the focus
+   * from a link inside it.
+   *
+   * @param {Element} message
+   */
+  #showFallbackOr(message) {
+    const [first = message, ...rest] = this.#fallback ?? [];
+    if (first.parentNode !== this) this.replaceChildren(first, ...rest);
   }
 
   /** What the status messages call it. */
@@ -95,4 +120,13 @@ export class RiverElement extends HTMLElement {
 
   /** Runs once a minute after `render`, to bring relative times up to date. */
   tick() {}
+}
+
+/**
+ * Whether the page put anything to see inside. Whitespace and comments are nothing.
+ *
+ * @param {Element} element
+ */
+function hasContent(element) {
+  return element.children.length > 0 || element.textContent?.trim() !== '';
 }
