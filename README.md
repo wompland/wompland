@@ -64,7 +64,7 @@ client in AuthWomp.
 | `RIVERWOMP_DB`                                              | Default `data/riverwomp.db`.                                                                                                                              |
 | `RIVERWOMP_OPEN`                                            | `1` runs without sign-in when no `OIDC_*` variable is set.                                                                                                |
 | `APP_URL`                                                   | Public base URL, such as `https://river.wompland.com`. Feeds and hubs push new posts to it, so on `localhost`, or when it is unset, RiverWomp only polls. |
-| `TUBEWOMP_URL`                                              | TubeWomp's base URL. With sign-in, the Add river page then offers the OPML lists the person publishes there.                                              |
+| `OPMLWOMP_URL`, `TUBEWOMP_URL`                              | The base URLs of OpmlWomp and TubeWomp. With sign-in, the Add river page then offers the OPML lists the person publishes there.                           |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | Turn on traces and metrics, as for AuthWomp.                                                                                                              |
 
 `apps/riverwomp/src/config.ts` also reads settings for how often feeds are

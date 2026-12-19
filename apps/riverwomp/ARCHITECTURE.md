@@ -62,7 +62,7 @@ header, and `src/client/app-menu.ts` shows the one that fits, from
   OPML, RSS, Atom and JSON Feed.
 - `src/push`: rssCloud and WebSub subscriptions, when `APP_URL` is reachable.
 - `@wompland/outbound` is the only way to fetch an address that a person or a
-  feed supplied. It refuses private networks. `src/tubewomp.ts` uses plain `fetch`, because
+  feed supplied. It refuses private networks. `src/opml-lists.ts` uses plain `fetch`, because
   its address is the operator's own setting.
 - `src/river-draft.ts`: turns the form into a river to save, or says what is
   wrong with each field.

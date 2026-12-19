@@ -15,26 +15,26 @@ const BLOGROLL = {
 };
 const NEWS = { title: 'News', slug: 'news', url: 'https://tube.example/p/ada/news' };
 
-let tubewomp: Server;
-let tubewompUrl: string;
+let womp: Server;
+let wompUrl: string;
 let answer: { status: number; body: string };
 let asked: (string | undefined)[];
 
 beforeEach(async () => {
   answer = { status: 200, body: JSON.stringify({ lists: [BLOGROLL, NEWS] }) };
   asked = [];
-  tubewomp = closeConnections(
+  womp = closeConnections(
     createServer((req, res) => {
       asked.push(`${req.method} ${req.url} ${req.headers.authorization}`);
       res.writeHead(answer.status, { 'content-type': 'application/json' }).end(answer.body);
     }),
   );
-  await new Promise<void>((resolve) => tubewomp.listen(0, '127.0.0.1', resolve));
-  tubewompUrl = `http://127.0.0.1:${(tubewomp.address() as AddressInfo).port}`;
+  await new Promise<void>((resolve) => womp.listen(0, '127.0.0.1', resolve));
+  wompUrl = `http://127.0.0.1:${(womp.address() as AddressInfo).port}`;
 });
 
 afterEach(() => {
-  tubewomp.close();
+  womp.close();
   vi.restoreAllMocks();
 });
 
@@ -61,9 +61,9 @@ function offers(page: string): Record<string, string>[] {
   });
 }
 
-describe('the lists a person publishes on TubeWomp', () => {
+describe('the lists a person publishes on another womp', () => {
   it('are offered on the Add river page, asked for with the person’s own token', async () => {
-    const { ada } = adasBrowser({ TUBEWOMP_URL: `${tubewompUrl}/` });
+    const { ada } = adasBrowser({ TUBEWOMP_URL: `${wompUrl}/` });
     expect(offers(await addPage(ada))).toEqual([
       { url: BLOGROLL.url, slug: 'my-blogroll', title: 'Blogs &amp; &lt;friends&gt;' },
       { url: NEWS.url, slug: 'news', title: 'News' },
@@ -72,7 +72,7 @@ describe('the lists a person publishes on TubeWomp', () => {
   });
 
   it('are added with one click, and then no longer offered', async () => {
-    const { store, ada } = adasBrowser({ TUBEWOMP_URL: tubewompUrl });
+    const { store, ada } = adasBrowser({ TUBEWOMP_URL: wompUrl });
     const [first] = offers(await addPage(ada));
     expect((await ada.post('/rivers', first)).status).toBe(303);
     expect(store.rivers.listFor(ownerId('id-ada')).map((river) => river.opmlUrl)).toEqual([
@@ -81,10 +81,19 @@ describe('the lists a person publishes on TubeWomp', () => {
     expect(offers(await addPage(ada)).map(({ url }) => url)).toEqual([NEWS.url]);
   });
 
-  it('have no section when RiverWomp knows no TubeWomp', async () => {
+  it('have no section when RiverWomp knows no such womp', async () => {
     const { ada } = adasBrowser({});
-    expect(await addPage(ada)).not.toContain('TubeWomp');
+    expect(await addPage(ada)).not.toMatch(/Your \w+ lists/);
     expect(asked).toEqual([]);
+  });
+
+  it('are offered for OpmlWomp and TubeWomp, even when one of them is down', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { ada } = adasBrowser({ OPMLWOMP_URL: wompUrl, TUBEWOMP_URL: 'http://127.0.0.1:1' });
+    const page = await addPage(ada);
+    expect(page).toContain('Your OpmlWomp lists');
+    expect(page).toContain('Could not reach TubeWomp.');
+    expect(offers(page)).toHaveLength(2);
   });
 
   it.each([
@@ -97,7 +106,7 @@ describe('the lists a person publishes on TubeWomp', () => {
   ])('leave the form working when TubeWomp answers with %s', async (_what, reply) => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     answer = reply;
-    const { ada } = adasBrowser({ TUBEWOMP_URL: tubewompUrl });
+    const { ada } = adasBrowser({ TUBEWOMP_URL: wompUrl });
     const page = await addPage(ada);
     expect(page).toContain('Could not reach TubeWomp.');
     expect(offers(page)).toEqual([]);
