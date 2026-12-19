@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/wompland/wompland/compare/riverwomp-v1.3.1...riverwomp-v1.4.0) (2026-12-19)
+
+
+### Features
+
+* **opmlwomp:** add OpmlWomp and offer its lists in RiverWomp ([ec84b45](https://github.com/wompland/wompland/commit/ec84b45f41bf99170b6b5f9894c94c8d9ceafeda))
+* **riverwomp:** offer OpmlWomp lists on the Add river page ([b970378](https://github.com/wompland/wompland/commit/b9703788d31c111cd37c709aeaab7a0c1f1139b4))
+
 ## [1.3.1](https://github.com/wompland/wompland/compare/riverwomp-v1.3.0...riverwomp-v1.3.1) (2026-12-17)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@wompland/outbound",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Fetches addresses that people supply, without reaching private networks or reading without end.",
