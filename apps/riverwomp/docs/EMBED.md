@@ -6,7 +6,7 @@ The examples use `https://river.wompland.com`. If you run your own RiverWomp, us
 
 ## Before you start
 
-RiverWomp serves a list to these elements once someone follows it. Sign in at https://river.wompland.com, choose **Add river**, and give the list's URL exactly as you will write it in the `opml` attribute. The list works for as long as at least one person has a river for it. For any other list, the server answers 403, and the element shows the message "This server does not serve that OPML list."
+RiverWomp serves a list to these elements once someone follows it. Sign in at https://river.wompland.com, choose **Add river**, and give the list's URL exactly as you will write it in the `opml` attribute. The list works for as long as at least one person has a river for it. For any other list, the server answers 403, and the element shows the message "This server does not serve that OPML list." or its [fallback content](#show-fallback-content).
 
 ## Add the elements
 
@@ -53,6 +53,22 @@ The elements take these attributes:
 | `max-title-length` | `<river-blogroll>` | Feed titles longer than this are cut. Defaults to 60.                                           |
 
 If you change an attribute while the element is on the page, the element starts over.
+
+## Show fallback content
+
+Put content inside either element to show it when the live version is not available, for example a plain list of links:
+
+```html
+<river-blogroll opml="https://example.com/blogroll.opml">
+  <ul>
+    <li><a href="https://example.org/">Example blog</a></li>
+  </ul>
+</river-blogroll>
+```
+
+Visitors without JavaScript see the list. With JavaScript, the list stays until the feeds have loaded, and then the live blogroll replaces it. If the feeds cannot load, or an attribute is missing or not valid, the list stays and the browser's console says why. An empty element shows a loading message or an error message instead.
+
+Load the modules with `type="module"` and without `async`, as in step 1. An `async` module can start before the browser has read the content inside the element.
 
 ## What updates by itself
 

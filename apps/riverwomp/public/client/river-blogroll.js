@@ -82,6 +82,7 @@ export class RiverBlogroll extends RiverElement {
   disconnect() {
     this.#socket?.close();
     this.#socket = null;
+    this.#rows = new Map();
   }
 
   /**
@@ -236,11 +237,13 @@ export class RiverBlogroll extends RiverElement {
   };
 
   /**
-   * Enter on a button or link is left to that control.
+   * Enter on a button or link is left to that control. With no rows, as while the
+   * page's fallback content shows, every key is left to the page.
    *
    * @param {KeyboardEvent} event
    */
   #onKey(event) {
+    if (this.#rows.size === 0) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const action = this.#keyActions[event.key];
     if (!action || (event.key === 'Enter' && isControl(event.target))) return;
