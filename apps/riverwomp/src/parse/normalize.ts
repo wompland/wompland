@@ -29,6 +29,8 @@ export interface RawItem {
   html?: string;
   date?: string;
   enclosure?: Enclosure;
+  /** See {@link ParsedItem.undecoded}. */
+  undecoded?: Pick<RawItem, 'link' | 'enclosure'>;
   /** `<source:markdown>` and `<source:outline>` as the feed wrote them. */
   markdown?: string;
   outline?: OutlineNode;
@@ -108,18 +110,31 @@ function newestItems(items: RawItem[]): RawItem[] {
  * the field as the feed wrote it.
  */
 function normalizeItem(raw: RawItem, base: string): ParsedItem {
-  const link = httpUrl(raw.link, base);
+  const { link, enclosure } = normalizeUrls(raw, base);
+  const undecoded = raw.undecoded && normalizeUrls(raw.undecoded, base);
+  const id = raw.id ?? (undecoded ? undecoded.link : link);
   const title = htmlSafeText(raw.title, MAX_TITLE_LENGTH);
   const source = sourceFields(raw);
   const description = itemDescription(raw.html, link ?? base);
   return withoutNullish({
-    guid: boundedGuid(raw.id ?? link) ?? contentHash(title, description ?? sourceText(source)),
+    guid: boundedGuid(id) ?? contentHash(title, description ?? sourceText(source)),
     title,
     link,
     description,
     pubDate: parseDate(raw.date),
-    enclosure: normalizeEnclosure(raw.enclosure, base),
+    enclosure,
+    undecoded,
     ...source,
+  });
+}
+
+function normalizeUrls(
+  { link, enclosure }: Pick<RawItem, 'link' | 'enclosure'>,
+  base: string,
+): Pick<ParsedItem, 'link' | 'enclosure'> {
+  return withoutNullish({
+    link: httpUrl(link, base),
+    enclosure: normalizeEnclosure(enclosure, base),
   });
 }
 

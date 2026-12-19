@@ -17,13 +17,24 @@ const ENTITY_LIMITS = {
   maxEntityCount: 100,
 };
 
-export function parseXml(xml: string, stopNodes: string[] = []): Node {
+export interface XmlOptions {
+  /** Elements kept as raw text. */
+  stopNodes?: string[];
+  /** Also decode references such as `&#38;`, and HTML's named entities. */
+  numericReferences?: boolean;
+}
+
+export function parseXml(
+  xml: string,
+  { stopNodes = [], numericReferences = false }: XmlOptions = {},
+): Node {
   const parser = new XMLParser({
     ignoreAttributes: false,
     attributeNamePrefix: '@_',
     parseTagValue: false,
     parseAttributeValue: false,
     processEntities: ENTITY_LIMITS,
+    htmlEntities: numericReferences,
     stopNodes,
   });
   return parser.parse(xml) as Node;

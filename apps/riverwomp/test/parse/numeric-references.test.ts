@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+
+import { parseFeed } from '../../src/parse/feed.ts';
+import { parseOpml } from '../../src/parse/opml.ts';
+
+const BASE = 'https://a.example/';
+const WRITTEN = `${BASE}?p=1&#038;q=2`;
+const DECODED = `${BASE}?p=1&q=2`;
+
+const parse = (xml: string) => parseFeed(xml, { contentType: 'text/xml', baseUrl: BASE });
+const rss = (channel: string) => parse(`<rss version="2.0"><channel>${channel}</channel></rss>`);
+const item = (xml: string) => rss(`<item>${xml}</item>`).items[0];
+
+describe('numeric references in a feed', () => {
+  it('are decoded in the links of an RSS channel and item', () => {
+    const feed = rss(
+      `<link>${WRITTEN}</link><atom:link rel="hub" href="${WRITTEN}"/><atom:link rel="self" href="${WRITTEN}"/>` +
+        `<item><link>${WRITTEN}</link><enclosure url="${WRITTEN}"/></item>`,
+    );
+    expect(feed).toMatchObject({ link: DECODED, hub: DECODED, self: DECODED });
+    expect(feed.items[0]).toMatchObject({ link: DECODED, enclosure: { url: DECODED } });
+  });
+
+  it('are decoded in the links of an Atom entry', () => {
+    const entry = `<entry><id>1</id><link href="${BASE}?p=1&#x26;q=2"/></entry>`;
+    expect(parse(`<feed>${entry}</feed>`).items[0]?.link).toBe(DECODED);
+  });
+
+  it('stay as written in a guid, which names posts already stored', () => {
+    expect(item(`<guid>${WRITTEN}</guid>`)).toMatchObject({ guid: WRITTEN, link: DECODED });
+    expect(item(`<link>${WRITTEN}</link>`)).toMatchObject({ guid: WRITTEN, link: DECODED });
+  });
+
+  it.each([
+    ['a named reference', `${BASE}?p=1&amp;q=2`, DECODED],
+    ['an escaped reference', `${BASE}?p=1&amp;#38;q=2`, `${BASE}?p=1&#38;q=2`],
+    ['CDATA', `<![CDATA[${WRITTEN}]]>`, WRITTEN],
+  ])('leave a link with %s decoded once', (_, written, link) => {
+    expect(item(`<guid>&#49;</guid><link>${written}</link>`)?.link).toBe(link);
+  });
+
+  it('are not decoded twice in titles and bodies', () => {
+    const text = '&amp;amp;#39; &#8217;';
+    expect(item(`<guid>1</guid><title>${text}</title><description>${text}</description>`)).toEqual(
+      expect.objectContaining({ title: '&amp;#39; ’', description: '&amp;#39; ’' }),
+    );
+  });
+});
+
+describe('numeric references in an OPML list', () => {
+  it('are decoded once in its head, and in the URLs it names', () => {
+    const { head, entries } = parseOpml(
+      `<opml><head><title>T&#039;s &amp;#39;</title></head><body>` +
+        `<outline text="T&#039;s" xmlUrl="${WRITTEN}" htmlUrl="${WRITTEN}"/>` +
+        `<outline type="include" url="${WRITTEN}"/></body></opml>`,
+    );
+    expect(head.title).toBe("T's &#39;");
+    expect(entries).toEqual([
+      { kind: 'feed', outline: { xmlUrl: DECODED, title: "T's", htmlUrl: DECODED } },
+      { kind: 'include', url: DECODED },
+    ]);
+  });
+});

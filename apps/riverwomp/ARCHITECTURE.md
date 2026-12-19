@@ -16,6 +16,13 @@ deletes their river.
 change to a river. A list that is new is fetched at once, and the others keep
 their schedule.
 
+## What names a post
+
+A post is known by its feed's URL and its guid. The guid is never shown as a
+link, so it keeps numeric references such as `&#038;` as the feed wrote them,
+while links have them decoded. Decoding a guid would bring stored posts back
+as new.
+
 ## Addresses
 
 | Path                                      | What it serves                                           |

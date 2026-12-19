@@ -101,6 +101,14 @@ function decodeReferences(text: string): string {
   );
 }
 
+/** Only `&#38;` and its like decoded, once. */
+export function decodeNumericReferences(text: string): string {
+  return text.replace(
+    /&(#x[0-9a-f]+|#\d+);/gi,
+    (reference, entity: string) => decodeEntity(entity) ?? reference,
+  );
+}
+
 function decodeEntity(entity: string): string | undefined {
   if (!entity.startsWith('#'))
     return Object.hasOwn(XML_ENTITIES, entity) ? XML_ENTITIES[entity] : undefined;

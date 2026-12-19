@@ -1,5 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
+import { decodedFeedUrl, decodedLink } from '../parse/decoded-url.ts';
 import { storedMarkup } from '../parse/html.ts';
 import { MIGRATIONS } from './schema.ts';
 
@@ -15,9 +16,9 @@ export class Database {
     this.db.exec('PRAGMA synchronous = NORMAL');
     this.db.exec('PRAGMA foreign_keys = ON');
     this.db.exec('PRAGMA busy_timeout = 5000');
-    this.db.function('stored_markup', { deterministic: true }, (markup) =>
-      typeof markup === 'string' ? storedMarkup(markup) : markup,
-    );
+    this.defineTextFunction('stored_markup', storedMarkup);
+    this.defineTextFunction('decoded_link', decodedLink);
+    this.defineTextFunction('decoded_feed_url', decodedFeedUrl);
     this.migrate();
   }
 
@@ -54,6 +55,13 @@ export class Database {
     } finally {
       this.db.close();
     }
+  }
+
+  /** Lets migrations call `change` on a column. A value that is not text stays as it is. */
+  private defineTextFunction(name: string, change: (text: string) => string): void {
+    this.db.function(name, { deterministic: true }, (value) =>
+      typeof value === 'string' ? change(value) : value,
+    );
   }
 
   private migrate(): void {
