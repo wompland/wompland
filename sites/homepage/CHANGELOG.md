@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/wompland/wompland/compare/homepage-v0.4.0...homepage-v0.5.0) (2026-12-19)
+
+
+### Features
+
+* **homepage:** add OpmlWomp ([15e1a2f](https://github.com/wompland/wompland/commit/15e1a2fda7e06986d37bd5caa49d805d1060e151))
+* **homepage:** add OpmlWomp ([1d215ef](https://github.com/wompland/wompland/commit/1d215ef9b8836d37b1c486c752ed1fc8cfa23870))
+
 ## [0.4.0](https://github.com/wompland/wompland/compare/homepage-v0.3.1...homepage-v0.4.0) (2026-12-15)
 
 
