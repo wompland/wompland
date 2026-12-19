@@ -65,7 +65,7 @@ const EMBEDDED_V4: {
   { matches: (h) => h[0] === 0x2001 && h[1] === 0, reaches: () => null },
 ];
 
-/** True for any address River must not connect to. Anything unparseable counts as private. */
+/** True for any address that is not on the public internet. Anything unparseable counts as private. */
 export function isPrivateAddress(ip: string): boolean {
   const address = ip.replace(/%.*$/, '');
   const version = isIP(address);

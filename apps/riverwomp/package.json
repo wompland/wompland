@@ -14,12 +14,12 @@
     "@hono/node-server": "^2.1.11",
     "@wompland/domain": "workspace:*",
     "@wompland/oidc-client": "workspace:*",
+    "@wompland/outbound": "workspace:*",
     "@wompland/telemetry": "workspace:*",
     "fast-xml-parser": "^5.12.1",
     "hono": "^5.0.1",
     "markdown-it": "15.0.3",
     "sanitize-html": "^2.18.2",
-    "undici": "^8.14.1",
     "ws": "^8.19.0",
     "zod": "^4.6.7"
   },

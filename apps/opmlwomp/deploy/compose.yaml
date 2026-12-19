@@ -1,0 +1,22 @@
+# Dockge stack for /opt/stacks/opmlwomp/compose.yaml on web01.
+# scripts/deploy-app rewrites the image line to the release it deploys.
+# The telemetry network reaches OpenObserve (docker network create telemetry).
+services:
+  opmlwomp:
+    image: ghcr.io/wompland/opmlwomp:0.1.0
+    restart: unless-stopped
+    init: true
+    # On shutdown OpmlWomp gives telemetry 5 seconds.
+    stop_grace_period: 10s
+    mem_limit: 256m
+    ports:
+      - '127.0.0.1:8791:8791'
+    env_file: .env
+    volumes:
+      - ./data:/data
+    networks:
+      - default
+      - telemetry
+networks:
+  telemetry:
+    external: true

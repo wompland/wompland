@@ -1,11 +1,11 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { isPrivateAddress } from '@wompland/outbound';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { openStore, type Store } from '../src/db/store.ts';
 import { createApp } from '../src/http/app.ts';
-import { isPrivateAddress } from '../src/net/addresses.ts';
 import { MAX_INCLUDES } from '../src/parse/includes.ts';
 import { Clock } from '../src/poll/clock.ts';
 import { Poller } from '../src/poll/poller.ts';
@@ -18,8 +18,8 @@ import { openConfig } from './support/config.ts';
  * The test server listens on 127.0.0.1, so that one address is let through. Every
  * other private address is refused, as in production.
  */
-vi.mock('../src/net/outbound.ts', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../src/net/outbound.ts')>();
+vi.mock('@wompland/outbound', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@wompland/outbound')>();
   const fetch = real.createOutboundFetch((ip) => ip !== '127.0.0.1' && isPrivateAddress(ip));
   return { ...real, outboundFetchFor: () => fetch };
 });

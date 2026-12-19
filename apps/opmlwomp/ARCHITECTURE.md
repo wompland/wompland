@@ -1,0 +1,65 @@
+# OpmlWomp architecture
+
+OpmlWomp manages OPML subscription lists. A person signs in, makes lists, and adds
+feeds to them by pasting any address. Each list is published as OPML at
+`/l/<username>/<slug>.opml`, where a feed reader such as RiverWomp can follow it.
+
+## Finding feeds
+
+`src/discover` turns an address into the feeds behind it. It knows nothing of HTTP
+routes or the database, and loads pages through one function it is given.
+
+1. A YouTube address has its own rule, below.
+2. An address that is a feed (RSS, Atom or JSON Feed) is the answer.
+3. Otherwise, the answer is every feed the page names in `<link rel="alternate">`.
+4. When it names none, the front page of the same host is tried the same way.
+
+Every feed found is read before it is offered, so broken links and JSON that is not
+a feed are left out, and each has its real title. A list keeps the address the site
+gives out, not the one it redirects to today.
+
+One feed is added at once. Several open a dialog where the person ticks the ones
+they want. The server renders the dialog, and `src/client/list-page.ts` only makes it
+modal, so the page works without its script.
+
+### YouTube
+
+| Address                                 | Feeds                               |
+| --------------------------------------- | ----------------------------------- |
+| `/channel/<id>`                         | The channel's, built from the id    |
+| `/@handle`, `/c/<name>`, `/user/<name>` | The channel's, which its page names |
+| `/playlist?list=`                       | The playlist's                      |
+| A video, Short, live stream or embed    | The channel's that made it          |
+| A video inside a playlist               | Both, to choose from                |
+
+A video's page does not link to a feed. YouTube's oEmbed service names the channel,
+and when a video may not be embedded, the `externalChannelId` in its page does. Other
+channel ids on a YouTube page can belong to channels it recommends. Mixes, whose ids
+start with `RD`, are made up for each viewer and are left out.
+
+## Who owns what
+
+Lists belong to the AuthWomp account id, never to the username. OpmlWomp remembers
+the usernames each account has held, so a list's address moves with a rename and
+the old one redirects. Someone else's list answers 404, so its id reveals nothing.
+Published lists are open to anyone who has the address.
+
+## Sharing lists with other womps
+
+`GET /shared/opml-lists` gives a person's lists to another womp they are signed in
+to, as TubeWomp's does. RiverWomp asks it to offer the lists as rivers. The asking
+womp sends the person's AuthWomp access token, and AuthWomp says whose it is.
+
+## Safety
+
+- People choose the addresses the server fetches, so `@wompland/outbound` refuses
+  private networks. Each page is limited to 8 MB and each search to 20 seconds and
+  20 links.
+- Only http(s) addresses get into a list, whether from a page, a form or an imported
+  file.
+- Forms accept posts only from OpmlWomp's own origin, and pages have a strict
+  Content Security Policy.
+
+## Storage
+
+One SQLite file, through `node:sqlite`. `src/db/schema.ts` holds the migrations.

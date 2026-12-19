@@ -5,7 +5,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 ## Layout
 
 - `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
-- `apps/`: womps such as `tubewomp`, `riverwomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
+- `apps/`: womps such as `tubewomp`, `riverwomp`, `opmlwomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
 
 ## Requirements
 
@@ -26,6 +26,9 @@ pnpm --filter tubewomp start   # server, serving the built admin
 pnpm --filter riverwomp dev    # server on :8789, open to anyone, rebuilding its styles and menu script
 pnpm --filter riverwomp build  # build the styles and menu script into apps/riverwomp/dist
 pnpm --filter riverwomp start  # server, serving the built assets
+pnpm --filter opmlwomp dev     # server on :8791, open to anyone, rebuilding its styles and scripts
+pnpm --filter opmlwomp build   # build the styles and scripts into apps/opmlwomp/dist
+pnpm --filter opmlwomp start   # server, serving the built assets
 pnpm --filter authwomp dev     # server on :8788, rebuilding its styles and passkey script
 pnpm --filter authwomp build   # build the styles and passkey script into apps/authwomp/dist
 pnpm --filter authwomp start   # server, serving the built assets
@@ -61,11 +64,24 @@ client in AuthWomp.
 | `RIVERWOMP_DB`                                              | Default `data/riverwomp.db`.                                                                                                                              |
 | `RIVERWOMP_OPEN`                                            | `1` runs without sign-in when no `OIDC_*` variable is set.                                                                                                |
 | `APP_URL`                                                   | Public base URL, such as `https://river.wompland.com`. Feeds and hubs push new posts to it, so on `localhost`, or when it is unset, RiverWomp only polls. |
-| `TUBEWOMP_URL`                                              | TubeWomp's base URL. With sign-in, the Add river page then offers the OPML lists the person publishes there.                                              |
+| `OPMLWOMP_URL`, `TUBEWOMP_URL`                              | The base URLs of OpmlWomp and TubeWomp. With sign-in, the Add river page then offers the OPML lists the person publishes there.                           |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | Turn on traces and metrics, as for AuthWomp.                                                                                                              |
 
 `apps/riverwomp/src/config.ts` also reads settings for how often feeds are
 checked and how much is kept. Their defaults suit web01.
+
+## OpmlWomp
+
+OpmlWomp manages OPML subscription lists. Each person signs in, makes lists, and
+adds feeds by pasting the address of any site or YouTube page. Each list is
+published at `/l/<username>/<slug>.opml` for a feed reader to follow.
+`apps/opmlwomp/ARCHITECTURE.md` describes the design.
+
+It refuses to start without sign-in settings unless `OPMLWOMP_OPEN=1` is set, which
+lets anyone manage the lists, for local use. Sign-in uses the same `OIDC_*`,
+`APP_URL` and `SESSION_SECRET` variables as TubeWomp, with its own client in
+AuthWomp. It also reads `PORT` (default 8791), `OPMLWOMP_DB` (default
+`data/opmlwomp.db`), and the `OTEL_*` variables, as AuthWomp does.
 
 ## AuthWomp
 

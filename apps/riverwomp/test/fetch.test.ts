@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ACCEPT, fetchDocument } from '../src/fetch.ts';
-import { createOutboundFetch } from '../src/net/outbound.ts';
+import { createOutboundFetch } from '@wompland/outbound';
 import { closeConnections } from './support/close-connections.ts';
 
 const limits = {

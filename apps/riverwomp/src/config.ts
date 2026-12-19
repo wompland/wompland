@@ -4,14 +4,21 @@ import { loadOidcConfig, type OidcConfig } from '@wompland/oidc-client';
 import manifest from '../package.json' with { type: 'json' };
 import { DAY, HOUR, MINUTE } from './time.ts';
 
+/** Another womp where people publish OPML lists. */
+export interface ListWomp {
+  name: string;
+  /** Its base URL with no trailing slash. */
+  url: string;
+}
+
 export interface Config {
   port: number;
   host: string;
   dbPath: string;
   /** Sign-in with AuthWomp. When undefined, anyone can manage the rivers, which RIVERWOMP_OPEN=1 allows. */
   signIn: OidcConfig | undefined;
-  /** TubeWomp's base URL with no trailing slash, to offer people the lists they publish there. */
-  tubewompUrl: string | undefined;
+  /** The womps whose lists the Add river page offers to the people who publish them. */
+  listWomps: ListWomp[];
   /** Whether to send traces and metrics. The OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
   telemetry: boolean;
   /** The origin of APP_URL, or null when push callbacks can't be reached. */
@@ -42,7 +49,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     host: env.HOST ?? '0.0.0.0',
     dbPath: resolve(env.RIVERWOMP_DB || 'data/riverwomp.db'),
     signIn: loadSignIn(env),
-    tubewompUrl: baseUrl(env, 'TUBEWOMP_URL'),
+    listWomps: [
+      ...listWomp('OpmlWomp', baseUrl(env, 'OPMLWOMP_URL')),
+      ...listWomp('TubeWomp', baseUrl(env, 'TUBEWOMP_URL')),
+    ],
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
     publicUrl: reachableOrigin(baseUrl(env, 'APP_URL')),
     userAgent: `RiverWomp/${manifest.version} (+https://river.wompland.com)`,
@@ -97,6 +107,11 @@ function baseUrl(env: NodeJS.ProcessEnv, key: string): string | undefined {
     throw new Error(`${key} must be an http(s) URL, got "${raw}"`);
   }
   return raw.replace(/\/+$/, '');
+}
+
+/** None when the womp's URL is not set. */
+function listWomp(name: string, url: string | undefined): ListWomp[] {
+  return url === undefined ? [] : [{ name, url }];
 }
 
 /** Push needs a callback the internet can reach, so localhost counts as unset. */

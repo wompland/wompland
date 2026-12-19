@@ -15,16 +15,16 @@ const responseSchema = z.object({
 });
 
 /**
- * The OPML lists a person publishes on TubeWomp, whoever `accessToken` stands for.
- * `tubewompUrl` is the operator's own setting, so this needs no address check.
- * Throws when TubeWomp does not answer with the lists.
+ * The OPML lists that the person `accessToken` stands for publishes on another womp.
+ * `wompUrl` is the operator's own setting, so this needs no address check. Throws when
+ * the womp does not answer with the lists.
  */
 export async function fetchOpmlLists(
-  tubewompUrl: string,
+  wompUrl: string,
   accessToken: string,
   userAgent: string,
 ): Promise<PublishedOpmlList[]> {
-  const url = `${tubewompUrl}/shared/opml-lists`;
+  const url = `${wompUrl}/shared/opml-lists`;
   const response = await fetch(url, {
     headers: {
       authorization: `Bearer ${accessToken}`,

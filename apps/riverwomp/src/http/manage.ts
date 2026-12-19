@@ -4,6 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 
+import type { ListWomp } from '../config.ts';
 import type { River } from '../db/store.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import type { OwnerId } from '../owner.ts';
@@ -13,12 +14,12 @@ import {
   type RiverDraft,
   type RiverForm,
 } from '../river-draft.ts';
-import { fetchOpmlLists } from '../tubewomp.ts';
+import { fetchOpmlLists } from '../opml-lists.ts';
 import {
   editRiverPage,
   newRiverPage,
+  type ListOffer,
   type RiverFormProps,
-  type TubeWompOffer,
 } from '../ui/river-form.ts';
 import type { Html } from '../ui/layout.ts';
 import { deleteRiverPage, messagePage, ownRiversPage, type OwnRiver } from '../ui/rivers.ts';
@@ -67,21 +68,27 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
     return c.redirect('/', 303);
   }
 
-  /** The form works without TubeWomp, so a failure there is only logged and said. */
-  async function offer(c: Context<ManageEnv>): Promise<TubeWompOffer> {
-    const { tubewompUrl, userAgent } = deps.config;
+  /** What each womp has for the person, all asked at once. */
+  async function offers(c: Context<ManageEnv>): Promise<ListOffer[]> {
     const token = await deps.signIn?.accessToken(c);
-    if (tubewompUrl === undefined || token === undefined) return { kind: 'off' };
+    if (token === undefined) return [];
     const followed = new Set(store.rivers.listFor(c.var.owner).map((river) => river.opmlUrl));
+    return Promise.all(deps.config.listWomps.map((womp) => offerFrom(womp, token, followed)));
+  }
+
+  /** The form works without the other womp, so a failure there is only logged and said. */
+  async function offerFrom(
+    { name, url }: ListWomp,
+    token: string,
+    followed: Set<string>,
+  ): Promise<ListOffer> {
     try {
-      const lists = await fetchOpmlLists(tubewompUrl, token, userAgent);
-      return {
-        kind: 'lists',
-        lists: lists.filter(({ url }) => !followed.has(url)).map(formForPublishedList),
-      };
+      const lists = await fetchOpmlLists(url, token, deps.config.userAgent);
+      const unfollowed = lists.filter((list) => !followed.has(list.url));
+      return { kind: 'lists', womp: name, lists: unfollowed.map(formForPublishedList) };
     } catch (error) {
-      log.error('Could not get the OPML lists from TubeWomp', error);
-      return { kind: 'unreachable' };
+      log.error(`Could not get the OPML lists from ${name}`, error);
+      return { kind: 'unreachable', womp: name };
     }
   }
 
@@ -103,13 +110,13 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
     return page(c, ownRiversPage(store.usernames.publicNameOf(owner), rivers, new Date()));
   });
   routes.get('/rivers/new', async (c) =>
-    page(c, newRiverPage({ values: formValues(c.req.query()), errors: {} }, await offer(c))),
+    page(c, newRiverPage({ values: formValues(c.req.query()), errors: {} }, await offers(c))),
   );
   routes.post('/rivers', (c) =>
     submit(
       c,
       (draft) => void store.rivers.create(c.var.owner, draft),
-      async (form) => newRiverPage(form, await offer(c)),
+      async (form) => newRiverPage(form, await offers(c)),
     ),
   );
   routes.get('/rivers/:id/edit', (c) => {

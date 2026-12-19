@@ -1,0 +1,58 @@
+import { resolve } from 'node:path';
+import { loadOidcConfig, type OidcConfig } from '@wompland/oidc-client';
+
+import manifest from '../package.json' with { type: 'json' };
+
+export interface Config {
+  port: number;
+  host: string;
+  dbPath: string;
+  /** Sign-in with AuthWomp. When undefined, anyone can manage the lists, which OPMLWOMP_OPEN=1 allows. */
+  signIn: OidcConfig | undefined;
+  /** The origin that browsers reach this server at, from APP_URL. When undefined, each request's own. */
+  publicOrigin: string | undefined;
+  /** Whether to send traces and metrics. The OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
+  telemetry: boolean;
+  userAgent: string;
+  /** Lets addresses on loopback and the LAN through. For local development only. */
+  allowPrivateNetworks: boolean;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  return {
+    port: port(env.PORT || '8791'),
+    host: env.HOST ?? '0.0.0.0',
+    dbPath: resolve(env.OPMLWOMP_DB || 'data/opmlwomp.db'),
+    signIn: loadSignIn(env),
+    publicOrigin: env.APP_URL ? origin(env.APP_URL) : undefined,
+    telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
+    userAgent: `OpmlWomp/${manifest.version} (+https://opml.wompland.com)`,
+    allowPrivateNetworks: env.ALLOW_PRIVATE_NETWORKS === 'true',
+  };
+}
+
+function port(text: string): number {
+  const value = Number(text);
+  if (!Number.isInteger(value) || value < 0 || value > 65_535) {
+    throw new Error(`PORT must be a port number, got "${text}"`);
+  }
+  return value;
+}
+
+function origin(appUrl: string): string {
+  const url = URL.parse(appUrl);
+  if (url === null || !/^https?:$/.test(url.protocol)) {
+    throw new Error(`APP_URL must be an http(s) URL, got "${appUrl}"`);
+  }
+  return url.origin;
+}
+
+function loadSignIn(env: NodeJS.ProcessEnv): OidcConfig | undefined {
+  if (Object.entries(env).some(([key, value]) => key.startsWith('OIDC_') && value)) {
+    return loadOidcConfig(env);
+  }
+  if (env.OPMLWOMP_OPEN === '1') return undefined;
+  throw new Error(
+    'Set the OIDC_* sign-in variables, or OPMLWOMP_OPEN=1 to let anyone manage the lists, for local use.',
+  );
+}

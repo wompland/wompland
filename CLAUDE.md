@@ -2,7 +2,7 @@
 
 Wompland is a pnpm monorepo. `packages/` holds TypeScript building blocks,
 published as `@wompland/*`. `apps/` holds the products built from them, called
-womps, such as `tubewomp`, `riverwomp` and `authwomp`. `sites/` holds the static websites,
+womps, such as `tubewomp`, `riverwomp`, `opmlwomp` and `authwomp`. `sites/` holds the static websites,
 such as `homepage` (wompland.com). Sites are not womps.
 
 ## Philosophy
@@ -43,6 +43,8 @@ In practice:
   Anything may depend on it, and it depends on nothing.
 - `@wompland/oidc-client`: signs people in to a womp with AuthWomp, and keeps
   their session in a sealed cookie.
+- `@wompland/outbound`: fetches addresses that people supply, refusing private
+  networks and bodies that are too long.
 - `@wompland/telemetry`: starts OpenTelemetry for a womp and traces its Hono
   requests.
 

@@ -57,9 +57,12 @@ describe('loadConfig', () => {
     expect(openConfig().publicUrl).toBeNull();
   });
 
-  it.each(['APP_URL', 'TUBEWOMP_URL'])('names %s when it is not a web address', (key) => {
-    expect(() => openConfig({ [key]: 'tube.example' })).toThrow(key);
-  });
+  it.each(['APP_URL', 'TUBEWOMP_URL', 'OPMLWOMP_URL'])(
+    'names %s when it is not a web address',
+    (key) => {
+      expect(() => openConfig({ [key]: 'tube.example' })).toThrow(key);
+    },
+  );
 
   it('names itself to the servers it fetches from', () => {
     expect(openConfig().userAgent).toMatch(
