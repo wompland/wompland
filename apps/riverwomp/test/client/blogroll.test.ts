@@ -136,6 +136,18 @@ describe('sorting', () => {
 });
 
 describe('opening a feed', () => {
+  it('lets the feed’s title, each item and its date follow their own direction', async () => {
+    server.items.set(A, [
+      { title: 'مرحبا', link: 'https://a.example/1', pubDate: minutesAgo(5), description: '' },
+    ]);
+    const root = await mount();
+    const row = view.row(root, 'Alpha');
+    view.caret(row).click();
+    await settle();
+    for (const selector of ['.spTitleString', '.liFeedItem', '.spItemPubdate a'])
+      expect(row.querySelector(selector)?.getAttribute('dir')).toBe('auto');
+  });
+
   beforeEach(() => {
     server.items.set(B, [
       { title: 'A titled post', link: 'https://b.example/1', pubDate: minutesAgo(10) },

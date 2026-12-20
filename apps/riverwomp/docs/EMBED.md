@@ -133,6 +133,10 @@ If your CSS was written for the client that came before these elements, as ihear
 | `.river-image--failed` | `.river-img--broken` |
 | `.river__status`       | `.river-status`      |
 
+## Show right-to-left languages
+
+Feed titles and posts in a right-to-left language, such as Arabic or Hebrew, read from right to left on any page. The browser takes the direction of each one from its first letter. The layout around them does not change.
+
 ## Set the Content Security Policy
 
 If your page sends a Content Security Policy, allow RiverWomp's server in these directives. Keep the sources that your own page needs.

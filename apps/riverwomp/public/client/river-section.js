@@ -73,7 +73,7 @@ function feedTitle(feedUrl, feed) {
     'span',
     { className: 'spFeedTitle' },
     el('span', { className: 'spFavicon' }, favicon(domain)),
-    el('span', { className: 'spHtmlLink' }, name),
+    el('span', { className: 'spHtmlLink', attrs: { dir: 'auto' } }, name),
   );
   if (feed.description) title.title = feed.description;
   return title;

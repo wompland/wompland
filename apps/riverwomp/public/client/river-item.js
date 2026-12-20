@@ -31,8 +31,9 @@ export class RiverItemView {
    */
   constructor(item, now) {
     this.#item = item;
-    const body = el('div', { className: 'divRiverItemBody' });
+    const body = el('div', { className: 'divRiverItemBody', attrs: { dir: 'auto' } });
     item.body.put(body);
+    followOwnText(body);
     if (item.imageUrl) body.append(imageEnclosure(item.imageUrl));
     const more = el('button', {
       className: 'river-more',
@@ -74,6 +75,17 @@ export class RiverItemView {
       this.#when,
     );
   }
+}
+
+/**
+ * A post's title and its text can run in different directions, so each follows its
+ * own. A post without a title follows the body's `dir`.
+ *
+ * @param {Element} body
+ */
+function followOwnText(body) {
+  for (const part of body.querySelectorAll(':scope > .divTitledItem > *'))
+    part.setAttribute('dir', 'auto');
 }
 
 /**

@@ -155,9 +155,22 @@ describe('the layout', () => {
     expect(root.querySelector('.spFeedPubDate')?.textContent).toBe('[ no date ]');
   });
 
-  it('puts the server’s body in as markup, unchanged', async () => {
+  it('puts the server’s body in as markup, adding only text directions', async () => {
     const root = await mount();
-    expect(root.querySelector('.divRiverItemBody')!.innerHTML).toBe(TITLED);
+    const { innerHTML } = root.querySelector('.divRiverItemBody')!;
+    expect(innerHTML.replaceAll(' dir="auto"', '')).toBe(TITLED);
+  });
+
+  it('lets a feed’s title, and a post’s title and text, each follow its own direction', async () => {
+    const root = await mount();
+    const [titled, untitled] = root.querySelectorAll('.divRiverItemBody');
+    for (const part of [
+      root.querySelector('.spFeedTitle .spHtmlLink'),
+      titled?.querySelector('.divTitle'),
+      titled?.querySelector('.divTitledItemBody'),
+      untitled,
+    ])
+      expect(part?.getAttribute('dir')).toBe('auto');
   });
 
   it('links the footer time to the item, with a label that says what it is', async () => {

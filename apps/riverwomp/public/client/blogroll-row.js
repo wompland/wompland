@@ -200,13 +200,14 @@ export class BlogrollRow {
     const pubDate = el('span', { className: 'spItemPubdate', text: ' ' });
     if (item.href) {
       const text = item.pubDate ? relativeTime(item.pubDate, now) : 'Link';
-      const attrs = { href: item.href, target: '_blank', rel: 'noopener' };
+      // Its own direction, or "5 min" reads "min 5" after right-to-left text.
+      const attrs = { href: item.href, target: '_blank', rel: 'noopener', dir: 'auto' };
       const link = el('a', { text, attrs });
       if (item.pubDate) this.#itemTimes.push({ link, pubDate: item.pubDate });
       pubDate.append(link);
     }
     const text = el('span', { className: 'spTextPreview', text: item.text });
-    return el('li', { className: 'liFeedItem' }, text, pubDate);
+    return el('li', { className: 'liFeedItem', attrs: { dir: 'auto' } }, text, pubDate);
   }
 }
 
@@ -237,7 +238,7 @@ function buildParts(podId) {
     button,
     pod,
     when: el('span', { className: 'spWhenUpdated' }),
-    title: el('span', { className: 'spTitleString' }),
+    title: el('span', { className: 'spTitleString', attrs: { dir: 'auto' } }),
     titleCell: el('td', { className: 'tdBlogrollFeedTitle' }),
   };
 }
