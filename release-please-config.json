@@ -35,6 +35,10 @@
       "component": "outbound",
       "changelog-path": "CHANGELOG.md"
     },
+    "packages/rsscloud": {
+      "component": "rsscloud",
+      "changelog-path": "CHANGELOG.md"
+    },
     "packages/telemetry": {
       "component": "telemetry",
       "changelog-path": "CHANGELOG.md"

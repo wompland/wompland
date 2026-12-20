@@ -1,0 +1,22 @@
+{
+  "name": "@wompland/rsscloud",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tells an rssCloud server when a document a womp publishes has changed.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@wompland/telemetry": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}
