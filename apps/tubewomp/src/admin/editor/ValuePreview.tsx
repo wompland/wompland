@@ -28,7 +28,13 @@ export function ResultPreview({ result }: { result: BlockResult | undefined }) {
           Same output as the last run, so the blocks after it were halted.
         </p>
       )}
-      {(result.status === 'succeeded' || result.status === 'unchanged') && (
+      {result.status === 'reused' && (
+        <p className="text-[var(--muted)]">
+          The last run started at a later block or on another branch, so this is from an earlier
+          run.
+        </p>
+      )}
+      {'outputs' in result && (
         <>
           {result.warnings && <Warnings warnings={result.warnings} />}
           {Object.entries(result.outputs).map(([port, value]) => (

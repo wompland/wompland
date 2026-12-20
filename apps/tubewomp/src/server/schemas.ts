@@ -30,7 +30,7 @@ export const discoveredFeedRowSchema = z.object({
 });
 
 /** Runs stored before fingerprints were recorded get the fingerprint of their outputs. */
-function blockOutputsSchema<S extends 'succeeded' | 'unchanged'>(status: S) {
+function blockOutputsSchema<S extends 'succeeded' | 'unchanged' | 'reused'>(status: S) {
   return z
     .object({
       status: z.literal(status),
@@ -47,6 +47,7 @@ function blockOutputsSchema<S extends 'succeeded' | 'unchanged'>(status: S) {
 const blockResultSchema: z.ZodType<BlockResult, unknown> = z.union([
   blockOutputsSchema('succeeded'),
   blockOutputsSchema('unchanged'),
+  blockOutputsSchema('reused'),
   z.object({ status: z.literal('failed'), error: z.string() }),
   z.object({ status: z.literal('skipped') }),
   z.object({ status: z.literal('halted') }),
@@ -67,6 +68,7 @@ export const runRowSchema: z.ZodType<Run, unknown> = z
     finished_at: optionalText,
     error: optionalText,
     pipe_fingerprint: optionalText,
+    block_definitions: jsonColumn(z.record(z.string(), z.string())).nullable(),
     blocks: jsonColumn(z.record(z.string(), blockResultSchema)),
   })
   .transform((row) => {
@@ -81,6 +83,7 @@ export const runRowSchema: z.ZodType<Run, unknown> = z
     if (row.finished_at !== undefined) run.finishedAt = row.finished_at;
     if (row.error !== undefined) run.error = row.error;
     if (row.pipe_fingerprint !== undefined) run.pipeFingerprint = row.pipe_fingerprint;
+    if (row.block_definitions !== null) run.blockDefinitions = row.block_definitions;
     return run;
   });
 

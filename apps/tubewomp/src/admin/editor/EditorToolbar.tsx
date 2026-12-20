@@ -1,4 +1,5 @@
 import type { RunProgress } from '../../core/run.ts';
+import type { RunOptions } from '../api.ts';
 import { RunProgressText, StopButton } from '../components/RunStatus.tsx';
 import { href } from '../router.ts';
 import type { DraftState } from './useDraft.ts';
@@ -18,7 +19,7 @@ interface EditorToolbarProps {
   message: Message | undefined;
   logOpen: boolean;
   onSave: () => void;
-  onRun: (all: boolean) => void;
+  onRun: (options?: RunOptions) => void;
   onTidy: () => void;
   onToggleLog: () => void;
 }
@@ -56,7 +57,7 @@ export function EditorToolbar({
         type="button"
         className="btn btn-sm btn-primary"
         disabled={busy}
-        onClick={() => onRun(false)}
+        onClick={() => onRun()}
       >
         {progress ? 'Running…' : 'Run'}
       </button>
@@ -65,7 +66,7 @@ export function EditorToolbar({
         className="btn btn-sm btn-outline border-base-content"
         title="Run every block, even after a block set to stop when unchanged, and look up every feed again"
         disabled={busy}
-        onClick={() => onRun(true)}
+        onClick={() => onRun({ all: true })}
       >
         Run all
       </button>

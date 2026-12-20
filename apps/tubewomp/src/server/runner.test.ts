@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { droppedItems } from '../core/dropped-items.ts';
 import { blogrollPipe } from '../core/pipe-fixtures.ts';
 import type { Pipe, PipeDraft } from '../core/pipe.ts';
 import { fixture, stubContext } from '../core/testing.ts';
+import { ConflictError } from './errors.ts';
 import { Runner } from './runner.ts';
 import { LOCAL_OWNER, ownerId, Store } from './store.ts';
 
@@ -246,5 +248,48 @@ describe('Runner', () => {
     store.updatePipe(LOCAL_OWNER, { ...pipe, blocks: moved });
     const second = await runner.request(pipe.id, 'schedule');
     assert.equal(second.blocks.pub?.status, 'halted');
+  });
+
+  it('runs from a block, keeping the results of the blocks before it', async () => {
+    const { fetch, requested } = stubContext(pages);
+    const counting = new Runner({ store, fetch });
+    const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
+    await counting.request(pipe.id, 'manual');
+    const fetched = requested.length;
+    store.updatePipe(LOCAL_OWNER, withOpmlTitle(pipe, 'Renamed'));
+    const run = await counting.request(pipe.id, 'manual', 'opml');
+    assert.equal(run.status, 'succeeded');
+    assert.equal(requested.length, fetched);
+    assert.equal(run.blocks.feeds?.status, 'reused');
+    assert.equal(droppedItems(run), 0);
+    assert.equal(run.blocks.opml?.status, 'succeeded');
+    assert.match(store.findPublished(pipe.id, 'blogroll.opml')?.body ?? '', /Renamed/);
+  });
+
+  it('runs from a block after runs that halted', async () => {
+    const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
+    await runner.request(pipe.id, 'manual');
+    const halted = await runner.request(pipe.id, 'manual');
+    assert.equal(halted.blocks.feeds?.status, 'halted');
+    const run = await runner.request(pipe.id, 'manual', 'opml');
+    assert.equal(run.blocks.pub?.status, 'succeeded');
+  });
+
+  it('halts a run that follows one from a block, when nothing changed', async () => {
+    const pipe = store.createPipe(LOCAL_OWNER, stoppingPipe());
+    await runner.request(pipe.id, 'manual');
+    store.updatePipe(LOCAL_OWNER, withOpmlTitle(pipe, 'Renamed'));
+    await runner.request(pipe.id, 'manual', 'opml');
+    const next = await runner.request(pipe.id, 'schedule');
+    assert.equal(next.blocks.fetch?.status, 'unchanged');
+  });
+
+  it('refuses to run from a block when an earlier one has no result that fits', async () => {
+    const pipe = store.createPipe(LOCAL_OWNER, blogrollPipe());
+    assert.throws(() => runner.request(pipe.id, 'manual', 'pub'), ConflictError);
+    await runner.request(pipe.id, 'manual');
+    store.updatePipe(LOCAL_OWNER, withOpmlTitle(pipe, 'Renamed'));
+    assert.throws(() => runner.request(pipe.id, 'manual', 'pub'), ConflictError);
+    assert.equal(store.listRuns(pipe.id, 10).length, 1);
   });
 });

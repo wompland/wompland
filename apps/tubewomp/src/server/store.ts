@@ -66,6 +66,7 @@ const SCHEMA = `
     finished_at TEXT,
     error TEXT,
     pipe_fingerprint TEXT,
+    block_definitions TEXT,
     blocks TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS runs_by_pipe ON runs (pipe_id, started_at);
@@ -231,8 +232,8 @@ export class Store {
     this.#db
       .prepare(
         `INSERT INTO runs (id, pipe_id, cause, status, started_at, finished_at, error,
-           pipe_fingerprint, blocks)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           pipe_fingerprint, block_definitions, blocks)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET status = excluded.status, started_at = excluded.started_at,
            finished_at = excluded.finished_at, error = excluded.error, blocks = excluded.blocks`,
       )
@@ -245,6 +246,7 @@ export class Store {
         run.finishedAt ?? null,
         run.error ?? null,
         run.pipeFingerprint ?? null,
+        run.blockDefinitions === undefined ? null : JSON.stringify(run.blockDefinitions),
         JSON.stringify(run.blocks),
       );
   }
@@ -275,6 +277,19 @@ export class Store {
          ORDER BY finished_at DESC, rowid DESC LIMIT 1`,
       )
       .get(pipeId, pipeFingerprint);
+    return row === undefined ? undefined : runRowSchema.parse(row);
+  }
+
+  /** The pipe's newest succeeded run that halted no block, so every block has its outputs. */
+  findLastCompleteRun(pipeId: PipeId): Run | undefined {
+    const row = this.#db
+      .prepare(
+        `SELECT * FROM runs WHERE pipe_id = ? AND status = 'succeeded'
+         AND NOT EXISTS (SELECT 1 FROM json_each(runs.blocks) AS block
+           WHERE json_extract(block.value, '$.status') = 'halted')
+         ORDER BY started_at DESC, rowid DESC LIMIT 1`,
+      )
+      .get(pipeId);
     return row === undefined ? undefined : runRowSchema.parse(row);
   }
 
@@ -389,6 +404,7 @@ export class Store {
   /** Brings a database made by an older TubeWomp up to the current columns. */
   #addMissingColumns(): void {
     this.#addMissingColumn('runs', 'pipe_fingerprint', 'TEXT');
+    this.#addMissingColumn('runs', 'block_definitions', 'TEXT');
     this.#addMissingColumn('http_cache', 'used_at', 'TEXT');
     this.#addMissingColumn('pipes', 'owner', "TEXT NOT NULL DEFAULT 'local'");
     this.#keyPublishedByPipe();

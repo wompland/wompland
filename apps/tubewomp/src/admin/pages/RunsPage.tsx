@@ -42,7 +42,7 @@ export function RunsPage({ pipeId }: { pipeId: string }) {
                   type="button"
                   className="btn btn-primary"
                   disabled={progress !== undefined}
-                  onClick={() => void start(false)}
+                  onClick={() => void start()}
                 >
                   {progress ? 'Running…' : 'Run now'}
                 </button>

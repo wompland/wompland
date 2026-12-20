@@ -66,6 +66,7 @@ describe('pipe owners', () => {
     ['DELETE', ''],
     ['GET', '/runs'],
     ['POST', '/runs'],
+    ['POST', '/starts'],
     ['GET', '/run-progress'],
     ['POST', '/stop'],
     ['GET', '/run-log'],

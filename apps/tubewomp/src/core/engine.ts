@@ -9,12 +9,20 @@ import type { FormatId, Value } from './formats/index.ts';
 import type { Block, BlockId, Edge, PipeDraft } from './pipe.ts';
 import type { InputPortType, PortName, Ports } from './ports.ts';
 import type { BlockProgress, BlockResult, BlockStatus } from './run.ts';
+import type { ReusedResults } from './resume.ts';
 import type { RunContext } from './transformers/index.ts';
 
 export type BlockResults = Record<BlockId, BlockResult>;
 
 /** The fingerprint each block gave in the previous comparable run. */
 export type PreviousFingerprints = Record<BlockId, Fingerprint>;
+
+/** What earlier runs of the pipe left for this one. */
+export interface EarlierRuns {
+  previous?: PreviousFingerprints;
+  /** The results of the blocks that this run leaves alone. */
+  reused?: ReusedResults;
+}
 
 /** Follows a run as it happens. */
 export interface RunWatcher {
@@ -27,17 +35,17 @@ export interface RunWatcher {
 const UNWATCHED: RunWatcher = { onProgress: () => undefined, onLog: () => undefined };
 
 /**
- * Runs every block in topological order and records each block's result. A
- * block whose upstream failed is skipped. A block that stops when unchanged
- * and gives the outputs it gave before, per `previous`, is unchanged, and
- * every block downstream of it is halted. Throws PipeInvalidError before
- * running anything if the pipe is invalid. Once the context's signal aborts,
- * the running block fails and the rest are skipped.
+ * Runs every block that has no reused result, in topological order, and
+ * records each block's result. A block whose upstream failed is skipped. A
+ * block that stops when unchanged and gives the outputs it gave before, per
+ * `previous`, is unchanged, and every block downstream of it is halted. Throws
+ * PipeInvalidError before running anything if the pipe is invalid. Once the
+ * context's signal aborts, the running block fails and the rest are skipped.
  */
 export async function runPipe(
   pipe: PipeDraft,
   context: RunContext,
-  previous: PreviousFingerprints,
+  { previous = {}, reused = {} }: EarlierRuns,
   watcher: RunWatcher = UNWATCHED,
 ): Promise<BlockResults> {
   const plan = planPipe(pipe);
@@ -45,7 +53,7 @@ export async function runPipe(
   for (const id of plan.order) {
     const block = pipe.blocks.find((candidate) => candidate.id === id)!;
     const state = { pipe, ports: plan.ports[id]!, results, context, watcher };
-    const result = withStop(block, await runInPipe(block, state), previous[id]);
+    const result = reused[id] ?? withStop(block, await runInPipe(block, state), previous[id]);
     results[id] = result;
     watcher.onProgress(id, { status: result.status });
     watcher.onLog(`${id}: ${describeResult(result)}`);
@@ -71,6 +79,7 @@ function describeResult(result: BlockResult): string {
 /** What an upstream block's status means for the blocks after it. */
 const DOWNSTREAM: Record<BlockStatus, 'run' | 'skipped' | 'halted'> = {
   succeeded: 'run',
+  reused: 'run',
   unchanged: 'halted',
   halted: 'halted',
   failed: 'skipped',
@@ -116,7 +125,8 @@ function inputsFrom(incoming: Edge[], state: PipeState): Record<PortName, Value>
   return Object.fromEntries(
     incoming.map(({ from, to }) => {
       const result = state.results[from.block];
-      const value = result?.status === 'succeeded' ? result.outputs[from.port] : undefined;
+      const value =
+        result !== undefined && 'outputs' in result ? result.outputs[from.port] : undefined;
       if (value === undefined) {
         throw new Error(`Block "${from.block}" gave no "${from.port}" output`);
       }

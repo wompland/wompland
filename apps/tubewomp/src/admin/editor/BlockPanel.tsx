@@ -15,9 +15,21 @@ interface BlockPanelProps {
   result: BlockResult | undefined;
   onChange: (block: Block) => void;
   onDelete: () => void;
+  /** Whether the blocks that such a run leaves alone have results it can reuse. */
+  canRunFromHere: boolean;
+  busy: boolean;
+  onRunFromHere: () => void;
 }
 
-export function BlockPanel({ block, result, onChange, onDelete }: BlockPanelProps) {
+export function BlockPanel({
+  block,
+  result,
+  onChange,
+  onDelete,
+  canRunFromHere,
+  busy,
+  onRunFromHere,
+}: BlockPanelProps) {
   const { issues } = useEditor();
   const blockIssues = issues.filter((issue) => issue.block === block.id);
   return (
@@ -37,6 +49,22 @@ export function BlockPanel({ block, result, onChange, onDelete }: BlockPanelProp
         </p>
       ))}
       <BlockSettings block={block} onChange={onChange} />
+      <section className="flex flex-col gap-1">
+        <button
+          type="button"
+          className="btn btn-sm btn-outline self-start border-base-content"
+          aria-describedby="run-from-here-help"
+          disabled={!canRunFromHere || busy}
+          onClick={() => onRunFromHere()}
+        >
+          Run from here
+        </button>
+        <span id="run-from-here-help" className="text-label text-[var(--muted)]">
+          {canRunFromHere
+            ? 'Runs this block and every block after it. The other blocks keep their results from the last full run.'
+            : 'Not available: a block this run would reuse is new, was edited or has no result yet. Use Run, or run from that block, first.'}
+        </span>
+      </section>
       <section>
         <h3 className="caps-label mb-2 border-t-2 border-base-content pt-3">Last run</h3>
         <ResultPreview result={result} />
@@ -126,8 +154,8 @@ function StepSettings({
         <span className="flex flex-col gap-1">
           <span className="text-small">Stop the pipe when this block's output hasn't changed</span>
           <span className="text-label text-[var(--muted)]">
-            Runs skip the blocks after it, and the published result stays as it was. Run all ignores
-            this.
+            Runs skip the blocks after it, and the published result stays as it was. Run all and Run
+            from here ignore this.
           </span>
         </span>
       </label>

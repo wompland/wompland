@@ -8,6 +8,7 @@ const BADGES: Record<RunStatus | BlockProgress['status'], string> = {
   running: 'badge-info',
   succeeded: 'badge-success',
   unchanged: 'badge-success badge-outline',
+  reused: 'badge-outline',
   failed: 'badge-error',
   stopped: 'badge-warning',
   skipped: 'badge-ghost',

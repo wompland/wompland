@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Run, RunProgress } from '../core/run.ts';
 import { api } from './api.ts';
+import type { RunOptions } from './api.ts';
 
 const FIRST_POLL_MS = 300;
 const POLL_MS = 1000;
@@ -11,7 +12,7 @@ export interface RunWatch {
   /** Set while the pipe runs, whoever started the run. */
   progress: RunProgress | undefined;
   /** Starts a run, or joins the one under way. */
-  start: (all: boolean) => Promise<void>;
+  start: (options?: RunOptions) => Promise<void>;
 }
 
 /**
@@ -56,10 +57,10 @@ export function useRun(pipeId: string, onEnd: (end: Run | Error) => void): RunWa
   }, [follow, pipeId, takeOver]);
 
   const start = useCallback(
-    async (all: boolean) => {
+    async (options: RunOptions = {}) => {
       const signal = takeOver();
       try {
-        const first = await api.startRun(pipeId, all);
+        const first = await api.startRun(pipeId, options);
         if (first === null) throw new Error('the run ended before it began');
         await follow(first, signal);
       } catch (error) {
