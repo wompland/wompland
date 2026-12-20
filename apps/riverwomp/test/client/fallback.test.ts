@@ -69,6 +69,18 @@ describe.each(elements)('content inside <$tag>', ({ tag, harness, widget }) => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('no opml attribute'));
   });
 
+  it('is marked as failed only until the next load starts', async () => {
+    server.failure = REFUSED;
+    const root = await mount(LIST);
+    expect(root.classList.contains('river-failed')).toBe(true);
+    server.failure = null;
+    root.setAttribute('opml', 'https://lists.example/other.opml');
+    expect(root.classList.contains('river-failed')).toBe(false);
+    await harness.settle();
+    expect(root.querySelector(widget)).not.toBeNull();
+    expect(root.classList.contains('river-failed')).toBe(false);
+  });
+
   it('may be plain text', async () => {
     server.failure = REFUSED;
     const root = await mount('My blogroll');

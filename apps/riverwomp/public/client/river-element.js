@@ -14,6 +14,9 @@ import { MINUTE } from './time.js';
 
 /** @typedef {import('./config.js').Config} Config */
 
+/** Marks an element that could not load. */
+const FAILED = 'river-failed';
+
 export class RiverElement extends HTMLElement {
   #session = new AbortController();
   /** Between `connectedCallback` and `disconnectedCallback`. */
@@ -58,6 +61,7 @@ export class RiverElement extends HTMLElement {
   }
 
   async #start() {
+    this.classList.remove(FAILED);
     const config = readConfig(this, import.meta.url);
     if (typeof config === 'string') {
       this.#showFailure(config);
@@ -77,11 +81,13 @@ export class RiverElement extends HTMLElement {
   }
 
   /**
-   * The console gets the reason too, because fallback content hides the message.
+   * The console gets the reason too, because fallback content takes the message's
+   * place. The class has river.css show that content at once.
    *
    * @param {string} reason
    */
   #showFailure(reason) {
+    this.classList.add(FAILED);
     console.warn(`<${this.localName}>: ${reason}`);
     this.#showFallbackOr(statusMessage(reason, { error: true }));
   }

@@ -18,6 +18,26 @@
  * river applies too.
  */
 
+/*
+ * The page's own fallback content waits two seconds for the live widget, so a reader
+ * does not see one replace the other. It is hidden, not removed, to keep its space.
+ * It shows at once when loading failed, and when scripts are off.
+ */
+@layer river {
+  @media (scripting: enabled) {
+    river-blogroll:not(.river-failed) > :not(.divBlogroll, .river-status),
+    river-river:not(.river-failed) > :not(.divRiverDisplay, .river-status) {
+      animation: river-fallback 0s 2s backwards;
+    }
+  }
+
+  @keyframes river-fallback {
+    from {
+      visibility: hidden;
+    }
+  }
+}
+
 @layer river {
   river-blogroll {
     display: block;

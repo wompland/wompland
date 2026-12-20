@@ -66,7 +66,17 @@ Put content inside either element to show it when the live version is not availa
 </river-blogroll>
 ```
 
-Visitors without JavaScript see the list. With JavaScript, the list stays until the feeds have loaded, and then the live blogroll replaces it. If the feeds cannot load, or an attribute is missing or not valid, the list stays and the browser's console says why. An empty element shows a loading message or an error message instead.
+Visitors without JavaScript see the list at once. With JavaScript, `river.css` keeps the list hidden, with its space reserved, for up to two seconds while the feeds load. Most visitors then see only the live blogroll. If loading takes longer, the list shows until the live blogroll replaces it. If the feeds cannot load, or an attribute is missing or not valid, the list shows at once and stays, and the browser's console says why. An empty element shows a loading message or an error message instead.
+
+Put text inside an element such as `<p>`. The stylesheet cannot hide loose text, so loose text shows while the feeds load.
+
+To show the list from the start, add this rule to your own CSS, outside any layer:
+
+```css
+river-blogroll > * {
+  animation: none;
+}
+```
 
 Load the modules with `type="module"` and without `async`, as in step 1. An `async` module can start before the browser has read the content inside the element.
 
@@ -107,6 +117,7 @@ The elements use FeedLand's class names, such as `.trBlogrollFeed`, `.divRiverSe
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.river-status`              | A loading message or an empty-list message.                                                                                                                                                                                                                             |
 | `.river-status--error`       | A status message that reports an error.                                                                                                                                                                                                                                 |
+| `.river-failed`              | The `<river-blogroll>` or `<river-river>` element itself, when it could not load.                                                                                                                                                                                       |
 | `.river-feed--never-updated` | A blogroll row for a feed that RiverWomp has no posts from. The row has no time and sorts last by **When**. Its title is muted and its tooltip says why: RiverWomp has not read the feed yet, could not read it (with the error), or read it and found no recent posts. |
 | `.river-img--broken`         | A picture in a river item that failed to load. RiverWomp's CSS hides it.                                                                                                                                                                                                |
 | `.river-item--clipped`       | A river item body that is taller than its box.                                                                                                                                                                                                                          |
