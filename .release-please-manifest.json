@@ -1,7 +1,7 @@
 {
   "apps/authwomp": "1.8.1",
   "apps/tubewomp": "1.10.1",
-  "apps/riverwomp": "1.5.0",
+  "apps/riverwomp": "1.5.1",
   "apps/opmlwomp": "1.0.1",
   "packages/domain": "1.2.0",
   "packages/oidc-client": "0.9.1",

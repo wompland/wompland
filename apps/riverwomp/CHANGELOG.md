@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.1](https://github.com/wompland/wompland/compare/riverwomp-v1.5.0...riverwomp-v1.5.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **riverwomp:** hide an embed's fallback content while it loads ([983ad22](https://github.com/wompland/wompland/commit/983ad22f19dc50d1846d83f002aa92bcbf47b5ac))
+* **riverwomp:** hide an embed's fallback content while it loads ([c13ece4](https://github.com/wompland/wompland/commit/c13ece41c44537ba1610bcf1f58dae2668e53318))
+
 ## [1.5.0](https://github.com/wompland/wompland/compare/riverwomp-v1.4.1...riverwomp-v1.5.0) (2026-12-19)
 
 
