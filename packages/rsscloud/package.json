@@ -1,6 +1,6 @@
 {
   "name": "@wompland/rsscloud",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Tells an rssCloud server when a document a womp publishes has changed.",

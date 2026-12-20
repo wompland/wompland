@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.0](https://github.com/wompland/wompland/compare/tubewomp-v1.10.1...tubewomp-v1.11.0) (2026-12-20)
+
+
+### Features
+
+* tell readers at once when an OPML list changes ([2a44119](https://github.com/wompland/wompland/commit/2a4411944cf467970bf000283cc4e721e463a8dd))
+* **tubewomp:** tell readers at once when a published OPML list changes ([f5203cb](https://github.com/wompland/wompland/commit/f5203cb439a4a121bfe725de4956b8fd46195316))
+
 ## [1.10.1](https://github.com/wompland/wompland/compare/tubewomp-v1.10.0...tubewomp-v1.10.1) (2026-12-19)
 
 
