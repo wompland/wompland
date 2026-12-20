@@ -100,16 +100,16 @@ RiverWomp's defaults are all in the `river` cascade layer, `@layer river`. A rul
 
 To change the default colours without writing rules, set these custom properties on the element or on one of its ancestors:
 
-| Property          | Used for                                                          |
-| ----------------- | ----------------------------------------------------------------- |
-| `--river-muted`   | Times, sort controls, feed dates, and never-read feeds.           |
-| `--river-rule`    | Lines between rows and between river sections.                    |
-| `--river-cursor`  | The blogroll's keyboard cursor row, while the blogroll has focus. |
-| `--river-error`   | Error messages.                                                   |
-| `--river-focus`   | The blogroll's focus outline.                                     |
-| `--river-link`    | A river item's headline when the pointer or focus is on it.       |
-| `--river-bg`      | The page background, behind river section labels.                 |
-| `--river-code-bg` | Code and preformatted text in river items.                        |
+| Property          | Used for                                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `--river-muted`   | Times, sort controls, feed dates, and never-read feeds.                                                                      |
+| `--river-rule`    | Lines between rows and between river sections.                                                                               |
+| `--river-cursor`  | The blogroll's keyboard cursor row, while the blogroll has focus.                                                            |
+| `--river-error`   | Error messages.                                                                                                              |
+| `--river-focus`   | The bar on the blogroll's cursor row while the blogroll has keyboard focus, and the blogroll's outline while it has no rows. |
+| `--river-link`    | A river item's headline when the pointer or focus is on it.                                                                  |
+| `--river-bg`      | The page background, behind river section labels.                                                                            |
+| `--river-code-bg` | Code and preformatted text in river items.                                                                                   |
 
 The elements use FeedLand's class names, such as `.trBlogrollFeed`, `.divRiverSection` and `.divRiverItem`. They also use these classes of their own:
 
