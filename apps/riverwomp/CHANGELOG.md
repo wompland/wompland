@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.2](https://github.com/wompland/wompland/compare/riverwomp-v1.5.1...riverwomp-v1.5.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **riverwomp:** mark keyboard focus on the blogroll's row ([71cabcc](https://github.com/wompland/wompland/commit/71cabcc0677fcd2f4b2bea931ef870f5b5beede3))
+* **riverwomp:** mark keyboard focus on the blogroll's row ([ebf19f3](https://github.com/wompland/wompland/commit/ebf19f39e5e1b4d024b44d29501a501355654d65))
+
 ## [1.5.1](https://github.com/wompland/wompland/compare/riverwomp-v1.5.0...riverwomp-v1.5.1) (2026-12-20)
 
 
