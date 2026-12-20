@@ -71,6 +71,26 @@ describe('the TubeWomp server', () => {
     );
   });
 
+  it('says which blocks a run could start from, and starts one there', async () => {
+    const draft = blogrollPipe();
+    const pipe = await createPipe(draft);
+    const starts = async (): Promise<unknown> => {
+      const init = { method: 'POST', body: JSON.stringify(draft) };
+      return (await app.request(`/api/pipes/${pipe.id}/starts`, init)).json();
+    };
+    const runFrom = (block: string) =>
+      app.request(`/api/pipes/${pipe.id}/runs?from=${block}`, { method: 'POST' });
+    assert.deepEqual(await starts(), ['src']);
+    assert.equal((await runFrom('opml')).status, 409);
+    assert.equal((await runFrom('nothing')).status, 404);
+    await runPipe(pipe.id);
+    assert.deepEqual(
+      await starts(),
+      draft.blocks.map((block) => block.id),
+    );
+    assert.equal((await runFrom('opml')).status, 202);
+  });
+
   it('names the WebSub hub of a published OPML list, and of nothing else', async () => {
     const runner = new Runner({ store, fetch: context.fetch });
     const announcing = createApp({

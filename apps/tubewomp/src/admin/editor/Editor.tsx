@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Pipe } from '../../core/pipe.ts';
 import type { Run } from '../../core/run.ts';
-import type { TransformerInfo } from '../api.ts';
+import type { RunOptions, TransformerInfo } from '../api.ts';
 import { useRun } from '../useRun.ts';
 import { BlockPanel } from './BlockPanel.tsx';
 import { Canvas, useFitAfterRender } from './Canvas.tsx';
@@ -15,6 +15,7 @@ import { runSummary } from './run-summary.ts';
 import { useAnalysis } from './useAnalysis.ts';
 import { useDraft } from './useDraft.ts';
 import { useSave } from './useSave.ts';
+import { useStarts } from './useStarts.ts';
 
 interface EditorProps {
   pipe: Pipe;
@@ -38,6 +39,7 @@ export function Editor({ pipe: loaded, lastRun: initialRun, transformers }: Edit
     setLastRun(end);
     setMessage({ text: runSummary(end), error: end.status !== 'succeeded' });
   });
+  const starts = useStarts(loaded.id, pipe.draft, lastRun);
   const editorState: EditorState = useMemo(
     () => ({
       ports: analysis.ports,
@@ -60,11 +62,15 @@ export function Editor({ pipe: loaded, lastRun: initialRun, transformers }: Edit
     setMessage({ text: `Could not save: ${String(error)}`, error: true });
   }
 
-  async function saveAndRun(all: boolean) {
+  async function saveAndRun(options?: RunOptions) {
     if (saveState.dirty) await save();
     setMessage(undefined);
     setLogOpen(true);
-    await start(all);
+    await start(options);
+  }
+
+  function run(options?: RunOptions) {
+    void saveAndRun(options).catch(showSaveError);
   }
 
   function tidy() {
@@ -82,7 +88,7 @@ export function Editor({ pipe: loaded, lastRun: initialRun, transformers }: Edit
         message={message}
         logOpen={logOpen}
         onSave={() => void save().catch(showSaveError)}
-        onRun={(all) => void saveAndRun(all).catch(showSaveError)}
+        onRun={run}
         onTidy={tidy}
         onToggleLog={() => setLogOpen(!logOpen)}
       />
@@ -105,6 +111,9 @@ export function Editor({ pipe: loaded, lastRun: initialRun, transformers }: Edit
               result={lastRun?.blocks[selected.id]}
               onChange={(block) => pipe.changeBlock(selected.id, block)}
               onDelete={() => pipe.deleteBlock(selected.id)}
+              canRunFromHere={starts.has(selected.id)}
+              busy={saveState.saving || progress !== undefined}
+              onRunFromHere={() => run({ from: selected.id })}
             />
           </aside>
         )}

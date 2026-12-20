@@ -123,11 +123,9 @@ async function previousFingerprints(pipe: PipeDraft) {
 describe('runPipe with a block that stops when unchanged', () => {
   it('marks the block unchanged and halts every block after it', async () => {
     const pipe = stoppingPipe();
-    const results = await runPipe(
-      pipe,
-      stubContext(blogrollPages),
-      await previousFingerprints(pipe),
-    );
+    const results = await runPipe(pipe, stubContext(blogrollPages), {
+      previous: await previousFingerprints(pipe),
+    });
     assert.equal(results.fetch?.status, 'unchanged');
     for (const id of ['links', 'feeds', 'opml', 'pub'])
       assert.deepEqual(results[id], { status: 'halted' });
@@ -137,7 +135,7 @@ describe('runPipe with a block that stops when unchanged', () => {
     const pipe = stoppingPipe();
     const previous = await previousFingerprints(pipe);
     const changed = { ...blogrollPages, 'https://blogroll.example/': '<ul class="blogroll"></ul>' };
-    const results = await runPipe(pipe, stubContext(changed), previous);
+    const results = await runPipe(pipe, stubContext(changed), { previous });
     assert.equal(results.fetch?.status, 'succeeded');
     assert.equal(results.pub?.status, 'succeeded');
   });
@@ -152,7 +150,7 @@ describe('runPipe with a block that stops when unchanged', () => {
       edges: [...pipe.edges, edge('other', 'other-fetch')],
     };
     const previous = await previousFingerprints(branched);
-    const results = await runPipe(branched, stubContext(blogrollPages), previous);
+    const results = await runPipe(branched, stubContext(blogrollPages), { previous });
     assert.equal(results.pub?.status, 'halted');
     assert.equal(results['other-fetch']?.status, 'succeeded');
   });

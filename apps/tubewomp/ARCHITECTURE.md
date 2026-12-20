@@ -259,6 +259,7 @@ interface Run {
   cause: RunCause;
   status: RunStatus;
   pipeFingerprint?: Fingerprint; // of the pipe's blocks without positions, and its edges; absent on old runs
+  blockDefinitions?: Record<BlockId, Fingerprint>; // of each block and what feeds it; absent on old runs
   startedAt?: string;
   finishedAt?: string;
   error?: string; // why the whole run failed, e.g. an invalid pipe or no time left
@@ -275,6 +276,7 @@ interface BlockOutputs {
 type BlockResult =
   | ({ status: 'succeeded' } & BlockOutputs)
   | ({ status: 'unchanged' } & BlockOutputs) // a stopping block gave the outputs it gave before
+  | ({ status: 'reused' } & BlockOutputs) // the run started after it and kept an earlier result
   | { status: 'failed'; error: string }
   | { status: 'skipped' } // an upstream block failed
   | { status: 'halted' }; // an upstream block was unchanged
@@ -285,7 +287,7 @@ The runner runs one pipe at a time per pipe: a request that arrives while the
 pipe is running joins that run instead of starting another. The engine runs
 blocks in topological order and records each block's result; a block whose
 upstream failed or was skipped is skipped. A run succeeds when every block
-succeeded, was unchanged or was halted. Each publish block that succeeded
+succeeded, was unchanged, was reused or was halted. Each publish block that succeeded
 stores its body, even when another branch failed.
 
 **Stopping when unchanged.** A transform or map block with
@@ -299,6 +301,17 @@ block does not. A failed run is not comparable, so a body it failed to publish
 is retried. The editor's Run button obeys the option like any trigger; its Run
 all button starts a `run-all` run, which ignores it and runs every block. The engine stays pure: the runner looks
 up the previous fingerprints and passes them in.
+
+**Running from a block.** `POST /api/pipes/:id/runs?from=:block` runs that block
+and every block downstream of it, and gives the others the status `reused` with
+what they gave in the pipe's newest complete run: one that succeeded and halted
+nothing. This rebuilds a list without looking up its feeds again. Every reused
+result comes from that one run, so the new run is as comparable as any other.
+A block is reused only if its definition and what feeds it are the same as in
+that run; otherwise the request answers 409. The run ignores
+`stopWhenUnchanged`, but still uses remembered feeds. A reused publish block
+is not published again. The editor sends its draft to `POST
+/api/pipes/:id/starts` to learn which blocks a run could start from.
 
 **Progress.** A run can take minutes, so `POST /api/pipes/:id/runs` starts one
 and answers 202 at once. `GET /api/pipes/:id/run-progress` tells how far it has
@@ -382,7 +395,7 @@ pipe's issues, and applies the edge rule itself.
 ## Storage
 
 SQLite through `node:sqlite`: tables `pipes` (blocks, edges and triggers as
-JSON, and the owner), `runs` (with the pipe fingerprint), `published` (pipe, slug, content
+JSON, and the owner), `runs` (with the pipe fingerprint and block definitions), `published` (pipe, slug, content
 type, body, run, updated time), `usernames`, and `http_cache`. The store creates missing
 tables and adds missing columns when it opens a database, and parses runs
 stored before fingerprints existed by computing them from their outputs.

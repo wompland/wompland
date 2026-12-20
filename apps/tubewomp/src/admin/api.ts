@@ -1,5 +1,5 @@
 import type { PipeAnalysis } from '../core/analyze.ts';
-import type { Pipe, PipeDraft } from '../core/pipe.ts';
+import type { BlockId, Pipe, PipeDraft } from '../core/pipe.ts';
 import type { Run, RunProgress } from '../core/run.ts';
 import type { RunLogLine } from '../server/run-log.ts';
 import type { TransformerId, TransformerPorts } from '../core/transformers/index.ts';
@@ -24,6 +24,14 @@ export interface TransformerInfo {
   configSchema: JsonSchema;
   defaultConfig: unknown;
   ports: TransformerPorts;
+}
+
+/** How to run a pipe. By default, every block runs until one that stops when unchanged. */
+export interface RunOptions {
+  /** Run every block, and look up every feed again. */
+  all?: boolean;
+  /** Start at this block, and reuse the last results of the blocks it does not lead to. */
+  from?: BlockId;
 }
 
 export type PipeWithLastRun = Pipe & { lastRun: Run | null };
@@ -94,6 +102,10 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
+function runQuery({ all, from }: RunOptions): URLSearchParams {
+  return new URLSearchParams({ ...(all && { all: 'true' }), ...(from !== undefined && { from }) });
+}
+
 let publicName: Promise<string> | undefined;
 
 /** What stands for the signed-in person in published URLs, asked for once. */
@@ -110,8 +122,11 @@ export const api = {
   updatePipe: (id: string, draft: PipeDraft) => request<Pipe>(`/pipes/${id}`, json('PUT', draft)),
   deletePipe: (id: string) => request<undefined>(`/pipes/${id}`, { method: 'DELETE' }),
   /** Starts a run, or joins the one under way. Null when it ended at once. */
-  startRun: (id: string, all: boolean) =>
-    request<RunProgress | null>(`/pipes/${id}/runs${all ? '?all=true' : ''}`, { method: 'POST' }),
+  startRun: (id: string, options: RunOptions) =>
+    request<RunProgress | null>(`/pipes/${id}/runs?${runQuery(options)}`, { method: 'POST' }),
+  /** The blocks that a run of the draft could start from. */
+  possibleStarts: (id: string, draft: PipeDraft) =>
+    request<BlockId[]>(`/pipes/${id}/starts`, json('POST', draft)),
   /** How far the pipe's run has got, or null when it is not running. */
   runProgress: (id: string) => request<RunProgress | null>(`/pipes/${id}/run-progress`),
   /** What the pipe's newest run did, after line number `seq`. */

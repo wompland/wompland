@@ -1,12 +1,13 @@
 import type { RssCloud } from '@wompland/rsscloud';
 import { runPipe } from '../core/engine.ts';
-import type { PreviousFingerprints } from '../core/engine.ts';
+import type { EarlierRuns } from '../core/engine.ts';
 import { errorMessage } from '../core/errors.ts';
 import { formats } from '../core/formats/index.ts';
 import type { FormatId, FormatSpec, Value } from '../core/formats/index.ts';
 import { serializeOpml } from '../core/formats/opml.ts';
 import type { BlockId, Pipe, PipeId } from '../core/pipe.ts';
 import { publishSlugs } from '../core/pipe.ts';
+import { reusedResults } from '../core/resume.ts';
 import {
   abortedRun,
   blockFingerprints,
@@ -17,6 +18,7 @@ import {
 } from '../core/run.ts';
 import type { BlockProgress, Run, RunCause, RunProgress } from '../core/run.ts';
 import type { DiscoveredFeeds, RunContext } from '../core/transformers/index.ts';
+import { ConflictError } from './errors.ts';
 import type { RunLogLine } from './run-log.ts';
 import { RunLog } from './run-log.ts';
 import { RunTelemetry } from './run-telemetry.ts';
@@ -57,11 +59,17 @@ export class Runner {
     this.#options = { limitMs: RUN_LIMIT_MINUTES * 60_000, ...options };
   }
 
-  request(pipeId: PipeId, cause: RunCause): Promise<Run> {
+  /**
+   * With `from`, the run starts at that block and reuses the last complete
+   * run's results for the blocks it leaves alone. It throws a ConflictError
+   * when those do not fit the pipe as it is now.
+   */
+  request(pipeId: PipeId, cause: RunCause, from?: BlockId): Promise<Run> {
     const running = this.#running.get(pipeId);
     if (running !== undefined) return running;
+    const earlier = from === undefined ? undefined : this.#resumeFrom(pipeId, from);
     const run = this.#telemetry
-      .trace(pipeId, cause, () => this.#run(pipeId, cause))
+      .trace(pipeId, cause, () => this.#run(pipeId, cause, earlier))
       .finally(() => {
         this.#running.delete(pipeId);
         this.#underWay.delete(pipeId);
@@ -93,7 +101,7 @@ export class Runner {
     this.#underWay.get(pipeId)?.stop.abort(new Error('The run was stopped'));
   }
 
-  async #run(pipeId: PipeId, cause: RunCause): Promise<Run> {
+  async #run(pipeId: PipeId, cause: RunCause, resumed?: EarlierRuns): Promise<Run> {
     const { store } = this.#options;
     const pipe = store.getPipe(pipeId);
     const queued = queuedRun(crypto.randomUUID(), pipe, cause);
@@ -103,14 +111,19 @@ export class Runner {
     const log = new RunLog();
     this.#logs.set(pipeId, log);
     log.add(`Run started (${cause})`);
-    const finished = await this.#execute(pipe, started, log);
+    const finished = await this.#execute(
+      pipe,
+      started,
+      resumed ?? this.#comparableRun(started),
+      log,
+    );
     store.saveRun(finished);
     this.#publish(pipe, finished);
     log.add(`Run ${finished.status}${finished.error === undefined ? '' : `: ${finished.error}`}`);
     return finished;
   }
 
-  async #execute(pipe: Pipe, run: Run, log: RunLog): Promise<Run> {
+  async #execute(pipe: Pipe, run: Run, earlier: EarlierRuns, log: RunLog): Promise<Run> {
     const blocks: Record<BlockId, BlockProgress> = Object.fromEntries(
       pipe.blocks.map((block) => [block.id, { status: 'waiting' }]),
     );
@@ -123,7 +136,7 @@ export class Runner {
       discoveredFeeds: this.#discoveredFeeds(run.cause),
     };
     try {
-      const results = await runPipe(pipe, context, this.#previousFingerprints(run), {
+      const results = await runPipe(pipe, context, earlier, {
         onProgress: (block, progress) => {
           blocks[block] = progress;
         },
@@ -155,10 +168,22 @@ export class Runner {
    * before the edit. A failed run is not comparable either, since what it
    * failed to publish would stay stale.
    */
-  #previousFingerprints(run: Run): PreviousFingerprints {
+  #comparableRun(run: Run): EarlierRuns {
     if (run.cause === 'run-all' || run.pipeFingerprint === undefined) return {};
     const previous = this.#options.store.findLastSucceededRun(run.pipeId, run.pipeFingerprint);
-    return previous === undefined ? {} : blockFingerprints(previous);
+    return previous === undefined ? {} : { previous: blockFingerprints(previous) };
+  }
+
+  /** Without previous fingerprints, so no block that stops when unchanged halts the ones after it. */
+  #resumeFrom(pipeId: PipeId, from: BlockId): EarlierRuns {
+    const { store } = this.#options;
+    const reused = reusedResults(store.getPipe(pipeId), from, store.findLastCompleteRun(pipeId));
+    if (reused === undefined) {
+      throw new ConflictError(
+        `Cannot run from "${from}": an earlier block has no result from the pipe as it is now`,
+      );
+    }
+    return { reused };
   }
 
   /**
