@@ -4,6 +4,7 @@ import type { Subscription, Url } from '@wompland/domain';
 import type { Fingerprint } from '../core/fingerprint.ts';
 import type { Pipe, PipeDraft, PipeId, Slug } from '../core/pipe.ts';
 import { publishSlugs } from '../core/pipe.ts';
+import { publishedPath } from '../core/published-path.ts';
 import type { Run, RunId } from '../core/run.ts';
 import { ConflictError, NotFoundError } from './errors.ts';
 import type { CachedResponse } from './http-cache.ts';
@@ -149,6 +150,13 @@ export class Store {
     const row = this.#db.prepare('SELECT * FROM pipes WHERE id = ? AND owner = ?').get(id, owner);
     if (row === undefined) throw new NotFoundError(`No pipe with id ${id}`);
     return pipeRowSchema.parse(row);
+  }
+
+  /** Where a pipe's output is served, under its owner's current public name. */
+  publishedPathOf(id: PipeId, slug: Slug): string {
+    const row = this.#db.prepare('SELECT owner FROM pipes WHERE id = ?').get(id);
+    if (row === undefined) throw new NotFoundError(`No pipe with id ${id}`);
+    return publishedPath(this.publicNameOf(ownerId(z.string().parse(row['owner']))), slug);
   }
 
   /** The owner's pipe that publishes `slug`. */

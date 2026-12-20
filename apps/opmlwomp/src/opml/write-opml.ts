@@ -1,27 +1,34 @@
 import type { OpmlSubscriptionList, Subscription } from '@wompland/domain';
 
-export interface OpmlDates {
+export interface OpmlDetails {
   created: Date;
   modified: Date;
+  /** Where readers ask an rssCloud server to tell them when the list changes. */
+  pleaseNotifyUrl?: string | undefined;
 }
 
 /** An OPML 2.0 subscription list. `type` is "rss" whatever the feed's format, as the specification says. */
 export function writeOpml(
   { title, subscriptions }: OpmlSubscriptionList,
-  { created, modified }: OpmlDates,
+  { created, modified, pleaseNotifyUrl }: OpmlDetails,
 ): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
-<opml version="2.0">
+<opml version="2.0" xmlns:source="https://source.scripting.com/">
   <head>
     <title>${escapeXml(title)}</title>
     <dateCreated>${created.toUTCString()}</dateCreated>
     <dateModified>${modified.toUTCString()}</dateModified>
-    <docs>https://opml.org/spec2.opml</docs>
+    <docs>https://opml.org/spec2.opml</docs>${cloudElement(pleaseNotifyUrl)}
   </head>
   <body>
 ${subscriptions.map((subscription) => `    ${outline(subscription)}\n`).join('')}  </body>
 </opml>
 `;
+}
+
+function cloudElement(pleaseNotifyUrl: string | undefined): string {
+  if (pleaseNotifyUrl === undefined) return '';
+  return `\n    <source:cloud>${escapeXml(pleaseNotifyUrl)}</source:cloud>`;
 }
 
 function outline({ title, feedUrl, siteUrl }: Subscription): string {

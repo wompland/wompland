@@ -1,8 +1,10 @@
+import type { RssCloud } from '@wompland/rsscloud';
 import { runPipe } from '../core/engine.ts';
 import type { PreviousFingerprints } from '../core/engine.ts';
 import { errorMessage } from '../core/errors.ts';
 import { formats } from '../core/formats/index.ts';
-import type { FormatId, FormatSpec } from '../core/formats/index.ts';
+import type { FormatId, FormatSpec, Value } from '../core/formats/index.ts';
+import { serializeOpml } from '../core/formats/opml.ts';
 import type { BlockId, Pipe, PipeId } from '../core/pipe.ts';
 import { publishSlugs } from '../core/pipe.ts';
 import {
@@ -18,7 +20,7 @@ import type { DiscoveredFeeds, RunContext } from '../core/transformers/index.ts'
 import type { RunLogLine } from './run-log.ts';
 import { RunLog } from './run-log.ts';
 import { RunTelemetry } from './run-telemetry.ts';
-import type { Store } from './store.ts';
+import type { Published, Store } from './store.ts';
 
 const RUN_LIMIT_MINUTES = 30;
 
@@ -27,6 +29,8 @@ export interface RunnerOptions {
   fetch: typeof fetch;
   /** How long a run may take. */
   limitMs?: number;
+  /** Tells readers when a published OPML list changes. Without it, they find out when they next poll. */
+  rssCloud?: RssCloud | undefined;
 }
 
 interface RunUnderWay {
@@ -42,7 +46,7 @@ interface RunUnderWay {
  * pipe is running joins that run instead of starting another.
  */
 export class Runner {
-  readonly #options: Required<RunnerOptions>;
+  readonly #options: RunnerOptions & { limitMs: number };
   readonly #running = new Map<PipeId, Promise<Run>>();
   readonly #underWay = new Map<PipeId, RunUnderWay>();
   /** Each pipe's newest run, also after it has ended. */
@@ -170,16 +174,38 @@ export class Runner {
       const value = result?.status === 'succeeded' ? result.outputs.in : undefined;
       if (block.type !== 'publish' || value === undefined || value.list) continue;
       if (!heldSlugs.has(block.slug)) continue;
-      const spec = formats[value.format] as FormatSpec<FormatId>;
-      this.#options.store.publish({
+      const published = {
         slug: block.slug,
         pipeId: pipe.id,
-        contentType: spec.contentType,
-        body: spec.serialize(value.data),
+        contentType: formats[value.format].contentType,
+        body: this.#bodyOf(value),
         runId: run.id,
         updatedAt: run.finishedAt ?? now(),
-      });
+      };
+      const previous = this.#options.store.findPublished(pipe.id, block.slug);
+      this.#options.store.publish(published);
+      if (value.format === 'opml' && published.body !== previous?.body) {
+        this.#announceChange(published);
+      }
     }
+  }
+
+  /** A published OPML list names the rssCloud server that hears of its changes. */
+  #bodyOf(value: Value): string {
+    if (value.format === 'opml' && !value.list) {
+      return serializeOpml(value.data, this.#options.rssCloud?.pleaseNotifyUrl);
+    }
+    const spec = formats[value.format] as FormatSpec<FormatId>;
+    return spec.serialize(value.data as never);
+  }
+
+  /**
+   * Call it only when the body changed. The rssCloud server fetches the list in answer, which
+   * can run a pipe with a request trigger again, so announcing every run would never end.
+   */
+  #announceChange({ pipeId, slug }: Published): void {
+    const { store, rssCloud } = this.#options;
+    rssCloud?.announceChange(store.publishedPathOf(pipeId, slug));
   }
 }
 

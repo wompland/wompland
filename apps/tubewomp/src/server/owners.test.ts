@@ -88,7 +88,7 @@ describe('pipe owners', () => {
     };
     const runner = new Runner({ store, fetch: stubContext(pages).fetch });
     const published = new Hono();
-    published.route('/p', publishedRoutes(store, runner));
+    published.route('/p', publishedRoutes({ store, runner }));
     const adas = store.createPipe(ownerId('ada'), pipe('feed', 'https://ada.example/'));
     const graces = store.createPipe(ownerId('grace'), pipe('feed', 'https://grace.example/'));
     await runner.request(adas.id, 'manual');
@@ -134,7 +134,7 @@ describe('published URLs and usernames', () => {
       'https://bob.example/': '<html>Bob</html>',
     };
     const runner = new Runner({ store, fetch: stubContext(pages).fetch });
-    published = new Hono().route('/p', publishedRoutes(store, runner));
+    published = new Hono().route('/p', publishedRoutes({ store, runner }));
     const adas = store.createPipe(ada, pipe('feed', 'https://ada.example/'));
     const bobs = store.createPipe(bob, pipe('feed', 'https://bob.example/'));
     await runner.request(adas.id, 'manual');

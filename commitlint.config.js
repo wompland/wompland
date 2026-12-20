@@ -14,6 +14,7 @@
  * - `domain`      packages/domain
  * - `oidc-client` packages/oidc-client
  * - `outbound`    packages/outbound
+ * - `rsscloud`    packages/rsscloud
  * - `telemetry`   packages/telemetry
  * - `branding`    sites/branding
  * - `homepage`    sites/homepage
@@ -38,6 +39,7 @@ export default {
         'domain',
         'oidc-client',
         'outbound',
+        'rsscloud',
         'telemetry',
         'branding',
         'homepage',

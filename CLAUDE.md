@@ -45,6 +45,8 @@ In practice:
   their session in a sealed cookie.
 - `@wompland/outbound`: fetches addresses that people supply, refusing private
   networks and bodies that are too long.
+- `@wompland/rsscloud`: tells an rssCloud server when a document a womp publishes
+  has changed.
 - `@wompland/telemetry`: starts OpenTelemetry for a womp and traces its Hono
   requests.
 
