@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.0](https://github.com/wompland/wompland/compare/tubewomp-v1.11.0...tubewomp-v1.12.0) (2026-12-20)
+
+
+### Features
+
+* **tubewomp:** run a pipe from one of its blocks ([836281e](https://github.com/wompland/wompland/commit/836281e9215ccf7d2462dcd55a3bff22418db03c))
+* **tubewomp:** run a pipe from one of its blocks ([fbeec84](https://github.com/wompland/wompland/commit/fbeec848252a4d4683cc7e957db42b2e32aa325d))
+
 ## [1.11.0](https://github.com/wompland/wompland/compare/tubewomp-v1.10.1...tubewomp-v1.11.0) (2026-12-20)
 
 
