@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.3](https://github.com/wompland/wompland/compare/riverwomp-v1.5.2...riverwomp-v1.5.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **riverwomp:** show right-to-left posts in their own direction ([57e1577](https://github.com/wompland/wompland/commit/57e1577ba230404751077227c8a07e693329cb1c))
+* **riverwomp:** show right-to-left posts in their own direction ([758ddda](https://github.com/wompland/wompland/commit/758ddda91173bb5bf3f5c30cafcfdecc422d29e1))
+
 ## [1.5.2](https://github.com/wompland/wompland/compare/riverwomp-v1.5.1...riverwomp-v1.5.2) (2026-12-20)
 
 
