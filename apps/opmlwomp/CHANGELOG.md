@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.0.1...opmlwomp-v1.1.0) (2026-12-20)
+
+
+### Features
+
+* **opmlwomp:** tell readers at once when a list changes ([074c46e](https://github.com/wompland/wompland/commit/074c46ebe18a461415be97b58a6ef7561aec3eb6))
+* tell readers at once when an OPML list changes ([2a44119](https://github.com/wompland/wompland/commit/2a4411944cf467970bf000283cc4e721e463a8dd))
+
 ## [1.0.1](https://github.com/wompland/wompland/compare/opmlwomp-v1.0.0...opmlwomp-v1.0.1) (2026-12-19)
 
 
