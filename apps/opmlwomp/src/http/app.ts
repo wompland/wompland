@@ -1,5 +1,6 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { OidcClient, OidcEnv, SignedInUser } from '@wompland/oidc-client';
+import type { RssCloud } from '@wompland/rsscloud';
 import { log, requestSpans } from '@wompland/telemetry';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { etag, RETAINED_304_HEADERS } from 'hono/etag';
@@ -27,6 +28,8 @@ export interface AppDeps {
   findFeeds: FindFeeds;
   /** When set, managing lists needs a signed-in, allowed person. Without it, anyone may. */
   signIn?: SignIn | undefined;
+  /** Tells readers when a published list changes. Without it, they find out when they next poll. */
+  rssCloud?: RssCloud | undefined;
   /** The built style sheet, scripts and brand files, served at /. */
   assetsDir?: string | undefined;
 }
@@ -38,9 +41,12 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use(requestSpans());
   app.get('/healthz', (c) => c.text('ok'));
-  // The 304 keeps the CORS header, so a cross-origin caller revalidating by hand can read it.
-  app.use(etag({ retainedHeaders: [...RETAINED_304_HEADERS, 'access-control-allow-origin'] }));
-  app.route('/', publishedRoutes(store));
+  // The 304 keeps the CORS header, so a cross-origin caller revalidating by hand can read it,
+  // and the Link header, so a reader that has the list still finds its hub.
+  app.use(
+    etag({ retainedHeaders: [...RETAINED_304_HEADERS, 'access-control-allow-origin', 'link'] }),
+  );
+  app.route('/', publishedRoutes(deps));
   if (assetsDir !== undefined) app.use(serveStatic({ root: assetsDir }));
   // Everything above answers first, so it stays public.
   if (signIn !== undefined) {

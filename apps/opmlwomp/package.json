@@ -15,6 +15,7 @@
     "@wompland/domain": "workspace:*",
     "@wompland/oidc-client": "workspace:*",
     "@wompland/outbound": "workspace:*",
+    "@wompland/rsscloud": "workspace:*",
     "@wompland/telemetry": "workspace:*",
     "fast-xml-parser": "^5.12.1",
     "hono": "^5.0.1",

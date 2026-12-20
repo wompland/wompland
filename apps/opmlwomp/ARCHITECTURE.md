@@ -53,6 +53,24 @@ the client's silent sign-in. Anyone else sees the homepage.
 to, as TubeWomp's does. RiverWomp asks it to offer the lists as rivers. The asking
 womp sends the person's AuthWomp access token, and AuthWomp says whose it is.
 
+## Telling readers of changes
+
+Each list names the rssCloud server at rpc.rsscloud.io in its `source:cloud`, so a
+reader such as RiverWomp can ask it for news of the list. Every change to a list or
+its feeds pings that server through `@wompland/rsscloud`, which fetches the list and
+tells its readers. The page does not wait for the ping, and a failed one is logged
+and not retried, since readers still poll. A server that the internet cannot reach,
+as in development, names no cloud and sends no pings.
+
+Each list is also served with a `Link` header that names the same server as its
+WebSub hub. The one ping reaches both kinds of reader.
+
+The rssCloud server has a public log, so the address of a list that changes is no
+longer known only to the people its owner gave it to.
+
+Readers that follow a list at an old username are not told of changes, because pings
+name the current address. They still find them when they poll.
+
 ## Safety
 
 - People choose the addresses the server fetches, so `@wompland/outbound` refuses

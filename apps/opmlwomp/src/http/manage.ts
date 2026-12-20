@@ -33,7 +33,7 @@ type ManageContext = Context<ManageEnv>;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /** The pages where a person sees and changes their own lists and the feeds in them. */
-export function manageRoutes({ store, config, findFeeds }: AppDeps): Hono<ManageEnv> {
+export function manageRoutes({ store, config, findFeeds, rssCloud }: AppDeps): Hono<ManageEnv> {
   const { lists, usernames } = store;
 
   const page = (c: Context, body: Html, status: 200 | 400 | 404 | 409 | 413 | 500 = 200) => {
@@ -43,8 +43,9 @@ export function manageRoutes({ store, config, findFeeds }: AppDeps): Hono<Manage
   const ownList = (c: ManageContext) => lists.getOwned(c.var.owner, c.req.param('id') ?? '');
   const ownFeed = (c: ManageContext, list: List) =>
     lists.getFeed(list, c.req.param('feedId') ?? '');
-  const addressOf = (c: Context, { owner, slug }: List) =>
-    serverOrigin(c, config) + listPath(usernames.publicNameOf(owner), slug);
+  const pathOf = ({ owner, slug }: List) => listPath(usernames.publicNameOf(owner), slug);
+  const addressOf = (c: Context, list: List) => serverOrigin(c, config) + pathOf(list);
+  const announceChange = (list: List) => rssCloud?.announceChange(pathOf(list));
 
   const showList = (
     c: Context,
@@ -76,7 +77,9 @@ export function manageRoutes({ store, config, findFeeds }: AppDeps): Hono<Manage
 
   function addFeeds(c: Context, list: List, feeds: Subscription[]): Response | Promise<Response> {
     try {
-      return c.redirect(`/lists/${list.id}?added=${lists.addFeeds(list, feeds)}`, 303);
+      const added = lists.addFeeds(list, feeds);
+      if (added > 0) announceChange(list);
+      return c.redirect(`/lists/${list.id}?added=${added}`, 303);
     } catch (error) {
       if (!(error instanceof ListFullError)) throw error;
       return showList(c, list, { status: 409, addError: error.message });
@@ -118,6 +121,7 @@ export function manageRoutes({ store, config, findFeeds }: AppDeps): Hono<Manage
     const list = ownList(c);
     const save = (draft: ListDraft) => {
       lists.update(list, draft);
+      announceChange({ ...list, ...draft });
       return list.id;
     };
     return submitList(c, save, (form) => editListPage(form, list.id));
@@ -174,11 +178,13 @@ export function manageRoutes({ store, config, findFeeds }: AppDeps): Hono<Manage
     const title = cleanTitle(text(await c.req.parseBody(), 'title'));
     if (title === '') return page(c, renameFeedPage(list, feed, 'Enter a title.'), 400);
     lists.renameFeed(list, feed, title);
+    announceChange(list);
     return c.redirect(`/lists/${list.id}`, 303);
   });
   routes.post('/lists/:id/feeds/:feedId/remove', (c) => {
     const list = ownList(c);
     lists.removeFeed(list, ownFeed(c, list));
+    announceChange(list);
     return c.redirect(`/lists/${list.id}`, 303);
   });
   routes.all('*', (c) => page(c, messagePage('Not found', 'There is no page here.'), 404));

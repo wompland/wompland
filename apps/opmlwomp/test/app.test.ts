@@ -40,11 +40,13 @@ const feed = (name: string): FoundFeed => ({
 
 let store: Store;
 let found: FoundFeed[];
+let announced: string[];
 let app: ReturnType<typeof createApp>;
 
 beforeEach(() => {
   store = new Store(':memory:');
   found = [];
+  announced = [];
   app = createApp({
     store,
     config: loadConfig({ OPMLWOMP_OPEN: '1' }),
@@ -53,6 +55,11 @@ beforeEach(() => {
         ? Promise.resolve(found)
         : Promise.reject(new DiscoveryError('No feed there.')),
     signIn: headerSignIn,
+    rssCloud: {
+      pleaseNotifyUrl: 'https://cloud.example/pleaseNotify',
+      linkHeader: (path) => `<https://cloud.example/websub>; rel="hub", <${path}>; rel="self"`,
+      announceChange: (path) => announced.push(path),
+    },
   });
 });
 
@@ -249,6 +256,50 @@ describe('adding feeds', () => {
     assert.equal((await ann.post(rename, { title: ' ' })).status, 400);
     await ann.post(rename.replace('rename', 'remove'));
     assert.deepEqual(await titlesAt('/l/ann/blogs.opml'), []);
+  });
+});
+
+describe('telling readers of changes through rssCloud', () => {
+  let path: string;
+  beforeEach(async () => {
+    path = await ann.newList('Blogs');
+    found = [feed('a')];
+    await ann.post(`${path}/find`, { address: 'a' });
+  });
+
+  it('names the cloud server in each list', async () => {
+    const opml = await (await app.request('/l/ann/blogs.opml')).text();
+    assert.match(opml, /<source:cloud>https:\/\/cloud\.example\/pleaseNotify<\/source:cloud>/);
+  });
+
+  it('names the WebSub hub with each list, also when the reader already has it', async () => {
+    const first = await app.request('/l/ann/blogs.opml');
+    const etag = first.headers.get('etag') ?? '';
+    const again = await app.request('/l/ann/blogs.opml', { headers: { 'if-none-match': etag } });
+    assert.equal(again.status, 304);
+    for (const { headers } of [first, again]) {
+      assert.equal(
+        headers.get('link'),
+        '<https://cloud.example/websub>; rel="hub", </l/ann/blogs.opml>; rel="self"',
+      );
+    }
+  });
+
+  it('announces each change to the feeds in a list', async () => {
+    const rename = /href="([^"]+\/rename)"/.exec((await ann.get(path)).text)?.[1] ?? '';
+    await ann.post(rename, { title: 'New name' });
+    await ann.post(rename.replace('rename', 'remove'));
+    assert.deepEqual(announced, Array(3).fill('/l/ann/blogs.opml'));
+  });
+
+  it('announces an edited list at its new address', async () => {
+    await ann.post(path, { title: 'Friends', slug: 'friends' });
+    assert.equal(announced.at(-1), '/l/ann/friends.opml');
+  });
+
+  it('announces nothing when the list already has the feed', async () => {
+    await ann.post(`${path}/find`, { address: 'a' });
+    assert.equal(announced.length, 1);
   });
 });
 

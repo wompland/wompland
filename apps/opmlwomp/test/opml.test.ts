@@ -27,6 +27,16 @@ describe('writeOpml', () => {
     assert.deepEqual(readOpml(xml).subscriptions, []);
   });
 
+  it('names the cloud server only when there is one', () => {
+    const list = { title: 'L', subscriptions: [] };
+    const pleaseNotifyUrl = 'https://cloud.example/pleaseNotify?a&b';
+    assert.match(
+      writeOpml(list, { ...dates, pleaseNotifyUrl }),
+      /<source:cloud>https:\/\/cloud\.example\/pleaseNotify\?a&amp;b<\/source:cloud>/,
+    );
+    assert.doesNotMatch(writeOpml(list, dates), /source:cloud/);
+  });
+
   it('leaves out characters XML cannot hold', () => {
     const xml = writeOpml({ title: 'a\0b\x1Bc\uD800', subscriptions: [] }, dates);
     assert.match(xml, /<title>abc\uFFFD<\/title>/);
