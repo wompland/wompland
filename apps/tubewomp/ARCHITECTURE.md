@@ -329,6 +329,19 @@ leaves the body as it was. A slug that has never been published always runs.
 the body last changed), and answers `If-None-Match` and `If-Modified-Since`
 with 304.
 
+**Telling readers.** A published OPML list names the rssCloud server at
+rpc.rsscloud.io in its `source:cloud`. When a run changes the list's body, the
+runner pings that server through `@wompland/rsscloud`, which fetches the list
+and tells its readers. A run that gives the same body sends no ping: the
+server's fetch can itself start a run of a pipe with a request trigger, so
+pinging every run would never end. The server has a public log, which shows the
+list's address. A list published before this existed names the server once a run
+publishes it again. `GET /p/:owner/:slug` also names the same server as the
+list's WebSub hub in a `Link` header, and the one ping reaches both kinds of
+reader. The header is written for each request, so its `self` address follows a
+rename. Without an `APP_URL` that the internet can reach, lists name
+no server and nothing is pinged.
+
 **Public addresses only.** A pipe fetches whatever URL its owner types, so
 `server/public-fetch.ts` refuses private, loopback, link-local and other
 special addresses. Otherwise a pipe could read the server's metadata service

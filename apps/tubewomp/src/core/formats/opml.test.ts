@@ -36,6 +36,13 @@ describe('OPML serialization', () => {
     );
   });
 
+  it('names the cloud server when there is one', () => {
+    const opml = serializeOpml(list, 'https://cloud.example/pleaseNotify');
+    assert.match(opml, /<opml version="2.0" xmlns:source="https:\/\/source\.scripting\.com\/">/);
+    assert.match(opml, /<source:cloud>https:\/\/cloud\.example\/pleaseNotify<\/source:cloud>/);
+    assert.deepEqual(parseOpml(opml), list);
+  });
+
   it('reads back what it writes', () => {
     assert.deepEqual(parseOpml(serializeOpml(list)), list);
   });

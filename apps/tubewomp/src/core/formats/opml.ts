@@ -3,11 +3,13 @@ import { opmlSubscriptionListSchema } from './schemas.ts';
 import { attribute, buildXml, childElement, childElements, childText, parseXml } from './xml.ts';
 import type { XmlNode } from './xml.ts';
 
-export function serializeOpml(list: OpmlSubscriptionList): string {
+/** `pleaseNotifyUrl` is where readers ask an rssCloud server to tell them when the list changes. */
+export function serializeOpml(list: OpmlSubscriptionList, pleaseNotifyUrl?: string): string {
   return buildXml({
     opml: {
       '@_version': '2.0',
-      head: { title: list.title },
+      ...(pleaseNotifyUrl !== undefined && { '@_xmlns:source': 'https://source.scripting.com/' }),
+      head: { title: list.title, 'source:cloud': pleaseNotifyUrl },
       body: { outline: list.subscriptions.map(toOutline) },
     },
   });

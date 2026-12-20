@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { OidcClient } from '@wompland/oidc-client';
+import { rssCloudFor } from '@wompland/rsscloud';
 import { log, startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
@@ -26,9 +27,11 @@ const store = new Store(config.databasePath);
 store.failInterruptedRuns();
 store.deleteStale(new Date());
 setInterval(() => store.deleteStale(new Date()), CLEANUP_INTERVAL_MS).unref();
+const rssCloud = rssCloudFor(config.signIn?.appUrl, config.userAgent);
 const runner = new Runner({
   store,
   fetch: politeFetch({ userAgent: config.userAgent, fetch: cachingFetch(store, publicFetch()) }),
+  rssCloud,
 });
 const app = createApp({
   store,
@@ -37,6 +40,7 @@ const app = createApp({
     config.signIn === undefined
       ? undefined
       : new OidcClient({ config: config.signIn, cookiePrefix: 'tubewomp', silentSignIn: true }),
+  rssCloud,
   adminDir: existsSync(adminDir) ? adminDir : undefined,
   userAgent: config.userAgent,
 });

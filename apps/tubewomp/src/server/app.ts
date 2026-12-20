@@ -1,5 +1,6 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { OidcClient, OidcEnv, SignedInUser } from '@wompland/oidc-client';
+import type { RssCloud } from '@wompland/rsscloud';
 import { requestSpans } from '@wompland/telemetry';
 import { Hono } from 'hono';
 import type { ApiEnv } from './api.ts';
@@ -23,6 +24,8 @@ export interface AppOptions {
   runner: Runner;
   /** When set, the admin and /api need a signed-in, allowed user. */
   signIn?: SignIn | undefined;
+  /** Names the hub that tells readers when a published OPML list changes. */
+  rssCloud?: RssCloud | undefined;
   /** Shown on the homepage, so site owners can match it to their logs. */
   userAgent: string;
   /** The built admin, served at /. */
@@ -34,7 +37,7 @@ export function createApp(options: AppOptions): Hono<OidcEnv & ApiEnv> {
   app.use(requestSpans());
   app.onError(errorResponse);
   app.get('/health', (c) => c.text('ok'));
-  app.route('/p', publishedRoutes(options.store, options.runner));
+  app.route('/p', publishedRoutes(options));
   const admin =
     options.adminDir === undefined ? undefined : serveStatic({ root: options.adminDir });
   // Other womps show this icon in their app menus.

@@ -1,10 +1,11 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { Hono } from 'hono';
 import { fingerprintOf } from '../core/fingerprint.ts';
+import { formats } from '../core/formats/index.ts';
 import type { Pipe } from '../core/pipe.ts';
 import { publishedPath } from '../core/published-path.ts';
+import type { AppOptions } from './app.ts';
 import type { Published, Store } from './store.ts';
-import type { Runner } from './runner.ts';
 
 /** A run can take far longer than a reader waits, so after this long they get the last body. */
 const MAX_WAIT_MS = 5 * 60_000;
@@ -21,7 +22,11 @@ const REDIRECT_MAX_AGE_SECONDS = 24 * 60 * 60;
  * served. `:owner` is a username. The owner's id and earlier usernames redirect
  * to it.
  */
-export function publishedRoutes(store: Store, runner: Runner): Hono {
+export function publishedRoutes({
+  store,
+  runner,
+  rssCloud,
+}: Pick<AppOptions, 'store' | 'runner' | 'rssCloud'>): Hono {
   return new Hono().get('/:owner/:slug', async (c) => {
     const { owner: name, slug } = c.req.param();
     const owner = store.ownerNamed(name);
@@ -40,6 +45,9 @@ export function publishedRoutes(store: Store, runner: Runner): Hono {
     }
     const published = store.findPublished(pipe.id, slug);
     if (published === undefined) return c.text(`${slug} has not been published yet`, 404);
+    if (rssCloud !== undefined && published.contentType === formats.opml.contentType) {
+      c.header('link', rssCloud.linkHeader(publishedPath(name, slug)));
+    }
     const validators = validatorsOf(published);
     const conditions = {
       ifNoneMatch: c.req.header('if-none-match'),

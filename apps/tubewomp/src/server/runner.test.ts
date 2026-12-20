@@ -4,7 +4,7 @@ import { blogrollPipe } from '../core/pipe-fixtures.ts';
 import type { Pipe, PipeDraft } from '../core/pipe.ts';
 import { fixture, stubContext } from '../core/testing.ts';
 import { Runner } from './runner.ts';
-import { LOCAL_OWNER, Store } from './store.ts';
+import { LOCAL_OWNER, ownerId, Store } from './store.ts';
 
 const pages = {
   'https://blogroll.example/': fixture('blogroll.html'),
@@ -186,6 +186,32 @@ describe('Runner', () => {
     const first = await runner.request(pipe.id, 'schedule');
     await runner.request(pipe.id, 'schedule');
     assert.equal(store.findPublished(pipe.id, 'blogroll.opml')?.runId, first.id);
+  });
+
+  it('announces a published OPML list only when a run changes it', async () => {
+    const announced: string[] = [];
+    const announcing = new Runner({
+      store,
+      fetch: stubContext(pages).fetch,
+      rssCloud: {
+        pleaseNotifyUrl: 'https://cloud.example/pleaseNotify',
+        linkHeader: () => '',
+        announceChange: (path) => announced.push(path),
+      },
+    });
+    const ada = ownerId('id-ada');
+    store.recordUsername(ada, 'ada', 1);
+    const pipe = store.createPipe(ada, blogrollPipe());
+    await announcing.request(pipe.id, 'manual');
+    await announcing.request(pipe.id, 'manual');
+    assert.deepEqual(announced, ['/p/ada/blogroll.opml']);
+    assert.match(
+      store.findPublished(pipe.id, 'blogroll.opml')?.body ?? '',
+      /<source:cloud>https:\/\/cloud\.example\/pleaseNotify</,
+    );
+    store.updatePipe(ada, withOpmlTitle(pipe, 'Renamed'));
+    await announcing.request(pipe.id, 'manual');
+    assert.equal(announced.length, 2);
   });
 
   it('halts a manual run when nothing changed', async () => {

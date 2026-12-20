@@ -71,6 +71,44 @@ describe('the TubeWomp server', () => {
     );
   });
 
+  it('names the WebSub hub of a published OPML list, and of nothing else', async () => {
+    const runner = new Runner({ store, fetch: context.fetch });
+    const announcing = createApp({
+      store,
+      runner,
+      userAgent: USER_AGENT,
+      rssCloud: {
+        pleaseNotifyUrl: 'https://cloud.example/pleaseNotify',
+        linkHeader: (path) => `<https://cloud.example/websub>; rel="hub", <${path}>; rel="self"`,
+        announceChange: () => {},
+      },
+    });
+    const pipe = await createPipe(blogrollPipe());
+    const page = await createPipe(
+      chain(
+        source('s', 'https://blogroll.example/'),
+        transform('f', 'fetch'),
+        publish('p', 'page'),
+      ),
+    );
+    await runner.request(pipe.id, 'manual');
+    await runner.request(page.id, 'manual');
+    const first = await announcing.request('/p/local/blogroll.opml');
+    const again = await announcing.request('/p/local/blogroll.opml', {
+      headers: { 'if-none-match': first.headers.get('etag') ?? '' },
+    });
+    assert.equal(again.status, 304);
+    for (const { headers } of [first, again]) {
+      assert.equal(
+        headers.get('link'),
+        '<https://cloud.example/websub>; rel="hub", </p/local/blogroll.opml>; rel="self"',
+      );
+    }
+    const other = await announcing.request('/p/local/page');
+    assert.equal(other.status, 200);
+    assert.equal(other.headers.get('link'), null);
+  });
+
   it('lists the runs of a pipe, newest first', async () => {
     const pipe = await createPipe(blogrollPipe());
     const first = await runPipe(pipe.id);
