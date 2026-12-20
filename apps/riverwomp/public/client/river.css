@@ -9,7 +9,8 @@
  *   --river-rule    lines between rows and river sections
  *   --river-cursor  the keyboard cursor's row
  *   --river-error   error messages
- *   --river-focus   the blogroll's focus outline
+ *   --river-focus   the bar on the cursor row while the blogroll has keyboard focus,
+ *                   and the blogroll's outline while it has no rows
  *   --river-link    a river headline under the pointer or focus
  *   --river-bg      the page background, which river section labels sit on
  *   --river-code-bg code and preformatted text in river items
@@ -54,6 +55,22 @@
     outline-offset: 4px;
   }
 
+  /* The cursor row shows keyboard focus. The element keeps its own outline while
+     it has no rows. */
+  river-blogroll:focus-visible:has(.trBlogrollCursor) {
+    outline: 0;
+  }
+
+  river-blogroll:focus-visible .trBlogrollCursor td:first-child {
+    box-shadow: inset 3px 0 0 var(--river-focus, currentColor);
+  }
+
+  /* Forced colours drop the shadow, and draw this transparent outline instead. */
+  river-blogroll:focus-visible .trBlogrollCursor {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+
   river-blogroll button {
     margin: 0;
     padding: 0;
@@ -81,7 +98,7 @@
   river-blogroll .divBlogrollSortLinks {
     display: flex;
     justify-content: space-between;
-    padding: 0.4rem 0;
+    padding: 0.4rem 0.6rem;
     border-bottom: 1px solid var(--river-rule, color-mix(in srgb, currentColor 18%, transparent));
     font-size: 0.9rem;
     line-height: 1.4;
@@ -94,7 +111,7 @@
 
   /* Lines the label up with the titles, past the caret column. */
   river-blogroll .spTitleLink {
-    margin-left: 1.75rem;
+    margin-left: 1.5rem;
   }
 
   river-blogroll .spTitleLink:hover,
@@ -120,12 +137,22 @@
     border-bottom: 1px solid var(--river-rule, color-mix(in srgb, currentColor 18%, transparent));
   }
 
+  river-blogroll .trBlogrollFeed td:first-child {
+    padding-left: 0.6rem;
+  }
+
+  river-blogroll .trBlogrollFeed td:last-child {
+    padding-right: 0.6rem;
+  }
+
   river-blogroll .trBlogrollFeed:last-child td {
     border-bottom: 0;
   }
 
+  /* Its width includes its padding on every page, so "Title" lines up with the titles. */
   river-blogroll .tdBlogrollWedge {
-    width: 1.5rem;
+    box-sizing: border-box;
+    width: 2.1rem;
     padding-right: 0.25rem;
     vertical-align: top;
     color: var(--river-muted, color-mix(in srgb, currentColor 65%, transparent));
