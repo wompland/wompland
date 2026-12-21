@@ -132,6 +132,18 @@ function startPoller(config: Partial<ReturnType<typeof openConfig>> = {}): void 
 }
 
 describe('a list with includes', () => {
+  it('serves the feeds of an OPML file it links to, and fetches no other link', async () => {
+    const link = (path: string) => `<outline text="l" type="link" url="${url(path)}"/>`;
+    serve('/list.opml', {
+      status: 200,
+      body: opml(feed('a'), link('/linked.opml'), link('/page.html')),
+    });
+    serve('/linked.opml', { status: 200, body: opml(feed('b')) });
+    await refresh();
+    expect(members()).toEqual(['a', 'b']);
+    expect(hits.has('/page.html')).toBe(false);
+  });
+
   it('serves the included feeds in place, through the blogroll API', async () => {
     serve('/list.opml', {
       status: 200,

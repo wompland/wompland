@@ -321,4 +321,10 @@ export const MIGRATIONS: readonly string[] = [
   INSERT OR REPLACE INTO feed_aliases (alias_url, feed_url) SELECT old_url, new_url FROM renamed;
   DROP TABLE renamed;
   `,
+  `
+  -- The parser once ignored links to OPML files, which it now reads as includes. Each
+  -- list's next fetch is parsed again, so that lists stored before gain theirs.
+  UPDATE lists SET etag = NULL, last_modified = NULL;
+  UPDATE list_includes SET etag = NULL, last_modified = NULL;
+  `,
 ];
