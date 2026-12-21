@@ -92,6 +92,26 @@ the client's silent sign-in. Anyone else sees the homepage.
 to, as TubeWomp's does. RiverWomp asks it to offer the lists as rivers. The asking
 womp sends the person's AuthWomp access token, and AuthWomp says whose it is.
 
+## Broken feeds
+
+The owner's page of a list says which of its feeds and included lists need attention. It
+asks RiverWomp, which reads feeds all day, through `POST /api/problems` at
+`RIVERWOMP_URL`. RiverWomp answers for every address it knows, whether or not anyone
+follows this list there, and it decides when a failure has lasted long enough to report.
+OpmlWomp stores none of it.
+
+- An included list is marked only when its own file cannot be read. Problems with its
+  feeds show on the page of the list that holds them.
+- A feed that moved gets an "Update address" button, which changes its address and keeps
+  its title and folder. Nothing changes by itself.
+- The answer is checked in `src/problems.ts`. `src/ui/problem-text.ts` puts RiverWomp's
+  errors in plain words.
+- The page waits up to 2 seconds. After a failure or a bad answer it says nothing of
+  broken feeds, and the failure is logged. Without `RIVERWOMP_URL` it never asks.
+
+A list's addresses go to RiverWomp each time its owner opens the page. The published list
+says nothing of what is broken.
+
 ## Telling readers of changes
 
 Each list names the rssCloud server at rpc.rsscloud.io in its `source:cloud`, so a

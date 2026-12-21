@@ -55,7 +55,7 @@ export class IncludeLoader {
   }
 
   private fail(url: string, message: string, row: IncludeRow | undefined): ParsedOpml | null {
-    this.checks.push({ url, kind: 'error', message });
+    this.checks.push({ url, kind: this.deadline.aborted ? 'unread' : 'error', message });
     const kept = row?.opml ? ', keeping its last good copy' : '';
     this.ctx.log(`list ${this.opmlUrl}: include ${url}: ${message}${kept}`);
     return row?.opml ?? null;

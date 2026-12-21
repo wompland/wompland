@@ -10,7 +10,8 @@ import { loadConfig, type Config } from './config.ts';
 import { Store } from './db/store.ts';
 import { discover } from './discover/discover.ts';
 import { documentLoader } from './discover/document.ts';
-import { createApp, type Discover } from './http/app.ts';
+import { createApp, type Discover, type FindProblems } from './http/app.ts';
+import { fetchProblems } from './problems.ts';
 
 /** Below compose's `stop_grace_period`, so the store closes before SIGKILL. */
 const TELEMETRY_DEADLINE_MS = 5_000;
@@ -32,6 +33,7 @@ function main(): void {
     store,
     config,
     discover: discoverer(config),
+    findProblems: problemFinder(config),
     signIn:
       config.signIn &&
       new OidcClient({ config: config.signIn, cookiePrefix: 'opmlwomp', silentSignIn: true }),
@@ -55,6 +57,11 @@ function discoverer(config: Config): Discover {
     const signal = AbortSignal.timeout(DISCOVERY_DEADLINE_MS);
     return discover(address, documentLoader({ outbound, userAgent, signal }));
   };
+}
+
+function problemFinder({ riverWompOrigin, userAgent }: Config): FindProblems | undefined {
+  if (riverWompOrigin === undefined) return undefined;
+  return (urls) => fetchProblems(riverWompOrigin, urls, userAgent);
 }
 
 function listeningMessage({ port, dbPath, signIn }: Config): string {

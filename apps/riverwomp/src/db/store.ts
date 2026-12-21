@@ -6,6 +6,7 @@ import { FeedRepository } from './feeds.ts';
 import { IncludeRepository, type IncludeCheck } from './includes.ts';
 import { ItemRepository } from './items.ts';
 import { ListRepository, type FetchedList, type MemberChange } from './lists.ts';
+import { ProblemRepository } from './problems.ts';
 import { RiverRepository } from './rivers.ts';
 import { SettingsRepository } from './settings.ts';
 import { SubscriptionRepository } from './subscriptions.ts';
@@ -47,6 +48,7 @@ export class Store {
   readonly items: ItemRepository;
   readonly subscriptions: SubscriptionRepository;
   readonly settings: SettingsRepository;
+  readonly problems: ProblemRepository;
   private readonly db: Database;
 
   constructor(path: string) {
@@ -60,6 +62,7 @@ export class Store {
     this.feeds = new FeedRepository(this.db, this.items);
     this.subscriptions = new SubscriptionRepository(this.db);
     this.settings = new SettingsRepository(this.db);
+    this.problems = new ProblemRepository(this.db);
     this.renderStaleBodies();
   }
 

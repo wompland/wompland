@@ -144,6 +144,22 @@ export interface FeedRecord {
   errorString: string | null;
 }
 
+/** Something wrong with an address, which River read as a feed or as a list. */
+export type Problem = { url: string; readAs: 'feed' | 'list' } & (
+  | {
+      kind: 'failing';
+      error: string;
+      /** How many checks in a row have failed. */
+      failures: number;
+      /** When the first of them failed, or null when River did not record it. */
+      since: IsoDate | null;
+    }
+  /** It answered 410. `since` is when it began to fail, as above. */
+  | { kind: 'gone'; since: IsoDate | null }
+  /** A feed that River now keeps under another address. */
+  | { kind: 'moved'; movedTo: string }
+);
+
 /** An item as the FeedLand clients see it. */
 export interface ItemRecord {
   id: number;

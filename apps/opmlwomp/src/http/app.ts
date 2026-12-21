@@ -1,5 +1,6 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { OidcClient, OidcEnv, SignedInUser } from '@wompland/oidc-client';
+import type { Url } from '@wompland/domain';
 import type { RssCloud } from '@wompland/rsscloud';
 import { log, requestSpans } from '@wompland/telemetry';
 import { Hono, type MiddlewareHandler } from 'hono';
@@ -10,6 +11,7 @@ import type { Config } from '../config.ts';
 import type { Store } from '../db/store.ts';
 import type { Discovery } from '../discover/discover.ts';
 import { LOCAL_OWNER, ownerId, type OwnerId } from '../owner.ts';
+import type { Problem } from '../problems.ts';
 import { homePage } from '../ui/home.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
@@ -22,10 +24,15 @@ export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn' | 'b
 /** What is behind an address a person typed, or a `DiscoveryError`. */
 export type Discover = (address: string) => Promise<Discovery>;
 
+/** What is wrong with the feeds and lists at these addresses, as far as is known. */
+export type FindProblems = (urls: Url[]) => Promise<Problem[]>;
+
 export interface AppDeps {
   store: Store;
   config: Config;
   discover: Discover;
+  /** Without it, a list's page says nothing of broken feeds. */
+  findProblems?: FindProblems | undefined;
   /** When set, managing lists needs a signed-in, allowed person. Without it, anyone may. */
   signIn?: SignIn | undefined;
   /** Tells readers when a published list changes. Without it, they find out when they next poll. */

@@ -28,7 +28,9 @@ export type IncludeCheck =
       lastModified?: string;
     }
   | { url: string; kind: 'not-modified' }
-  | { url: string; kind: 'error'; message: string };
+  | { url: string; kind: 'error'; message: string }
+  /** The refresh ran out of time for it, which says nothing about the document. */
+  | { url: string; kind: 'unread'; message: string };
 
 export class IncludeRepository {
   private readonly db: Database;
@@ -50,6 +52,7 @@ export class IncludeRepository {
     const key = { opmlUrl, includeUrl: check.url };
     if (check.kind === 'fetched') this.recordFetched(key, check, now);
     else if (check.kind === 'not-modified') this.recordNotModified(key, now);
+    else if (check.kind === 'unread') this.recordUnread(key, { message: check.message, now });
     else this.recordError(key, { message: check.message, now });
   }
 
@@ -65,7 +68,7 @@ export class IncludeRepository {
        ON CONFLICT (opml_url, include_url) DO UPDATE SET opml_json = excluded.opml_json,
          etag = excluded.etag, last_modified = excluded.last_modified,
          when_checked = excluded.when_checked, when_fetched = excluded.when_fetched,
-         error_string = NULL`,
+         error_string = NULL, ct_consecutive_errors = 0, failing_since = NULL`,
       ...[key.opmlUrl, key.includeUrl, JSON.stringify(fetched.opml)],
       ...[fetched.etag ?? null, fetched.lastModified ?? null, now, now],
     );
@@ -73,7 +76,8 @@ export class IncludeRepository {
 
   private recordNotModified(key: IncludeKey, now: IsoDate): void {
     this.db.run(
-      `UPDATE list_includes SET when_checked = ?, error_string = NULL
+      `UPDATE list_includes SET when_checked = ?, error_string = NULL,
+         ct_consecutive_errors = 0, failing_since = NULL
        WHERE opml_url = ? AND include_url = ?`,
       now,
       key.opmlUrl,
@@ -84,11 +88,24 @@ export class IncludeRepository {
   /** Keeps the last good copy, if any, alongside the error. */
   private recordError(key: IncludeKey, error: { message: string; now: IsoDate }): void {
     this.db.run(
+      `INSERT INTO list_includes
+         (opml_url, include_url, when_checked, error_string, ct_consecutive_errors, failing_since)
+       VALUES (?, ?, ?, ?, 1, ?)
+       ON CONFLICT (opml_url, include_url) DO UPDATE SET
+         when_checked = excluded.when_checked, error_string = excluded.error_string,
+         failing_since = iif(ct_consecutive_errors = 0, excluded.failing_since, failing_since),
+         ct_consecutive_errors = ct_consecutive_errors + 1`,
+      ...[key.opmlUrl, key.includeUrl, error.now, storedError(error.message), error.now],
+    );
+  }
+
+  /** Leaves the run of failures as it was, and `when_checked` too, since nothing was learned. */
+  private recordUnread(key: IncludeKey, unread: { message: string; now: IsoDate }): void {
+    this.db.run(
       `INSERT INTO list_includes (opml_url, include_url, when_checked, error_string)
        VALUES (?, ?, ?, ?)
-       ON CONFLICT (opml_url, include_url) DO UPDATE SET
-         when_checked = excluded.when_checked, error_string = excluded.error_string`,
-      ...[key.opmlUrl, key.includeUrl, error.now, storedError(error.message)],
+       ON CONFLICT (opml_url, include_url) DO UPDATE SET error_string = excluded.error_string`,
+      ...[key.opmlUrl, key.includeUrl, unread.now, storedError(unread.message)],
     );
   }
 

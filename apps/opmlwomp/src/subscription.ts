@@ -22,7 +22,8 @@ export function titleOrHost(title: string, url: Url): string {
   return cleanTitle(title) || new URL(url).hostname;
 }
 
-function oneLine(text: string, maxLength: number): string {
+/** Text from outside on one line, cut to `maxLength`. */
+export function oneLine(text: string, maxLength: number): string {
   return text.toWellFormed().replace(/\s+/g, ' ').trim().slice(0, maxLength).toWellFormed();
 }
 

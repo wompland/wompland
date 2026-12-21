@@ -81,7 +81,9 @@ It refuses to start without sign-in settings unless `OPMLWOMP_OPEN=1` is set, wh
 lets anyone manage the lists, for local use. Sign-in uses the same `OIDC_*`,
 `APP_URL` and `SESSION_SECRET` variables as TubeWomp, with its own client in
 AuthWomp. It also reads `PORT` (default 8791), `OPMLWOMP_DB` (default
-`data/opmlwomp.db`), and the `OTEL_*` variables, as AuthWomp does.
+`data/opmlwomp.db`), and the `OTEL_*` variables, as AuthWomp does. Set
+`RIVERWOMP_URL` to RiverWomp's origin, such as `https://river.wompland.com`, and
+a list's page then says which of its feeds RiverWomp finds broken.
 
 ## AuthWomp
 

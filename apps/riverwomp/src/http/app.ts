@@ -18,6 +18,7 @@ import type { FeedRecord } from '../types.ts';
 import { apiRoutes } from './api.ts';
 import { homepage } from './home.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
+import { problemRoutes } from './problems.ts';
 import { publicRoutes } from './public.ts';
 import { createSocketHub, MAX_FRAME_BYTES } from './socket.ts';
 
@@ -102,6 +103,7 @@ export function createApp(deps: AppDeps): {
   app.use('*', revalidation);
   mountStatic(app);
   app.route('/', apiRoutes(deps));
+  app.route('/', problemRoutes(deps));
   app.route('/', publicRoutes(deps));
   if (deps.assetsDir !== undefined) app.use('*', serveStatic({ root: deps.assetsDir }));
   // Everything above answers first, so it stays public.

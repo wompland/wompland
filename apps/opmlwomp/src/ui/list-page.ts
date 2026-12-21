@@ -1,3 +1,4 @@
+import type { Url } from '@wompland/domain';
 import { html } from 'hono/html';
 
 import type {
@@ -14,6 +15,14 @@ import { newFolderForm } from './folder-form.ts';
 import { folderOptions } from './folder-options.ts';
 import { formField } from './form-field.ts';
 import { assetUrl, pageLayout, type Html } from './layout.ts';
+import {
+  attentionNote,
+  feedAnchor,
+  includeAnchor,
+  problemLines,
+  updateAddressForm,
+  type ListProblems,
+} from './problems.ts';
 import type { TitleForm } from './title-field.ts';
 
 export interface ShownList {
@@ -21,6 +30,7 @@ export interface ShownList {
   /** Where the list is published. */
   address: string;
   contents: ListContents;
+  problems: ListProblems;
 }
 
 /** What came of the person's last step on the page. */
@@ -40,9 +50,11 @@ export interface ListPageState {
   importError?: string;
 }
 
-export function listPage({ list, address, contents }: ShownList, state: ListPageState): Html {
+export function listPage(shown: ShownList, state: ListPageState): Html {
+  const { list, address, contents, problems } = shown;
   const { subscriptions, includes, folders } = contents;
   const feeds = [...subscriptions, ...folders.flatMap((folder) => folder.subscriptions)];
+  const row = feedRow(list, problems, new Set(feeds.map(({ feedUrl }) => feedUrl)));
   return pageLayout(
     {
       title: list.title,
@@ -58,7 +70,12 @@ export function listPage({ list, address, contents }: ShownList, state: ListPage
           <a class="btn btn-sm btn-outline btn-error" href="/lists/${list.id}/delete">Delete</a>
         </div>
       </div>
-      ${publishedAddress(address)} ${outcomeNotice(state.outcome)} ${addForm(list, folders, state)}
+      ${publishedAddress(address)} ${outcomeNotice(state.outcome)}
+      ${attentionNote(
+        feeds.filter((feed) => problems.ofFeed(feed).length > 0),
+        includes.filter((include) => problems.ofInclude(include).length > 0),
+      )}
+      ${addForm(list, folders, state)}
       ${state.found === undefined ? '' : chooseDialog(list, feeds, state.found, state.folderId)}
       <h2 class="text-h3 mt-10 mb-4 font-bold">
         ${
@@ -67,8 +84,8 @@ export function listPage({ list, address, contents }: ShownList, state: ListPage
             : countContents(feeds.length, includes.length)
         }
       </h2>
-      ${feedList(list, subscriptions)} ${includesSection(list, includes)}
-      ${folders.map((folder) => folderSection(list, folder))}
+      ${feedList(subscriptions.map(row))} ${includesSection(list, includes, problems)}
+      ${folders.map((folder) => folderSection(list, folder, row))}
       ${newFolderForm(list, state.newFolder ?? { title: '' })}
       ${importForm(list, state.importError)}`,
   );
@@ -204,7 +221,7 @@ function choice({ format, title, feedUrl, siteUrl }: FoundFeed, alreadyListed: b
   </li>`;
 }
 
-function folderSection(list: List, folder: ListedFolder): Html {
+function folderSection(list: List, folder: ListedFolder, row: (feed: ListedFeed) => Html): Html {
   const { id, title, subscriptions } = folder;
   const path = `/lists/${list.id}/folders/${id}`;
   return html`<section class="mt-10" aria-labelledby="folder-${id}">
@@ -228,11 +245,11 @@ function folderSection(list: List, folder: ListedFolder): Html {
         >
       </div>
     </div>
-    ${feedList(list, subscriptions)}
+    ${feedList(subscriptions.map(row))}
   </section>`;
 }
 
-function includesSection(list: List, includes: ListedInclude[]): Html {
+function includesSection(list: List, includes: ListedInclude[], problems: ListProblems): Html {
   if (includes.length === 0) return html``;
   return html`<section class="mt-10" aria-labelledby="includes">
     <h3 class="text-h3 font-bold" id="includes">Included lists</h3>
@@ -240,31 +257,40 @@ function includesSection(list: List, includes: ListedInclude[]): Html {
       Readers that follow includes get the feeds in these lists from the addresses below.
     </p>
     ${entries(
-      includes.map(({ id, title, url }) =>
+      includes.map((include) =>
         entry({
-          path: `/lists/${list.id}/includes/${id}`,
-          title,
-          address: url,
+          anchor: includeAnchor(include),
+          path: `/lists/${list.id}/includes/${include.id}`,
+          title: include.title,
+          address: include.url,
           edit: 'Edit title',
+          notes: problemLines(problems.ofInclude(include), new Set()),
         }),
       ),
     )}
   </section>`;
 }
 
-function feedList(list: List, feeds: ListedFeed[]): Html {
-  if (feeds.length === 0) return html``;
-  return entries(
-    feeds.map(({ id, title, feedUrl, siteUrl }) =>
-      entry({
-        path: `/lists/${list.id}/feeds/${id}`,
-        title,
-        siteUrl,
-        address: feedUrl,
-        edit: 'Edit',
-      }),
-    ),
-  );
+/** Shows a feed of the list, whose feeds have the `listed` addresses. */
+function feedRow(list: List, problems: ListProblems, listed: ReadonlySet<Url>) {
+  return (feed: ListedFeed): Html => {
+    const path = `/lists/${list.id}/feeds/${feed.id}`;
+    const own = problems.ofFeed(feed);
+    return entry({
+      anchor: feedAnchor(feed),
+      path,
+      title: feed.title,
+      siteUrl: feed.siteUrl,
+      address: feed.feedUrl,
+      edit: 'Edit',
+      notes: problemLines(own, listed),
+      fix: updateAddressForm(path, feed, own, listed),
+    });
+  };
+}
+
+function feedList(rows: Html[]): Html {
+  return rows.length === 0 ? html`` : entries(rows);
 }
 
 function entries(items: Html[]): Html {
@@ -274,6 +300,8 @@ function entries(items: Html[]): Html {
 }
 
 interface Entry {
+  /** The id that links on the page lead to. */
+  anchor: string;
   /** Where its edit page and its remove form are. */
   path: string;
   title: string;
@@ -281,10 +309,17 @@ interface Entry {
   address: string;
   /** What the edit button says. */
   edit: string;
+  /** What is wrong with it. */
+  notes: Html[];
+  /** The form that puts it right. */
+  fix?: Html;
 }
 
-function entry({ path, title, siteUrl, address, edit }: Entry): Html {
-  return html`<li class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
+function entry({ anchor, path, title, siteUrl, address, edit, notes, fix }: Entry): Html {
+  return html`<li
+    class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3"
+    id="${anchor}"
+  >
     <div class="min-w-0 flex-1 basis-64">
       <p class="font-semibold">
         ${siteUrl === undefined ? title : html`<a class="link" href="${siteUrl}">${title}</a>`}
@@ -292,8 +327,10 @@ function entry({ path, title, siteUrl, address, edit }: Entry): Html {
       <p class="text-label font-mono">
         <a class="text-(--muted) hover:underline" href="${address}">${address}</a>
       </p>
+      ${notes}
     </div>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
+      ${fix}
       <a
         class="btn btn-sm btn-outline border-base-content"
         href="${path}/edit"
