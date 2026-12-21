@@ -6,11 +6,12 @@ import { adminClientRoutes } from './admin-clients.ts';
 import { adminEmailTemplateRoutes } from './admin-email-templates.ts';
 import type { AdminEnv } from './admin-form.ts';
 import { adminGroupRoutes } from './admin-groups.ts';
+import { adminKeyRoutes } from './admin-keys.ts';
 import { adminPeopleRoutes } from './admin-people.ts';
 import type { AppDeps } from './app.ts';
 import type { Sessions } from './session.ts';
 
-/** Apps, email templates, groups and people, for admins only. */
+/** Apps, email templates, groups, people and signing keys, for admins only. */
 export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
   const { store } = deps;
   const routes = new Hono<AdminEnv>();
@@ -44,6 +45,7 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
         users: store.accounts.list(),
         groups: store.groups.list(),
         groupIdsByUser: store.groups.idsByUser(),
+        keys: deps.signingKeys.list(),
         showBlocked: c.req.query('people') === 'blocked',
       }),
     ),
@@ -53,5 +55,6 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
   routes.route('/email-templates', adminEmailTemplateRoutes(store, deps.mailer !== undefined));
   routes.route('/groups', adminGroupRoutes(store));
   routes.route('/users', adminPeopleRoutes(store));
+  routes.route('/keys', adminKeyRoutes(deps.signingKeys));
   return routes;
 }

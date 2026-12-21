@@ -1,11 +1,14 @@
+import type { ScheduledKey } from '../../core/signing-key.ts';
 import type { Database } from './database.ts';
+import type { RsaJwk } from './rows.ts';
+import { signingKeyRowSchema } from './rows.ts';
 
-export interface StoredSigningKey {
-  kid: string;
-  privateJwk: string;
+export interface StoredSigningKey extends ScheduledKey {
+  /** The whole key, or only its public half once another key has taken over. */
+  jwk: RsaJwk;
 }
 
-/** The key that signs ID tokens. */
+/** The keys that sign tokens, with those that did before. */
 export class SigningKeyStore {
   readonly #db: Database;
 
@@ -13,17 +16,33 @@ export class SigningKeyStore {
     this.#db = db;
   }
 
-  find(): StoredSigningKey | undefined {
-    const row = this.#db
-      .prepare('SELECT kid, private_jwk FROM signing_keys ORDER BY created_at DESC LIMIT 1')
-      .get();
-    if (row === undefined) return undefined;
-    return { kid: String(row['kid']), privateJwk: String(row['private_jwk']) };
+  list(): StoredSigningKey[] {
+    return this.#db
+      .prepare('SELECT * FROM signing_keys')
+      .all()
+      .map((row) => signingKeyRowSchema.parse(row));
   }
 
-  save(key: StoredSigningKey): void {
+  add(key: StoredSigningKey): void {
     this.#db
-      .prepare('INSERT INTO signing_keys (kid, private_jwk, created_at) VALUES (?, ?, ?)')
-      .run(key.kid, key.privateJwk, this.#db.timestamp());
+      .prepare(
+        'INSERT INTO signing_keys (kid, private_jwk, created_at, signs_from) VALUES (?, ?, ?, ?)',
+      )
+      .run(key.kid, JSON.stringify(key.jwk), this.#db.timestamp(), key.signsFrom);
+  }
+
+  /** Puts `jwk` in place of the stored one, to drop its private half. */
+  replaceJwk(kid: string, jwk: RsaJwk): void {
+    this.#db
+      .prepare('UPDATE signing_keys SET private_jwk = ? WHERE kid = ?')
+      .run(JSON.stringify(jwk), kid);
+  }
+
+  /** Deletes every key and starts again with `key`. */
+  replaceAll(key: StoredSigningKey): void {
+    this.#db.transaction(() => {
+      this.#db.prepare('DELETE FROM signing_keys').run();
+      this.add(key);
+    });
   }
 }

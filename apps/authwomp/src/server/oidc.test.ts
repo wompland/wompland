@@ -50,7 +50,7 @@ describe('discovery', () => {
     const body = (await response.json()) as { keys: { kid: string }[] };
     assert.deepEqual(
       body.keys.map((key) => key.kid),
-      [t.signingKey.kid],
+      t.signingKeys.list().map((key) => key.kid),
     );
   });
 });

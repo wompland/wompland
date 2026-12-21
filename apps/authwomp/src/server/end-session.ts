@@ -84,7 +84,7 @@ async function hintFrom(
   params: z.infer<typeof requestSchema>,
 ): Promise<{ userId: string; clientId: string } | undefined> {
   if (params.id_token_hint === undefined) return undefined;
-  const claims = await deps.signingKey.claimsOfOwnIdToken(params.id_token_hint);
+  const claims = await deps.signingKeys.claimsOfOwnIdToken(params.id_token_hint);
   if (claims?.iss !== deps.issuer || typeof claims.sub !== 'string') return undefined;
   if (typeof claims.aud !== 'string') return undefined;
   if (params.client_id !== undefined && params.client_id !== claims.aud) return undefined;

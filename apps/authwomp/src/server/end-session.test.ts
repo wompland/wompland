@@ -18,7 +18,7 @@ beforeEach(async () => {
 
 function idToken(claims: Record<string, unknown> = {}): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  return t.signingKey.signIdToken({
+  return t.signingKeys.signIdToken({
     iss: ISSUER,
     sub: ada.user.id,
     aud: client.id,
@@ -119,7 +119,7 @@ describe('end session', () => {
   });
 
   it('asks first when the hint is an access token, which womps receive from each other', async () => {
-    const accessToken = await t.signingKey.signAccessToken({
+    const accessToken = await t.signingKeys.signAccessToken({
       iss: ISSUER,
       sub: ada.user.id,
       aud: client.id,

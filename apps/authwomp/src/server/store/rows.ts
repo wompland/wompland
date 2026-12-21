@@ -8,6 +8,7 @@ import { isDestinationName, isWompScope } from '../../core/destinations.ts';
 import type { EmailTemplate, TemplateKey } from '../../core/email-template.ts';
 import type { ClientId, GroupId, UserId } from '../../core/ids.ts';
 import type { CodeGrant, RefreshGrant, TokenGrant } from './grants.ts';
+import type { StoredSigningKey } from './signing-keys.ts';
 
 /** A TEXT column holding JSON that must match `schema`. */
 function jsonColumn<T>(schema: z.ZodType<T, unknown>) {
@@ -26,6 +27,19 @@ const optionalText = z
   .string()
   .nullable()
   .transform((text) => text ?? undefined);
+
+/** An RSA key. `d` is there, with its companions, only while the private half is kept. */
+export const rsaJwkSchema = z.looseObject({
+  kty: z.literal('RSA'),
+  n: z.string(),
+  e: z.string(),
+  d: z.string().exactOptional(),
+});
+export type RsaJwk = z.infer<typeof rsaJwkSchema>;
+
+export const signingKeyRowSchema: z.ZodType<StoredSigningKey, unknown> = z
+  .object({ kid: z.string(), private_jwk: jsonColumn(rsaJwkSchema), signs_from: z.number() })
+  .transform((row) => ({ kid: row.kid, jwk: row.private_jwk, signsFrom: row.signs_from }));
 
 export const userRowSchema: z.ZodType<User, unknown> = z
   .object({

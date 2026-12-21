@@ -222,3 +222,38 @@ describe('admin rights', () => {
     assert.equal(t.store.accounts.get(admin.user.id).isAdmin, true);
   });
 });
+
+describe('signing keys', () => {
+  const kids = () => t.signingKeys.jwks().keys.map(({ kid }) => kid);
+
+  async function adminPage(): Promise<string> {
+    return (await t.app.request('/admin', { headers: { cookie: admin.cookie } })).text();
+  }
+
+  it('rotates the key, then offers no second rotation until it is done', async () => {
+    assert.match(await adminPage(), /Rotate signing key/);
+    assert.equal((await post('/admin/keys/rotate', {})).status, 302);
+    assert.equal(kids().length, 2);
+    const page = await adminPage();
+    assert.match(page, /Signs from 2026-01-02 00:00 UTC/);
+    assert.doesNotMatch(page, /Rotate signing key/);
+  });
+
+  it('asks before it replaces the key', async () => {
+    const [old] = kids();
+    const asked = await t.app.request('/admin/keys/replace', { headers: { cookie: admin.cookie } });
+    assert.match(await asked.text(), /Replace the signing key now\?/);
+    assert.deepEqual(kids(), [old]);
+    await post('/admin/keys/replace', {});
+    assert.equal(kids().length, 1);
+    assert.notEqual(kids()[0], old);
+  });
+
+  it('is for admins only', async () => {
+    const before = kids();
+    const bob = signIn(t, { name: 'Bob' });
+    assert.equal((await post('/admin/keys/rotate', {}, bob.cookie)).status, 403);
+    assert.equal((await post('/admin/keys/replace', {}, bob.cookie)).status, 403);
+    assert.deepEqual(kids(), before);
+  });
+});

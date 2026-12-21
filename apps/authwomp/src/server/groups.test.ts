@@ -260,8 +260,8 @@ describe('signing in to an app that only some groups may use', () => {
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     const fresh = (await response.json()) as Tokens;
-    const before = (await t.signingKey.claimsOfOwnIdToken(tokens.id_token)) ?? assert.fail();
-    const after = (await t.signingKey.claimsOfOwnIdToken(fresh.id_token)) ?? assert.fail();
+    const before = (await t.signingKeys.claimsOfOwnIdToken(tokens.id_token)) ?? assert.fail();
+    const after = (await t.signingKeys.claimsOfOwnIdToken(fresh.id_token)) ?? assert.fail();
     assert.equal(after['sub'], ada.user.id);
     assert.equal(after['name'], 'Ada Lovelace');
     assert.equal(after['auth_time'], before['auth_time']);

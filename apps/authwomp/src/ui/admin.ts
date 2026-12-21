@@ -11,8 +11,10 @@ import {
 } from '../core/destinations.ts';
 import type { EmailTemplate } from '../core/email-template.ts';
 import type { GroupId, UserId } from '../core/ids.ts';
+import type { ScheduledKey, SigningKeyStatus } from '../core/signing-key.ts';
 import { templatesCard } from './email-templates.ts';
 import { groupCheckboxes, groupsCard } from './groups.ts';
+import { keysCard } from './keys.ts';
 import type { Html } from './layout.ts';
 import { layout } from './layout.ts';
 
@@ -24,6 +26,7 @@ export function adminPage(props: {
   users: User[];
   groups: Group[];
   groupIdsByUser: Map<UserId, GroupId[]>;
+  keys: SigningKeyStatus<ScheduledKey>[];
   /** Lists blocked people instead of everyone else. */
   showBlocked: boolean;
 }): Html {
@@ -35,7 +38,7 @@ export function adminPage(props: {
     { title: 'Admin', user: props.user },
     html`<h1 class="text-h1 font-extrabold">Admin</h1>
       ${clientsCard(props.clients, props.groups)} ${templatesCard(props.templates, props.mailOn)}
-      ${groupsCard(props.groups)} ${usersCard(props, groupNames)}`,
+      ${groupsCard(props.groups)} ${usersCard(props, groupNames)} ${keysCard(props.keys)}`,
   );
 }
 

@@ -39,6 +39,7 @@ src/
     authorize.ts          parseAuthorizationRequest() -> AuthorizationRequest
     access.ts             Group, AppAccess, mayUse(): who may use an app
     client.ts             Client, redirect URI matching, secret checks
+    signing-key.ts        statusOfKeys(): what each signing key is for now
     destinations.ts       what each womp scope means, scopesToGrant(),
                           scopesForToken()
     pkce.ts               verifyPkce()
@@ -56,7 +57,7 @@ src/
                           each kind of data: accounts, groups, clients,
                           sessions, grants, tickets, email sends, email
                           templates, template sends, signing keys
-    keys.ts               signing key: load or create, sign, publish JWKS
+    keys.ts               SigningKeys: create, sign, publish JWKS, rotate, replace
     session.ts            browser session cookie for AuthWomp itself
     oidc.ts               /.well-known/openid-configuration, /jwks, and the
                           routes of the next three
@@ -82,7 +83,7 @@ src/
     notices.ts            the messages /account shows after a change
     admin.ts              /admin, for admins only; its parts are
                           admin-clients.ts, admin-email-templates.ts,
-                          admin-groups.ts, admin-people.ts
+                          admin-groups.ts, admin-keys.ts, admin-people.ts
     providers/            github.ts, wordpress.ts: OAuthProvider
     mail/                 mailer.ts, smtp.ts, brevo.ts, console.ts
   ui/                     hono/html pages and the Layout
@@ -364,8 +365,17 @@ such as "is in Beta", that an admin sets up for the app on purpose.
   an address the person has not verified). `parseDisplayName` trims it, makes each
   run of whitespace one space, and allows 1 to 80 characters with no control
   characters. Apps see a new name at the person's next sign-in, or when they next refresh.
-- **Keys**: one RS256 key pair, created on first start and stored in SQLite.
-  Rotation can come later; `kid` is set so it can.
+- **Keys** are RS256 key pairs in SQLite. The first is created on first start. One
+  signs at a time, and tokens name theirs by `kid`. `statusOfKeys` works out what
+  each key is for from the time it starts to sign, so no job has to run:
+  - `next` is published for a day before it signs, so every womp knows it by then.
+  - `active` signs.
+  - `retiring` stays published for a day after, until its last token has expired.
+  - `retired` is kept only to recognize old sign-out hints.
+
+  A replaced key loses its private half at the next signature. An admin rotates the
+  key in `/admin`, or replaces every key at once after a leak. `deploy/README.md`
+  has the steps.
 
 ## Silent sign-in
 
