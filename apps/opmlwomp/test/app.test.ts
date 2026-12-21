@@ -17,6 +17,7 @@ import { DiscoveryError, type Discovery, type FoundFeed } from '../src/discover/
 import { createApp, type SignIn } from '../src/http/app.ts';
 import { readOpml } from '../src/opml/read-opml.ts';
 import { ownerId } from '../src/owner.ts';
+import type { Problem } from '../src/problems.ts';
 
 const ORIGIN = 'http://localhost';
 
@@ -54,6 +55,9 @@ let store: Store;
 let found: FoundFeed[];
 let foundList: Discovery | undefined;
 let announced: string[];
+/** What RiverWomp says of the addresses it is asked about, and those addresses. */
+let findProblems: (urls: Url[]) => Promise<Problem[]>;
+let asked: Url[][];
 let app: ReturnType<typeof createApp>;
 
 beforeEach(() => {
@@ -61,6 +65,8 @@ beforeEach(() => {
   found = [];
   foundList = undefined;
   announced = [];
+  asked = [];
+  findProblems = () => Promise.resolve([]);
   app = createApp({
     store,
     config: loadConfig({ OPMLWOMP_OPEN: '1' }),
@@ -69,6 +75,10 @@ beforeEach(() => {
       return found.length > 0
         ? Promise.resolve({ kind: 'feeds', feeds: found })
         : Promise.reject(new DiscoveryError('No feed there.'));
+    },
+    findProblems: (urls) => {
+      asked.push(urls);
+      return findProblems(urls);
     },
     signIn: headerSignIn,
     rssCloud: {
@@ -485,6 +495,155 @@ describe('included lists', () => {
     assert.doesNotMatch((await ann.get('/')).text, /included list/);
     await add();
     assert.match((await ann.get('/')).text, /0 feeds and 1 included list</);
+  });
+});
+
+describe('broken feeds', () => {
+  const url = (name: string) => feed(name).feedUrl;
+  const VENDOR = 'https://v.example/v.opml' as Url;
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000 - 1000);
+  const failing = (name: string, error = 'HTTP 404'): Problem => ({
+    url: url(name),
+    readAs: 'feed',
+    kind: 'failing',
+    error,
+    failures: 9,
+    since: daysAgo(6),
+  });
+  const moved = (from: string, to: string): Problem => ({
+    url: url(from),
+    readAs: 'feed',
+    kind: 'moved',
+    movedTo: to as Url,
+  });
+  const report = (...problems: Problem[]) => {
+    findProblems = () => Promise.resolve(problems);
+  };
+
+  let path: string;
+  beforeEach(async () => {
+    path = await ann.newList('Blogs');
+    found = [feed('a')];
+    await ann.post(`${path}/find`, { address: 'a.example' });
+    const tech = idIn(await newFolder(ann, path, 'Tech'));
+    found = [feed('b')];
+    await ann.post(`${path}/find`, { address: 'b.example', folder: tech });
+    foundList = listAt(VENDOR);
+    await ann.post(`${path}/find`, { address: VENDOR });
+    asked = [];
+    announced = [];
+  });
+
+  /** The row of the list page that the note's link to this title leads to. */
+  const rowOf = (page: string, title: string) => {
+    const id = new RegExp(`href="#([^"]+)">${title}<`).exec(page)?.[1];
+    return page.split('<li').find((row) => row.includes(`id="${id}"`)) ?? '';
+  };
+
+  it('are looked for among the feeds in and out of folders, and the included lists', async () => {
+    await ann.get(path);
+    assert.deepEqual(asked, [[url('a'), url('b'), VENDOR]]);
+  });
+
+  it('are counted near the top, each with a link to its row and the reason there', async () => {
+    report(failing('b'), {
+      url: VENDOR,
+      readAs: 'list',
+      kind: 'gone',
+      since: null,
+    });
+    const { text } = await ann.get(path);
+    assert.match(text, /1 feed and 1 included list\s+need attention/);
+    assert.match(rowOf(text, 'b &amp; co'), /Page not found, failing for 6 days/);
+    assert.match(rowOf(text, 'V &amp; co'), /Removed for good by its site/);
+    assert.equal(rowOf(text, 'a &amp; co'), '');
+    assert.doesNotMatch(text, /Update address/);
+  });
+
+  it('leave the page as it was when there are none, or RiverWomp cannot say', async (t) => {
+    const { text } = await ann.get(path);
+    assert.doesNotMatch(text, /attention|undefined/);
+    const logged = t.mock.method(console, 'error', () => {});
+    findProblems = () => Promise.reject(new Error('RiverWomp is down'));
+    assert.deepEqual(await ann.get(path), { status: 200, text });
+    assert.match(String(logged.mock.calls[0]?.arguments[0]), /RiverWomp is down/);
+  });
+
+  it('do not mark an included list for what is wrong with the same address as a feed', async () => {
+    report({ ...failing('a'), url: VENDOR });
+    assert.doesNotMatch((await ann.get(path)).text, /attention/);
+  });
+
+  it('show what RiverWomp said escaped, when there are no plainer words', async () => {
+    report(failing('a', '<script>alert(1)</script>'));
+    const { text } = await ann.get(path);
+    assert.match(text, /&lt;script&gt;alert\(1\)&lt;\/script&gt;, failing for 6 days/);
+  });
+
+  it('are neither shown nor looked for in the published list', async () => {
+    const before = await (await app.request('/l/ann/blogs.opml')).text();
+    report(failing('a'), moved('b', 'https://new.example/rss'));
+    assert.equal(await (await app.request('/l/ann/blogs.opml')).text(), before);
+    assert.deepEqual(asked, []);
+  });
+
+  describe('that moved', () => {
+    const NEW = 'https://new.example/rss?a=1&b=2';
+    /** Presses the button in the feed's row, as a browser does with the form it is in. */
+    const updateAddress = async (title: string) => {
+      const row = rowOf((await ann.get(path)).text, title);
+      const action = /action="([^"]+\/address)"/.exec(row)?.[1] ?? '';
+      const value = /name="address" value="([^"]+)"/.exec(row)?.[1] ?? '';
+      return ann.post(action, { address: value.replaceAll('&amp;', '&') });
+    };
+
+    it('get their new address with a button, and keep their title and folder', async () => {
+      report(moved('b', NEW));
+      assert.equal((await updateAddress('b &amp; co')).location, path);
+      const { folders } = await published('/l/ann/blogs.opml');
+      assert.deepEqual(folders, [
+        {
+          title: 'Tech',
+          subscriptions: [{ title: 'b & co', feedUrl: NEW, siteUrl: feed('b').siteUrl }],
+        },
+      ]);
+      assert.deepEqual(announced, ['/l/ann/blogs.opml']);
+    });
+
+    it('have no button when the list already has the new address', async () => {
+      report(moved('b', url('a')));
+      const row = rowOf((await ann.get(path)).text, 'b &amp; co');
+      assert.match(row, /which this list already has/);
+      assert.doesNotMatch(row, /Update address/);
+    });
+
+    it('become one with the feed at the new address, if it was added meanwhile', async () => {
+      report(moved('b', url('c')));
+      const { text } = await ann.get(path);
+      const action = /action="([^"]+\/address)"/.exec(text)?.[1] ?? '';
+      foundList = undefined;
+      found = [feed('c')];
+      await ann.post(`${path}/find`, { address: 'c.example' });
+      await ann.post(action, { address: url('c') });
+      assert.deepEqual(await arrangementAt('/l/ann/blogs.opml'), {
+        '': ['a & co'],
+        Tech: ['c & co'],
+      });
+    });
+
+    it('take only a web address, from the person whose list it is, on this site', async () => {
+      report(moved('b', NEW));
+      const { text } = await ann.get(path);
+      const action = /action="([^"]+\/address)"/.exec(text)?.[1] ?? '';
+      const before = await published('/l/ann/blogs.opml');
+      for (const address of ['', 'javascript:alert(1)', 'ftp://new.example/', 'new.example']) {
+        assert.equal((await ann.post(action, { address })).status, 400);
+      }
+      assert.equal((await bob.post(action, { address: NEW })).status, 404);
+      assert.equal((await ann.post(action, { address: NEW }, 'https://evil.example')).status, 403);
+      assert.deepEqual(await published('/l/ann/blogs.opml'), before);
+      assert.deepEqual(announced, []);
+    });
   });
 });
 

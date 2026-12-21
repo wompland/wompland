@@ -40,7 +40,8 @@ Do this once, before the first deploy.
    `env.example` to `.env`, fill it in and run `chmod 600 .env`. OpmlWomp
    refuses to start without its sign-in settings, so a lost `.env` cannot let
    just anyone change lists. The `telemetry` network must exist already;
-   AuthWomp's setup creates it.
+   AuthWomp's setup creates it. `RIVERWOMP_URL` is optional; without it, lists do
+   not say which of their feeds are broken.
 
 5. **Add the Caddy block.** Add `Caddyfile` from this folder to
    `/etc/caddy/Caddyfile`, then back it up, validate and reload as AuthWomp's

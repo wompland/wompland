@@ -11,6 +11,8 @@ export interface Config {
   signIn: OidcConfig | undefined;
   /** The origin that browsers reach this server at, from APP_URL. When undefined, each request's own. */
   publicOrigin: string | undefined;
+  /** RiverWomp's origin, from RIVERWOMP_URL. When set, a list's page says which of its feeds are broken. */
+  riverWompOrigin: string | undefined;
   /** Whether to send traces and metrics. The OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
   telemetry: boolean;
   userAgent: string;
@@ -24,7 +26,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     host: env.HOST ?? '0.0.0.0',
     dbPath: resolve(env.OPMLWOMP_DB || 'data/opmlwomp.db'),
     signIn: loadSignIn(env),
-    publicOrigin: env.APP_URL ? origin(env.APP_URL) : undefined,
+    publicOrigin: origin(env, 'APP_URL'),
+    riverWompOrigin: origin(env, 'RIVERWOMP_URL'),
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
     userAgent: `OpmlWomp/${manifest.version} (+https://opml.wompland.com)`,
     allowPrivateNetworks: env.ALLOW_PRIVATE_NETWORKS === 'true',
@@ -39,10 +42,13 @@ function port(text: string): number {
   return value;
 }
 
-function origin(appUrl: string): string {
-  const url = URL.parse(appUrl);
+/** The origin of a URL, or undefined when the variable is unset. */
+function origin(env: NodeJS.ProcessEnv, key: 'APP_URL' | 'RIVERWOMP_URL'): string | undefined {
+  const text = env[key];
+  if (!text) return undefined;
+  const url = URL.parse(text);
   if (url === null || !/^https?:$/.test(url.protocol)) {
-    throw new Error(`APP_URL must be an http(s) URL, got "${appUrl}"`);
+    throw new Error(`${key} must be an http(s) URL, got "${text}"`);
   }
   return url.origin;
 }

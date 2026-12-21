@@ -203,6 +203,25 @@ export class ListRepository {
     this.touch(list);
   }
 
+  /**
+   * Gives the feed its new address, and leaves the rest of it as it is. When the list
+   * already has a feed there, that one stays, and gains the folder it lacks.
+   */
+  updateFeedUrl(list: List, feed: ListedFeed, feedUrl: Url): void {
+    this.db.transaction(() => {
+      const updated = this.db.run(
+        'UPDATE OR IGNORE subscriptions SET feed_url = ? WHERE id = ?',
+        feedUrl,
+        feed.id,
+      );
+      if (updated === 0) {
+        this.db.run('DELETE FROM subscriptions WHERE id = ?', feed.id);
+        this.addFeed(list, { ...feed, feedUrl }, feed.folderId);
+      }
+      this.touch(list);
+    });
+  }
+
   removeFeed(list: List, feed: ListedFeed): void {
     this.db.run('DELETE FROM subscriptions WHERE id = ?', feed.id);
     this.touch(list);

@@ -4,7 +4,7 @@ export function countFeeds(count: number): string {
 }
 
 /** "1 included list", "2 included lists". */
-function countIncludes(count: number): string {
+export function countIncludes(count: number): string {
   return count === 1 ? '1 included list' : `${count} included lists`;
 }
 

@@ -4,7 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 
-import { ListFullError, type AddOutcome, type List } from '../db/lists.ts';
+import { ListFullError, type AddOutcome, type List, type ListContents } from '../db/lists.ts';
 import { DiscoveryError } from '../discover/discover.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import { parseListForm, type ListDraft, type ListForm } from '../list-draft.ts';
@@ -19,8 +19,10 @@ import { editIncludePage } from '../ui/include-form.ts';
 import type { Html } from '../ui/layout.ts';
 import { editListPage, newListPage, type ListFormProps } from '../ui/list-form.ts';
 import { listPage, type ListPageState } from '../ui/list-page.ts';
+import { ListProblems } from '../ui/problems.ts';
 import { deleteListPage, messagePage, ownListsPage } from '../ui/lists.ts';
 import type { TitleForm } from '../ui/title-field.ts';
+import { webUrl } from '../web-url.ts';
 import type { AppDeps } from './app.ts';
 import { serverOrigin } from './origin.ts';
 import { pageCsp, setPageHeaders } from './page-headers.ts';
@@ -36,7 +38,13 @@ type ManageContext = Context<ManageEnv>;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /** The pages where a person sees and changes their own lists, with what is in them. */
-export function manageRoutes({ store, config, discover, rssCloud }: AppDeps): Hono<ManageEnv> {
+export function manageRoutes({
+  store,
+  config,
+  discover,
+  findProblems,
+  rssCloud,
+}: AppDeps): Hono<ManageEnv> {
   const { lists, usernames } = store;
 
   const page = (c: Context, body: Html, status: 200 | 400 | 404 | 409 | 413 | 500 = 200) => {
@@ -67,16 +75,32 @@ export function manageRoutes({ store, config, discover, rssCloud }: AppDeps): Ho
   };
   const announceChange = (list: List) => rssCloud?.announceChange(pathOf(list));
 
-  const showList = (
+  /** The page works without them, so a failure to learn them is only logged. */
+  async function problemsIn({ subscriptions, folders, includes }: ListContents) {
+    const feeds = [...subscriptions, ...folders.flatMap((folder) => folder.subscriptions)];
+    const urls = [...feeds.map(({ feedUrl }) => feedUrl), ...includes.map(({ url }) => url)];
+    if (findProblems === undefined || urls.length === 0) return new ListProblems([]);
+    try {
+      return new ListProblems(await findProblems(urls));
+    } catch (error) {
+      log.error('Could not ask RiverWomp which feeds are broken', error);
+      return new ListProblems([]);
+    }
+  }
+
+  async function showList(
     c: Context,
     list: List,
     { status = 200, ...state }: ListPageState & { status?: 200 | 400 | 409 } = {},
-  ) =>
-    page(
+  ): Promise<Response> {
+    const contents = lists.contentsOf(list);
+    const problems = await problemsIn(contents);
+    return page(
       c,
-      listPage({ list, address: addressOf(c, list), contents: lists.contentsOf(list) }, state),
+      listPage({ list, address: addressOf(c, list), contents, problems }, state),
       status,
     );
+  }
 
   /** Saves the form with `save`, which gives the list's id, or else shows it again with what is wrong. */
   async function submitList(
@@ -280,6 +304,17 @@ export function manageRoutes({ store, config, discover, rssCloud }: AppDeps): Ho
       return page(c, editFeedPage({ list, folders, feed: typed, error: 'Enter a title.' }), 400);
     }
     lists.updateFeed(list, feed, title, folder);
+    announceChange(list);
+    return c.redirect(`/lists/${list.id}`, 303);
+  });
+  routes.post('/lists/:id/feeds/:feedId/address', async (c) => {
+    const list = ownList(c);
+    const feed = ownFeed(c, list);
+    const address = webUrl(text(await c.req.parseBody(), 'address'));
+    if (address === undefined) {
+      return page(c, messagePage('Not a web address', 'The feed keeps the address it has.'), 400);
+    }
+    lists.updateFeedUrl(list, feed, address);
     announceChange(list);
     return c.redirect(`/lists/${list.id}`, 303);
   });
