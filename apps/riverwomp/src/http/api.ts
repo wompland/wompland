@@ -21,7 +21,7 @@ export function apiRoutes(deps: AppDeps): Hono {
     '/api/river',
     listEndpoint(deps, (url) =>
       riverView({
-        items: deps.store.items.riverRows(url, riverSince(deps), deps.config.riverMaxItems),
+        items: deps.store.items.riverRows(url, deps.config.riverMaxItems),
         feeds: deps.store.feeds.forList(url),
       }),
     ),
@@ -71,11 +71,8 @@ export function feedListBody(deps: AppDeps, opmlUrl: string) {
   };
 }
 
-const riverSince = (deps: AppDeps): string =>
-  new Date(Date.now() - deps.config.riverMaxAgeMs).toISOString();
-
 function riverItems(deps: AppDeps, opmlUrl: string) {
-  return deps.store.items.forRiver(opmlUrl, riverSince(deps), deps.config.riverMaxItems);
+  return deps.store.items.forRiver(opmlUrl, deps.config.riverMaxItems);
 }
 
 /** What `/getriverfromopml` answers. */

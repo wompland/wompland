@@ -43,7 +43,7 @@ const fetched = (store: TestStore, hour: number, items: ParsedItem[]) =>
     { items },
     { now: at(hour), nextCheckAt: at(hour), oldestAllowed: at(0), etag: `"${hour}"` },
   );
-const served = (store: TestStore) => store.items.riverRows(LIST, at(0), 5)[0];
+const served = (store: TestStore) => store.items.riverRows(LIST, 5)[0];
 
 /** Runs `sql` on the database file while no store has it open. */
 function tamper(sql: string): void {
@@ -57,7 +57,7 @@ describe('the body of a stored item', () => {
     const store = open();
     fetched(store, 1, [item]);
     expect(served(store)).toMatchObject({ title: 'T', body: renderItem(item).body });
-    expect(store.items.forRiver(LIST, at(0), 5)[0]).not.toHaveProperty('body');
+    expect(store.items.forRiver(LIST, 5)[0]).not.toHaveProperty('body');
     store.close();
   });
 
@@ -115,7 +115,7 @@ describe('bodies built by another version of the renderer', () => {
   };
   const bodies = (store: TestStore) =>
     store.items
-      .riverRows(LIST, at(0), 5)
+      .riverRows(LIST, 5)
       .map((row) => row.body)
       .sort();
 

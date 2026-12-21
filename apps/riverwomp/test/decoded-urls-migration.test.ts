@@ -79,7 +79,7 @@ describe('a post stored with a reference in its link', () => {
   };
   const newer = { guid: 'n', title: 'New', pubDate: at(2) };
   const media = `<enclosure url="${WRITTEN}" type="audio/mpeg"/>`;
-  const river = (store: Store) => store.items.riverRows(LIST, at(0), 10);
+  const river = (store: Store) => store.items.riverRows(LIST, 10);
 
   beforeEach(() =>
     storedBefore((store) => {

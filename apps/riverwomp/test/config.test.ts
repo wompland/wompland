@@ -22,9 +22,12 @@ describe('loadConfig', () => {
     'MAX_BACKOFF_HOURS',
     'ITEM_TTL_DAYS',
     'RIVER_MAX_ITEMS',
-    'RIVER_MAX_AGE_HOURS',
   ])('rejects %s=0', (key) => {
     expect(() => openConfig({ [key]: '0' })).toThrow(key);
+  });
+
+  it('starts with a setting it no longer has, so an old .env still works', () => {
+    expect(() => openConfig({ RIVER_MAX_AGE_HOURS: '0' })).not.toThrow();
   });
 
   it('allows FEED_RETENTION_DAYS=0, which deletes an unlisted feed at the next sweep', () => {

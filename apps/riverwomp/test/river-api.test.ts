@@ -4,7 +4,7 @@ import type { RiverRow } from '../src/db/river-rows.ts';
 import { RIVER_BODY_BYTES, riverView, type RiverView } from '../src/http/river.ts';
 import { MAX_BODY_LENGTH, renderItem } from '../src/render/item-body.ts';
 import type { ParsedItem } from '../src/types.ts';
-import { A, B, LIST, OTHER, ago, q, setup } from './support/http-app.ts';
+import { A, B, BUSY, LIST, OTHER, ago, q, setup } from './support/http-app.ts';
 import { scriptVectors } from './support/source-feed.ts';
 
 const RIVER = `/api/river?url=${q(LIST)}`;
@@ -32,10 +32,10 @@ async function newest(item: Omit<ParsedItem, 'pubDate'>) {
 }
 
 describe('GET /api/river', () => {
-  it('sections the window newest first and describes each heading feed once', async () => {
+  it('sections the river newest first, however old, and describes each heading feed once', async () => {
     const view = await river(withItems(A, [{ guid: 'a9', title: 'A9', pubDate: ago(4) }]));
-    expect(view.sections.map((section) => section.feedUrl)).toEqual([A, B, A]);
-    expect(Object.keys(view.feeds).sort()).toEqual([A, B]);
+    expect(view.sections.map((section) => section.feedUrl)).toEqual([A, B, A, BUSY, A, BUSY]);
+    expect(Object.keys(view.feeds).sort()).toEqual([A, B, BUSY]);
     expect(view.feeds[A]).toEqual({
       title: 'Feed A',
       link: 'https://a.example/',

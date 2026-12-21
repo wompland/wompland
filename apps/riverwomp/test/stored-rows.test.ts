@@ -68,7 +68,7 @@ function written(items: ParsedItem[], sql: string, ...params: SQLInputValue[]): 
 /** The bodies the reopened store shows, by guid order of the items stored. */
 function reopened(): (string | undefined)[] {
   const store = open();
-  const rows = store.items.riverRows(LIST, at(0), 5);
+  const rows = store.items.riverRows(LIST, 5);
   store.close();
   return rows.sort((a, b) => a.id - b.id).map((row) => row.body);
 }
@@ -120,7 +120,7 @@ describe('a stored row whose render throws', () => {
       throw new Error('no render');
     });
     const store = open();
-    const rows = store.items.riverRows(LIST, at(0), 5).sort((a, b) => a.id - b.id);
+    const rows = store.items.riverRows(LIST, 5).sort((a, b) => a.id - b.id);
     store.close();
     expect(rows.map((row) => row.body)).toEqual([renderItem(plain).body, undefined]);
     const shown = riverView({ items: rows, feeds: [] }).sections[0]?.items;

@@ -70,17 +70,14 @@ export class ItemRepository {
     return selectFeedLandItems(this.db, feedWindow(feedUrl, max));
   }
 
-  /**
-   * Items from the list's feeds published at or after `since`, newest first, within
-   * FEEDLAND_CONTENT_BYTES.
-   */
-  forRiver(opmlUrl: string, since: IsoDate, max: number): ItemRecord[] {
-    return selectFeedLandItems(this.db, listWindow({ opmlUrl, since, max }));
+  /** The newest items from the list's feeds, newest first, within FEEDLAND_CONTENT_BYTES. */
+  forRiver(opmlUrl: string, max: number): ItemRecord[] {
+    return selectFeedLandItems(this.db, listWindow({ opmlUrl, max }));
   }
 
   /** `forRiver` as `<river-river>` shows it. */
-  riverRows(opmlUrl: string, since: IsoDate, max: number): RiverRow[] {
-    return selectRiverRows(this.db, { opmlUrl, since, max });
+  riverRows(opmlUrl: string, max: number): RiverRow[] {
+    return selectRiverRows(this.db, { opmlUrl, max });
   }
 
   /**

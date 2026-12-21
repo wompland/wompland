@@ -313,7 +313,7 @@ describe('a feed that moved permanently', () => {
   const membersOf = (opmlPath: string) =>
     store.feeds.forList(list(opmlPath)).map((feed) => feed.feedUrl);
   const riverGuids = (opmlPath: string) =>
-    store.items.forRiver(list(opmlPath), '1970-01-01T00:00:00.000Z', 100).map((i) => i.guid);
+    store.items.forRiver(list(opmlPath), 100).map((i) => i.guid);
 
   beforeEach(async () => {
     await feedsChecked();

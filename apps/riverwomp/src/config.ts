@@ -24,8 +24,8 @@ export interface Config {
   /** The origin of APP_URL, or null when push callbacks can't be reached. */
   publicUrl: string | null;
   userAgent: string;
+  /** The most posts one river view shows, however old they are. */
   riverMaxItems: number;
-  riverMaxAgeMs: number;
   itemTtlMs: number;
   /** A feed that leaves every list is deleted after this long. */
   feedRetentionMs: number;
@@ -57,7 +57,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicUrl: reachableOrigin(baseUrl(env, 'APP_URL')),
     userAgent: `RiverWomp/${manifest.version} (+https://river.wompland.com)`,
     riverMaxItems: positive(env, 'RIVER_MAX_ITEMS', 300),
-    riverMaxAgeMs: positive(env, 'RIVER_MAX_AGE_HOURS', 72) * HOUR,
     itemTtlMs: positive(env, 'ITEM_TTL_DAYS', 30) * DAY,
     feedRetentionMs: int(env, 'FEED_RETENTION_DAYS', 30) * DAY,
     opmlTtlMs: positive(env, 'OPML_TTL_MINUTES', 5) * MINUTE,

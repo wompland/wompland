@@ -73,7 +73,7 @@ describe('store', () => {
     expect(store.feeds.recordFetched(A, feed, meta('2026-11-02T00:00:00.000Z'))).toBe(0);
   });
 
-  it('builds the river from listed feeds only, newest first, within the window', () => {
+  it('builds the river from listed feeds only, newest first, up to the most it may show', () => {
     const store = setup();
     store.feeds.recordFetched(
       A,
@@ -90,19 +90,15 @@ describe('store', () => {
       { items: [{ guid: 'b1', pubDate: '2026-11-04T00:00:00.000Z' }] },
       meta('2026-11-04T00:00:00.000Z'),
     );
-    expect(store.items.forRiver(LIST, '2026-11-01T00:00:00.000Z', 10).map((i) => i.guid)).toEqual([
-      'b1',
-      'a1',
-    ]);
+    expect(store.items.forRiver(LIST, 10).map((i) => i.guid)).toEqual(['b1', 'a1', 'a0']);
+    expect(store.items.forRiver(LIST, 2).map((i) => i.guid)).toEqual(['b1', 'a1']);
 
     store.lists.recordFetched(
       LIST,
       { head: {}, outlines: [{ xmlUrl: A, title: 'A' }] },
       '2026-11-05T00:00:00.000Z',
     );
-    expect(store.items.forRiver(LIST, '2026-11-01T00:00:00.000Z', 10).map((i) => i.guid)).toEqual([
-      'a1',
-    ]);
+    expect(store.items.forRiver(LIST, 10).map((i) => i.guid)).toEqual(['a1', 'a0']);
     expect(store.feeds.isListed(B)).toBe(false);
   });
 
@@ -270,7 +266,7 @@ describe('item records', () => {
       },
       meta('2026-11-02T01:00:00.000Z'),
     );
-    for (const item of [...store.items.forFeed(A, 2), ...store.items.forRiver(LIST, pubDate, 2)]) {
+    for (const item of [...store.items.forFeed(A, 2), ...store.items.forRiver(LIST, 2)]) {
       expect(item).not.toHaveProperty('markdowntext');
       expect(item).not.toHaveProperty('outline');
     }

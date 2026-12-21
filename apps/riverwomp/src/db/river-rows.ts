@@ -26,18 +26,17 @@ const RIVER_SQL = `SELECT i.id, i.feed_url, i.when_received, i.when_updated, i.l
     substr(i.description, 1, ?1) AS preview,
     i.body_html AS body
   FROM items i JOIN list_feeds lf ON lf.feed_url = i.feed_url
-  WHERE lf.opml_url = ?2 AND i.pub_date >= ?3
-  ORDER BY i.pub_date DESC, i.id DESC LIMIT ?4`;
+  WHERE lf.opml_url = ?2
+  ORDER BY i.pub_date DESC, i.id DESC LIMIT ?3`;
 
-/** A list's items published at or after `since`, newest first, at most `max`. */
+/** A list's `max` newest items, newest first. */
 export interface RiverWindow {
   opmlUrl: string;
-  since: IsoDate;
   max: number;
 }
 
-export function selectRiverRows(db: Database, { opmlUrl, since, max }: RiverWindow): RiverRow[] {
-  return db.all(RIVER_SQL, RIVER_PREVIEW_LENGTH, opmlUrl, since, max).map(toRiverRow);
+export function selectRiverRows(db: Database, { opmlUrl, max }: RiverWindow): RiverRow[] {
+  return db.all(RIVER_SQL, RIVER_PREVIEW_LENGTH, opmlUrl, max).map(toRiverRow);
 }
 
 function toRiverRow(r: Row): RiverRow {

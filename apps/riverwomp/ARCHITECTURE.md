@@ -16,6 +16,13 @@ deletes their river.
 change to a river. A list that is new is fetched at once, and the others keep
 their schedule.
 
+## What a river shows
+
+A river shows its list's newest posts, however old they are, up to
+`RIVER_MAX_ITEMS` (300). `/api/river` and the FeedLand calls share that limit.
+Posts are deleted `ITEM_TTL_DAYS` (30) after they were published, so a river
+never reaches further back than that.
+
 ## What names a post
 
 A post is known by its feed's URL and its guid. The guid is never shown as a
