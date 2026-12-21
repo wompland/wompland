@@ -389,17 +389,18 @@ of a new database is active at once.
 **Planned rotation.** An admin clicks **Rotate signing key** in `/admin`. The rest
 happens by itself over two days. Once a year is enough.
 
-**Leaked key.** An admin clicks **Replace key now**. AuthWomp deletes the old key and
-signs with a new one at once. Receivers fetch the new keys when they meet the new
-`kid`, and drop the old one then, or within 10 minutes. A receiver that cannot reach
-AuthWomp trusts the old key for up to an hour, so restart the womps to be sure. Calls
-that fail meanwhile are retried with a new token. People stay signed in.
+**Leaked key.** An admin clicks **Replace leaked key** in `/admin`. AuthWomp deletes
+every key it has, because they were stored together, and signs with a new one at once.
+Receivers fetch the new keys when they meet the new `kid`, and drop the old ones then,
+or within 10 minutes. A receiver that cannot reach AuthWomp trusts the old key for up
+to an hour, so restart the womps to be sure. Calls that fail meanwhile are retried with
+a new token. People stay signed in.
 
-**Sign-out hints** can be older than any published key. When a key retires, AuthWomp
-deletes its private half and keeps the public half, to go on recognizing hints it
-signed. A leaked key is deleted whole, so nobody can use it to make hints. AuthWomp
-then asks the person before it signs them out, as it does for any hint it cannot
-check.
+**Sign-out hints** can be older than any published key. Once a key is replaced it never
+signs again, so AuthWomp deletes its private half and keeps the public half, to go on
+recognizing hints it signed. After a leak nothing is kept, so nobody can use the leaked
+key to make hints. AuthWomp then asks the person before it signs them out, as it does
+for any hint it cannot check.
 
 ## Threats
 
