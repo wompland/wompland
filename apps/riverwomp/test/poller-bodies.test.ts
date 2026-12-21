@@ -76,9 +76,7 @@ async function poll(store: Store): Promise<string[]> {
 
 const bodies = (store: Store) =>
   Object.fromEntries(
-    store.items
-      .riverRows(LIST, '2000-01-01T00:00:00.000Z', 300)
-      .map((row) => [row.title ?? 'untitled', row.body]),
+    store.items.riverRows(LIST, 300).map((row) => [row.title ?? 'untitled', row.body]),
   );
 
 describe('a poll of a feed with source fields', () => {

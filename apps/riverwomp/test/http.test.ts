@@ -61,16 +61,19 @@ describe('FeedLand API', () => {
     expect(res.headers.get('cache-control')).toBe('public, max-age=60');
   });
 
-  it('getriverfromopml sections the window newest first, with a feed in two sections', async () => {
+  it('getriverfromopml sections the river newest first, however old, with a feed in several sections', async () => {
     const { body } = await getJson(`/getriverfromopml?url=${q(LIST)}`);
     const river = body as {
       feeds: { feedUrl: string; whenReceived: string; items: { title: string }[] }[];
       metadata: unknown;
     };
-    expect(river.feeds.map((s) => [s.feedUrl, s.items.map((i) => i.title)])).toEqual([
-      [A, ['A newest']],
-      [B, ['B middle']],
-      [A, ['A oldest']],
+    expect(river.feeds.map((s) => s.feedUrl)).toEqual([A, B, A, BUSY, A, BUSY]);
+    const titles = river.feeds.map((s) => s.items.map((i) => i.title));
+    expect([...titles.slice(0, 3), titles[4]]).toEqual([
+      ['A newest'],
+      ['B middle'],
+      ['A oldest'],
+      ['A last week'],
     ]);
     expect(river.feeds[0]?.whenReceived).toEqual(expect.any(String));
     expect(river.metadata).toEqual({ cachekey: LIST, feedUrlList: [A, B, EMPTY, BUSY] });

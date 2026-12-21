@@ -144,6 +144,22 @@ describe('a list with includes', () => {
     expect(hits.has('/page.html')).toBe(false);
   });
 
+  it('shows each included list as a folder, and follows its own title when it has no other', async () => {
+    const titled = (title: string) => opml(feed('b')).replace('<title>L<', `<title>${title}<`);
+    const untitled = `<outline type="include" url="${url('/two.opml')}"/>`;
+    const body = opml(feed('a'), include('/one.opml'), untitled);
+    serve('/list.opml', { status: 200, body, etag: '"1"' });
+    serve('/one.opml', { status: 200, body: opml(feed('c')) });
+    serve('/two.opml', { status: 200, body: titled('Two') });
+    const folders = () => store.lists.folders(url('/list.opml')).map(({ title }) => title);
+    await refresh();
+    expect(folders()).toEqual(['inc', 'Two']);
+    serve('/two.opml', { status: 200, body: titled('Renamed') });
+    await refresh();
+    expect(served.get('/list.opml')).toBe(1);
+    expect(folders()).toEqual(['inc', 'Renamed']);
+  });
+
   it('serves the included feeds in place, through the blogroll API', async () => {
     serve('/list.opml', {
       status: 200,

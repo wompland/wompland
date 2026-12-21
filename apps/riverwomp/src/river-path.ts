@@ -7,3 +7,8 @@ export function personPath(name: string): string {
 export function riverPath(name: string, slug: string): string {
   return `${personPath(name)}${encodeURIComponent(slug)}/`;
 }
+
+/** The river at `path`, showing one of its folders. */
+export function folderPath(path: string, folder: string): string {
+  return `${path}?folder=${encodeURIComponent(folder)}`;
+}

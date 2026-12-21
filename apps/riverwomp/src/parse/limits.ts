@@ -9,6 +9,7 @@
  * | Items in one fetch                        | 200          | the newest are kept       |
  * | Title of an item, feed or list outline    | 1,000        | cut, with an ellipsis     |
  * | Description of a feed or list outline     | 4,000        | cut, with an ellipsis     |
+ * | Title of a list's folder                  | 200          | cut, with an ellipsis     |
  * | Item description markup, read             | 4,000,000    | cut, then sanitized       |
  * | Item description markup, kept             | 131,072      | its text kept, escaped,   |
  * |                                           |              | and cut to the limit      |
@@ -30,6 +31,8 @@ export const MAX_ITEMS_PER_FEED = 200;
 /** Every feed list and websocket broadcast carries titles and feed descriptions. */
 export const MAX_TITLE_LENGTH = 1_000;
 export const MAX_DESCRIPTION_LENGTH = 4_000;
+/** A folder's title is in its address, and stored with each feed in the folder. */
+export const MAX_FOLDER_TITLE_LENGTH = 200;
 /** The largest real post seen was 2.4 MB of markup, and a whole feed is 4 MB by default. */
 export const MAX_HTML_LENGTH = 4_000_000;
 /**

@@ -53,7 +53,7 @@ export function seed() {
   fetched(A, [
     { guid: 'a1', title: 'A newest', pubDate: ago(1) },
     { guid: 'a2', title: 'A oldest', pubDate: ago(3) },
-    { guid: 'a3', title: 'A outside the window', pubDate: ago(200) },
+    { guid: 'a3', title: 'A last week', pubDate: ago(200) },
   ]);
   fetched(B, [{ guid: 'b1', title: 'B middle', pubDate: ago(2) }]);
   fetched(

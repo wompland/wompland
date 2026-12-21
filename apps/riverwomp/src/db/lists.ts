@@ -1,4 +1,4 @@
-import type { IsoDate, OpmlEntry, OpmlOutline } from '../types.ts';
+import type { IsoDate, ListFolder, ListMember, OpmlEntry } from '../types.ts';
 import { nullableString, type Database, type Row } from './database.ts';
 import type { FeedAliasRepository } from './feed-aliases.ts';
 import { storedError } from '../parse/limits.ts';
@@ -18,7 +18,7 @@ export interface ListRow {
 export interface FetchedList {
   head: Record<string, string>;
   /** The list's members: its feeds and those of its includes. */
-  outlines: OpmlOutline[];
+  outlines: ListMember[];
   /** The list's own outlines, includes unexpanded. */
   entries?: OpmlEntry[];
   etag?: string;
@@ -31,6 +31,11 @@ export interface MemberChange {
   left: string[];
   /** Feeds no list had named before. */
   created: number;
+}
+
+export interface FolderSummary {
+  title: string;
+  feedCount: number;
 }
 
 const UNCHANGED: MemberChange = { joined: [], left: [], created: 0 };
@@ -139,27 +144,40 @@ export class ListRepository {
     });
   }
 
-  /** The list's members as the blogroll shows them, in order. */
-  members(opmlUrl: string): OpmlOutline[] {
+  /** The list's folders, in document order. A folder without feeds is not among them. */
+  folders(opmlUrl: string): FolderSummary[] {
     return this.db
       .all(
-        `SELECT feed_url, title, html_url, description FROM list_feeds
+        `SELECT folder.value ->> '$.title' AS folder_title, count(*) AS feed_count
+         FROM list_feeds lf, json_each(lf.folders_json) folder
+         WHERE lf.opml_url = ?
+         GROUP BY folder_title ORDER BY min(folder.value ->> '$.position')`,
+        opmlUrl,
+      )
+      .map((r) => ({ title: r.folder_title as string, feedCount: r.feed_count as number }));
+  }
+
+  /** The list's members as the blogroll shows them, in order. */
+  members(opmlUrl: string): ListMember[] {
+    return this.db
+      .all(
+        `SELECT feed_url, title, html_url, description, folders_json FROM list_feeds
          WHERE opml_url = ? ORDER BY position`,
         opmlUrl,
       )
-      .map(toOutline);
+      .map(toMember);
   }
 
   /**
    * Replaces the list's members, unless the `named` outlines are its members. A feed that
    * moved is kept under its new URL, once, however many of its URLs the list names.
    */
-  updateMembers(opmlUrl: string, named: OpmlOutline[], now: IsoDate): MemberChange {
+  updateMembers(opmlUrl: string, named: ListMember[], now: IsoDate): MemberChange {
     const outlines = this.canonicalOutlines(named);
     const before = this.members(opmlUrl);
     if (sameMembers(before, outlines)) return UNCHANGED;
     const created = this.writeMembers(opmlUrl, outlines, now);
-    const urls = (list: OpmlOutline[]) => new Set(list.map((o) => o.xmlUrl));
+    const urls = (list: ListMember[]) => new Set(list.map((o) => o.xmlUrl));
     const [was, is] = [urls(before), urls(outlines)];
     return {
       joined: [...is].filter((url) => !was.has(url)),
@@ -168,17 +186,24 @@ export class ListRepository {
     };
   }
 
-  /** The first outline for each feed, under the URL the feed is kept under. */
-  private canonicalOutlines(named: OpmlOutline[]): OpmlOutline[] {
-    const feeds = new Map<string, OpmlOutline>();
+  /**
+   * The first outline for each feed, under the URL the feed is kept under, in the
+   * folders of all its outlines.
+   */
+  private canonicalOutlines(named: ListMember[]): ListMember[] {
+    const feeds = new Map<string, ListMember>();
     for (const outline of named) {
       const xmlUrl = this.aliases.canonical(outline.xmlUrl);
-      if (!feeds.has(xmlUrl)) feeds.set(xmlUrl, { ...outline, xmlUrl });
+      const first = feeds.get(xmlUrl);
+      feeds.set(
+        xmlUrl,
+        first ? { ...first, folders: mergedFolders(first, outline) } : { ...outline, xmlUrl },
+      );
     }
     return [...feeds.values()];
   }
 
-  private writeMembers(opmlUrl: string, outlines: OpmlOutline[], now: IsoDate): number {
+  private writeMembers(opmlUrl: string, outlines: ListMember[], now: IsoDate): number {
     this.stampMembersListed(opmlUrl, now);
     this.db.run('DELETE FROM list_feeds WHERE opml_url = ?', opmlUrl);
     let created = 0;
@@ -219,7 +244,7 @@ export class ListRepository {
   }
 
   /** Returns true when the feed was not tracked before. */
-  private ensureFeed(outline: OpmlOutline, now: IsoDate): boolean {
+  private ensureFeed(outline: ListMember, now: IsoDate): boolean {
     const inserted = this.db.run(
       `INSERT OR IGNORE INTO feeds
          (feed_url, title, html_url, description, when_created, when_last_listed, next_check_at)
@@ -235,32 +260,42 @@ export class ListRepository {
     return inserted > 0;
   }
 
-  private linkFeed(opmlUrl: string, outline: OpmlOutline, position: number): void {
+  private linkFeed(opmlUrl: string, outline: ListMember, position: number): void {
     this.db.run(
-      `INSERT INTO list_feeds (opml_url, feed_url, position, title, html_url, description)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO list_feeds (opml_url, feed_url, position, title, html_url, description, folders_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       opmlUrl,
       outline.xmlUrl,
       position,
       outline.title,
       outline.htmlUrl ?? null,
       outline.description ?? null,
+      JSON.stringify(outline.folders ?? []),
     );
   }
 }
 
-function sameMembers(a: OpmlOutline[], b: OpmlOutline[]): boolean {
-  const key = (o: OpmlOutline) => [o.xmlUrl, o.title, o.htmlUrl, o.description];
+function mergedFolders(a: ListMember, b: ListMember): ListFolder[] {
+  const both = [...(a.folders ?? []), ...(b.folders ?? [])];
+  return [...new Map(both.map((folder) => [folder.title, folder])).values()];
+}
+
+function sameMembers(a: ListMember[], b: ListMember[]): boolean {
+  const key = (o: ListMember) => [o.xmlUrl, o.title, o.htmlUrl, o.description, o.folders ?? []];
   return JSON.stringify(a.map(key)) === JSON.stringify(b.map(key));
 }
 
-function toOutline(r: Row): OpmlOutline {
-  const outline: OpmlOutline = { xmlUrl: r.feed_url as string, title: r.title as string };
+function toMember(r: Row): ListMember {
+  const member: ListMember = {
+    xmlUrl: r.feed_url as string,
+    title: r.title as string,
+    folders: JSON.parse(r.folders_json as string) as ListFolder[],
+  };
   const htmlUrl = nullableString(r.html_url);
   const description = nullableString(r.description);
-  if (htmlUrl !== null) outline.htmlUrl = htmlUrl;
-  if (description !== null) outline.description = description;
-  return outline;
+  if (htmlUrl !== null) member.htmlUrl = htmlUrl;
+  if (description !== null) member.description = description;
+  return member;
 }
 
 function toListRow(r: Row): ListRow {

@@ -11,11 +11,13 @@ import {
   notFoundPage,
   personPage,
   riverPage,
+  unknownFolderPage,
   type HostedRiver,
 } from '../ui/public.ts';
 import { feedListBody, riverBody, sendError, sendJson } from './api.ts';
 import type { AppDeps } from './app.ts';
 import { blogrollCsp, embedCsp, pageCsp, riverCsp, setPageHeaders } from './csp.ts';
+import { askedFolder, folderChoice, type FolderChoice } from './folder.ts';
 import { serverOrigin, type ServerOrigin } from './origin.ts';
 import { shownRiver } from './shown-river.ts';
 
@@ -41,7 +43,7 @@ interface Found {
 
 /** What the lookups hand to the reply. */
 interface PublicEnv {
-  Variables: { person: Person; found: Found };
+  Variables: { person: Person; found: Found; folders: FolderChoice };
 }
 
 /** A page that shows one river through one of the embeds. */
@@ -96,6 +98,18 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
       await next();
     };
 
+  const chooseFolder: MiddlewareHandler<PublicEnv> = async (c, next) => {
+    const { river } = c.var.found;
+    const asked = askedFolder(c);
+    const folders = folderChoice(store, river.opmlUrl, asked);
+    if (!folders) {
+      setPageHeaders(c, pageCsp(issuer));
+      return c.html(unknownFolderPage(shownRiver(store, river), asked ?? ''), 404);
+    }
+    c.set('folders', folders);
+    await next();
+  };
+
   const person = (c: Context<PublicEnv>) => {
     const { owner, rivers } = c.var.person;
     setPageHeaders(c, pageCsp(issuer));
@@ -116,6 +130,9 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
       return c.html(render({ river: shownRiver(store, river), owner, origin }));
     };
 
+  const showRiver = (c: Context<PublicEnv>) =>
+    page({ csp: riverCsp, render: (hosted) => riverPage(hosted, c.var.folders) })(c);
+
   const json = (body: (deps: AppDeps, opmlUrl: string) => unknown) => (c: Context<PublicEnv>) =>
     sendJson(c, body(deps, c.var.found.river.opmlUrl));
 
@@ -133,12 +150,7 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
     .get('/r/:owner', findPerson, personWithoutSlash)
     .get('/r/:owner/', findPerson, signInSilently, person)
     .get('/r/:owner/:slug', findRiver(''), riverWithoutSlash)
-    .get(
-      '/r/:owner/:slug/',
-      findRiver(''),
-      signInSilently,
-      page({ csp: riverCsp, render: riverPage }),
-    )
+    .get('/r/:owner/:slug/', findRiver(''), chooseFolder, signInSilently, showRiver)
     .get(
       '/r/:owner/:slug/blogroll',
       findRiver('blogroll'),
@@ -166,9 +178,10 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
     .get('/r/*', notFound);
 }
 
+/** The query comes along, so a folder's address leads to the same folder. */
 function moved(c: Context, path: string): Response {
   c.header('Cache-Control', `public, max-age=${REDIRECT_MAX_AGE_SECONDS}`);
-  return c.redirect(path, 301);
+  return c.redirect(path + new URL(c.req.url).search, 301);
 }
 
 function missingFile(c: Context): Response {

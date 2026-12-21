@@ -28,11 +28,11 @@ export const feedWindow = (feedUrl: string, max: number): ItemWindowQuery => ({
   params: [feedUrl, max],
 });
 
-export const listWindow = ({ opmlUrl, since, max }: RiverWindow): ItemWindowQuery => ({
+export const listWindow = ({ opmlUrl, max }: RiverWindow): ItemWindowQuery => ({
   sql: `FROM items i JOIN list_feeds lf ON lf.feed_url = i.feed_url
-    WHERE lf.opml_url = ? AND i.pub_date >= ?
+    WHERE lf.opml_url = ?
     ORDER BY i.pub_date DESC, i.id DESC LIMIT ?`,
-  params: [opmlUrl, since, max],
+  params: [opmlUrl, max],
 });
 
 /**

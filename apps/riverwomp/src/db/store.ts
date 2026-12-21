@@ -1,5 +1,5 @@
 import { RENDER_VERSION } from '../render/item-body.ts';
-import type { IsoDate, OpmlOutline } from '../types.ts';
+import type { IsoDate, ListMember } from '../types.ts';
 import { Database } from './database.ts';
 import { FeedAliasRepository } from './feed-aliases.ts';
 import { FeedRepository } from './feeds.ts';
@@ -12,7 +12,7 @@ import { SubscriptionRepository } from './subscriptions.ts';
 import { UsernameRepository } from './usernames.ts';
 
 export type { FeedPollState } from './feeds.ts';
-export type { ListRow, MemberChange } from './lists.ts';
+export type { FolderSummary, ListRow, MemberChange } from './lists.ts';
 export type { River } from './rivers.ts';
 
 /** A list's refresh: its document when fetched in full, else a 304. */
@@ -20,7 +20,7 @@ export interface ListRefresh {
   opmlUrl: string;
   fetched?: Omit<FetchedList, 'outlines'>;
   /** The list's members: its feeds and those of its includes. */
-  outlines: OpmlOutline[];
+  outlines: ListMember[];
   includes: IncludeCheck[];
 }
 

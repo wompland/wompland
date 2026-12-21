@@ -84,7 +84,7 @@ function fileRiver(items: ParsedItem[]): string {
 /** The river as `/getriverfromopml` reads it. */
 function readRiver(path: string): ItemRecord[] {
   const store = openStore(path);
-  const items = store.items.forRiver(LIST, ago(72), 300);
+  const items = store.items.forRiver(LIST, 300);
   store.close();
   return items;
 }

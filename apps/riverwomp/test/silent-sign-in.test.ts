@@ -1,13 +1,15 @@
 import { OidcClient } from '@wompland/oidc-client';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { LIST, seed, setup } from './support/http-app.ts';
+import type { Store } from '../src/db/store.ts';
+import { A, ago, B, LIST, seed, setup } from './support/http-app.ts';
 
 const ISSUER = 'https://auth.example';
 /** What a browser sends when the person opens a page. */
 const NAVIGATION = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
 
 let app: ReturnType<typeof setup>['app'];
+let store: Store;
 
 beforeEach(() => {
   const signIn = new OidcClient({
@@ -30,7 +32,8 @@ beforeEach(() => {
         }),
       ),
   });
-  ({ app } = setup({ store: seed(), signIn }));
+  store = seed();
+  ({ app } = setup({ store, signIn }));
 });
 
 describe('silent sign-in', () => {
@@ -60,6 +63,34 @@ describe('silent sign-in', () => {
     const authorize = new URL(res.headers.get('location') ?? '');
     expect(authorize.origin + authorize.pathname).toBe(`${ISSUER}/authorize`);
     expect(authorize.searchParams.get('prompt')).toBe('none');
+  });
+
+  it('comes back to the folder that was asked for, and does not leave for an unknown one', async () => {
+    store.lists.recordFetched(
+      LIST,
+      {
+        head: {},
+        outlines: [
+          { xmlUrl: A, title: 'A', folders: [{ title: 'R&D', position: 0 }] },
+          { xmlUrl: B, title: 'B' },
+        ],
+      },
+      ago(0),
+    );
+    const page = '/r/local/example/?folder=R%26D';
+    const leaving = await app.request(page, { headers: NAVIGATION });
+    expect(leaving.status).toBe(302);
+    const state = new URL(leaving.headers.get('location') ?? '').searchParams.get('state') ?? '';
+    const cookie = leaving.headers
+      .getSetCookie()
+      .map((set) => set.split(';')[0])
+      .join('; ');
+    const back = await app.request(`/auth/callback?error=login_required&state=${state}`, {
+      headers: { ...NAVIGATION, cookie },
+    });
+    expect(back.headers.get('location')).toBe(page);
+    const unknown = await app.request('/r/local/example/?folder=Nope', { headers: NAVIGATION });
+    expect(unknown.status).toBe(404);
   });
 
   it('shows a river page to a browser that already tried', async () => {

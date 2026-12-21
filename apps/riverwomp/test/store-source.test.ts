@@ -26,7 +26,7 @@ const fetched = (store: TestStore, hour: number, items: ParsedItem[]) =>
     { now: at(hour), nextCheckAt: at(hour), oldestAllowed: at(0) },
   );
 const sent = (store: TestStore) => store.items.forFeed(A, 50);
-const shown = (store: TestStore) => store.items.riverRows(LIST, at(0), 50);
+const shown = (store: TestStore) => store.items.riverRows(LIST, 50);
 const post = (guid: string, fields: Partial<ParsedItem>): ParsedItem => ({
   guid,
   pubDate: at(0),

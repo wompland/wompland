@@ -65,6 +65,25 @@ describe('loading', () => {
     ]);
   });
 
+  it('asks for one folder when it has one, and starts over when that changes', async () => {
+    const root = await mount({ folder: 'R&D' });
+    root.setAttribute('folder', 'Tech');
+    await settle();
+    root.removeAttribute('folder');
+    await settle();
+    expect(server.requests.map((url) => url.searchParams.get('folder'))).toEqual([
+      'R&D',
+      'Tech',
+      null,
+    ]);
+  });
+
+  it('says that a folder has no posts, rather than the river', async () => {
+    river([]);
+    const root = await mount({ folder: 'Quiet' });
+    expect(root.textContent).toBe('There are no posts in this folder yet.');
+  });
+
   it('says it is loading until the river arrives', async () => {
     server.fetch.mockImplementationOnce(() => new Promise(() => {}));
     const root = await mount();

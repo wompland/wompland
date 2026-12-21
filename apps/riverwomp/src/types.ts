@@ -8,8 +8,28 @@ export interface OpmlOutline {
   description?: string;
 }
 
-/** An outline River acts on: a feed, or an OPML 2.0 include of another list. */
-export type OpmlEntry = { kind: 'feed'; outline: OpmlOutline } | { kind: 'include'; url: string };
+/** A folder of a list. Folders with one title are one folder. */
+export interface ListFolder {
+  /** Plain text on one line. It is not HTML-safe. */
+  title: string;
+  /** Where the folder comes among the list's folders, from 0. */
+  position: number;
+}
+
+/** A feed of a list, or of a document it includes, with every folder that names it. */
+export interface ListMember extends OpmlOutline {
+  /** In document order. Absent when the feed is in none. */
+  folders?: ListFolder[];
+}
+
+/**
+ * An outline River acts on: a feed, or an OPML 2.0 include of another list. `folder` is
+ * the title of the folder of its document that it is in. An include outside any folder
+ * is one itself, so it has its own title there, or nothing when it has no title.
+ */
+export type OpmlEntry =
+  | { kind: 'feed'; outline: OpmlOutline; folder?: string | undefined }
+  | { kind: 'include'; url: string; folder?: string | undefined };
 
 export interface ParsedOpml {
   /** The OPML `<head>` as key/value, namespaced keys kept verbatim (`source:cloud`). */

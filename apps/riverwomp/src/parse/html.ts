@@ -46,7 +46,8 @@ export function htmlSafeText(html: string | undefined, maxLength = Infinity): st
   return text === undefined ? undefined : escapeHtml(shortened(text, maxLength));
 }
 
-function shortened(text: string, maxLength: number): string {
+/** `text` cut to `maxLength` characters, and then ending with an ellipsis. */
+export function shortened(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   const cut = text.slice(0, maxLength).replace(/[\uD800-\uDBFF]$/, '');
   return `${cut.trimEnd()}…`;

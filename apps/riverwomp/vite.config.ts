@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 
 /**
  * Builds the browser assets the server-rendered pages link to: one style sheet and
- * the app menu and copy scripts, under stable names in dist/assets, plus the brand files from
+ * the app menu, copy and folder menu scripts, under stable names in dist/assets, plus the brand files from
  * src/public at the root of dist. The embeds in public/client are served as they are.
  */
 export default defineConfig({
@@ -20,6 +20,7 @@ export default defineConfig({
         styles: 'src/client/styles.css',
         'app-menu': 'src/client/app-menu.ts',
         'copy-code': 'src/client/copy-code.ts',
+        'folder-menu': 'src/client/folder-menu.ts',
       },
       output: {
         entryFileNames: 'assets/[name].js',
