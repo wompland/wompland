@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.2.0...opmlwomp-v1.3.0) (2026-12-21)
+
+
+### Features
+
+* **opmlwomp:** show which feeds on a list are broken ([14897ec](https://github.com/wompland/wompland/commit/14897ecdd812dbc0c42c5aba833fb0de1523c165))
+* **opmlwomp:** show which feeds on a list are broken ([f6befeb](https://github.com/wompland/wompland/commit/f6befeb6f28050874b8d590d3eb56706546ac4e3))
+
 ## [1.2.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.1.0...opmlwomp-v1.2.0) (2026-12-21)
 
 
