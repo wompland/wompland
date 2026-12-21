@@ -334,4 +334,17 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE lists SET etag = NULL, last_modified = NULL;
   UPDATE list_includes SET etag = NULL, last_modified = NULL;
   `,
+  `
+  -- When each run of failed checks began, and for lists and includes how long it is, as
+  -- feeds.ct_consecutive_errors. One already under way has no start, except for a feed
+  -- whose only failure was the 410, and its count is the one failure that is known.
+  ALTER TABLE feeds ADD COLUMN failing_since TEXT;
+  UPDATE feeds SET failing_since = gone_at WHERE ct_consecutive_errors = 1;
+  ALTER TABLE lists ADD COLUMN ct_consecutive_errors INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE lists ADD COLUMN failing_since TEXT;
+  UPDATE lists SET ct_consecutive_errors = 1 WHERE error_string IS NOT NULL;
+  ALTER TABLE list_includes ADD COLUMN ct_consecutive_errors INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE list_includes ADD COLUMN failing_since TEXT;
+  UPDATE list_includes SET ct_consecutive_errors = 1 WHERE error_string IS NOT NULL;
+  `,
 ];

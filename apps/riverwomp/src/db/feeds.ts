@@ -100,7 +100,7 @@ export class FeedRepository {
   recordNotModified(feedUrl: string, outcome: CheckOutcome): void {
     this.db.run(
       `UPDATE feeds SET when_checked = ?, next_check_at = ?, ct_consecutive_errors = 0,
-         error_string = NULL
+         failing_since = NULL, error_string = NULL
        WHERE feed_url = ?`,
       outcome.now,
       outcome.nextCheckAt,
@@ -111,10 +111,12 @@ export class FeedRepository {
   recordError(feedUrl: string, outcome: CheckOutcome & { message: string }): void {
     this.db.run(
       `UPDATE feeds SET when_checked = ?, next_check_at = ?, ct_errors = ct_errors + 1,
+         failing_since = iif(ct_consecutive_errors = 0, ?, failing_since),
          ct_consecutive_errors = ct_consecutive_errors + 1, error_string = ?
        WHERE feed_url = ?`,
       outcome.now,
       outcome.nextCheckAt,
+      outcome.now,
       storedError(outcome.message),
       feedUrl,
     );
@@ -123,8 +125,10 @@ export class FeedRepository {
   recordGone(feedUrl: string, now: IsoDate): void {
     this.db.run(
       `UPDATE feeds SET gone_at = ?, when_checked = ?, ct_errors = ct_errors + 1,
+         failing_since = iif(ct_consecutive_errors = 0, ?, failing_since),
          ct_consecutive_errors = ct_consecutive_errors + 1, error_string = ?
        WHERE feed_url = ?`,
+      now,
       now,
       now,
       GONE_ERROR,
@@ -180,7 +184,7 @@ export class FeedRepository {
          title = COALESCE(NULLIF(?, ''), title), html_url = COALESCE(NULLIF(?, ''), html_url),
          description = COALESCE(?, description), pub_date = ?, when_checked = ?,
          next_check_at = ?, etag = ?, last_modified = ?, ct_consecutive_errors = 0,
-         error_string = NULL, fetched = 1, push_json = ?, gone_at = NULL
+         failing_since = NULL, error_string = NULL, fetched = 1, push_json = ?, gone_at = NULL
        WHERE feed_url = ?`,
       feed.title ?? '',
       feed.link ?? '',

@@ -47,6 +47,35 @@ link, so it keeps numeric references such as `&#038;` as the feed wrote them,
 while links have them decoded. Decoding a guid would bring stored posts back
 as new.
 
+## What is broken
+
+`POST /api/problems` takes `{"urls": [...]}` and answers with the problems of
+those addresses, as `Problem` in `src/types.ts`. OpmlWomp asks it about the
+feeds on a list. Whether RiverWomp follows that list does not matter, only whether
+it knows the address. A healthy address and an unknown one are both left out.
+
+- A **failing** feed or list has failed its last five checks. RiverWomp waits for
+  five so that one bad hour at a site is not reported.
+- A **gone** one answered 410, which is reported at once.
+- A feed that **moved** with a permanent redirect is reported with its new
+  address, even when it is healthy there. An alias that only decodes the
+  references in an address, such as `&#038;`, is no move.
+- A feed that no list names is not checked, so its old failures are not
+  reported.
+- An included list fails when its own document cannot be fetched or read, never
+  because of the feeds in it. Each list that includes it keeps its own row, and
+  the newest check decides. An include that a list check had no time for counts
+  neither way.
+- `failing_since` is when a run of failures began. It is null for a run that was
+  under way before RiverWomp recorded it, until the address recovers.
+
+One address can be known both as a feed and as a list, so each problem says how
+RiverWomp read it, in `readAs`.
+
+The call needs no sign-in. For a feed it gives what `/getfeed` gives, and when
+the failure began. For a list it also gives the error of its last check, which
+no other call does, to anyone who has the list's address.
+
 ## Addresses
 
 | Path                                      | What it serves                                           |
@@ -55,6 +84,7 @@ as new.
 | `/r/<username>/`                          | A person's rivers                                        |
 | `/r/<username>/<slug>/`                   | The river page, or one folder of it with `?folder=`      |
 | `/api/river?url=`                         | What the river page's element shows, also per folder     |
+| `POST /api/problems`                      | What is wrong with the feeds and lists at given URLs     |
 | `/r/<username>/<slug>/blogroll`           | Its feeds, by which was updated last                     |
 | `/r/<username>/<slug>/embed`              | The markup that puts its blogroll or river on a site     |
 | `/r/<username>/<slug>/river.json`         | The same body as `/getriverfromopml` for its list        |

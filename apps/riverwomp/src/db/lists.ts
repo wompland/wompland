@@ -118,7 +118,9 @@ export class ListRepository {
 
   recordNotModified(opmlUrl: string, now: IsoDate): void {
     this.db.run(
-      'UPDATE lists SET when_checked = ?, error_string = NULL WHERE opml_url = ?',
+      `UPDATE lists SET when_checked = ?, error_string = NULL, ct_consecutive_errors = 0,
+         failing_since = NULL
+       WHERE opml_url = ?`,
       now,
       opmlUrl,
     );
@@ -126,9 +128,13 @@ export class ListRepository {
 
   recordError(opmlUrl: string, error: { message: string; now: IsoDate }): void {
     this.db.run(
-      'UPDATE lists SET when_checked = ?, error_string = ? WHERE opml_url = ?',
+      `UPDATE lists SET when_checked = ?, error_string = ?,
+         failing_since = iif(ct_consecutive_errors = 0, ?, failing_since),
+         ct_consecutive_errors = ct_consecutive_errors + 1
+       WHERE opml_url = ?`,
       error.now,
       storedError(error.message),
+      error.now,
       opmlUrl,
     );
   }
@@ -231,7 +237,8 @@ export class ListRepository {
   private saveHead(opmlUrl: string, list: FetchedList, now: IsoDate): void {
     this.db.run(
       `UPDATE lists SET head_json = ?, entries_json = ?, etag = ?, last_modified = ?,
-         when_checked = ?, when_fetched = ?, error_string = NULL
+         when_checked = ?, when_fetched = ?, error_string = NULL, ct_consecutive_errors = 0,
+         failing_since = NULL
        WHERE opml_url = ?`,
       JSON.stringify(list.head),
       list.entries ? JSON.stringify(list.entries) : null,

@@ -1,3 +1,4 @@
+import { LIST_GONE_ERROR } from '../db/problems.ts';
 import type { FetchRequest } from '../fetch.ts';
 import { tryParseOpml } from '../parse/opml.ts';
 import type { FetchResult, ParsedOpml } from '../types.ts';
@@ -51,7 +52,7 @@ export function readOpml(
 ): OpmlDocument | Error {
   if (result.kind === 'not-modified')
     return stored ? { opml: stored } : new Error('HTTP 304 with no copy stored');
-  if (result.kind === 'gone') return new Error('HTTP 410');
+  if (result.kind === 'gone') return new Error(LIST_GONE_ERROR);
   if (result.kind === 'error') return new Error(result.message);
   const opml = tryParseOpml(result.body, result.finalUrl);
   return opml instanceof Error ? opml : { opml, fetched: result };
