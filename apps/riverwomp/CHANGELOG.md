@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.0](https://github.com/wompland/wompland/compare/riverwomp-v1.5.3...riverwomp-v1.6.0) (2026-12-21)
+
+
+### Features
+
+* **riverwomp:** read links to OPML files as included lists ([44f5fbe](https://github.com/wompland/wompland/commit/44f5fbe7af94a89f34fd8cbe639a58ef392f0774))
+* **riverwomp:** read links to OPML files as included lists ([5f11753](https://github.com/wompland/wompland/commit/5f11753da2b0a5c5649b0087dffa6c13227c7a21))
+
 ## [1.5.3](https://github.com/wompland/wompland/compare/riverwomp-v1.5.2...riverwomp-v1.5.3) (2026-12-20)
 
 
