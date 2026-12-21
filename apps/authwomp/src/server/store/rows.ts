@@ -4,6 +4,7 @@ import type { Identity, Passkey, User } from '../../core/account.ts';
 import { PROVIDER_IDS } from '../../core/account.ts';
 import { SCOPES } from '../../core/claims.ts';
 import type { Client } from '../../core/client.ts';
+import { isDestinationName, isWompScope } from '../../core/destinations.ts';
 import type { EmailTemplate, TemplateKey } from '../../core/email-template.ts';
 import type { ClientId, GroupId, UserId } from '../../core/ids.ts';
 import type { CodeGrant, RefreshGrant, TokenGrant } from './grants.ts';
@@ -19,6 +20,8 @@ function jsonColumn<T>(schema: z.ZodType<T, unknown>) {
 const userId = z.string().transform((id) => id as UserId);
 const clientId = z.string().transform((id) => id as ClientId);
 const scopes = jsonColumn(z.array(z.enum(SCOPES)));
+/** A scope that this version does not know is left out, so that it can never be granted. */
+const wompScopes = jsonColumn(z.array(z.string())).transform((names) => names.filter(isWompScope));
 const optionalText = z
   .string()
   .nullable()
@@ -100,7 +103,7 @@ export const groupRowSchema: z.ZodType<Group, unknown> = z
   .object({ id: groupId, name: z.string(), is_default: z.number() })
   .transform((row) => ({ id: row.id, name: row.name, isDefault: row.is_default === 1 }));
 
-/** `group_ids` is not a column: the store's query gathers it from client_groups. */
+/** `group_ids` and `may_ask_for` are not columns: the store's query gathers them from other tables. */
 export const clientRowSchema: z.ZodType<Client, unknown> = z
   .object({
     id: clientId,
@@ -111,6 +114,9 @@ export const clientRowSchema: z.ZodType<Client, unknown> = z
     group_ids: jsonColumn(z.array(groupId)),
     home_url: optionalText,
     logo_url: optionalText,
+    api_destination: optionalText,
+    api_address: optionalText,
+    may_ask_for: wompScopes,
     created_by: userId,
     created_at: z.string(),
   })
@@ -124,9 +130,14 @@ export const clientRowSchema: z.ZodType<Client, unknown> = z
         row.access === 'everyone'
           ? { kind: 'everyone' }
           : { kind: 'groups', groupIds: row.group_ids },
+      mayAskFor: row.may_ask_for,
       createdBy: row.created_by,
       createdAt: row.created_at,
     };
+    const { api_destination: destination, api_address: address } = row;
+    if (destination !== undefined && isDestinationName(destination) && address !== undefined) {
+      client.api = { destination, address };
+    }
     if (row.home_url !== undefined) client.homeUrl = row.home_url;
     if (row.logo_url !== undefined) client.logoUrl = row.logo_url;
     return client;
@@ -138,6 +149,7 @@ export const codeRowSchema: z.ZodType<CodeGrant, unknown> = z
     user_id: userId,
     redirect_uri: z.string(),
     scopes,
+    womp_scopes: wompScopes,
     nonce: optionalText,
     code_challenge: z.string(),
     auth_time: z.number(),
@@ -148,6 +160,7 @@ export const codeRowSchema: z.ZodType<CodeGrant, unknown> = z
       userId: row.user_id,
       redirectUri: row.redirect_uri,
       scopes: row.scopes,
+      wompScopes: row.womp_scopes,
       codeChallenge: row.code_challenge,
       authTime: row.auth_time,
     };
@@ -169,6 +182,7 @@ export const refreshRowSchema: z.ZodType<RefreshGrant, unknown> = z
     client_id: clientId,
     user_id: userId,
     scopes,
+    womp_scopes: wompScopes,
     auth_time: z.number(),
     code_hash: z.string(),
   })
@@ -176,6 +190,7 @@ export const refreshRowSchema: z.ZodType<RefreshGrant, unknown> = z
     clientId: row.client_id,
     userId: row.user_id,
     scopes: row.scopes,
+    wompScopes: row.womp_scopes,
     authTime: row.auth_time,
     codeHash: row.code_hash,
   }));

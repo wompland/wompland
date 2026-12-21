@@ -1,3 +1,4 @@
+import type { WompScope } from '@wompland/domain';
 import type { Scope } from '../../core/claims.ts';
 import type { ClientId, UserId } from '../../core/ids.ts';
 import { hashToken, randomToken } from '../../core/ids.ts';
@@ -16,6 +17,7 @@ export interface CodeGrant {
   userId: UserId;
   redirectUri: string;
   scopes: Scope[];
+  wompScopes: WompScope[];
   nonce?: string;
   codeChallenge: string;
   authTime: number;
@@ -32,16 +34,10 @@ export interface TokenGrant {
   scopes: Scope[];
 }
 
-export interface TokenGrant {
-  /** The code the sign-in came from. Using it again revokes every token that has it. */
-  codeHash: string;
-  clientId: ClientId;
-  userId: UserId;
-  scopes: Scope[];
-}
-
 /** A sign-in an app may recheck. It keeps `authTime`, since rechecking is not signing in again. */
 export interface RefreshGrant extends TokenGrant {
+  /** What the app may ask other womps for, for this person. */
+  wompScopes: WompScope[];
   authTime: number;
 }
 
@@ -59,8 +55,8 @@ export class GrantStore {
     this.#db
       .prepare(
         `INSERT INTO codes (code_hash, client_id, user_id, redirect_uri, scopes, nonce,
-           code_challenge, auth_time, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           code_challenge, auth_time, expires_at, womp_scopes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         hashToken(code),
@@ -72,6 +68,7 @@ export class GrantStore {
         grant.codeChallenge,
         grant.authTime,
         this.#db.now() + CODE_LIFETIME_MS,
+        JSON.stringify(grant.wompScopes),
       );
     return code;
   }
@@ -141,8 +138,8 @@ export class GrantStore {
     this.#db
       .prepare(
         `INSERT INTO refresh_tokens (token_hash, client_id, user_id, scopes, auth_time, expires_at,
-           code_hash)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+           code_hash, womp_scopes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         hashToken(token),
@@ -152,6 +149,7 @@ export class GrantStore {
         grant.authTime,
         this.#db.now() + REFRESH_TOKEN_LIFETIME_MS,
         grant.codeHash,
+        JSON.stringify(grant.wompScopes),
       );
     return token;
   }

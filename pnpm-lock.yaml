@@ -220,6 +220,9 @@ importers:
       '@simplewebauthn/server':
         specifier: ^14.2.0
         version: 14.2.0
+      '@wompland/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry

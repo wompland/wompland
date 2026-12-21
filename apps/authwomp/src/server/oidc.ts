@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { SCOPES } from '../core/claims.ts';
+import { WOMP_SCOPES } from '../core/destinations.ts';
 import type { AppDeps } from './app.ts';
 import { authorize } from './authorize.ts';
 import { appMenu, userinfo } from './bearer.ts';
@@ -38,12 +39,12 @@ function discovery(issuer: string) {
     // Not part of OpenID Connect: the apps a person may use, for a menu.
     wompland_apps_endpoint: `${issuer}/apps`,
     response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code', 'refresh_token'],
+    grant_types_supported: ['authorization_code', 'refresh_token', 'client_credentials'],
     subject_types_supported: ['public'],
     code_challenge_methods_supported: ['S256'],
     // Only none changes anything. login, consent and select_account are accepted and ignored.
     prompt_values_supported: ['none'],
-    scopes_supported: SCOPES,
+    scopes_supported: [...SCOPES, ...WOMP_SCOPES],
     token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post', 'none'],
     id_token_signing_alg_values_supported: ['RS256'],
     claims_supported: [

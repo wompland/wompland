@@ -13,6 +13,7 @@ import { AuthMetrics } from './metrics.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { UpstreamError } from './providers/provider.ts';
 import { SESSION_COOKIE } from './session.ts';
+import type { ClientSettings } from './store/clients.ts';
 import { Store } from './store/store.ts';
 
 export const ISSUER = 'https://auth.example';
@@ -157,13 +158,19 @@ export function signIn(
 export const CLIENT_SECRET = 'client-secret';
 export const REDIRECT_URI = 'https://app.example/callback';
 
-export function registerClient(t: TestApp, kind: 'confidential' | 'public'): Client {
+export function registerClient(
+  t: TestApp,
+  kind: 'confidential' | 'public',
+  settings: Partial<ClientSettings> = {},
+): Client {
   return t.store.clients.create({
     name: 'App',
     redirectUris: [REDIRECT_URI],
     secretHash: kind === 'confidential' ? hashToken(CLIENT_SECRET) : null,
+    mayAskFor: [],
     access: { kind: 'everyone' },
     createdBy: t.store.accounts.create({ name: 'Admin', isAdmin: true }).id,
+    ...settings,
   });
 }
 

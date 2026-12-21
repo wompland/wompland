@@ -98,6 +98,67 @@ describe('registering an app', () => {
   });
 });
 
+describe('what an app offers and may ask other womps for', () => {
+  const opmlWomp = {
+    name: 'OpmlWomp',
+    redirect_uris: 'https://opml.example/auth/callback',
+    api: 'opmlwomp',
+    api_address: 'https://opml.example/',
+  };
+
+  it('saves the API and the scopes, and shows them again', async () => {
+    await post('/admin/clients', { ...opmlWomp, scopes: 'tubewomp.titles.read' });
+    const [client] = t.store.clients.list();
+    assert.deepEqual(client?.api, { destination: 'opmlwomp', address: 'https://opml.example' });
+    assert.deepEqual(client?.mayAskFor, ['tubewomp.titles.read']);
+    const page = await (
+      await t.app.request(`/admin/clients/${client?.id}`, { headers: { cookie: admin.cookie } })
+    ).text();
+    assert.match(page, /value="opmlwomp"\s+selected/);
+    assert.match(page, /value="tubewomp\.titles\.read"\s+checked/);
+  });
+
+  it('starts an app with neither', async () => {
+    await post('/admin/clients', { name: 'App', redirect_uris: 'https://app.example/cb' });
+    const [client] = t.store.clients.list();
+    assert.equal(client?.api, undefined);
+    assert.deepEqual(client?.mayAskFor, []);
+  });
+
+  it('keeps its own API address when it is saved again', async () => {
+    await post('/admin/clients', opmlWomp);
+    const { id } = t.store.clients.list()[0] ?? assert.fail();
+    const response = await post(`/admin/clients/${id}`, { ...opmlWomp, name: 'Renamed' });
+    assert.equal(response.status, 302);
+  });
+
+  const refusals: [string, Record<string, string>, RegExp][] = [
+    ['an address with a path', { api_address: 'https://opml.example/api' }, /nothing after/],
+    ['an API with no address', { api_address: '' }, /Give the API an address/],
+    ['an address with no API', { api: '' }, /Choose which API/],
+    [
+      'a public app that asks for scopes',
+      { kind: 'public', scopes: 'tubewomp.titles.read' },
+      /Only a confidential app/,
+    ],
+  ];
+  for (const [what, change, message] of refusals) {
+    it(`refuses ${what}`, async () => {
+      const response = await post('/admin/clients', { ...opmlWomp, ...change });
+      assert.equal(response.status, 400);
+      assert.match(await response.text(), message);
+      assert.deepEqual(t.store.clients.list(), []);
+    });
+  }
+
+  it('refuses an API address that another app has', async () => {
+    await post('/admin/clients', opmlWomp);
+    const response = await post('/admin/clients', { ...opmlWomp, name: 'Copy' });
+    assert.equal(response.status, 400);
+    assert.match(await response.text(), /OpmlWomp already has this API address/);
+  });
+});
+
 describe('managing an app', () => {
   async function register() {
     const response = await post('/admin/clients', {

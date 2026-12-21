@@ -205,8 +205,8 @@ therefore never hold a scope that is meant for a person.
 - **ReaderWomp and AuthWomp are not destinations.** Nothing calls ReaderWomp with a
   token. App passwords for NetNewsWire belong to ReaderWomp and stay there.
 
-A scope is added when its issue is built, so #122 starts with the two
-`titles.read` scopes. If later issues find that a scope should be split, this table
+A scope is added when its issue is built. #122 starts with the two `titles.read`
+scopes, and with `opmlwomp.shared-lists.read` so that both kinds are in use. If later issues find that a scope should be split, this table
 changes with them.
 
 OpmlWomp's list page asks RiverWomp which feeds are broken, and that call has no

@@ -4,9 +4,11 @@ export type OAuthErrorCode =
   | 'invalid_client'
   | 'invalid_grant'
   | 'invalid_scope'
+  | 'invalid_target'
   | 'invalid_token'
   | 'interaction_required'
   | 'login_required'
+  | 'unauthorized_client'
   | 'unsupported_response_type'
   | 'unsupported_grant_type';
 

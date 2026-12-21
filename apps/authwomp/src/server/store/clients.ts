@@ -1,5 +1,6 @@
+import type { WompScope } from '@wompland/domain';
 import type { AppAccess } from '../../core/access.ts';
-import type { Client } from '../../core/client.ts';
+import type { Client, ClientApi } from '../../core/client.ts';
 import type { ClientId, UserId } from '../../core/ids.ts';
 import { newClientId } from '../../core/ids.ts';
 import { NotFoundError } from '../errors.ts';
@@ -13,6 +14,8 @@ export interface ClientSettings {
   access: AppAccess;
   homeUrl?: string | undefined;
   logoUrl?: string | undefined;
+  api?: ClientApi | undefined;
+  mayAskFor: WompScope[];
 }
 
 export interface ClientDraft extends ClientSettings {
@@ -22,7 +25,9 @@ export interface ClientDraft extends ClientSettings {
 
 const SELECT_CLIENTS = `SELECT clients.*, (
     SELECT json_group_array(group_id) FROM client_groups WHERE client_id = clients.id
-  ) AS group_ids FROM clients`;
+  ) AS group_ids, (
+    SELECT json_group_array(scope) FROM client_scopes WHERE client_id = clients.id
+  ) AS may_ask_for FROM clients`;
 
 /** The apps registered with AuthWomp, and which groups may use them. */
 export class ClientStore {
@@ -38,8 +43,8 @@ export class ClientStore {
       this.#db
         .prepare(
           `INSERT INTO clients (id, name, redirect_uris, secret_hash, created_by, created_at,
-             access, home_url, logo_url)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             access, home_url, logo_url, api_destination, api_address)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -51,8 +56,11 @@ export class ClientStore {
           draft.access.kind,
           draft.homeUrl ?? null,
           draft.logoUrl ?? null,
+          draft.api?.destination ?? null,
+          draft.api?.address ?? null,
         );
       this.#setClientGroups(id, draft.access);
+      this.#setScopes(id, draft.mayAskFor);
     });
     return this.get(id);
   }
@@ -68,6 +76,12 @@ export class ClientStore {
     return client;
   }
 
+  /** The app whose API is at `address`, exactly as a token names it. */
+  findByApiAddress(address: string): Client | undefined {
+    const row = this.#db.prepare(`${SELECT_CLIENTS} WHERE api_address = ?`).get(address);
+    return row === undefined ? undefined : clientRowSchema.parse(row);
+  }
+
   list(): Client[] {
     return this.#db
       .prepare(`${SELECT_CLIENTS} ORDER BY name COLLATE NOCASE`)
@@ -80,7 +94,8 @@ export class ClientStore {
     this.#db.transaction(() => {
       this.#db
         .prepare(
-          `UPDATE clients SET name = ?, redirect_uris = ?, access = ?, home_url = ?, logo_url = ?
+          `UPDATE clients SET name = ?, redirect_uris = ?, access = ?, home_url = ?, logo_url = ?,
+             api_destination = ?, api_address = ?
            WHERE id = ?`,
         )
         .run(
@@ -89,9 +104,12 @@ export class ClientStore {
           settings.access.kind,
           settings.homeUrl ?? null,
           settings.logoUrl ?? null,
+          settings.api?.destination ?? null,
+          settings.api?.address ?? null,
           id,
         );
       this.#setClientGroups(id, settings.access);
+      this.#setScopes(id, settings.mayAskFor);
     });
   }
 
@@ -100,6 +118,12 @@ export class ClientStore {
     if (access.kind === 'everyone') return;
     const add = this.#db.prepare('INSERT INTO client_groups (client_id, group_id) VALUES (?, ?)');
     for (const groupId of new Set(access.groupIds)) add.run(id, groupId);
+  }
+
+  #setScopes(id: ClientId, scopes: WompScope[]): void {
+    this.#db.prepare('DELETE FROM client_scopes WHERE client_id = ?').run(id);
+    const add = this.#db.prepare('INSERT INTO client_scopes (client_id, scope) VALUES (?, ?)');
+    for (const scope of new Set(scopes)) add.run(id, scope);
   }
 
   /** Credits the apps `from` registered to `to`. */

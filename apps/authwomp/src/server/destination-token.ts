@@ -1,0 +1,102 @@
+import type { User } from '../core/account.ts';
+import type { Client, ClientApi } from '../core/client.ts';
+import { scopesForToken } from '../core/destinations.ts';
+import { OAuthError } from '../core/errors.ts';
+import { randomToken } from '../core/ids.ts';
+import type { AppDeps } from './app.ts';
+import { userMayUse } from './apps.ts';
+import type { RefreshGrant } from './store/grants.ts';
+
+/** Womps check these themselves, so this is also how long one works after its grant is revoked. */
+export const DESTINATION_TOKEN_LIFETIME_SECONDS = 5 * 60;
+
+export interface DestinationTokenRequest {
+  client: Client;
+  /** Every `resource` in the request. Only one is allowed (RFC 8707). */
+  resources: string[];
+  scope: string | undefined;
+}
+
+/** Answers with a token that lets an app act for a person at one destination. */
+export function tokenForPerson(
+  deps: AppDeps,
+  request: DestinationTokenRequest,
+  { user, grant }: { user: User; grant: RefreshGrant },
+) {
+  const { client } = request;
+  const destination = destinationOf(deps, request);
+  if (!userMayUse(deps, user, destination.client)) {
+    throw new OAuthError('invalid_target', `This account may not use ${destination.client.name}.`);
+  }
+  const scopes = scopesForToken({
+    destination: destination.api.destination,
+    kind: 'person',
+    requested: request.scope,
+    allowed: grant.wompScopes.filter((scope) => client.mayAskFor.includes(scope)),
+  });
+  return issue(deps, { client, api: destination.api, subject: user.id, scopes });
+}
+
+/** Answers with a token that names only the app, for client credentials. */
+export function tokenForApp(deps: AppDeps, request: DestinationTokenRequest) {
+  const { client } = request;
+  if (request.scope === undefined) throw new OAuthError('invalid_scope', 'scope is required.');
+  const { api } = destinationOf(deps, request);
+  const scopes = scopesForToken({
+    destination: api.destination,
+    kind: 'app',
+    requested: request.scope,
+    allowed: client.mayAskFor,
+  });
+  return issue(deps, { client, api, subject: client.id, scopes });
+}
+
+/** A public client cannot prove who it is, so it gets no token for another womp. */
+export function requireConfidential(client: Client): void {
+  if (client.secretHash === null) {
+    throw new OAuthError('unauthorized_client', 'Only a confidential app can call other womps.');
+  }
+}
+
+function destinationOf(
+  deps: AppDeps,
+  { resources }: DestinationTokenRequest,
+): { client: Client; api: ClientApi } {
+  const [address] = resources;
+  if (address === undefined || resources.length > 1) {
+    throw new OAuthError('invalid_target', 'Name exactly one resource.');
+  }
+  const client = deps.store.clients.findByApiAddress(address);
+  if (client?.api === undefined) throw new OAuthError('invalid_target', 'Unknown resource.');
+  return { client, api: client.api };
+}
+
+interface DestinationToken {
+  client: Client;
+  api: ClientApi;
+  /** The person, or the app itself: a token whose `sub` is its `client_id` is an app's own (RFC 9068). */
+  subject: string;
+  scopes: string[];
+}
+
+async function issue(deps: AppDeps, { client, api, subject, scopes }: DestinationToken) {
+  const now = Math.floor(deps.now() / 1000);
+  const scope = scopes.join(' ');
+  const accessToken = await deps.signingKey.signAccessToken({
+    iss: deps.issuer,
+    aud: api.address,
+    client_id: client.id,
+    sub: subject,
+    scope,
+    iat: now,
+    exp: now + DESTINATION_TOKEN_LIFETIME_SECONDS,
+    jti: randomToken(16),
+  });
+  deps.metrics.destinationTokenIssued(client.id, api.destination);
+  return {
+    access_token: accessToken,
+    token_type: 'Bearer',
+    expires_in: DESTINATION_TOKEN_LIFETIME_SECONDS,
+    scope,
+  };
+}

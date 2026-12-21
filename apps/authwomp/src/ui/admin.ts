@@ -1,7 +1,14 @@
+import type { DestinationName, WompScope } from '@wompland/domain';
 import { html } from 'hono/html';
 import type { AppAccess, Group } from '../core/access.ts';
 import type { User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
+import {
+  DESTINATION_LABELS,
+  DESTINATION_NAMES,
+  meaningOf,
+  WOMP_SCOPES,
+} from '../core/destinations.ts';
 import type { EmailTemplate } from '../core/email-template.ts';
 import type { GroupId, UserId } from '../core/ids.ts';
 import { templatesCard } from './email-templates.ts';
@@ -141,6 +148,10 @@ export interface ClientFormValues {
   access: AppAccess;
   homeUrl: string;
   logoUrl: string;
+  /** Empty when the app offers other womps nothing. */
+  api: DestinationName | '';
+  apiAddress: string;
+  mayAskFor: WompScope[];
 }
 
 export interface ClientFormProps {
@@ -205,6 +216,8 @@ ${values.redirectUris}</textarea>
           ${accessFieldset(values.access, props.groups)}
           ${urlField('App URL', 'home_url', values.homeUrl, 'Where the app menu sends people. Leave it empty to keep the app out of the menu.')}
           ${urlField('Logo URL', 'logo_url', values.logoUrl, 'A square image for the app menu. Without one, the menu shows the first letter of the name.')}
+          ${apiFields(values)}
+          ${client?.secretHash === null ? '' : scopesFieldset(values.mayAskFor)}
           <div class="card-actions">
             <button class="btn btn-primary" type="submit">
               ${client === undefined ? 'Register' : 'Save'}
@@ -280,6 +293,51 @@ function urlField(label: string, name: string, value: string, help: string): Htm
     <input class="input input-bordered w-full" type="url" name="${name}" value="${value}" />
     <span class="text-label text-base-content/70">${help}</span>
   </label>`;
+}
+
+function apiFields(values: ClientFormValues): Html {
+  return html`<label class="flex flex-col gap-1">
+      <span class="caps-label">API for other womps</span>
+      <select class="select select-bordered w-full" name="api">
+        <option value="">None</option>
+        ${DESTINATION_NAMES.map(
+          (name) =>
+            html`<option value="${name}" ${values.api === name ? 'selected' : ''}>
+              ${DESTINATION_LABELS[name]}
+            </option>`,
+        )}
+      </select>
+      <span class="text-label text-base-content/70">
+        Set this when other womps call this one with a token.
+      </span>
+    </label>
+    ${urlField('API address', 'api_address', values.apiAddress, "The womp's APP_URL, such as https://opml.wompland.com. Tokens name it exactly.")}`;
+}
+
+function scopesFieldset(mayAskFor: WompScope[]): Html {
+  return html`<fieldset class="flex flex-col gap-2">
+    <legend class="caps-label mb-1">May ask other womps for</legend>
+    ${WOMP_SCOPES.map(
+      (scope) =>
+        html`<label class="flex items-start gap-2">
+          <input
+            class="checkbox checkbox-sm mt-1"
+            type="checkbox"
+            name="scopes"
+            value="${scope}"
+            ${mayAskFor.includes(scope) ? 'checked' : ''}
+          />
+          <span class="flex flex-col">
+            <span>${meaningOf(scope).allows}</span>
+            <span class="text-label text-base-content/70">
+              <code class="font-mono">${scope}</code> ·
+              ${meaningOf(scope).kind === 'person' ? 'for a signed-in person' : 'as the app itself'}
+            </span>
+          </span>
+        </label>`,
+    )}
+    <span class="text-label text-base-content/70">Only a confidential app can have these.</span>
+  </fieldset>`;
 }
 
 function dangerCard(client: Client): Html {
