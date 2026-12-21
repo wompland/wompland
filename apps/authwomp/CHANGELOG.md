@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.9.0](https://github.com/wompland/wompland/compare/authwomp-v1.8.1...authwomp-v1.9.0) (2026-12-21)
+
+
+### Features
+
+* **authwomp:** issue access tokens for one destination ([dd4cb1a](https://github.com/wompland/wompland/commit/dd4cb1a0fd8a21dbee6b994adc7de882ef78beca))
+* **authwomp:** issue access tokens for one destination ([8b1faf0](https://github.com/wompland/wompland/commit/8b1faf0c82cfab233559ce665abec9cc36e229b8)), refs [#122](https://github.com/wompland/wompland/issues/122)
+* **authwomp:** let people connect apps ([ebb1472](https://github.com/wompland/wompland/commit/ebb147243f89723f8a0a1cde257adc4d00f79077))
+* **authwomp:** let people connect apps ([cc3815d](https://github.com/wompland/wompland/commit/cc3815d25c280ee2ccc6d048b554d344e81cae55)), refs [#124](https://github.com/wompland/wompland/issues/124)
+* **authwomp:** rotate signing keys ([adc1039](https://github.com/wompland/wompland/commit/adc10398e46731fe14ec51bf4ce0f9320b68bd85))
+* **authwomp:** rotate signing keys ([f1116cd](https://github.com/wompland/wompland/commit/f1116cd9a5428cce4387618416a91e2038f3fa46)), refs [#123](https://github.com/wompland/wompland/issues/123)
+
 ## [1.8.1](https://github.com/wompland/wompland/compare/authwomp-v1.8.0...authwomp-v1.8.1) (2026-12-17)
 
 
