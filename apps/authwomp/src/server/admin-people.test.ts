@@ -79,7 +79,7 @@ async function bobWithTokens() {
     id,
     cookie: sessionCookieOf(response),
     accessToken: t.store.grants.createAccessToken(grant),
-    refreshToken: t.store.grants.createRefreshToken({ ...grant, authTime: 1 }),
+    refreshToken: t.store.grants.createRefreshToken({ ...grant, wompScopes: [], authTime: 1 }),
   };
 }
 
@@ -158,6 +158,7 @@ describe('deleting an account', () => {
       name: 'Bob app',
       redirectUris: ['https://bob.example/cb'],
       secretHash: null,
+      mayAskFor: [],
       access: { kind: 'everyone' },
       createdBy: bob.id,
     });

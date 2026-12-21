@@ -1,7 +1,9 @@
+import type { WompScope } from '@wompland/domain';
 import type { Scope } from './claims.ts';
 import { SCOPES } from './claims.ts';
 import type { Client } from './client.ts';
 import { isRegisteredRedirect } from './client.ts';
+import { scopesToGrant } from './destinations.ts';
 import { OAuthError } from './errors.ts';
 
 export interface AuthorizationRequest {
@@ -9,6 +11,8 @@ export interface AuthorizationRequest {
   redirectUri: string;
   /** Always includes 'openid'. */
   scopes: Scope[];
+  /** What the app may then ask other womps for, for this person. */
+  wompScopes: WompScope[];
   state?: string;
   nonce?: string;
   /** S256 only. */
@@ -41,7 +45,7 @@ export function parseAuthorizationRequest(
 ): AuthorizationRequest {
   const trusted = trustRedirect(params, client);
   const fail = (
-    code: 'invalid_request' | 'invalid_scope' | 'unsupported_response_type',
+    code: 'invalid_request' | 'invalid_scope' | 'invalid_target' | 'unsupported_response_type',
     message: string,
   ) => new OAuthError(code, message, true);
 
@@ -49,6 +53,9 @@ export function parseAuthorizationRequest(
   if (repeated !== undefined) throw fail('invalid_request', `${repeated} appears more than once.`);
   if (params.get('response_type') !== 'code') {
     throw fail('unsupported_response_type', 'Only response_type=code is supported.');
+  }
+  if (params.has('resource')) {
+    throw fail('invalid_target', 'Name the destination at the token endpoint instead.');
   }
   const scopes = parseScopes(params.get('scope'));
   if (!scopes.includes('openid')) throw fail('invalid_scope', 'The openid scope is required.');
@@ -67,7 +74,8 @@ export function parseAuthorizationRequest(
   }
 
   const silent = prompts.includes('none');
-  const request: AuthorizationRequest = { ...trusted, scopes, codeChallenge, silent };
+  const wompScopes = scopesToGrant(params.get('scope') ?? '', trusted.client.mayAskFor);
+  const request: AuthorizationRequest = { ...trusted, scopes, wompScopes, codeChallenge, silent };
   const state = params.get('state');
   const nonce = params.get('nonce');
   if (state !== null) request.state = state;

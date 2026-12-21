@@ -39,6 +39,8 @@ src/
     authorize.ts          parseAuthorizationRequest() -> AuthorizationRequest
     access.ts             Group, AppAccess, mayUse(): who may use an app
     client.ts             Client, redirect URI matching, secret checks
+    destinations.ts       what each womp scope means, scopesToGrant(),
+                          scopesForToken()
     pkce.ts               verifyPkce()
     claims.ts             claimsFor({ user, identities, groupNames }, scopes)
     errors.ts             OAuthError (code, description, redirectable)
@@ -60,6 +62,7 @@ src/
                           routes of the next three
     authorize.ts          /authorize
     token.ts              /token
+    destination-token.ts  tokens for calling another womp, for /token
     bearer.ts             /userinfo and /apps, for an access token
     claims.ts             claimsOf(): gathers what claimsFor needs from the store
     send-email.ts         POST /email/:key: an app sends an email template
@@ -150,6 +153,8 @@ interface Client {
   access: AppAccess;
   homeUrl?: string; // where the app menu sends people
   logoUrl?: string;
+  api?: ClientApi; // which womp API it is, and the address tokens name
+  mayAskFor: WompScope[]; // at other womps; empty for a public client
   createdBy: UserId;
   createdAt: string;
 }
@@ -166,6 +171,7 @@ interface AuthorizationRequest {
   client: Client;
   redirectUri: string;
   scopes: Scope[]; // always includes 'openid'
+  wompScopes: WompScope[]; // what the app may ask other womps for
   state?: string;
   nonce?: string;
   codeChallenge: string; // S256 only
@@ -264,9 +270,10 @@ such as "is in Beta", that an admin sets up for the app on purpose.
 ## Protocol
 
 - **Discovery** lists only what is implemented: `response_types_supported:
-["code"]`, `grant_types_supported: ["authorization_code", "refresh_token"]`,
+["code"]`, `grant_types_supported: ["authorization_code", "refresh_token",
+"client_credentials"]`,
   `code_challenge_methods_supported: ["S256"]`, `prompt_values_supported:
-["none"]`, scopes `openid profile email groups`,
+["none"]`, scopes `openid profile email groups` and every womp scope,
   `token_endpoint_auth_methods_supported: ["client_secret_basic",
 "client_secret_post", "none"]`, `id_token_signing_alg_values_supported:
 ["RS256"]`.
@@ -296,6 +303,18 @@ such as "is in Beta", that an admin sets up for the app on purpose.
   used: replacing it on every use protects public clients (RFC 9700), but a
   confidential client already proves itself with its secret, and womps that
   keep tokens in a cookie would race with themselves.
+- **Tokens for other womps.** A refresh request that names a `resource`, or a
+  `client_credentials` request, gets a signed access token (RFC 9068) for that one
+  womp, for 5 minutes. AuthWomp keeps no record of it, and the womp checks it against
+  the JWKS. Which womp is at which address, and which scopes an app may ask for, are
+  set in `/admin`. What each scope means is in `core/destinations.ts`.
+  `docs/authorization.md` in the repository root is the design.
+  - These tokens do not work at `/userinfo`, `/apps` or `/email/:key`, which take only
+    the opaque access token.
+  - `/authorize` leaves out womp scopes that the app may not have, so that a missing
+    setting never stops people from signing in. `/token` refuses them.
+  - ID tokens and these are signed with the same key. The `typ` header tells them
+    apart, and `/end-session` accepts only an ID token as a hint.
 - **Apps** (`GET /apps`, named by `wompland_apps_endpoint` in discovery) is not
   part of OpenID Connect. It accepts the access token and returns
   `{ apps: [{ name, url, logo? }] }`: the person's account page, then each app
@@ -561,7 +580,8 @@ named by `@wompland/telemetry`:
 - Counters: `authwomp.sign_ins` by method and result (`signIn`, `link`,
   `create`, `conflict`, `failed`), `authwomp.email_links` by result (`sent`,
   `limited`, `failed`), `authwomp.tokens` by result (`issued` with the
-  client id, or the OAuth error code), `authwomp.silent_sign_ins` by client
+  client id, and the destination of a token for another womp, or the OAuth error
+  code), `authwomp.silent_sign_ins` by client
   id and result (`code`, `login_required`, `interaction_required`,
   `access_denied`), and `authwomp.template_emails` by template key and result
   (`sent`, or the error code).

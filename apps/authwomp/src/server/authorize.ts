@@ -123,6 +123,7 @@ function issueCode(deps: AppDeps, request: AuthorizationRequest, session: Curren
     userId: session.user.id,
     redirectUri: request.redirectUri,
     scopes: request.scopes,
+    wompScopes: request.wompScopes,
     codeChallenge: request.codeChallenge,
     authTime: session.authTime,
   };

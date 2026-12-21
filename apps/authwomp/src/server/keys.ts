@@ -12,7 +12,10 @@ import type { Store } from './store/store.ts';
 
 const ALGORITHM = 'RS256';
 
-/** The RS256 key that signs id tokens. `kid` lets a later rotation publish two keys at once. */
+/** What a token is for. It keeps ID tokens and access tokens apart, since one key signs both (RFC 9068). */
+type TokenType = 'JWT' | 'at+jwt';
+
+/** The RS256 key that signs ID tokens and access tokens. `kid` lets a later rotation publish two keys at once. */
 export class SigningKey {
   readonly kid: string;
   readonly #privateKey: CryptoKey;
@@ -46,21 +49,32 @@ export class SigningKey {
     return new SigningKey(kid, privateKey, publicKey, publicJwk);
   }
 
-  sign(payload: JWTPayload): Promise<string> {
-    return new SignJWT(payload)
-      .setProtectedHeader({ alg: ALGORITHM, kid: this.kid, typ: 'JWT' })
+  signIdToken(claims: JWTPayload): Promise<string> {
+    return this.#sign(claims, 'JWT');
+  }
+
+  signAccessToken(claims: JWTPayload): Promise<string> {
+    return this.#sign(claims, 'at+jwt');
+  }
+
+  #sign(claims: JWTPayload, typ: TokenType): Promise<string> {
+    return new SignJWT(claims)
+      .setProtectedHeader({ alg: ALGORITHM, kid: this.kid, typ })
       .sign(this.#privateKey);
   }
 
   /**
-   * The claims of a token this key signed, even an expired one, or undefined
-   * when the key did not sign it. Sign-out hints are often older than an ID
+   * The claims of an ID token this key signed, even an expired one, or
+   * undefined for anything else. An access token is refused, or a womp that
+   * received one could sign its person out. Sign-out hints are often older than an ID
    * token's one-hour lifetime, so expiry is not checked.
    */
-  async claimsOfOwnToken(token: string): Promise<JWTPayload | undefined> {
+  async claimsOfOwnIdToken(token: string): Promise<JWTPayload | undefined> {
     try {
-      await compactVerify(token, this.#publicKey, { algorithms: [ALGORITHM] });
-      return decodeJwt(token);
+      const { protectedHeader } = await compactVerify(token, this.#publicKey, {
+        algorithms: [ALGORITHM],
+      });
+      return protectedHeader.typ === 'JWT' ? decodeJwt(token) : undefined;
     } catch {
       return undefined;
     }

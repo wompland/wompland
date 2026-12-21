@@ -1,4 +1,5 @@
 import type { Counter, Meter } from '@opentelemetry/api';
+import type { DestinationName } from '@wompland/domain';
 import type { AccountDecision, ProviderId } from '../core/account.ts';
 import type { TemplateKey } from '../core/email-template.ts';
 import type { OAuthErrorCode } from '../core/errors.ts';
@@ -58,6 +59,10 @@ export class AuthMetrics {
 
   tokenIssued(clientId: string): void {
     this.#tokens.add(1, { result: 'issued', client_id: clientId });
+  }
+
+  destinationTokenIssued(clientId: string, destination: DestinationName): void {
+    this.#tokens.add(1, { result: 'issued', client_id: clientId, destination });
   }
 
   tokenRefused(error: OAuthErrorCode): void {

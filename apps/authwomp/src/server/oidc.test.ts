@@ -20,10 +20,22 @@ describe('discovery', () => {
     assert.equal(body['userinfo_endpoint'], `${ISSUER}/userinfo`);
     assert.equal(body['jwks_uri'], `${ISSUER}/jwks`);
     assert.deepEqual(body['response_types_supported'], ['code']);
-    assert.deepEqual(body['grant_types_supported'], ['authorization_code', 'refresh_token']);
+    assert.deepEqual(body['grant_types_supported'], [
+      'authorization_code',
+      'refresh_token',
+      'client_credentials',
+    ]);
     assert.deepEqual(body['code_challenge_methods_supported'], ['S256']);
     assert.deepEqual(body['prompt_values_supported'], ['none']);
-    assert.deepEqual(body['scopes_supported'], ['openid', 'profile', 'email', 'groups']);
+    assert.deepEqual(body['scopes_supported'], [
+      'openid',
+      'profile',
+      'email',
+      'groups',
+      'opmlwomp.titles.read',
+      'opmlwomp.shared-lists.read',
+      'tubewomp.titles.read',
+    ]);
     assert.ok((body['claims_supported'] as string[]).includes('groups'));
     assert.deepEqual(body['id_token_signing_alg_values_supported'], ['RS256']);
     assert.deepEqual(body['token_endpoint_auth_methods_supported'], [

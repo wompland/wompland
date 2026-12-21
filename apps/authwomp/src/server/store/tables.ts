@@ -58,6 +58,11 @@ export const TABLES = `
     group_id TEXT NOT NULL REFERENCES user_groups (id) ON DELETE CASCADE,
     PRIMARY KEY (client_id, group_id)
   );
+  CREATE TABLE IF NOT EXISTS client_scopes (
+    client_id TEXT NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+    scope TEXT NOT NULL,
+    PRIMARY KEY (client_id, scope)
+  );
   CREATE TABLE IF NOT EXISTS signing_keys (
     kid TEXT PRIMARY KEY,
     private_jwk TEXT NOT NULL,
@@ -148,6 +153,11 @@ export const ADDED_COLUMNS = [
   ['clients', 'access', "TEXT NOT NULL DEFAULT 'everyone'"],
   ['clients', 'home_url', 'TEXT'],
   ['clients', 'logo_url', 'TEXT'],
+  ['clients', 'api_destination', 'TEXT'],
+  ['clients', 'api_address', 'TEXT'],
+  // Beside `scopes`, not in it, so that an older AuthWomp can still read these rows after a rollback.
+  ['codes', 'womp_scopes', "TEXT NOT NULL DEFAULT '[]'"],
+  ['refresh_tokens', 'womp_scopes', "TEXT NOT NULL DEFAULT '[]'"],
   ['access_tokens', 'code_hash', "TEXT NOT NULL DEFAULT ''"],
   ['email_templates', 'add_sender_to', 'TEXT REFERENCES user_groups (id) ON DELETE SET NULL'],
 ] as const;
@@ -155,6 +165,7 @@ export const ADDED_COLUMNS = [
 /** Indexes on added columns, made once the columns are there. */
 export const ADDED_INDEXES = `
   CREATE UNIQUE INDEX IF NOT EXISTS users_by_username ON users (username);
+  CREATE UNIQUE INDEX IF NOT EXISTS clients_by_api_address ON clients (api_address);
 `;
 
 /** Tables whose rows are deleted once their `expires_at` passes. */

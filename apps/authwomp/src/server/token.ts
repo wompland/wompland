@@ -8,6 +8,7 @@ import { verifyPkce } from '../core/pkce.ts';
 import type { AppDeps } from './app.ts';
 import { userMayUse } from './apps.ts';
 import { claimsOf } from './claims.ts';
+import { requireConfidential, tokenForApp, tokenForPerson } from './destination-token.ts';
 import type { CodeGrant, RefreshGrant } from './store/grants.ts';
 import { ACCESS_TOKEN_LIFETIME_MS } from './store/grants.ts';
 
@@ -21,10 +22,16 @@ const tokenFormSchema = z.object({
   refresh_token: z.string().optional(),
   client_id: z.string().optional(),
   client_secret: z.string().optional(),
+  scope: z.string().optional(),
+  /** The destination of the token (RFC 8707). A repeated one is refused later, by name. */
+  resource: z
+    .union([z.string(), z.array(z.string())])
+    .default([])
+    .transform((value) => (typeof value === 'string' ? [value] : value)),
 });
 type TokenForm = z.infer<typeof tokenFormSchema>;
 
-/** POST /token: trades a code or a refresh token for tokens. */
+/** POST /token: trades a code, a refresh token or an app's own credentials for tokens. */
 export async function token(c: Context, deps: AppDeps): Promise<Response> {
   try {
     return await grantTokens(c, deps);
@@ -38,7 +45,7 @@ export async function token(c: Context, deps: AppDeps): Promise<Response> {
 }
 
 async function grantTokens(c: Context, deps: AppDeps): Promise<Response> {
-  const parsed = tokenFormSchema.safeParse(await c.req.parseBody());
+  const parsed = tokenFormSchema.safeParse(await c.req.parseBody({ all: true }));
   if (!parsed.success) throw new OAuthError('invalid_request', 'The token request is malformed.');
   const form = parsed.data;
   const authorization = c.req.header('authorization');
@@ -47,10 +54,12 @@ async function grantTokens(c: Context, deps: AppDeps): Promise<Response> {
       return redeemCode(c, deps, authenticatedClient(deps, authorization, form), form);
     case 'refresh_token':
       return refresh(c, deps, authenticatedClient(deps, authorization, form), form);
+    case 'client_credentials':
+      return appToken(c, deps, authenticatedClient(deps, authorization, form), form);
     default:
       throw new OAuthError(
         'unsupported_grant_type',
-        'Only authorization_code and refresh_token are supported.',
+        'Only authorization_code, refresh_token and client_credentials are supported.',
       );
   }
 }
@@ -84,9 +93,19 @@ async function redeemCode(
   );
 }
 
+async function appToken(
+  c: Context,
+  deps: AppDeps,
+  client: Client,
+  { resource, scope }: TokenForm,
+): Promise<Response> {
+  requireConfidential(client);
+  return sendTokens(c, await tokenForApp(deps, { client, resources: resource, scope }));
+}
+
 /**
  * Lets an app check that a person may still use it, with fresh claims about
- * them. The refresh token stays the same: only a confidential client has one,
+ * them, or act for them at the womp that `resource` names. The refresh token stays the same: only a confidential client has one,
  * and it has to prove itself to use it.
  */
 async function refresh(
@@ -95,6 +114,7 @@ async function refresh(
   client: Client,
   form: TokenForm,
 ): Promise<Response> {
+  if (form.resource.length > 0) requireConfidential(client);
   if (form.refresh_token === undefined) {
     throw new OAuthError('invalid_request', 'refresh_token is required.');
   }
@@ -103,7 +123,11 @@ async function refresh(
     throw new OAuthError('invalid_grant', 'The refresh token is invalid, expired or not yours.');
   }
   const user = authorizedUser(deps, client, grant);
-  return sendTokens(c, await tokensFor(deps, { client, user, grant }));
+  if (form.resource.length === 0) {
+    return sendTokens(c, await tokensFor(deps, { client, user, grant }));
+  }
+  const request = { client, resources: form.resource, scope: form.scope };
+  return sendTokens(c, await tokenForPerson(deps, request, { user, grant }));
 }
 
 /** The person a grant is for, if they may still use the app. */
@@ -126,7 +150,7 @@ interface SignInGrant {
 async function tokensFor(deps: AppDeps, { client, user, grant }: SignInGrant) {
   const accessToken = deps.store.grants.createAccessToken(grant);
   const now = Math.floor(deps.now() / 1000);
-  const idToken = await deps.signingKey.sign({
+  const idToken = await deps.signingKey.signIdToken({
     ...claimsOf(deps.store, user, grant.scopes),
     iss: deps.issuer,
     aud: client.id,
@@ -141,7 +165,7 @@ async function tokensFor(deps: AppDeps, { client, user, grant }: SignInGrant) {
     token_type: 'Bearer',
     expires_in: ACCESS_TOKEN_LIFETIME_MS / 1000,
     id_token: idToken,
-    scope: grant.scopes.join(' '),
+    scope: [...grant.scopes, ...grant.wompScopes].join(' '),
   };
 }
 

@@ -314,7 +314,7 @@ describe('the authorization code flow', () => {
   });
 
   it('refuses grant types it does not support', async () => {
-    const response = await redeem(await codeFor(), { grant_type: 'client_credentials' });
+    const response = await redeem(await codeFor(), { grant_type: 'password' });
     assert.equal(await tokenError(response), 'unsupported_grant_type');
   });
 });

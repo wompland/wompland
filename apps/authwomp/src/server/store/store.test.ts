@@ -29,6 +29,7 @@ function grant(userId: UserId): CodeGrant {
     userId,
     redirectUri: 'https://app.example/callback',
     scopes: ['openid'],
+    wompScopes: [],
     codeChallenge: 'challenge',
     authTime: 1,
   };

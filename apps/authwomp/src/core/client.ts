@@ -1,8 +1,16 @@
 import { timingSafeEqual } from 'node:crypto';
+import type { DestinationName, WompScope } from '@wompland/domain';
 import type { AppAccess } from './access.ts';
 import { OAuthError } from './errors.ts';
 import type { ClientId, UserId } from './ids.ts';
 import { hashToken } from './ids.ts';
+
+/** What an app offers other womps, at the address their tokens name. */
+export interface ClientApi {
+  destination: DestinationName;
+  /** An origin with no trailing slash, the same as the womp's own `APP_URL`. */
+  address: string;
+}
 
 export interface Client {
   id: ClientId;
@@ -16,6 +24,10 @@ export interface Client {
   homeUrl?: string;
   /** A square image for the app menu. */
   logoUrl?: string;
+  /** Set when other womps may call this one with a token. */
+  api?: ClientApi;
+  /** What it may ask other womps for. Always empty for a public client. */
+  mayAskFor: WompScope[];
   createdBy: UserId;
   createdAt: string;
 }
@@ -66,6 +78,17 @@ export function parseAppUrl(label: string, text: string): string | undefined {
     throw new InvalidClientError(`${label} must use https, or http on localhost.`);
   }
   return url.href;
+}
+
+/** Parses the address an admin typed for an app's API. Tokens name it exactly, so it is only an origin. */
+export function parseApiAddress(text: string): string {
+  const href = parseAppUrl('API address', text);
+  if (href === undefined) throw new InvalidClientError('Give the API an address.');
+  const { origin } = new URL(href);
+  if (href !== `${origin}/`) {
+    throw new InvalidClientError('API address must have nothing after the host name.');
+  }
+  return origin;
 }
 
 function isLoopbackHttp(url: URL): boolean {
