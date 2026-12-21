@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.1.0...opmlwomp-v1.2.0) (2026-12-21)
+
+
+### Features
+
+* **opmlwomp:** add folders and included lists ([3301acd](https://github.com/wompland/wompland/commit/3301acd3d5c14a85a9589d67226cc084e6a5cbaf))
+* **opmlwomp:** add folders and included lists ([a526061](https://github.com/wompland/wompland/commit/a5260614db7efc351c4e03dc019db2b74b0384b2))
+
 ## [1.1.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.0.1...opmlwomp-v1.1.0) (2026-12-20)
 
 
