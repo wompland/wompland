@@ -29,14 +29,11 @@ export function publishedRoutes({
       c.header('Cache-Control', `public, max-age=${REDIRECT_MAX_AGE_SECONDS}`);
       return c.redirect(listPath(publicName, list.slug), 301);
     }
-    const opml = writeOpml(
-      { title: list.title, subscriptions: lists.feedsOf(list) },
-      {
-        created: list.createdAt,
-        modified: list.updatedAt,
-        pleaseNotifyUrl: rssCloud?.pleaseNotifyUrl,
-      },
-    );
+    const opml = writeOpml(lists.contentsOf(list), {
+      created: list.createdAt,
+      modified: list.updatedAt,
+      pleaseNotifyUrl: rssCloud?.pleaseNotifyUrl,
+    });
     if (rssCloud !== undefined) c.header('Link', rssCloud.linkHeader(listPath(name, list.slug)));
     return c.body(opml, 200, {
       'Content-Type': 'text/x-opml; charset=utf-8',

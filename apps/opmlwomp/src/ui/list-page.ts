@@ -1,32 +1,48 @@
 import { html } from 'hono/html';
 
-import type { List, ListedFeed } from '../db/lists.ts';
+import type {
+  AddOutcome,
+  List,
+  ListContents,
+  ListedFeed,
+  ListedFolder,
+  ListedInclude,
+} from '../db/lists.ts';
 import type { FoundFeed } from '../discover/discover.ts';
-import { countFeeds } from './count-feeds.ts';
+import { countContents, countFeeds } from './counts.ts';
+import { newFolderForm } from './folder-form.ts';
+import { folderOptions } from './folder-options.ts';
 import { formField } from './form-field.ts';
 import { assetUrl, pageLayout, type Html } from './layout.ts';
+import type { TitleForm } from './title-field.ts';
 
 export interface ShownList {
   list: List;
   /** Where the list is published. */
   address: string;
-  feeds: ListedFeed[];
+  contents: ListContents;
 }
 
 /** What came of the person's last step on the page. */
 export interface ListPageState {
-  /** How many feeds it added. */
-  added?: number | undefined;
+  /** What the feeds or lists they gave changed. */
+  outcome?: AddOutcome | undefined;
   /** The address they typed, to show it again. */
   typed?: string;
+  /** The id of the folder they chose for it, blank for none. */
+  folderId?: string;
   /** Why it could not be added. */
   addError?: string;
   /** The feeds found there, for them to choose from. */
   found?: FoundFeed[];
+  /** The folder that could not be made. */
+  newFolder?: TitleForm;
   importError?: string;
 }
 
-export function listPage({ list, address, feeds }: ShownList, state: ListPageState): Html {
+export function listPage({ list, address, contents }: ShownList, state: ListPageState): Html {
+  const { subscriptions, includes, folders } = contents;
+  const feeds = [...subscriptions, ...folders.flatMap((folder) => folder.subscriptions)];
   return pageLayout(
     {
       title: list.title,
@@ -42,12 +58,19 @@ export function listPage({ list, address, feeds }: ShownList, state: ListPageSta
           <a class="btn btn-sm btn-outline btn-error" href="/lists/${list.id}/delete">Delete</a>
         </div>
       </div>
-      ${publishedAddress(address)} ${addedNotice(state.added)} ${addForm(list, state)}
-      ${state.found === undefined ? '' : chooseDialog(list, feeds, state.found)}
+      ${publishedAddress(address)} ${outcomeNotice(state.outcome)} ${addForm(list, folders, state)}
+      ${state.found === undefined ? '' : chooseDialog(list, feeds, state.found, state.folderId)}
       <h2 class="text-h3 mt-10 mb-4 font-bold">
-        ${feeds.length === 0 ? 'No feeds yet' : countFeeds(feeds.length)}
+        ${
+          feeds.length + includes.length === 0
+            ? 'No feeds yet'
+            : countContents(feeds.length, includes.length)
+        }
       </h2>
-      ${feeds.length === 0 ? '' : feedList(list, feeds)} ${importForm(list, state.importError)}`,
+      ${feedList(list, subscriptions)} ${includesSection(list, includes)}
+      ${folders.map((folder) => folderSection(list, folder))}
+      ${newFolderForm(list, state.newFolder ?? { title: '' })}
+      ${importForm(list, state.importError)}`,
   );
 }
 
@@ -66,21 +89,41 @@ function publishedAddress(address: string): Html {
   </p>`;
 }
 
-function addedNotice(added: number | undefined): Html {
-  if (added === undefined) return html``;
-  const message =
-    added === 0 ? 'Nothing to add. The list already has it.' : `Added ${countFeeds(added)}.`;
+function outcomeNotice(outcome: AddOutcome | undefined): Html {
+  if (outcome === undefined) return html``;
   return html`<p class="border-base-content bg-base-200 mb-6 border-2 px-4 py-3" role="status">
-    ${message}
+    ${outcomeMessage(outcome)}
   </p>`;
 }
 
-function addForm(list: List, { typed = '', addError }: ListPageState): Html {
+function outcomeMessage({ added, filed, included, changed }: AddOutcome): string {
+  const parts = [
+    ...(added > 0 ? [`Added ${countFeeds(added)}.`] : []),
+    ...(filed > 0 ? [`Moved ${countFeeds(filed)} already in the list into folders.`] : []),
+    ...(included > 0 ? [includedMessage(included)] : []),
+  ];
+  if (parts.length > 0) return parts.join(' ');
+  return changed
+    ? 'No feeds to add. Feeds already in the list gained descriptions they lacked.'
+    : 'Nothing to add. The list already has it.';
+}
+
+function includedMessage(count: number): string {
+  return count === 1
+    ? 'Included 1 list, beside the folders and not in one. Readers get its feeds from its own address, so none are copied here.'
+    : `Included ${count} lists, beside the folders and not in one. Readers get their feeds from the lists’ own addresses, so none are copied here.`;
+}
+
+function addForm(
+  list: List,
+  folders: ListedFolder[],
+  { typed = '', folderId, addError }: ListPageState,
+): Html {
   return html`<form method="post" action="/lists/${list.id}/find" data-progress="Looking…">
     ${formField({
       name: 'address',
-      label: 'Add a feed',
-      hint: 'The address of a feed, a site, or a YouTube channel, video or playlist.',
+      label: 'Add a feed or an OPML list',
+      hint: 'The address of a feed, a site, or a YouTube channel, video or playlist. An OPML list is included by its address, beside the folders.',
       error: addError,
       control: (attributes) =>
         html`<div class="flex flex-wrap gap-2">
@@ -96,17 +139,29 @@ function addForm(list: List, { typed = '', addError }: ListPageState): Html {
             required
             ${attributes}
           />
-          <button class="btn btn-primary" type="submit">Add feed</button>
+          ${folders.length === 0 ? '' : folderSelect(folders, folderId)}
+          <button class="btn btn-primary" type="submit">Add</button>
         </div>`,
     })}
   </form>`;
+}
+
+function folderSelect(folders: ListedFolder[], chosenId: string | undefined): Html {
+  return html`<select class="select w-auto max-w-full" name="folder" aria-label="Folder">
+    ${folderOptions(folders, chosenId)}
+  </select>`;
 }
 
 /**
  * The choice between several feeds. It arrives open, so it works as part of the page
  * until src/client/list-page.ts makes it modal.
  */
-function chooseDialog(list: List, feeds: ListedFeed[], found: FoundFeed[]): Html {
+function chooseDialog(
+  list: List,
+  feeds: ListedFeed[],
+  found: FoundFeed[],
+  folderId: string | undefined,
+): Html {
   const listed = new Set(feeds.map((feed) => feed.feedUrl));
   return html`<dialog
     class="feed-choice border-base-content bg-base-100 text-base-content max-w-2xl border-2 p-6"
@@ -114,6 +169,7 @@ function chooseDialog(list: List, feeds: ListedFeed[], found: FoundFeed[]): Html
     open
   >
     <form method="post" action="/lists/${list.id}/feeds">
+      <input type="hidden" name="folder" value="${folderId ?? ''}" />
       <h2 class="text-h3 mb-2 font-bold" id="choose-title">Which feeds do you want?</h2>
       <p class="text-small mb-4">That address has ${countFeeds(found.length)}.</p>
       <ul class="border-base-content divide-base-300 mb-6 divide-y-2 border-y-2">
@@ -148,28 +204,101 @@ function choice({ format, title, feedUrl, siteUrl }: FoundFeed, alreadyListed: b
   </li>`;
 }
 
+function folderSection(list: List, folder: ListedFolder): Html {
+  const { id, title, subscriptions } = folder;
+  const path = `/lists/${list.id}/folders/${id}`;
+  return html`<section class="mt-10" aria-labelledby="folder-${id}">
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+      <div class="min-w-0 flex-1 basis-64">
+        <h3 class="text-h3 font-bold" id="folder-${id}">${title}</h3>
+        <p class="text-small text-(--muted)">${countFeeds(subscriptions.length)}</p>
+      </div>
+      <div class="flex gap-2">
+        <a
+          class="btn btn-sm btn-outline border-base-content"
+          href="${path}/edit"
+          aria-label="Edit folder: ${title}"
+          >Edit</a
+        >
+        <a
+          class="btn btn-sm btn-outline btn-error"
+          href="${path}/delete"
+          aria-label="Delete folder: ${title}"
+          >Delete</a
+        >
+      </div>
+    </div>
+    ${feedList(list, subscriptions)}
+  </section>`;
+}
+
+function includesSection(list: List, includes: ListedInclude[]): Html {
+  if (includes.length === 0) return html``;
+  return html`<section class="mt-10" aria-labelledby="includes">
+    <h3 class="text-h3 font-bold" id="includes">Included lists</h3>
+    <p class="text-small mb-4 text-(--muted)">
+      Readers that follow includes get the feeds in these lists from the addresses below.
+    </p>
+    ${entries(
+      includes.map(({ id, title, url }) =>
+        entry({
+          path: `/lists/${list.id}/includes/${id}`,
+          title,
+          address: url,
+          edit: 'Edit title',
+        }),
+      ),
+    )}
+  </section>`;
+}
+
 function feedList(list: List, feeds: ListedFeed[]): Html {
+  if (feeds.length === 0) return html``;
+  return entries(
+    feeds.map(({ id, title, feedUrl, siteUrl }) =>
+      entry({
+        path: `/lists/${list.id}/feeds/${id}`,
+        title,
+        siteUrl,
+        address: feedUrl,
+        edit: 'Edit',
+      }),
+    ),
+  );
+}
+
+function entries(items: Html[]): Html {
   return html`<ul class="border-base-content divide-base-300 divide-y-2 border-y-2">
-    ${feeds.map((feed) => feedEntry(`/lists/${list.id}/feeds/${feed.id}`, feed))}
+    ${items}
   </ul>`;
 }
 
-function feedEntry(path: string, { title, feedUrl, siteUrl }: ListedFeed): Html {
+interface Entry {
+  /** Where its edit page and its remove form are. */
+  path: string;
+  title: string;
+  siteUrl?: string | undefined;
+  address: string;
+  /** What the edit button says. */
+  edit: string;
+}
+
+function entry({ path, title, siteUrl, address, edit }: Entry): Html {
   return html`<li class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
     <div class="min-w-0 flex-1 basis-64">
       <p class="font-semibold">
         ${siteUrl === undefined ? title : html`<a class="link" href="${siteUrl}">${title}</a>`}
       </p>
       <p class="text-label font-mono">
-        <a class="text-(--muted) hover:underline" href="${feedUrl}">${feedUrl}</a>
+        <a class="text-(--muted) hover:underline" href="${address}">${address}</a>
       </p>
     </div>
     <div class="flex gap-2">
       <a
         class="btn btn-sm btn-outline border-base-content"
-        href="${path}/rename"
-        aria-label="Rename: ${title}"
-        >Rename</a
+        href="${path}/edit"
+        aria-label="${edit}: ${title}"
+        >${edit}</a
       >
       <form method="post" action="${path}/remove">
         <button
@@ -195,7 +324,7 @@ function importForm(list: List, error: string | undefined): Html {
     ${formField({
       name: 'file',
       label: 'Import an OPML file',
-      hint: 'Adds every feed in the file. Folders are flattened, and feeds already here stay as they are.',
+      hint: 'Adds every feed in the file, in its folders. Feeds already here keep their title and folder, and those in no folder move into the file’s. Lists that the file includes are included here too.',
       error,
       control: (attributes) =>
         html`<input

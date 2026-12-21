@@ -30,6 +30,11 @@ export class Database {
     return Number(this.db.prepare(sql).run(...params).changes);
   }
 
+  /** How many rows have changed since the database was opened. */
+  totalChanges(): number {
+    return Number(this.get('SELECT total_changes() AS n')?.n);
+  }
+
   /** Inside another transaction, `work` joins it. */
   transaction<T>(work: () => T): T {
     if (this.db.isTransaction) return work();

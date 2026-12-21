@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, it } from 'node:test';
 
 import type { Url } from '@wompland/domain';
@@ -6,11 +10,13 @@ import type { OidcEnv } from '@wompland/oidc-client';
 import { Hono } from 'hono';
 
 import { loadConfig } from '../src/config.ts';
-import { MAX_FEEDS } from '../src/db/lists.ts';
+import { MAX_FEEDS, MAX_FOLDERS, MAX_INCLUDES } from '../src/db/lists.ts';
+import { MIGRATIONS } from '../src/db/schema.ts';
 import { Store } from '../src/db/store.ts';
-import { DiscoveryError, type FoundFeed } from '../src/discover/discover.ts';
+import { DiscoveryError, type Discovery, type FoundFeed } from '../src/discover/discover.ts';
 import { createApp, type SignIn } from '../src/http/app.ts';
 import { readOpml } from '../src/opml/read-opml.ts';
+import { ownerId } from '../src/owner.ts';
 
 const ORIGIN = 'http://localhost';
 
@@ -38,22 +44,32 @@ const feed = (name: string): FoundFeed => ({
   siteUrl: `https://${name}.example/` as Url,
 });
 
+const listAt = (url: string, title = 'V & co'): Discovery => ({
+  kind: 'list',
+  include: { title, url: url as Url },
+});
+
 let store: Store;
+/** The feeds behind any address, unless there is a list. */
 let found: FoundFeed[];
+let foundList: Discovery | undefined;
 let announced: string[];
 let app: ReturnType<typeof createApp>;
 
 beforeEach(() => {
   store = new Store(':memory:');
   found = [];
+  foundList = undefined;
   announced = [];
   app = createApp({
     store,
     config: loadConfig({ OPMLWOMP_OPEN: '1' }),
-    findFeeds: () =>
-      found.length > 0
-        ? Promise.resolve(found)
-        : Promise.reject(new DiscoveryError('No feed there.')),
+    discover: () => {
+      if (foundList !== undefined) return Promise.resolve(foundList);
+      return found.length > 0
+        ? Promise.resolve({ kind: 'feeds', feeds: found })
+        : Promise.reject(new DiscoveryError('No feed there.'));
+    },
     signIn: headerSignIn,
     rssCloud: {
       pleaseNotifyUrl: 'https://cloud.example/pleaseNotify',
@@ -97,6 +113,29 @@ const published = async (path: string) => readOpml(await (await app.request(path
 const titlesAt = async (path: string) =>
   (await published(path)).subscriptions.map(({ title }) => title);
 
+/** Each folder's title and the titles of its feeds, with those in none under ''. */
+const arrangementAt = async (path: string) => {
+  const { subscriptions, folders } = await published(path);
+  return Object.fromEntries(
+    [{ title: '', subscriptions }, ...folders].map((folder) => [
+      folder.title,
+      folder.subscriptions.map(({ title }) => title),
+    ]),
+  );
+};
+
+/** The path of the edit page behind the button with this label. */
+const editPath = (page: string, label: string) =>
+  new RegExp(`href="([^"]+/edit)"\\s+aria-label="${label}"`).exec(page)?.[1] ?? '';
+
+/** Makes a folder in one of the person's lists and gives its path. */
+async function newFolder(browser: typeof ann, list: string, title: string): Promise<string> {
+  await browser.post(`${list}/folders`, { title });
+  const { text } = await browser.get(list);
+  return editPath(text, `Edit folder: ${title}`).replace(/\/edit$/, '');
+}
+const idIn = (path: string) => path.split('/').at(-1) ?? '';
+
 describe('lists', () => {
   it('publishes a new list under a slug made from its title', async () => {
     await ann.newList('Écoles & Blogs!');
@@ -106,6 +145,8 @@ describe('lists', () => {
     assert.deepEqual(readOpml(await response.text()), {
       title: 'Écoles & Blogs!',
       subscriptions: [],
+      includes: [],
+      folders: [],
     });
   });
 
@@ -160,15 +201,34 @@ describe('who may do what', () => {
     const path = await ann.newList('Blogs');
     found = [feed('a')];
     await ann.post(`${path}/find`, { address: 'a' });
-    const feedPath = /href="([^"]+)\/rename"/.exec((await ann.get(path)).text)?.[1] ?? '';
-    const feedId = feedPath.split('/').at(-1);
+    const feedPath = editPath((await ann.get(path)).text, 'Edit: a &amp; co');
+    const feedId = feedPath.split('/').at(-2);
+    const folderId = idIn(await newFolder(ann, path, 'F'));
+    foundList = listAt('https://lists.example/v.opml');
+    await ann.post(`${path}/find`, { address: 'v' });
+    const includePath = editPath((await ann.get(path)).text, 'Edit title: V &amp; co');
+    assert.match(includePath, /includes/);
+    const includeId = includePath.split('/').at(-2);
     const bobs = await bob.newList('Mine');
     assert.equal((await bob.get(path)).status, 404);
-    for (const action of ['', '/delete', '/find', '/feeds', '/import', `/feeds/${feedId}/remove`]) {
+    const onList = ['', '/delete', '/find', '/feeds', '/folders', '/import'];
+    const inList = [
+      `/feeds/${feedId}/edit`,
+      `/feeds/${feedId}/remove`,
+      `/includes/${includeId}/edit`,
+      `/includes/${includeId}/remove`,
+      `/folders/${folderId}/edit`,
+      `/folders/${folderId}/delete`,
+    ];
+    for (const action of [...onList, ...inList]) {
       assert.equal((await bob.post(path + action, { title: 'x' })).status, 404, action);
     }
-    assert.equal((await bob.post(`${bobs}/feeds/${feedId}/remove`)).status, 404);
-    assert.deepEqual(await titlesAt('/l/ann/blogs.opml'), ['a & co']);
+    for (const action of inList) {
+      assert.equal((await bob.post(bobs + action, { title: 'x' })).status, 404, action);
+    }
+    assert.equal((await bob.get(path + includePath.slice(path.length))).status, 404);
+    assert.deepEqual(await arrangementAt('/l/ann/blogs.opml'), { '': ['a & co'] });
+    assert.equal((await published('/l/ann/blogs.opml')).includes.length, 1);
   });
 
   it('refuses a form sent from another site', async () => {
@@ -250,12 +310,181 @@ describe('adding feeds', () => {
   it('renames and removes a feed', async () => {
     found = [feed('a')];
     await ann.post(`${path}/find`, { address: 'a' });
-    const rename = /href="([^"]+\/rename)"/.exec((await ann.get(path)).text)?.[1] ?? '';
-    await ann.post(rename, { title: ' New\nname ' });
+    const edit = editPath((await ann.get(path)).text, 'Edit: a &amp; co');
+    await ann.post(edit, { title: ' New\nname ' });
     assert.deepEqual(await titlesAt('/l/ann/blogs.opml'), ['New name']);
-    assert.equal((await ann.post(rename, { title: ' ' })).status, 400);
-    await ann.post(rename.replace('rename', 'remove'));
+    assert.equal((await ann.post(edit, { title: ' ' })).status, 400);
+    await ann.post(edit.replace('/edit', '/remove'));
     assert.deepEqual(await titlesAt('/l/ann/blogs.opml'), []);
+  });
+});
+
+describe('folders', () => {
+  const OPML = '/l/ann/blogs.opml';
+  let path: string;
+  beforeEach(async () => {
+    path = await ann.newList('Blogs');
+  });
+  const feedEditPath = async (name: string) =>
+    editPath((await ann.get(path)).text, `Edit: ${name} &amp; co`);
+
+  it('moves a feed into a folder and out again', async () => {
+    found = [feed('a')];
+    await ann.post(`${path}/find`, { address: 'a' });
+    const folder = idIn(await newFolder(ann, path, 'F'));
+    const edit = await feedEditPath('a');
+    await ann.post(edit, { title: 'A', folder });
+    assert.match((await ann.get(edit)).text, new RegExp(`value="${folder}" selected`));
+    assert.deepEqual(await arrangementAt(OPML), { '': [], F: ['A'] });
+    await ann.post(edit, { title: 'A', folder: '' });
+    assert.deepEqual(await arrangementAt(OPML), { '': ['A'] });
+  });
+
+  it('refuses a blank title and one the list has', async () => {
+    const folder = await newFolder(ann, path, 'F');
+    await newFolder(ann, path, 'G');
+    for (const [title, status, message] of [
+      [' ', 400, /Enter a title/],
+      ['G', 409, /already has a folder called “G”/],
+    ] as const) {
+      for (const action of [`${path}/folders`, `${folder}/edit`]) {
+        const response = await ann.post(action, { title });
+        assert.equal(response.status, status);
+        assert.match(response.text, message);
+      }
+    }
+    assert.equal((await ann.post(`${folder}/edit`, { title: 'F' })).status, 303);
+  });
+
+  it('renames a folder, and deletes it after asking but keeps its feeds', async () => {
+    const folder = await newFolder(ann, path, 'F');
+    found = [feed('a')];
+    await ann.post(`${path}/find`, { address: 'a', folder: idIn(folder) });
+    await ann.post(`${folder}/edit`, { title: ' New  name ' });
+    assert.deepEqual(await arrangementAt(OPML), { '': [], 'New name': ['a & co'] });
+    assert.match((await ann.get(`${folder}/delete`)).text, /Delete New name\?/);
+    await ann.post(`${folder}/delete`);
+    assert.deepEqual(await arrangementAt(OPML), { '': ['a & co'] });
+  });
+
+  it('offers a folder for a new feed only when there is one', async () => {
+    assert.doesNotMatch((await ann.get(path)).text, /<select/);
+    await newFolder(ann, path, 'F');
+    assert.match((await ann.get(path)).text, /<select/);
+  });
+
+  it('remembers the chosen folder through the dialog and an error', async () => {
+    const folder = idIn(await newFolder(ann, path, 'F'));
+    const failed = await ann.post(`${path}/find`, { address: 'x', folder });
+    assert.match(failed.text, new RegExp(`value="${folder}" selected`));
+    found = [feed('a'), feed('b')];
+    const { text } = await ann.post(`${path}/find`, { address: 'a', folder });
+    const kept = /type="hidden" name="folder" value="([^"]*)"/.exec(text)?.[1] ?? '';
+    await ann.post(`${path}/feeds`, { feed: checkboxValues(text), folder: kept });
+    assert.deepEqual(await arrangementAt(OPML), { '': [], F: ['a & co', 'b & co'] });
+  });
+
+  it("refuses the id of another list's or person's folder", async () => {
+    found = [feed('a')];
+    await ann.post(`${path}/find`, { address: 'a' });
+    const edit = await feedEditPath('a');
+    const value = JSON.stringify(feed('b'));
+    found = [feed('b')];
+    for (const browser of [ann, bob]) {
+      const folder = idIn(await newFolder(browser, await browser.newList('Other'), 'F'));
+      assert.notEqual(folder, '');
+      assert.equal((await ann.post(edit, { title: 'x', folder })).status, 404);
+      assert.equal((await ann.post(`${path}/find`, { address: 'b', folder })).status, 404);
+      assert.equal((await ann.post(`${path}/feeds`, { feed: value, folder })).status, 404);
+    }
+    assert.deepEqual(await arrangementAt(OPML), { '': ['a & co'] });
+  });
+
+  it('announces each change to a folder, and no refused one', async () => {
+    const folder = await newFolder(ann, path, 'F');
+    await ann.post(`${path}/folders`, { title: 'F' });
+    assert.equal(announced.length, 1);
+    await ann.post(`${folder}/edit`, { title: 'G' });
+    await ann.post(`${folder}/delete`);
+    assert.deepEqual(announced, Array(3).fill(OPML));
+  });
+});
+
+describe('included lists', () => {
+  const OPML = '/l/ann/blogs.opml';
+  const V = 'https://lists.example/v.opml';
+  let path: string;
+  beforeEach(async () => {
+    path = await ann.newList('Blogs');
+    foundList = listAt(V);
+  });
+  const add = (more: Form = {}) => ann.post(`${path}/find`, { address: 'typed.example', ...more });
+
+  it('includes an OPML list beside the folders, whatever folder was chosen, and says so', async () => {
+    const folder = idIn(await newFolder(ann, path, 'F'));
+    const { text } = await ann.get((await add({ folder })).location);
+    assert.match(text, /Included 1 list, beside the folders and not in one\./);
+    assert.match(text, /none are copied here/);
+    assert.match(text, new RegExp(`href="${V}"`));
+    const { subscriptions, includes } = await published(OPML);
+    assert.deepEqual(includes, [{ title: 'V & co', url: V }]);
+    assert.deepEqual(subscriptions, []);
+    assert.equal(announced.length, 2);
+  });
+
+  it('says so, and announces nothing, when the list already includes it', async () => {
+    await add();
+    assert.match((await ann.get((await add()).location)).text, /already has it/);
+    assert.equal((await published(OPML)).includes.length, 1);
+    assert.equal(announced.length, 1);
+  });
+
+  it('refuses its own address under any name, but not that of another list', async () => {
+    await ann.newList('Other');
+    await browserOf('1 anna 200').get('/');
+    for (const own of ['anna', 'ann', '1']) {
+      foundList = listAt(`${ORIGIN}/l/${own}/blogs.opml`);
+      const { status, text } = await add();
+      assert.equal(status, 400, own);
+      assert.match(text, /A list cannot include itself\./);
+      assert.match(text, /value="typed\.example"/);
+    }
+    for (const other of [`${ORIGIN}/l/anna/other.opml`, 'https://x.example/l/anna/blogs.opml']) {
+      foundList = listAt(other);
+      assert.equal((await add()).status, 303, other);
+    }
+    assert.equal(announced.length, 2);
+  });
+
+  it('renames and removes one, and announces each', async () => {
+    await add();
+    const edit = editPath((await ann.get(path)).text, 'Edit title: V &amp; co');
+    assert.match((await ann.get(edit)).text, /value="V &amp; co"/);
+    assert.equal((await ann.post(edit, { title: ' ' })).status, 400);
+    await ann.post(edit, { title: ' New\nname ' });
+    assert.deepEqual((await published(OPML)).includes, [{ title: 'New name', url: V }]);
+    await ann.post(edit.replace('/edit', '/remove'));
+    assert.deepEqual((await published(OPML)).includes, []);
+    assert.deepEqual(announced, Array(3).fill(OPML));
+  });
+
+  it('refuses one too many, and keeps what was typed', async () => {
+    for (let i = 0; i < MAX_INCLUDES; i++) {
+      foundList = listAt(`https://lists.example/${i}`);
+      await add();
+    }
+    foundList = listAt(V);
+    const { status, text } = await add();
+    assert.equal(status, 409);
+    assert.match(text, /at most 50 included lists/);
+    assert.match(text, /value="typed\.example"/);
+    assert.equal((await published(OPML)).includes.length, MAX_INCLUDES);
+  });
+
+  it('are counted on “Your lists” only when there are any', async () => {
+    assert.doesNotMatch((await ann.get('/')).text, /included list/);
+    await add();
+    assert.match((await ann.get('/')).text, /0 feeds and 1 included list</);
   });
 });
 
@@ -286,9 +515,9 @@ describe('telling readers of changes through rssCloud', () => {
   });
 
   it('announces each change to the feeds in a list', async () => {
-    const rename = /href="([^"]+\/rename)"/.exec((await ann.get(path)).text)?.[1] ?? '';
-    await ann.post(rename, { title: 'New name' });
-    await ann.post(rename.replace('rename', 'remove'));
+    const edit = editPath((await ann.get(path)).text, 'Edit: a &amp; co');
+    await ann.post(edit, { title: 'New name' });
+    await ann.post(edit.replace('/edit', '/remove'));
     assert.deepEqual(announced, Array(3).fill('/l/ann/blogs.opml'));
   });
 
@@ -338,6 +567,131 @@ describe('importing OPML', () => {
     assert.match((await ann.post(`${path}/import`, { file: opml(5) })).location, /added=3$/);
   });
 
+  const OPML = '/l/ann/blogs.opml';
+  const outline = (name: string, more = '') =>
+    `<outline text="${name}" xmlUrl="https://${name}.example/rss" ${more}/>`;
+  const file = (body: string) =>
+    new File(
+      [`<opml xmlns:frss="https://freshrss.org/opml"><body>${body}</body></opml>`],
+      'freshrss.opml',
+    );
+  const foldered = () =>
+    file(`<outline text="F">${outline('a', 'description="About a"')}${outline('b')}</outline>
+      <outline text="V" frss:opmlUrl="https://lists.example/v.opml">${outline('c')}</outline>`);
+
+  it('publishes the folders, descriptions and included lists of the file', async () => {
+    const path = await ann.newList('Blogs');
+    const { location } = await ann.post(`${path}/import`, { file: foldered() });
+    assert.deepEqual(await published(OPML), {
+      ...readOpml(await foldered().text()),
+      title: 'Blogs',
+    });
+    const { text } = await ann.get(location);
+    assert.match(text, /Added 2 feeds\. Included 1 list, beside the folders/);
+    assert.match(text, /href="https:\/\/lists\.example\/v\.opml"/);
+  });
+
+  it('gives folders to feeds imported when lists had none, and says so', async () => {
+    const path = await ann.newList('Blogs');
+    await ann.post(`${path}/import`, { file: file(outline('a') + outline('b') + outline('c')) });
+    const { location } = await ann.post(`${path}/import`, { file: foldered() });
+    const { text } = await ann.get(location);
+    assert.match(text, /Moved 2 feeds already in the list into folders\./);
+    assert.doesNotMatch(text, /Nothing to add/);
+    const { subscriptions, folders } = await published(OPML);
+    assert.deepEqual(folders, readOpml(await foldered().text()).folders);
+    assert.deepEqual(
+      subscriptions.map(({ title }) => title),
+      ['c'],
+    );
+    assert.equal(announced.length, 2);
+  });
+
+  it('changes and announces nothing when the same file comes again', async () => {
+    const path = await ann.newList('Blogs');
+    await ann.post(`${path}/import`, { file: foldered() });
+    const before = await (await app.request(OPML)).text();
+    const { location } = await ann.post(`${path}/import`, { file: foldered() });
+    assert.match((await ann.get(location)).text, /Nothing to add/);
+    assert.equal(await (await app.request(OPML)).text(), before);
+    assert.equal(announced.length, 1);
+  });
+
+  it('keeps the title and the folder a person gave a feed', async () => {
+    const path = await ann.newList('Blogs');
+    await ann.post(`${path}/import`, { file: file(outline('a') + outline('b')) });
+    const folder = idIn(await newFolder(ann, path, 'Mine'));
+    const { text } = await ann.get(path);
+    await ann.post(editPath(text, 'Edit: a'), { title: 'My a', folder });
+    await ann.post(`${path}/import`, {
+      file: file(
+        `<outline text="F">${outline('a')}</outline><outline text="G">${outline('b')}</outline>`,
+      ),
+    });
+    assert.deepEqual(await arrangementAt(OPML), { '': [], G: ['b'], Mine: ['My a'] });
+    // The published list would name an empty folder, which readOpml leaves out.
+    assert.doesNotMatch((await ann.get(path)).text, /Edit folder: F/);
+  });
+
+  it('fills in a description that is missing, and says so', async () => {
+    const path = await ann.newList('Blogs');
+    const body = (more: string) => file(`<outline text="F">${outline('a', more)}</outline>`);
+    await ann.post(`${path}/import`, { file: body('') });
+    const { location } = await ann.post(`${path}/import`, { file: body('description="D"') });
+    assert.match((await ann.get(location)).text, /gained descriptions/);
+    await ann.post(`${path}/import`, { file: body('description="Other"') });
+    const [folder] = (await published(OPML)).folders;
+    assert.equal(folder?.subscriptions[0]?.description, 'D');
+    assert.equal(announced.length, 2);
+  });
+
+  const include = (title: string, url: string) =>
+    `<outline type="include" text="${title}" url="${url}"/>`;
+
+  it('includes the lists it lacks, keeps those it has, and leaves itself out', async () => {
+    const path = await ann.newList('Blogs');
+    await ann.post(`${path}/import`, { file: file(include('Mine', 'https://x.example/a')) });
+    const { location } = await ann.post(`${path}/import`, {
+      file: file(
+        include('Theirs', 'https://x.example/a') +
+          include('B', 'https://x.example/b') +
+          include('C', 'https://x.example/c') +
+          include('Itself', `${ORIGIN}${OPML}`),
+      ),
+    });
+    assert.match((await ann.get(location)).text, /Included 2 lists/);
+    assert.deepEqual(
+      (await published(OPML)).includes.map(({ title }) => title),
+      ['B', 'C', 'Mine'],
+    );
+  });
+
+  it('adds none of a file that includes too many lists', async () => {
+    const path = await ann.newList('Blogs');
+    const lists = Array.from({ length: MAX_INCLUDES + 1 }, (_, i) =>
+      include(`${i}`, `https://x.example/${i}`),
+    );
+    const { status, text } = await ann.post(`${path}/import`, {
+      file: file(outline('a') + lists.join('')),
+    });
+    assert.equal(status, 409);
+    assert.match(text, /at most 50 included lists/);
+    const { subscriptions, includes } = await published(OPML);
+    assert.deepEqual([subscriptions, includes], [[], []]);
+  });
+
+  it('adds none of a file with too many folders', async () => {
+    const path = await ann.newList('Blogs');
+    const folders = Array.from(
+      { length: MAX_FOLDERS + 1 },
+      (_, i) => `<outline text="F${i}">${outline(`f${i}`)}</outline>`,
+    );
+    const { status, text } = await ann.post(`${path}/import`, { file: file(folders.join('')) });
+    assert.equal(status, 409);
+    assert.match(text, /at most 500 folders/);
+    assert.deepEqual(await arrangementAt(OPML), { '': [] });
+  });
+
   it('refuses a file that is not OPML, or none', async () => {
     const path = await ann.newList('Blogs');
     for (const file of [new File(['hello'], 'x.txt'), '']) {
@@ -353,6 +707,33 @@ describe('importing OPML', () => {
     assert.equal(status, 409);
     assert.match(text, /at most 5,000 feeds/);
     assert.deepEqual(await titlesAt('/l/ann/blogs.opml'), []);
+  });
+});
+
+describe('upgrading a database', () => {
+  it('keeps the lists and feeds made before there were folders', (t) => {
+    const folder = mkdtempSync(join(tmpdir(), 'opmlwomp-'));
+    t.after(() => rmSync(folder, { recursive: true }));
+    const file = join(folder, 'v1.db');
+    const v1 = new DatabaseSync(file);
+    v1.exec(`${MIGRATIONS[0]}
+      CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+      INSERT INTO schema_migrations VALUES (1, '2026-01-01T00:00:00.000Z');
+      INSERT INTO lists VALUES ('l', '1', 'blogs', 'Blogs', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+      INSERT INTO subscriptions VALUES ('f', 'l', 'https://a.example/rss', 'A', NULL);`);
+    v1.close();
+    for (const opening of ['first', 'second']) {
+      const upgraded = new Store(file);
+      const [list] = upgraded.lists.listFor(ownerId('1'));
+      assert.ok(list, opening);
+      assert.deepEqual(upgraded.lists.contentsOf(list), {
+        title: 'Blogs',
+        subscriptions: [{ id: 'f', title: 'A', feedUrl: 'https://a.example/rss' }],
+        includes: [],
+        folders: [],
+      });
+      upgraded.close();
+    }
   });
 });
 

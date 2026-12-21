@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { Url } from '@wompland/domain';
 
-import { discoverFeeds, DiscoveryError } from '../src/discover/discover.ts';
+import { discover, DiscoveryError } from '../src/discover/discover.ts';
 import { UnreachableError, type LoadDocument } from '../src/discover/document.ts';
 
 type Reply = string | { body: string; status?: number; url?: string };
@@ -30,12 +30,18 @@ const page = (...links: string[]) => `<!doctype html><html><head>${links.join(''
 const link = (href: string, type = 'application/rss+xml') =>
   `<link rel="alternate" type="${type}" href="${href}">`;
 
+/** The feeds behind an address that is not an OPML list. */
+async function feedsAt(address: string, load: LoadDocument) {
+  const found = await discover(address, load);
+  assert.equal(found.kind, 'feeds');
+  return found.feeds;
+}
 const urlsOf = async (address: string, pages: Record<string, Reply>) =>
-  (await discoverFeeds(address, web(pages))).map((feed) => feed.feedUrl);
+  (await feedsAt(address, web(pages))).map((feed) => feed.feedUrl);
 
 describe('an address that is already a feed', () => {
   it('reads RSS', async () => {
-    const feeds = await discoverFeeds(
+    const feeds = await feedsAt(
       'https://a.example/rss',
       web({ 'https://a.example/rss': rss('Tom &amp; Ann&#8217;s', 'https://a.example/') }),
     );
@@ -50,7 +56,7 @@ describe('an address that is already a feed', () => {
   });
 
   it('reads Atom, taking the site from the alternate link', async () => {
-    const feeds = await discoverFeeds(
+    const feeds = await feedsAt(
       'https://a.example/atom',
       web({ 'https://a.example/atom': atom('A', '/home') }),
     );
@@ -67,8 +73,7 @@ describe('an address that is already a feed', () => {
   it('decodes an Atom title once, or twice when it is HTML', async () => {
     const titleOf = async (title: string) => {
       const feed = `<feed xmlns="http://www.w3.org/2005/Atom">${title}</feed>`;
-      return (await discoverFeeds('https://a.example/', web({ 'https://a.example/': feed })))[0]
-        ?.title;
+      return (await feedsAt('https://a.example/', web({ 'https://a.example/': feed })))[0]?.title;
     };
     assert.equal(await titleOf('<title type="html">A &amp;amp; &lt;b>B&lt;/b></title>'), 'A & B');
     assert.equal(await titleOf('<title>A &amp;amp; B</title>'), 'A &amp; B');
@@ -80,13 +85,13 @@ describe('an address that is already a feed', () => {
       title: 'J',
       home_page_url: 'https://a.example/',
     });
-    const [feed] = await discoverFeeds('https://a.example/j', web({ 'https://a.example/j': body }));
+    const [feed] = await feedsAt('https://a.example/j', web({ 'https://a.example/j': body }));
     assert.deepEqual([feed?.format, feed?.title], ['JSON Feed', 'J']);
   });
 
   it('reads RSS 1.0 and names an untitled feed after its host', async () => {
     const body = '<rdf:RDF><channel></channel></rdf:RDF>';
-    const [feed] = await discoverFeeds('https://a.example/r', web({ 'https://a.example/r': body }));
+    const [feed] = await feedsAt('https://a.example/r', web({ 'https://a.example/r': body }));
     assert.equal(feed?.title, 'a.example');
   });
 
@@ -94,6 +99,35 @@ describe('an address that is already a feed', () => {
     const pages = { 'https://a.example/rss': { body: rss('A'), url: 'https://cdn.example/1' } };
     assert.deepEqual(await urlsOf('https://a.example/rss', pages), ['https://a.example/rss']);
   });
+});
+
+describe('an address that is an OPML list', () => {
+  const at = 'https://a.example/l.opml';
+  const opml = (head: string) => `<?xml version="1.0"?><opml version="2.0">${head}<body/></opml>`;
+
+  it('gives the list with its title, at the address typed', async () => {
+    const body = `\uFEFF${opml('<head><title>Tom &amp; Ann</title></head>')}`;
+    const pages = { [at]: { body, url: 'https://cdn.example/1' } };
+    assert.deepEqual(await discover(' a.example/l.opml ', web(pages)), {
+      kind: 'list',
+      include: { title: 'Tom & Ann', url: at },
+    });
+  });
+
+  it('names an untitled list after its host', async () => {
+    const found = await discover(at, web({ [at]: opml('') }));
+    assert.deepEqual(found, { kind: 'list', include: { title: 'a.example', url: at } });
+  });
+
+  for (const [what, reply] of Object.entries({
+    'an error page': { body: opml(''), status: 404 },
+    'a broken document': '<opml',
+    'a page that shows OPML': page('<pre><opml></opml></pre>'),
+  })) {
+    it(`takes ${what} for no list`, async () => {
+      await assert.rejects(discover(at, web({ [at]: reply })), DiscoveryError);
+    });
+  }
 });
 
 describe('an address typed by hand', () => {
@@ -120,7 +154,7 @@ describe('an address typed by hand', () => {
     'https://me:pw@a.example/',
   ]) {
     it(`refuses "${address}"`, async () => {
-      await assert.rejects(discoverFeeds(address, web({})), /Enter a web address/);
+      await assert.rejects(discover(address, web({})), /Enter a web address/);
     });
   }
 });
@@ -137,7 +171,7 @@ describe('a web page', () => {
       'https://a.example/rss': rss('Posts'),
       'https://a.example/atom': atom('Comments', 'https://a.example/'),
     };
-    const feeds = await discoverFeeds('https://a.example/post', web(pages));
+    const feeds = await feedsAt('https://a.example/post', web(pages));
     assert.deepEqual(
       feeds.map(({ title, feedUrl, siteUrl }) => [title, feedUrl, siteUrl]),
       [
@@ -191,13 +225,13 @@ describe('a page that names no feed', () => {
   it('says so when the root names none either', async () => {
     const pages = { 'https://a.example/x': page(), 'https://a.example/': page() };
     await assert.rejects(
-      discoverFeeds('https://a.example/x', web(pages)),
+      discover('https://a.example/x', web(pages)),
       new DiscoveryError('No feed found at that address or on the front page of a.example.'),
     );
   });
 
   it('says so when the site cannot be reached', async () => {
-    await assert.rejects(discoverFeeds('a.example', web({})), /Could not reach a\.example/);
+    await assert.rejects(discover('a.example', web({})), /Could not reach a\.example/);
   });
 });
 
@@ -259,6 +293,6 @@ describe('YouTube', () => {
 
   it('says so when there is no feed', async () => {
     const missing = { [`${YT}/@nobody`]: { body: page(), status: 404 } };
-    await assert.rejects(discoverFeeds(`${YT}/@nobody`, web(missing)), /YouTube has no feed/);
+    await assert.rejects(discover(`${YT}/@nobody`, web(missing)), /YouTube has no feed/);
   });
 });

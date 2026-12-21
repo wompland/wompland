@@ -1,7 +1,10 @@
 import type { Subscription, Url } from '@wompland/domain';
 
-import { cleanTitle } from '../subscription.ts';
+import type { OpmlInclude } from '../opml/opml-list.ts';
+import { NotOpmlError, readOpml } from '../opml/read-opml.ts';
+import { titleOrHost } from '../subscription.ts';
 import { webUrl } from '../web-url.ts';
+import { rootName } from '../xml.ts';
 import { UnreachableError, type LoadDocument, type LoadedDocument } from './document.ts';
 import { findFeedLinks } from './feed-links.ts';
 import { readFeed, type FeedFormat } from './read-feed.ts';
@@ -17,16 +20,24 @@ export class DiscoveryError extends Error {}
 /** A page can name a feed for each tag or language; past this many, the rest are left out. */
 const MAX_LINKS = 20;
 
+/** What is behind an address: feeds, or an OPML list, which can be included whole. */
+export type Discovery =
+  { kind: 'feeds'; feeds: FoundFeed[] } | { kind: 'list'; include: OpmlInclude };
+
 /**
- * Finds the feeds behind an address. An address that is a feed is the one answer.
- * Otherwise they are the feeds the page names in its `<link>` tags, or, when it names
+ * Finds what is behind an address. One that is an OPML list or a feed is the answer.
+ * Otherwise it is the feeds the page names in its `<link>` tags, or, when it names
  * none, those of the site's front page. Every feed given has been read, so a broken
- * link is never offered. Throws a `DiscoveryError` when there is none.
+ * link is never offered. Throws a `DiscoveryError` when there is nothing.
  */
-export async function discoverFeeds(address: string, load: LoadDocument): Promise<FoundFeed[]> {
+export async function discover(address: string, load: LoadDocument): Promise<Discovery> {
   const urls = urlsFor(address);
   const sources = youtubeSources(urls[0]);
-  return sources.length > 0 ? youtubeFeeds(sources, load) : siteFeeds(urls, load);
+  if (sources.length > 0) return { kind: 'feeds', feeds: await youtubeFeeds(sources, load) };
+  const { asked, page } = await firstReachable(urls, load);
+  const include = asInclude(asked, page);
+  if (include !== undefined) return { kind: 'list', include };
+  return { kind: 'feeds', feeds: await siteFeeds(asked, page, load) };
 }
 
 /** An address typed without a scheme is tried as https, then as http. */
@@ -42,8 +53,22 @@ function urlsFor(address: string): [Url, ...Url[]] {
   return [first, ...rest];
 }
 
-async function siteFeeds(urls: [Url, ...Url[]], load: LoadDocument): Promise<FoundFeed[]> {
-  const { asked, page } = await firstReachable(urls, load);
+/** Gives undefined for a document that is not OPML. */
+function asInclude(asked: Url, { ok, body }: LoadedDocument): OpmlInclude | undefined {
+  if (!ok || rootName(body) !== 'opml') return undefined;
+  try {
+    return { title: titleOrHost(readOpml(body).title, asked), url: asked };
+  } catch (error) {
+    if (error instanceof NotOpmlError) return undefined;
+    throw error;
+  }
+}
+
+async function siteFeeds(
+  asked: Url,
+  page: LoadedDocument,
+  load: LoadDocument,
+): Promise<FoundFeed[]> {
   const feeds = await feedsOf(asked, page, load);
   if (feeds.length > 0) return feeds;
   const root = new URL('/', page.url).href as Url;
@@ -99,7 +124,7 @@ function asFeed(asked: Url, document: LoadedDocument): FoundFeed | undefined {
   if (head === undefined) return undefined;
   return {
     format: head.format,
-    title: cleanTitle(head.title ?? '') || new URL(asked).hostname,
+    title: titleOrHost(head.title ?? '', asked),
     feedUrl: asked,
     ...(head.siteUrl !== undefined && { siteUrl: head.siteUrl }),
   };

@@ -1,34 +1,42 @@
 import { html } from 'hono/html';
 
-import type { List, ListedFeed } from '../db/lists.ts';
-import { MAX_TITLE_LENGTH } from '../subscription.ts';
+import type { List, ListedFeed, ListedFolder } from '../db/lists.ts';
+import { folderOptions } from './folder-options.ts';
 import { formField } from './form-field.ts';
 import { pageLayout, type Html } from './layout.ts';
+import { titleField } from './title-field.ts';
 
-export function renameFeedPage(list: List, feed: ListedFeed, error?: string): Html {
+export interface EditFeedProps {
+  list: List;
+  folders: ListedFolder[];
+  feed: ListedFeed;
+  error?: string;
+}
+
+export function editFeedPage({ list, folders, feed, error }: EditFeedProps): Html {
   return pageLayout(
-    { title: 'Rename feed' },
-    html`<h1 class="text-h2 md:text-h1 mb-2 font-bold tracking-tight">Rename feed</h1>
+    { title: 'Edit feed' },
+    html`<h1 class="text-h2 md:text-h1 mb-2 font-bold tracking-tight">Edit feed</h1>
       <p class="text-small mb-6 font-mono">${feed.feedUrl}</p>
       <form
         class="flex flex-col gap-5"
         method="post"
-        action="/lists/${list.id}/feeds/${feed.id}/rename"
+        action="/lists/${list.id}/feeds/${feed.id}/edit"
       >
-        ${formField({
-          name: 'title',
+        ${titleField({
           label: 'Title',
           hint: `The feed’s name in “${list.title}”. The feed itself does not change.`,
+          value: feed.title,
           error,
+        })}
+        ${formField({
+          name: 'folder',
+          label: 'Folder',
+          hint: 'Make new folders on the list’s page.',
           control: (attributes) =>
-            html`<input
-              class="input aria-invalid:border-error w-full"
-              value="${feed.title}"
-              maxlength="${MAX_TITLE_LENGTH}"
-              autocomplete="off"
-              required
-              ${attributes}
-            />`,
+            html`<select class="select w-full" ${attributes}>
+              ${folderOptions(folders, feed.folderId)}
+            </select>`,
         })}
         <div class="flex gap-2">
           <button class="btn btn-primary" type="submit">Save</button>

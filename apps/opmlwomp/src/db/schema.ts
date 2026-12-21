@@ -27,4 +27,24 @@ export const MIGRATIONS = [
   ) STRICT;
   CREATE INDEX usernames_by_owner ON usernames (owner);
   `,
+  `
+  CREATE TABLE folders (
+    id TEXT PRIMARY KEY,
+    list_id TEXT NOT NULL REFERENCES lists (id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    UNIQUE (list_id, title)
+  ) STRICT;
+
+  CREATE TABLE includes (
+    id TEXT PRIMARY KEY,
+    list_id TEXT NOT NULL REFERENCES lists (id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    UNIQUE (list_id, url)
+  ) STRICT;
+
+  ALTER TABLE subscriptions ADD COLUMN folder_id TEXT REFERENCES folders (id) ON DELETE SET NULL;
+  ALTER TABLE subscriptions ADD COLUMN description TEXT;
+  CREATE INDEX subscriptions_by_folder ON subscriptions (folder_id);
+  `,
 ];

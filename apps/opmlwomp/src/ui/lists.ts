@@ -1,7 +1,7 @@
 import { html } from 'hono/html';
 
 import type { List, ListSummary } from '../db/lists.ts';
-import { countFeeds } from './count-feeds.ts';
+import { countContents } from './counts.ts';
 import { pageLayout, type Html } from './layout.ts';
 
 /** Everything the signed-in person publishes. */
@@ -29,12 +29,12 @@ function emptyState(): Html {
 function listOfLists(lists: ListSummary[]): Html {
   return html`<ul class="border-base-content divide-base-content divide-y-2 border-y-2">
     ${lists.map(
-      ({ id, title, feedCount }) =>
+      ({ id, title, feedCount, includeCount }) =>
         html`<li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-4">
           <h2 class="text-h3 min-w-0 font-bold">
             <a class="link link-primary" href="/lists/${id}">${title}</a>
           </h2>
-          <p class="text-small text-(--muted)">${countFeeds(feedCount)}</p>
+          <p class="text-small text-(--muted)">${countContents(feedCount, includeCount)}</p>
         </li>`,
     )}
   </ul>`;

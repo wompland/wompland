@@ -8,9 +8,9 @@ import { log, startTelemetry } from '@wompland/telemetry';
 
 import { loadConfig, type Config } from './config.ts';
 import { Store } from './db/store.ts';
-import { discoverFeeds } from './discover/discover.ts';
+import { discover } from './discover/discover.ts';
 import { documentLoader } from './discover/document.ts';
-import { createApp, type FindFeeds } from './http/app.ts';
+import { createApp, type Discover } from './http/app.ts';
 
 /** Below compose's `stop_grace_period`, so the store closes before SIGKILL. */
 const TELEMETRY_DEADLINE_MS = 5_000;
@@ -31,7 +31,7 @@ function main(): void {
   const app = createApp({
     store,
     config,
-    findFeeds: feedFinder(config),
+    discover: discoverer(config),
     signIn:
       config.signIn &&
       new OidcClient({ config: config.signIn, cookiePrefix: 'opmlwomp', silentSignIn: true }),
@@ -48,12 +48,12 @@ function main(): void {
   });
 }
 
-function feedFinder(config: Config): FindFeeds {
+function discoverer(config: Config): Discover {
   const outbound = outboundFetchFor(config);
   const { userAgent } = config;
   return (address) => {
     const signal = AbortSignal.timeout(DISCOVERY_DEADLINE_MS);
-    return discoverFeeds(address, documentLoader({ outbound, userAgent, signal }));
+    return discover(address, documentLoader({ outbound, userAgent, signal }));
   };
 }
 
