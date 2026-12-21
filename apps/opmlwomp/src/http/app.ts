@@ -8,7 +8,7 @@ import { HTTPException } from 'hono/http-exception';
 
 import type { Config } from '../config.ts';
 import type { Store } from '../db/store.ts';
-import type { FoundFeed } from '../discover/discover.ts';
+import type { Discovery } from '../discover/discover.ts';
 import { LOCAL_OWNER, ownerId, type OwnerId } from '../owner.ts';
 import { homePage } from '../ui/home.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
@@ -19,13 +19,13 @@ import { sharedRoutes } from './shared.ts';
 /** The part of the sign-in client the app uses. */
 export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn' | 'bearerSubject'>;
 
-/** The feeds behind an address a person typed, or a `DiscoveryError`. */
-export type FindFeeds = (address: string) => Promise<FoundFeed[]>;
+/** What is behind an address a person typed, or a `DiscoveryError`. */
+export type Discover = (address: string) => Promise<Discovery>;
 
 export interface AppDeps {
   store: Store;
   config: Config;
-  findFeeds: FindFeeds;
+  discover: Discover;
   /** When set, managing lists needs a signed-in, allowed person. Without it, anyone may. */
   signIn?: SignIn | undefined;
   /** Tells readers when a published list changes. Without it, they find out when they next poll. */

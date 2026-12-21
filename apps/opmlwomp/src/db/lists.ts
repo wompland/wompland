@@ -1,8 +1,10 @@
-import type { Subscription, Url } from '@wompland/domain';
+import type { Url } from '@wompland/domain';
 
 import { ConflictError, NotFoundError } from '../errors.ts';
 import type { ListDraft } from '../list-draft.ts';
+import type { OpmlFolder, OpmlInclude, OpmlList } from '../opml/opml-list.ts';
 import { ownerId, type OwnerId } from '../owner.ts';
+import type { Feed } from '../subscription.ts';
 import type { Database, Row } from './database.ts';
 
 /** One person's OPML list, published under a slug of their own. */
@@ -16,23 +18,59 @@ export interface List extends ListDraft {
 
 export interface ListSummary extends List {
   feedCount: number;
+  includeCount: number;
 }
 
 /** A feed in a list. */
-export interface ListedFeed extends Subscription {
+export interface ListedFeed extends Feed {
+  id: string;
+  /** The folder it is in, if any. */
+  folderId?: string;
+}
+
+/** Another list that a list includes. */
+export interface ListedInclude extends OpmlInclude {
   id: string;
 }
 
-export const MAX_FEEDS = 5_000;
+/** A folder in a list, with the feeds in it. */
+export interface ListedFolder extends OpmlFolder {
+  id: string;
+  subscriptions: ListedFeed[];
+}
 
-/** The list already holds as many feeds as it may. */
+/** A list as it is published, with the ids of what is in it. */
+export interface ListContents extends OpmlList {
+  subscriptions: ListedFeed[];
+  includes: ListedInclude[];
+  folders: ListedFolder[];
+}
+
+/** What came of giving feeds or other lists to a list. */
+export interface AddOutcome {
+  /** How many feeds were new to it. */
+  added: number;
+  /** How many it already had in no folder, and now has in one. */
+  filed: number;
+  /** How many other lists it now includes that it did not. */
+  included: number;
+  /** Whether anything changed, which a description can do alone. */
+  changed: boolean;
+}
+
+export const MAX_FEEDS = 5_000;
+export const MAX_FOLDERS = 500;
+/** RiverWomp reads this many of the lists that a list includes. */
+export const MAX_INCLUDES = 50;
+
+/** The list would hold more of something than it may. */
 export class ListFullError extends Error {
-  constructor() {
-    super(`A list holds at most ${MAX_FEEDS.toLocaleString('en-US')} feeds.`);
+  constructor(what: 'feeds' | 'folders' | 'included lists', limit: number) {
+    super(`A list holds at most ${limit.toLocaleString('en-US')} ${what}.`);
   }
 }
 
-/** People's lists and the feeds in them. Someone else's list is not found, so its id reveals nothing. */
+/** People's lists, with what is in them. Someone else's list is not found, so its id reveals nothing. */
 export class ListRepository {
   private readonly db: Database;
 
@@ -43,11 +81,16 @@ export class ListRepository {
   listFor(owner: OwnerId): ListSummary[] {
     return this.db
       .all(
-        `SELECT lists.*, (SELECT count(*) FROM subscriptions WHERE list_id = lists.id) AS feed_count
+        `SELECT lists.*, (SELECT count(*) FROM subscriptions WHERE list_id = lists.id) AS feed_count,
+                (SELECT count(*) FROM includes WHERE list_id = lists.id) AS include_count
          FROM lists WHERE owner = ? ORDER BY title COLLATE NOCASE, created_at`,
         owner,
       )
-      .map((row) => ({ ...toList(row), feedCount: row.feed_count as number }));
+      .map((row) => ({
+        ...toList(row),
+        feedCount: row.feed_count as number,
+        includeCount: row.include_count as number,
+      }));
   }
 
   getOwned(owner: OwnerId, id: string): List {
@@ -88,14 +131,19 @@ export class ListRepository {
     this.db.run('DELETE FROM lists WHERE id = ?', list.id);
   }
 
-  /** The list's feeds by title, the order they are published in. */
-  feedsOf(list: List): ListedFeed[] {
-    return this.db
-      .all(
-        'SELECT * FROM subscriptions WHERE list_id = ? ORDER BY title COLLATE NOCASE, feed_url',
-        list.id,
-      )
-      .map(toFeed);
+  /** Everything in the list by title, the order it is published in. */
+  contentsOf(list: List): ListContents {
+    const feeds = Map.groupBy(this.feedsOf(list), ({ folderId }) => folderId);
+    const folders = this.db
+      .all('SELECT * FROM folders WHERE list_id = ? ORDER BY title COLLATE NOCASE, title', list.id)
+      .map((row): ListedFolder => {
+        const id = row.id as string;
+        return { id, title: row.title as string, subscriptions: feeds.get(id) ?? [] };
+      });
+    const includes = this.db
+      .all('SELECT * FROM includes WHERE list_id = ? ORDER BY title COLLATE NOCASE, url', list.id)
+      .map(toInclude);
+    return { title: list.title, subscriptions: feeds.get(undefined) ?? [], includes, folders };
   }
 
   getFeed(list: List, id: string): ListedFeed {
@@ -108,29 +156,50 @@ export class ListRepository {
     return toFeed(row);
   }
 
-  /** Adds the feeds that the list lacks, all or none, and returns how many those were. */
-  addFeeds(list: List, feeds: Subscription[]): number {
-    return this.db.transaction(() => {
-      let added = 0;
-      for (const { title, feedUrl, siteUrl } of feeds) {
-        added += this.db.run(
-          `INSERT INTO subscriptions (id, list_id, feed_url, title, site_url) VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT (list_id, feed_url) DO NOTHING`,
-          crypto.randomUUID(),
-          list.id,
-          feedUrl,
-          title,
-          siteUrl ?? null,
-        );
-      }
-      if (this.countFeeds(list) > MAX_FEEDS) throw new ListFullError();
-      if (added > 0) this.touch(list);
-      return added;
-    });
+  getFolder(list: List, id: string): ListedFolder {
+    const folder = this.contentsOf(list).folders.find((one) => one.id === id);
+    if (!folder) throw new NotFoundError(`No folder with id ${id}`);
+    return folder;
   }
 
-  renameFeed(list: List, feed: ListedFeed, title: string): void {
-    this.db.run('UPDATE subscriptions SET title = ? WHERE id = ?', title, feed.id);
+  getInclude(list: List, id: string): ListedInclude {
+    const row = this.db.get('SELECT * FROM includes WHERE id = ? AND list_id = ?', id, list.id);
+    if (!row) throw new NotFoundError(`No included list with id ${id}`);
+    return toInclude(row);
+  }
+
+  /**
+   * Adds the feeds that the list lacks to the folder, if one is given, all or none. One
+   * that the list has in no folder moves there.
+   */
+  addFeeds(list: List, feeds: Feed[], folder?: ListedFolder): AddOutcome {
+    return this.fill(list, () => feeds.map((feed) => this.addFeed(list, feed, folder?.id)));
+  }
+
+  /** Includes the other list, unless the list already does. */
+  include(list: List, other: OpmlInclude): AddOutcome {
+    return this.fill(list, () => [this.addInclude(list, other)]);
+  }
+
+  /**
+   * Adds what the list lacks of an OPML document, all or none. What the person already
+   * arranged stays: a feed keeps its title and its folder, and gains only what it had not.
+   */
+  importOpml(list: List, { subscriptions, includes, folders }: OpmlList): AddOutcome {
+    return this.fill(list, () => [
+      ...subscriptions.map((feed) => this.addFeed(list, feed)),
+      ...includes.map((include) => this.addInclude(list, include)),
+      ...this.importFolders(list, folders),
+    ]);
+  }
+
+  updateFeed(list: List, feed: ListedFeed, title: string, folder?: ListedFolder): void {
+    this.db.run(
+      'UPDATE subscriptions SET title = ?, folder_id = ? WHERE id = ?',
+      title,
+      folder?.id ?? null,
+      feed.id,
+    );
     this.touch(list);
   }
 
@@ -139,9 +208,146 @@ export class ListRepository {
     this.touch(list);
   }
 
-  private countFeeds(list: List): number {
-    const row = this.db.get('SELECT count(*) AS n FROM subscriptions WHERE list_id = ?', list.id);
-    return Number(row?.n);
+  renameInclude(list: List, include: ListedInclude, title: string): void {
+    this.db.run('UPDATE includes SET title = ? WHERE id = ?', title, include.id);
+    this.touch(list);
+  }
+
+  removeInclude(list: List, include: ListedInclude): void {
+    this.db.run('DELETE FROM includes WHERE id = ?', include.id);
+    this.touch(list);
+  }
+
+  createFolder(list: List, title: string): void {
+    this.assertFolderTitleFree(list, title);
+    this.db.transaction(() => {
+      this.insertFolder(list, title);
+      this.assertNotOverfull(list);
+      this.touch(list);
+    });
+  }
+
+  renameFolder(list: List, folder: ListedFolder, title: string): void {
+    if (title !== folder.title) this.assertFolderTitleFree(list, title);
+    this.db.run('UPDATE folders SET title = ? WHERE id = ?', title, folder.id);
+    this.touch(list);
+  }
+
+  /** The feeds in the folder stay in the list. */
+  deleteFolder(list: List, folder: ListedFolder): void {
+    this.db.run('DELETE FROM folders WHERE id = ?', folder.id);
+    this.touch(list);
+  }
+
+  private feedsOf(list: List): ListedFeed[] {
+    return this.db
+      .all(
+        'SELECT * FROM subscriptions WHERE list_id = ? ORDER BY title COLLATE NOCASE, feed_url',
+        list.id,
+      )
+      .map(toFeed);
+  }
+
+  /** Runs `work`, which adds feeds or includes lists, unless they overfill the list. */
+  private fill(list: List, work: () => ItemOutcome[]): AddOutcome {
+    return this.db.transaction(() => {
+      const changesBefore = this.db.totalChanges();
+      const outcomes = work();
+      this.assertNotOverfull(list);
+      const changed = this.db.totalChanges() > changesBefore;
+      if (changed) this.touch(list);
+      const count = (wanted: ItemOutcome) => outcomes.filter((one) => one === wanted).length;
+      return {
+        added: count('added'),
+        filed: count('filed'),
+        included: count('included'),
+        changed,
+      };
+    });
+  }
+
+  /** Adds a feed, or gives the one the list has the folder and the description it lacks. */
+  private addFeed(list: List, feed: Feed, folderId: string | null = null): ItemOutcome {
+    const { title, feedUrl, siteUrl, description = null } = feed;
+    const added = this.db.run(
+      `INSERT INTO subscriptions (id, list_id, folder_id, feed_url, title, site_url, description)
+       VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (list_id, feed_url) DO NOTHING`,
+      crypto.randomUUID(),
+      list.id,
+      folderId,
+      feedUrl,
+      title,
+      siteUrl ?? null,
+      description,
+    );
+    if (added > 0) return 'added';
+    const filled = (column: 'folder_id' | 'description', value: string | null) =>
+      value !== null &&
+      this.db.run(
+        `UPDATE subscriptions SET ${column} = ? WHERE list_id = ? AND feed_url = ? AND ${column} IS NULL`,
+        value,
+        list.id,
+        feedUrl,
+      ) > 0;
+    filled('description', description);
+    return filled('folder_id', folderId) ? 'filed' : 'kept';
+  }
+
+  private addInclude(list: List, { title, url }: OpmlInclude): ItemOutcome {
+    const included = this.db.run(
+      `INSERT INTO includes (id, list_id, url, title) VALUES (?, ?, ?, ?)
+       ON CONFLICT (list_id, url) DO NOTHING`,
+      crypto.randomUUID(),
+      list.id,
+      url,
+      title,
+    );
+    return included > 0 ? 'included' : 'kept';
+  }
+
+  private importFolders(list: List, folders: OpmlFolder[]): ItemOutcome[] {
+    const filed = new Set(
+      this.feedsOf(list).flatMap(({ feedUrl, folderId }) => (folderId ? feedUrl : [])),
+    );
+    return folders.flatMap(({ title, subscriptions }) => {
+      // Otherwise importing a file again would bring back, empty, a folder the person renamed.
+      const needed = subscriptions.some(({ feedUrl }) => !filed.has(feedUrl));
+      const folderId = needed
+        ? (this.folderIdOf(list, title) ?? this.insertFolder(list, title))
+        : undefined;
+      return subscriptions.map((feed) => this.addFeed(list, feed, folderId));
+    });
+  }
+
+  private folderIdOf(list: List, title: string): string | undefined {
+    const row = this.db.get(
+      'SELECT id FROM folders WHERE list_id = ? AND title = ?',
+      list.id,
+      title,
+    );
+    return row?.id as string | undefined;
+  }
+
+  /** Returns the new folder's id. */
+  private insertFolder(list: List, title: string): string {
+    const id = crypto.randomUUID();
+    this.db.run('INSERT INTO folders (id, list_id, title) VALUES (?, ?, ?)', id, list.id, title);
+    return id;
+  }
+
+  private assertNotOverfull(list: List): void {
+    const row = this.db.get(
+      `SELECT (SELECT count(*) FROM subscriptions WHERE list_id = lists.id) AS feeds,
+              (SELECT count(*) FROM folders WHERE list_id = lists.id) AS folders,
+              (SELECT count(*) FROM includes WHERE list_id = lists.id) AS includes
+       FROM lists WHERE id = ?`,
+      list.id,
+    );
+    if (Number(row?.feeds) > MAX_FEEDS) throw new ListFullError('feeds', MAX_FEEDS);
+    if (Number(row?.folders) > MAX_FOLDERS) throw new ListFullError('folders', MAX_FOLDERS);
+    if (Number(row?.includes) > MAX_INCLUDES) {
+      throw new ListFullError('included lists', MAX_INCLUDES);
+    }
   }
 
   private touch(list: List): void {
@@ -153,7 +359,16 @@ export class ListRepository {
       throw new ConflictError(`You already have a list with the slug "${slug}".`);
     }
   }
+
+  private assertFolderTitleFree(list: List, title: string): void {
+    if (this.folderIdOf(list, title) !== undefined) {
+      throw new ConflictError(`This list already has a folder called “${title}”.`);
+    }
+  }
 }
+
+/** What came of one feed or included list. */
+type ItemOutcome = 'added' | 'filed' | 'included' | 'kept';
 
 function toList(row: Row): List {
   return {
@@ -168,10 +383,18 @@ function toList(row: Row): List {
 
 function toFeed(row: Row): ListedFeed {
   const siteUrl = row.site_url as Url | null;
+  const description = row.description as string | null;
+  const folderId = row.folder_id as string | null;
   return {
     id: row.id as string,
     title: row.title as string,
     feedUrl: row.feed_url as Url,
     ...(siteUrl !== null && { siteUrl }),
+    ...(description !== null && { description }),
+    ...(folderId !== null && { folderId }),
   };
+}
+
+function toInclude(row: Row): ListedInclude {
+  return { id: row.id as string, title: row.title as string, url: row.url as Url };
 }

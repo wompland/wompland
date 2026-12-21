@@ -25,7 +25,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
 
 /** Some servers answer a bare wildcard with the wrong kind of document, so each kind is named. */
 const ACCEPT =
-  'text/html, application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, application/json;q=0.8, */*;q=0.1';
+  'text/html, application/rss+xml, application/atom+xml, application/feed+json, text/x-opml, application/xml;q=0.9, application/json;q=0.8, */*;q=0.1';
 
 export interface LoaderOptions {
   outbound: OutboundFetch;

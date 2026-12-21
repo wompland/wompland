@@ -2,7 +2,7 @@ import type { Url } from '@wompland/domain';
 
 import { htmlText } from '../html-text.ts';
 import { webUrl } from '../web-url.ts';
-import { attribute, child, children, childText, parseXml } from '../xml.ts';
+import { attribute, child, children, childText, parseXml, rootName } from '../xml.ts';
 
 export type FeedFormat = 'RSS' | 'Atom' | 'JSON Feed';
 
@@ -73,26 +73,3 @@ function readJsonFeed(text: string, url: Url): FeedHead | undefined {
     siteUrl: typeof site === 'string' ? webUrl(site, url) : undefined,
   };
 }
-
-/**
- * The name of the first element, past any declaration, comments and doctype. Finding it
- * first keeps web pages, which can be megabytes long, away from the XML parser.
- */
-function rootName(text: string): string | undefined {
-  let at = 0;
-  for (;;) {
-    while (/\s/.test(text.charAt(at))) at += 1;
-    const end = PROLOG.find(({ opens }) => text.startsWith(opens, at))?.closes;
-    if (end === undefined) break;
-    const close = text.indexOf(end, at);
-    if (close === -1) return undefined;
-    at = close + end.length;
-  }
-  return /^<([\w:-]+)/.exec(text.slice(at, at + 100))?.[1];
-}
-
-const PROLOG = [
-  { opens: '<?', closes: '?>' },
-  { opens: '<!--', closes: '-->' },
-  { opens: '<!', closes: '>' },
-];

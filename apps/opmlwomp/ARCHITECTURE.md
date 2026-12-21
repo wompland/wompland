@@ -6,11 +6,11 @@ feeds to them by pasting any address. Each list is published as OPML at
 
 ## Finding feeds
 
-`src/discover` turns an address into the feeds behind it. It knows nothing of HTTP
+`src/discover` turns an address into what is behind it. It knows nothing of HTTP
 routes or the database, and loads pages through one function it is given.
 
 1. A YouTube address has its own rule, below.
-2. An address that is a feed (RSS, Atom or JSON Feed) is the answer.
+2. An address that is an OPML list or a feed (RSS, Atom or JSON Feed) is the answer.
 3. Otherwise, the answer is every feed the page names in `<link rel="alternate">`.
 4. When it names none, the front page of the same host is tried the same way.
 
@@ -37,6 +37,45 @@ and when a video may not be embedded, the `externalChannelId` in its page does. 
 channel ids on a YouTube page can belong to channels it recommends. Mixes, whose ids
 start with `RD`, are made up for each viewer and are left out.
 
+## Folders
+
+A list has one level of folders, like FreshRSS's categories, and a feed is in one
+folder or none. `src/opml` reads and writes folders as FreshRSS does. `@wompland/domain`
+keeps the plain list that other womps use, and `src/opml/opml-list.ts` adds folders and
+included lists to it.
+
+An OPML file can say more than a list holds, so `readOpml` settles it:
+
+- A feed in nested folders goes to the innermost one.
+- Folders with the same title become one.
+- A feed that comes twice stays where it came first.
+- A folder with no feeds is left out.
+
+An import adds what the list lacks and leaves what the person arranged. A feed that is
+already in the list keeps its title and folder. One in no folder moves into the file's,
+so importing a file again gives folders to a list that was imported without them.
+
+## Included lists
+
+A list can include other OPML lists by address, up to the 50 that RiverWomp reads.
+They sit beside the folders, never in one. The list is published with an OPML 2.0
+`<outline type="include">` row for each, and readers fetch its feeds from there.
+OpmlWomp reads an included list once, for its title, when a person adds it by hand, and
+never copies its feeds. A list cannot include itself.
+
+These become included lists when `readOpml` finds them, at any depth:
+
+- A `type="include"` row.
+- A `type="link"` row whose address ends in `.opml`, which OPML 2.0 says to expand in
+  place. Any other link is left out.
+- A folder that FreshRSS fills from a list elsewhere, which it names in `frss:opmlUrl`.
+  The feeds in that folder are left out, since they are FreshRSS's copy of that list.
+
+OpmlWomp writes an include row, not `frss:opmlUrl`, because the row is part of OPML 2.0
+and any reader may follow it, while the attribute is FreshRSS's own and comes with a copy
+of the feeds that goes stale. The cost is that FreshRSS ignores include rows, so a list
+that it reads from OpmlWomp lacks the feeds of the included lists.
+
 ## Who owns what
 
 Lists belong to the AuthWomp account id, never to the username. OpmlWomp remembers
@@ -56,9 +95,9 @@ womp sends the person's AuthWomp access token, and AuthWomp says whose it is.
 ## Telling readers of changes
 
 Each list names the rssCloud server at rpc.rsscloud.io in its `source:cloud`, so a
-reader such as RiverWomp can ask it for news of the list. Every change to a list or
-its feeds pings that server through `@wompland/rsscloud`, which fetches the list and
-tells its readers. The page does not wait for the ping, and a failed one is logged
+reader such as RiverWomp can ask it for news of the list. Every change to a list
+or to what is in it pings that server through `@wompland/rsscloud`, which fetches the
+list and tells its readers. The page does not wait for the ping, and a failed one is logged
 and not retried, since readers still poll. A server that the internet cannot reach,
 as in development, names no cloud and sends no pings.
 

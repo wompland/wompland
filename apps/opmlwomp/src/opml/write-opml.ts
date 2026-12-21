@@ -1,4 +1,5 @@
-import type { OpmlSubscriptionList, Subscription } from '@wompland/domain';
+import type { Feed } from '../subscription.ts';
+import type { OpmlFolder, OpmlInclude, OpmlList } from './opml-list.ts';
 
 export interface OpmlDetails {
   created: Date;
@@ -7,9 +8,9 @@ export interface OpmlDetails {
   pleaseNotifyUrl?: string | undefined;
 }
 
-/** An OPML 2.0 subscription list. `type` is "rss" whatever the feed's format, as the specification says. */
+/** An OPML 2.0 subscription list, with folders written the way FreshRSS writes its categories. */
 export function writeOpml(
-  { title, subscriptions }: OpmlSubscriptionList,
+  { title, subscriptions, includes, folders }: OpmlList,
   { created, modified, pleaseNotifyUrl }: OpmlDetails,
 ): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -21,7 +22,7 @@ export function writeOpml(
     <docs>https://opml.org/spec2.opml</docs>${cloudElement(pleaseNotifyUrl)}
   </head>
   <body>
-${subscriptions.map((subscription) => `    ${outline(subscription)}\n`).join('')}  </body>
+${subscriptions.map((feed) => feedOutline(feed, '    ')).join('')}${includes.map(includeOutline).join('')}${folders.map(folderOutline).join('')}  </body>
 </opml>
 `;
 }
@@ -31,18 +32,34 @@ function cloudElement(pleaseNotifyUrl: string | undefined): string {
   return `\n    <source:cloud>${escapeXml(pleaseNotifyUrl)}</source:cloud>`;
 }
 
-function outline({ title, feedUrl, siteUrl }: Subscription): string {
-  const attributes = {
+function includeOutline({ title, url }: OpmlInclude): string {
+  return `    <outline ${written({ type: 'include', text: title, title, url })}/>\n`;
+}
+
+function folderOutline({ title, subscriptions }: OpmlFolder): string {
+  const attributes = written({ text: title, title });
+  const feeds = subscriptions.map((feed) => feedOutline(feed, '      ')).join('');
+  return `    <outline ${attributes}>\n${feeds}    </outline>\n`;
+}
+
+/** `type` is "rss" whatever the feed's format, as the specification says. */
+function feedOutline({ title, feedUrl, siteUrl, description }: Feed, indent: string): string {
+  const attributes = written({
     type: 'rss',
     text: title,
     title,
     xmlUrl: feedUrl,
-    ...(siteUrl !== undefined && { htmlUrl: siteUrl }),
-  };
-  const written = Object.entries(attributes).map(
-    ([name, value]) => `${name}="${escapeXml(value)}"`,
-  );
-  return `<outline ${written.join(' ')}/>`;
+    htmlUrl: siteUrl,
+    description,
+  });
+  return `${indent}<outline ${attributes}/>\n`;
+}
+
+/** Leaves out the attributes that have no value. */
+function written(attributes: Record<string, string | undefined>): string {
+  return Object.entries(attributes)
+    .flatMap(([name, value]) => (value === undefined ? [] : `${name}="${escapeXml(value)}"`))
+    .join(' ');
 }
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
