@@ -65,3 +65,15 @@ export interface PublishedOpmlList {
   slug: string;
   url: Url;
 }
+
+/** A womp that accepts tokens from other womps. */
+export type DestinationName = 'opmlwomp' | 'tubewomp';
+
+/** What a womp may do at another one for a person. See docs/authorization.md. */
+export type PersonScope = 'opmlwomp.titles.read' | 'tubewomp.titles.read';
+
+/** What a womp may do at another one as itself, which is never enough to read a person's data. */
+export type AppScope = 'opmlwomp.shared-lists.read';
+
+/** One thing a token allows at one destination. */
+export type WompScope = PersonScope | AppScope;
