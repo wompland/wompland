@@ -19,7 +19,7 @@ export function oidcRoutes(deps: AppDeps, sessions: Sessions): Hono {
   routes.use('/email/*', cors({ exposeHeaders: ['Retry-After'] }));
 
   routes.get('/.well-known/openid-configuration', (c) => c.json(discovery(deps.issuer)));
-  routes.get('/jwks', (c) => c.json(deps.signingKey.jwks()));
+  routes.get('/jwks', (c) => c.json(deps.signingKeys.jwks()));
   routes.get('/authorize', (c) => authorize(c, deps, sessions));
   routes.post('/token', (c) => token(c, deps));
   routes.on(['GET', 'POST'], '/userinfo', (c) => userinfo(c, deps));

@@ -74,8 +74,29 @@ Do this once, before the first deploy.
    first account created becomes an admin, so sign in at
    https://auth.wompland.com/account straight away.
 
+## Replacing the signing key
+
+**About once a year**, open `/admin` and click **Rotate signing key** under **Signing
+keys**. The new key is published at once and signs a day later. The old one stays
+published for a day after that. There is nothing else to do, and nobody notices.
+
+**When the key may have leaked**, such as through a copy of the database or a backup:
+
+1. In `/admin`, click **Replace leaked key…** and confirm. AuthWomp signs with a new key
+   at once, and the old one is gone.
+2. Restart every other Womp, so that none goes on trusting the old key from memory:
+
+   ```sh
+   ssh wompland01web 'for app in opmlwomp riverwomp tubewomp; do docker compose --project-directory /opt/stacks/$app restart; done'
+   ```
+
+3. Find out how it leaked. The same database holds accounts and hashed secrets.
+
+People stay signed in to every Womp. An app that sends someone to sign out with an old
+ID token gets a page that asks the person first.
+
 ## Backups
 
 `data/authwomp.db` holds every account, client and signing key. web01's daily
-DigitalOcean backups include it. Losing the signing key signs every app out,
-and losing the database loses every account.
+DigitalOcean backups include it. Losing
+the database loses every account.

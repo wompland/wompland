@@ -7,7 +7,7 @@ import { createApp } from './app.ts';
 import { clientIpResolver } from './client-ip.ts';
 import type { Config, MailConfig } from './config.ts';
 import { loadConfig } from './config.ts';
-import { SigningKey } from './keys.ts';
+import { SigningKeys } from './keys.ts';
 import { brevoMailer } from './mail/brevo.ts';
 import { consoleMailer } from './mail/console.ts';
 import type { Mailer } from './mail/mailer.ts';
@@ -29,7 +29,7 @@ const store = new Store(config.databasePath);
 const app = createApp({
   issuer: config.issuer,
   store,
-  signingKey: await SigningKey.loadOrCreate(store),
+  signingKeys: await SigningKeys.open(store.signingKeys, Date.now),
   now: Date.now,
   clientIp: clientIpResolver(config.trustProxy),
   providers: providersOf(config),

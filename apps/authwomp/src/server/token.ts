@@ -150,7 +150,7 @@ interface SignInGrant {
 async function tokensFor(deps: AppDeps, { client, user, grant }: SignInGrant) {
   const accessToken = deps.store.grants.createAccessToken(grant);
   const now = Math.floor(deps.now() / 1000);
-  const idToken = await deps.signingKey.signIdToken({
+  const idToken = await deps.signingKeys.signIdToken({
     ...claimsOf(deps.store, user, grant.scopes),
     iss: deps.issuer,
     aud: client.id,

@@ -82,7 +82,7 @@ interface DestinationToken {
 async function issue(deps: AppDeps, { client, api, subject, scopes }: DestinationToken) {
   const now = Math.floor(deps.now() / 1000);
   const scope = scopes.join(' ');
-  const accessToken = await deps.signingKey.signAccessToken({
+  const accessToken = await deps.signingKeys.signAccessToken({
     iss: deps.issuer,
     aud: api.address,
     client_id: client.id,

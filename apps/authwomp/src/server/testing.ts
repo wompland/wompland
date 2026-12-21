@@ -6,7 +6,7 @@ import type { Client } from '../core/client.ts';
 import { hashToken } from '../core/ids.ts';
 import { pkceChallenge } from '../core/pkce.ts';
 import { createApp } from './app.ts';
-import { SigningKey } from './keys.ts';
+import { SigningKeys } from './keys.ts';
 import type { Mailer, MailMessage } from './mail/mailer.ts';
 import { MailError } from './mail/mailer.ts';
 import { AuthMetrics } from './metrics.ts';
@@ -32,7 +32,7 @@ export interface TestApp {
   app: Hono;
   store: Store;
   clock: TestClock;
-  signingKey: SigningKey;
+  signingKeys: SigningKeys;
   /** The address every request comes from; a test may change it. */
   client: { ip: string };
   /** The total a counter has recorded with exactly these attributes. */
@@ -48,13 +48,13 @@ export interface TestAppOptions {
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const clock = new TestClock();
   const store = new Store(':memory:', clock.now);
-  const signingKey = await SigningKey.loadOrCreate(store);
+  const signingKeys = await SigningKeys.open(store.signingKeys, clock.now);
   const client = { ip: '192.0.2.1' };
   const reader = new TestMetricReader();
   const app = createApp({
     issuer: ISSUER,
     store,
-    signingKey,
+    signingKeys,
     now: clock.now,
     clientIp: () => client.ip,
     providers: options.providers ?? [],
@@ -66,7 +66,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     app,
     store,
     clock,
-    signingKey,
+    signingKeys,
     client,
     counted: (name, attributes) => counted(reader, name, attributes),
   };

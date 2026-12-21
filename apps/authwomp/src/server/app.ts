@@ -10,7 +10,7 @@ import { accountRoutes } from './account.ts';
 import { adminRoutes } from './admin.ts';
 import { endSessionRoutes } from './end-session.ts';
 import { AccountBlockedError, NotFoundError } from './errors.ts';
-import type { SigningKey } from './keys.ts';
+import type { SigningKeys } from './keys.ts';
 import { loginRoutes } from './login.ts';
 import type { Mailer } from './mail/mailer.ts';
 import type { AuthMetrics } from './metrics.ts';
@@ -24,7 +24,7 @@ export interface AppDeps {
   /** Public base URL with no trailing slash. */
   issuer: string;
   store: Store;
-  signingKey: SigningKey;
+  signingKeys: SigningKeys;
   /** Milliseconds since the epoch; the same clock the store uses. */
   now: () => number;
   /** The address a request came from, for limits on email links. */

@@ -8,45 +8,31 @@ import {
   importJWK,
   SignJWT,
 } from 'jose';
-import type { Store } from './store/store.ts';
+import type { SigningKeyStatus } from '../core/signing-key.ts';
+import { KEY_OVERLAP_MS, statusOfKeys } from '../core/signing-key.ts';
+import type { RsaJwk } from './store/rows.ts';
+import { rsaJwkSchema } from './store/rows.ts';
+import type { SigningKeyStore, StoredSigningKey } from './store/signing-keys.ts';
 
 const ALGORITHM = 'RS256';
 
 /** What a token is for. It keeps ID tokens and access tokens apart, since one key signs both (RFC 9068). */
 type TokenType = 'JWT' | 'at+jwt';
 
-/** The RS256 key that signs ID tokens and access tokens. `kid` lets a later rotation publish two keys at once. */
-export class SigningKey {
-  readonly kid: string;
-  readonly #privateKey: CryptoKey;
-  readonly #publicKey: CryptoKey;
-  readonly #publicJwk: JWK;
+/** The RS256 keys that sign ID tokens and access tokens. One signs at a time, and tokens name theirs by `kid`. */
+export class SigningKeys {
+  readonly #store: SigningKeyStore;
+  readonly #now: () => number;
 
-  private constructor(kid: string, privateKey: CryptoKey, publicKey: CryptoKey, publicJwk: JWK) {
-    this.kid = kid;
-    this.#privateKey = privateKey;
-    this.#publicKey = publicKey;
-    this.#publicJwk = publicJwk;
+  private constructor(store: SigningKeyStore, now: () => number) {
+    this.#store = store;
+    this.#now = now;
   }
 
-  /** Loads the stored key, creating and storing one on first start. */
-  static async loadOrCreate(store: Store): Promise<SigningKey> {
-    const stored = store.signingKeys.find();
-    if (stored !== undefined)
-      return SigningKey.#fromPrivateJwk(stored.kid, JSON.parse(stored.privateJwk) as JWK);
-    const { privateKey } = await generateKeyPair(ALGORITHM, { extractable: true });
-    const privateJwk = await exportJWK(privateKey);
-    const kid = await calculateJwkThumbprint(privateJwk);
-    store.signingKeys.save({ kid, privateJwk: JSON.stringify(privateJwk) });
-    return SigningKey.#fromPrivateJwk(kid, privateJwk);
-  }
-
-  static async #fromPrivateJwk(kid: string, privateJwk: JWK): Promise<SigningKey> {
-    const privateKey = (await importJWK(privateJwk, ALGORITHM)) as CryptoKey;
-    const { kty, n, e } = privateJwk;
-    const publicJwk = { kty, n, e, kid, alg: ALGORITHM, use: 'sig' } as JWK;
-    const publicKey = (await importJWK(publicJwk, ALGORITHM)) as CryptoKey;
-    return new SigningKey(kid, privateKey, publicKey, publicJwk);
+  /** Uses the stored keys, creating the first one on first start. */
+  static async open(store: SigningKeyStore, now: () => number): Promise<SigningKeys> {
+    if (store.list().length === 0) store.add(await newKey(now()));
+    return new SigningKeys(store, now);
   }
 
   signIdToken(claims: JWTPayload): Promise<string> {
@@ -57,21 +43,47 @@ export class SigningKey {
     return this.#sign(claims, 'at+jwt');
   }
 
-  #sign(claims: JWTPayload, typ: TokenType): Promise<string> {
-    return new SignJWT(claims)
-      .setProtectedHeader({ alg: ALGORITHM, kid: this.kid, typ })
-      .sign(this.#privateKey);
+  /** The published keys, without their private halves. */
+  jwks(): { keys: JWK[] } {
+    const published = this.list().filter(({ state }) => state !== 'retired');
+    return {
+      keys: published.map(({ kid, jwk }) => ({
+        ...publicHalf(jwk),
+        kid,
+        alg: ALGORITHM,
+        use: 'sig',
+      })),
+    };
+  }
+
+  /** Every key, oldest first. */
+  list(): SigningKeyStatus<StoredSigningKey>[] {
+    return statusOfKeys(this.#store.list(), this.#now());
+  }
+
+  /** Publishes a new key that takes over in a day. Does nothing while one is already waiting. */
+  async rotate(): Promise<void> {
+    const key = await newKey(this.#now() + KEY_OVERLAP_MS);
+    if (!this.list().some(({ state }) => state === 'next')) this.#store.add(key);
   }
 
   /**
-   * The claims of an ID token this key signed, even an expired one, or
+   * Deletes every key and signs with a new one at once, for when a key has
+   * leaked. All of them go, because they were stored together.
+   */
+  async replaceNow(): Promise<void> {
+    this.#store.replaceAll(await newKey(this.#now()));
+  }
+
+  /**
+   * The claims of an ID token one of these keys signed, even an expired one, or
    * undefined for anything else. An access token is refused, or a womp that
    * received one could sign its person out. Sign-out hints are often older than an ID
    * token's one-hour lifetime, so expiry is not checked.
    */
   async claimsOfOwnIdToken(token: string): Promise<JWTPayload | undefined> {
     try {
-      const { protectedHeader } = await compactVerify(token, this.#publicKey, {
+      const { protectedHeader } = await compactVerify(token, (header) => this.#keyFor(header.kid), {
         algorithms: [ALGORITHM],
       });
       return protectedHeader.typ === 'JWT' ? decodeJwt(token) : undefined;
@@ -80,7 +92,36 @@ export class SigningKey {
     }
   }
 
-  jwks(): { keys: JWK[] } {
-    return { keys: [this.#publicJwk] };
+  async #keyFor(kid: string | undefined) {
+    const key = this.#store.list().find((stored) => stored.kid === kid);
+    if (key === undefined) throw new Error('No key has this kid');
+    return importJWK(publicHalf(key.jwk), ALGORITHM);
   }
+
+  async #sign(claims: JWTPayload, typ: TokenType): Promise<string> {
+    this.#forgetOldPrivateHalves();
+    const active = this.list().find(({ state }) => state === 'active');
+    if (active === undefined) throw new Error('No signing key is active');
+    return new SignJWT(claims)
+      .setProtectedHeader({ alg: ALGORITHM, kid: active.kid, typ })
+      .sign(await importJWK(active.jwk, ALGORITHM));
+  }
+
+  /** A key that another replaced never signs again, so only its public half is kept. */
+  #forgetOldPrivateHalves(): void {
+    for (const { kid, jwk, state } of this.list()) {
+      const isReplaced = state === 'retiring' || state === 'retired';
+      if (isReplaced && jwk.d !== undefined) this.#store.replaceJwk(kid, publicHalf(jwk));
+    }
+  }
+}
+
+async function newKey(signsFrom: number): Promise<StoredSigningKey> {
+  const { privateKey } = await generateKeyPair(ALGORITHM, { extractable: true });
+  const jwk = rsaJwkSchema.parse(await exportJWK(privateKey));
+  return { kid: await calculateJwkThumbprint(jwk), jwk, signsFrom };
+}
+
+function publicHalf({ kty, n, e }: RsaJwk): RsaJwk {
+  return { kty, n, e };
 }
