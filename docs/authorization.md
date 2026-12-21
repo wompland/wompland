@@ -1,0 +1,497 @@
+# How womps authorize calls to each other
+
+This is the design for #121. AuthWomp builds it in #122, #123 and #124, the
+shared client in #125, and #126 to #131 use it. Until those are done, it
+describes what will be true, not what is.
+
+A womp calls another one in one of two situations:
+
+| Situation           | Example                                                | Token names            | It comes from                    |
+| ------------------- | ------------------------------------------------------ | ---------------------- | -------------------------------- |
+| Acting for a person | ReaderWomp adds a feed to Ada's list in OpmlWomp       | the person and the app | a grant that Ada's sign-in made  |
+| Acting as itself    | RiverWomp checks a private list that is shared with it | the app alone          | the app's own client credentials |
+
+## Words
+
+- A **destination** is a womp that accepts tokens.
+- A **scope** is one thing a token allows at one destination.
+- A **sign-in grant** is the refresh token a womp gets when a person signs in. It
+  ends after 30 days.
+- A **connection** is a grant that lasts until someone ends it. It works while
+  the person is away. People see this word, with a **Disconnect** button.
+
+## Rules
+
+1. AuthWomp issues every token. A womp never makes one or passes one on.
+2. A token works at exactly one destination, for about 5 minutes.
+3. Knowing an address never gives access. Private data needs a token or a session.
+4. An app's own token never gives access to a person's private data by itself. The
+   womp that owns the data also records which apps may read each item.
+5. A womp sends tokens only to origins in its own settings. It never sends one to
+   an address from a person or a feed, and never follows a redirect with one.
+6. Receivers check tokens themselves, against AuthWomp's published keys.
+
+## The token
+
+A token is a signed JWT access token ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)).
+The header is `{"alg":"RS256","typ":"at+jwt","kid":"…"}`.
+
+| Claim        | Value                                                                               |
+| ------------ | ----------------------------------------------------------------------------------- |
+| `iss`        | AuthWomp's issuer, `https://auth.wompland.com`                                      |
+| `aud`        | The destination's address, such as `https://opml.wompland.com`. One string, no list |
+| `client_id`  | The app that asked for the token                                                    |
+| `sub`        | The person's account id. In an app's own token, the same value as `client_id`       |
+| `scope`      | The scopes granted, separated by spaces                                             |
+| `iat`, `exp` | When it was issued, and 300 seconds later                                           |
+| `jti`        | A random id, for logs                                                               |
+
+An app's own token has `sub` equal to `client_id`, as RFC 9068 recommends. The two
+kinds cannot be mistaken for each other: AuthWomp makes both ids, account ids are
+UUIDs, and client ids are 22 random characters.
+
+A token carries no name, email or group. A receiver that needs those gets them
+when the person signs in to it.
+
+### What a receiver checks
+
+In this order, in `@wompland/oidc-client`, so that no womp writes its own checks:
+
+1. There is one `Authorization: Bearer` header. A token in a query string or a
+   form is ignored.
+2. `typ` is `at+jwt` and `alg` is `RS256`. Both are fixed in code, never taken from
+   the token. An ID token fails here.
+3. `kid` names a published key, and the signature is right.
+4. `iss` is the configured `OIDC_ISSUER`.
+5. `aud` is a string equal to the receiver's own `APP_URL`. A list is refused.
+6. `exp` has not passed and `iat` is not in the future, give or take 5 seconds.
+7. `sub`, `client_id`, `scope` and `jti` are present.
+8. `scope` holds the scope that the route names.
+9. The token is of the kind the route needs, for a person or an app's own.
+
+The route then gets the person, if there is one, and the calling app. It still
+has to check the data itself: whether the item belongs to this person, or is
+shared with this app.
+
+| Answer | When                                                                                   |
+| ------ | -------------------------------------------------------------------------------------- |
+| 401    | The token is missing, or fails checks 1 to 7. `WWW-Authenticate` says `invalid_token`  |
+| 403    | The token is good but fails check 8 or 9. `WWW-Authenticate` says `insufficient_scope` |
+| 404    | The item does not exist, or is not this person's, or is not shared with this app       |
+| 503    | The receiver has no usable keys, because it could not reach AuthWomp for over an hour  |
+
+### Cached keys
+
+A receiver keeps AuthWomp's keys in memory.
+
+- It fetches them again when they are 10 minutes old, or when it meets an unknown
+  `kid`. It does so for an unknown `kid` at most once every 30 seconds, so bad
+  tokens cannot make it flood AuthWomp.
+- When that fetch fails, it goes on with the keys it has, for up to an hour after
+  the last successful one. After that it answers 503.
+
+`jose` does the first part. The second needs code: past its cache age,
+`createRemoteJWKSet` refuses every token when the fetch fails.
+
+## Getting a token
+
+Only confidential clients can. A public client, such as the homepage, gets
+`unauthorized_client`.
+
+### For a person
+
+```
+POST /token
+Authorization: Basic <client id and secret>
+
+grant_type=refresh_token
+&refresh_token=<from the sign-in or the connection>
+&resource=https://opml.wompland.com
+&scope=opmlwomp.titles.read
+```
+
+`resource` ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) names the
+destination. The answer has `access_token`, `token_type`, `expires_in` and `scope`.
+It has no ID token and no new refresh token. Without `scope`, the token gets every
+scope the grant has for that destination.
+
+AuthWomp checks all of these each time:
+
+- The refresh token is this client's, and has not ended.
+- The account exists and is not blocked.
+- The person may use the calling womp **and** the destination (`userMayUse`).
+- The grant has every scope asked for, and an admin still allows the app to have it.
+
+### For the app itself
+
+The same request with `grant_type=client_credentials` and no refresh token.
+`resource` and `scope` are both required.
+
+### Errors
+
+| Error                 | When                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `invalid_target`      | `resource` is unknown or appears more than once, or the person may not use that womp                                                 |
+| `invalid_scope`       | A scope is unknown, belongs to another destination, is of the other kind, or was not granted. AuthWomp never drops one silently here |
+| `invalid_grant`       | The refresh token has ended, or the person may no longer use the calling womp                                                        |
+| `unauthorized_client` | The client is public                                                                                                                 |
+
+`invalid_grant` means "this grant is over", so a womp can tell the person to
+reconnect. `invalid_target` means only this destination is closed, so the rest of a
+connection goes on working.
+
+### What does not change
+
+A refresh request without `resource` answers as it does now, with an ID token and
+the sign-in access token. `/userinfo`, `/apps` and `/email/:key` accept only that
+access token, for the homepage too, and refuse an `at+jwt`. Destinations accept only
+an `at+jwt`.
+
+ID tokens and access tokens are signed with the same key, so `typ` keeps them
+apart in both directions. `/end-session` must therefore accept only an ID token as
+`id_token_hint`. Otherwise any destination could use a token it received to sign the
+person out.
+
+## Destinations and scopes
+
+### Where they are registered
+
+**Scope names are in code. Which app may have them is in `/admin`.**
+
+A scope means something only because a route checks it, so it changes with the code.
+An address or a permission differs between web01 and a developer's machine, and
+client ids are random in each database, so those cannot be in code.
+
+- `@wompland/domain` holds the scope names, as a type. A receiver that names a scope
+  that does not exist fails the typecheck.
+- AuthWomp holds a record from every scope to its destination, its kind and its plain
+  words. The typecheck fails when a scope has no entry.
+- `/admin` gains these settings on each app:
+  - **API**: which destination this app is, if any, and its address. The address must
+    equal the womp's `APP_URL`, and no two apps can have the same one.
+  - **May ask for**: a checkbox for each scope.
+  - **May keep a connection**: whether people can connect it (#124).
+
+A destination is a registered app, so AuthWomp already knows who may use it. A new
+app starts with none of these.
+
+The cost is that a new scope needs an AuthWomp release before any womp can use it.
+Typing scopes into `/admin` would avoid that, but a typing mistake would then show
+up only when a call fails.
+
+### The scopes
+
+Each scope belongs to one destination and is of one kind. An app's own token can
+therefore never hold a scope that is meant for a person.
+
+| Scope                        | Kind   | Allows                                                            | Asked for by | Issue            |
+| ---------------------------- | ------ | ----------------------------------------------------------------- | ------------ | ---------------- |
+| `opmlwomp.titles.read`       | person | See the names and addresses of your lists                         | RiverWomp    | #126             |
+| `opmlwomp.lists.read`        | person | Read your lists, private ones included                            | ReaderWomp   | #127             |
+| `opmlwomp.lists.write`       | person | Create lists, and change their feeds and folders                  | ReaderWomp   | #127             |
+| `opmlwomp.lists.share`       | person | Let another womp read one of your private lists                   | ReaderWomp   | #128             |
+| `opmlwomp.shared-lists.read` | app    | Read a private list that is shared with the app                   | RiverWomp    | #128, #130       |
+| `riverwomp.rivers.read`      | person | Read your rivers and their posts and icons, private ones included | ReaderWomp   | #129, #131, #138 |
+| `riverwomp.rivers.write`     | person | Create private rivers, and remove them                            | ReaderWomp   | #129             |
+| `riverwomp.lists.notify`     | app    | Say that a list changed                                           | OpmlWomp     | #130             |
+| `tubewomp.titles.read`       | person | See the names and addresses of the OPML lists you publish         | RiverWomp    | #126             |
+
+- **`titles.read` is separate from `lists.read`.** RiverWomp's form needs only names
+  and addresses. With `lists.read`, RiverWomp could read every private list of anyone
+  signed in to it, and the owner's choice of which lists to share would mean nothing.
+- **`lists.share` is separate from `lists.write`**, because it gives a third womp
+  access.
+- **No scope makes a private list or river public.** That stays on the womp's own page.
+- **ReaderWomp and AuthWomp are not destinations.** Nothing calls ReaderWomp with a
+  token. App passwords for NetNewsWire belong to ReaderWomp and stay there.
+
+A scope is added when its issue is built, so #122 starts with the two
+`titles.read` scopes. If later issues find that a scope should be split, this table
+changes with them.
+
+OpmlWomp's list page asks RiverWomp which feeds are broken, and that call has no
+token. #129 stops it from answering about feeds that only private rivers use. That
+issue must decide whether the owner still sees those problems, which would need one
+more person scope.
+
+## Grants
+
+### Sign-in grants
+
+A womp names the scopes it needs in its normal sign-in request to `/authorize`. No
+page is shown, as now. The grant works only as long as the sign-in does, and it is
+for womps that call another one while the person is using them.
+
+`/authorize` leaves out scopes the app is not registered for, and the token
+response's `scope` says what was granted. An error there would stop everyone from
+signing in to a womp because of one missing checkbox. `/authorize` answers
+`invalid_target` when it is sent `resource`, because each scope already names its
+destination.
+
+A session from before a womp asked for a new scope does not have it. The session
+cookie therefore records which scopes were asked for. When they differ from what the
+womp asks for now, the womp treats the cookie as no session. Loading a page then
+signs the person in again through AuthWomp, usually without a click. This happens
+once for each session, so a scope that was never granted cannot cause a loop.
+
+### Connections
+
+ReaderWomp has to work for months without a visit. It asks for `offline_access`, the
+OpenID Connect scope for this purpose, together with the scopes it needs.
+
+**A connection needs one page that asks. A sign-in still does not.** A sign-in ends by
+itself, and the person is there while it is used. A connection has neither limit, so
+the person should have seen it start:
+
+> **Connect ReaderWomp?**
+>
+> ReaderWomp will be able to do this, even when you are not using it:
+>
+> **In OpmlWomp**
+>
+> - Read your lists, private ones included
+> - Create lists, and change their feeds and folders
+> - Let another womp read one of your private lists
+>
+> **In RiverWomp**
+>
+> - Read your rivers and their posts and icons, private ones included
+> - Create private rivers, and remove them
+>
+> You can disconnect it at any time on your account page.
+>
+> **[Connect]** [Cancel]
+
+1. ReaderWomp's setup sends the person to `/authorize` with `offline_access`.
+2. AuthWomp shows the page. It always does, also for someone who is already
+   connected, so that nothing is added without being shown. **Cancel** goes back with
+   `access_denied`. With `prompt=none` the answer is `consent_required`.
+3. ReaderWomp trades the code for tokens. The refresh token is the connection's.
+4. ReaderWomp checks that the ID token names the person who is signed in to
+   ReaderWomp, then stores the refresh token in its database. Without that check,
+   someone could attach their connection to another person's account.
+
+An app that may not keep a connection does not get `offline_access`, and signs the
+person in as usual.
+
+There is one connection for each person and app. Connecting again replaces its scopes
+and its refresh token when the code is redeemed, so an attempt that is given up
+changes nothing.
+
+The refresh token stays the same when it is used, like a sign-in grant's. RFC 9700
+asks for replacement on every use only from public clients. A stolen one is useless
+without the client secret, which a womp keeps in its settings, never in its database.
+
+AuthWomp stores the person, the app, the scopes, a hash of the refresh token, and
+when the connection was made and last used. The destinations follow from the scopes,
+so they are not stored a second time.
+
+### On the account page
+
+A **Connected apps** card lists each connection by the app's name, with the same words
+as the page above, when it was connected and last used, and **Disconnect**. Sign-in
+grants are not listed, because they end by themselves.
+
+### What ends a grant
+
+| What happens                                           | Sign-in grant              | Connection                 |
+| ------------------------------------------------------ | -------------------------- | -------------------------- |
+| The person signs out of the womp                       | The womp forgets it        | Continues                  |
+| 30 days pass                                           | Ends                       | Continues                  |
+| The person clicks **Disconnect**                       | Continues                  | Ends                       |
+| An admin blocks the account, or the account is deleted | Ends                       | Ends                       |
+| The app is deleted from AuthWomp                       | Ends                       | Ends                       |
+| The person loses access to the calling womp            | No tokens until it is back | No tokens until it is back |
+| The person loses access to a destination               | No tokens for that one     | No tokens for that one     |
+| An admin unticks a scope                               | No tokens with that scope  | No tokens with that scope  |
+
+Each of these stops new tokens at once. A token that was already issued goes on
+working until it expires, **for up to about 5 minutes**. Receivers do not ask
+AuthWomp about each call, so this delay is the price of working through a short
+AuthWomp outage. After unblocking, the person connects again.
+
+## An app reading a private list
+
+This is how #128 and #130 use an app's own token.
+
+1. Ada lets RiverWomp read a private list, on the list's page in OpmlWomp or through
+   ReaderWomp with `opmlwomp.lists.share`. OpmlWomp records RiverWomp's client id with
+   that list.
+2. RiverWomp asks for the list at its normal address, with its own token for
+   `opmlwomp.shared-lists.read`.
+3. OpmlWomp checks the token, then looks for RiverWomp's client id on that list.
+   Without a match it answers 404, exactly as for a list that does not exist.
+
+These details matter:
+
+- **A bad token gets 401 at every list address**, whether the list is public, private
+  or missing. The 401 then says nothing about the list, and RiverWomp can tell a token
+  problem from a share that has ended. A request without a token gets 404 for a
+  private list.
+- **The answer names the list's owner.** RiverWomp's token opens lists of many people,
+  so RiverWomp must not show one to the wrong person. OpmlWomp sends the owner's
+  account id in a `Wompland-Owner` header, only to an app the list is shared with. A
+  river shows a private list only when the river belongs to that same account. For
+  anyone else the list is "not found".
+- **Private answers are never cached by others.** They carry
+  `Cache-Control: private, no-store` and `Vary: Authorization`.
+- **A renamed owner does not break it.** RiverWomp will not follow a redirect with its
+  token, so OpmlWomp answers an app at the list's old address directly.
+- **A list's includes are fetched without the token**, even from OpmlWomp's origin.
+
+When the list changes, OpmlWomp calls RiverWomp with `riverwomp.lists.notify` and the
+list's address. RiverWomp accepts only addresses on the origin that belongs to the
+calling app, and then fetches the list itself. The call carries no content.
+
+### How womps name each other
+
+A womp already has the others' addresses in its settings, such as `OPMLWOMP_URL`. One
+that gives access to an app also gets that app's client id, such as
+`RIVERWOMP_CLIENT_ID` in OpmlWomp's settings. It uses the two to show the app's name,
+to compare with the token's `client_id`, and to know where to send notices. When
+ReaderWomp shares a list, it names RiverWomp by its address, and OpmlWomp looks up the
+client id. An app that is not in the settings cannot be given access.
+
+## Calling another womp
+
+`@wompland/oidc-client` does this in #125:
+
+- A womp creates a caller for each destination from its settings. The caller takes a
+  path, never a full address, and refuses a path that leads to another origin.
+- It does not follow redirects. Any redirect is an error.
+- It sends a token only when the token is an `at+jwt` whose `aud` is the destination.
+  An AuthWomp from before #122 ignores `resource` and answers with a sign-in access
+  token, which must not leave the womp this way.
+- It keeps tokens in memory, by grant, destination and scopes, until 30 seconds before
+  they expire. Calls that arrive together share one request to AuthWomp.
+- On a 401 it drops the token and tries once more with a new one.
+- Tokens and refresh tokens never go into logs or traces. A receiver may log `jti`,
+  `client_id` and the scope.
+
+Calls with a token never go through `@wompland/outbound`, which is for addresses that
+people supply.
+
+## Signing keys
+
+A key's state follows from times stored with it, so nothing has to run on a schedule.
+
+| State    | From                        | Until                       | In the JWKS | Signs |
+| -------- | --------------------------- | --------------------------- | ----------- | ----- |
+| Next     | it is created               | 24 hours later              | yes         | no    |
+| Active   | 24 hours after its creation | the next key becomes active | yes         | yes   |
+| Retiring | the next key became active  | 24 hours later              | yes         | no    |
+| Retired  | then                        |                             | no          | no    |
+
+Receivers fetch keys at least every 10 minutes while they are in use, and the longest
+token is an ID token of one hour, so 24 hours is ample for both waits. The first key
+of a new database is active at once.
+
+**Planned rotation.** An admin clicks **Rotate signing key** in `/admin`. The rest
+happens by itself over two days. Once a year is enough.
+
+**Leaked key.** An admin clicks **Replace key now**. AuthWomp deletes the old key and
+signs with a new one at once. Receivers fetch the new keys when they meet the new
+`kid`, and drop the old one then, or within 10 minutes. A receiver that cannot reach
+AuthWomp trusts the old key for up to an hour, so restart the womps to be sure. Calls
+that fail meanwhile are retried with a new token. People stay signed in.
+
+**Sign-out hints** can be older than any published key. When a key retires, AuthWomp
+deletes its private half and keeps the public half, to go on recognizing hints it
+signed. A leaked key is deleted whole, so nobody can use it to make hints. AuthWomp
+then asks the person before it signs them out, as it does for any hint it cannot
+check.
+
+## Threats
+
+| Threat                                                         | Answer                                                                                                                                                                   |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A womp sends a token it received on to another womp            | `aud` names one destination, and every other one refuses it                                                                                                              |
+| A token leaks from a log, a proxy or a crash report            | It lasts 5 minutes, at one destination, for a few scopes. Tokens are never logged                                                                                        |
+| A person or a feed names an address, to be sent a token        | Tokens go only to origins in settings, and never through a redirect                                                                                                      |
+| A womp is taken over                                           | It gets only the scopes an admin ticked, for people who signed in to it or connected it, and items shared with it. An admin gives it a new secret and unticks its scopes |
+| An app reads private data with its own token                   | App scopes never cover a person's data. The owner of the data also checks its record of shares                                                                           |
+| A person follows someone else's private list through RiverWomp | RiverWomp compares the list's owner with the river's owner                                                                                                               |
+| Someone guesses which private items exist                      | 404 is the same for "missing" and "not yours", and 401 depends on the token alone                                                                                        |
+| An ID token is used as an access token, or the reverse         | `typ` and `aud` are checked everywhere, `/end-session` included                                                                                                          |
+| A forged token, such as one with `alg: none` or its own key    | The algorithm is fixed, and keys come only from the configured issuer's JWKS                                                                                             |
+| AuthWomp's database leaks                                      | Refresh tokens and secrets are hashes. The signing key is in there, so replace it at once                                                                                |
+| A womp's database leaks                                        | A refresh token needs the client secret, which is not in the database                                                                                                    |
+| A connection is attached to the wrong account                  | ReaderWomp compares the ID token's `sub` with its session, on top of `state` and PKCE                                                                                    |
+| Someone is tricked into clicking **Connect**                   | The page cannot be framed, its form checks the origin, and it lists what is allowed                                                                                      |
+| AuthWomp is down                                               | Tokens in use and cached keys go on working. New tokens wait. Womps say so and keep their stored data usable                                                             |
+
+Two risks remain. A stolen token works until it expires, because nothing ties it to
+the womp that asked for it. All calls use TLS, and tying tokens to a key (DPoP) can be
+added later without changing the claims above. A womp that holds a connection can also
+do all that the connection allows, whether or not the person asked for it just then.
+
+## Moving `/shared/opml-lists`
+
+RiverWomp's call to `GET /shared/opml-lists` at OpmlWomp and TubeWomp now carries the
+person's sign-in access token. It moves to `opmlwomp.titles.read` and
+`tubewomp.titles.read`. The address and the answer stay the same.
+
+Each step works with the versions before and after it, so there is no need to deploy
+two womps at the same moment.
+
+| Step | Deploy                                                                                                    | State afterwards                                             | To go back                     |
+| ---- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------ |
+| 1    | AuthWomp with #122, then with #123                                                                        | It can issue the new tokens. Nothing asks yet                | Deploy the older AuthWomp      |
+| 2    | No deploy. In `/admin`, set the API of OpmlWomp and TubeWomp, and tick RiverWomp's two scopes             | RiverWomp may ask                                            | Untick them                    |
+| 3    | OpmlWomp and TubeWomp, in any order. They accept the new token and the old one                            | RiverWomp still sends the old one                            | Deploy the older one           |
+| 4    | RiverWomp. It asks for the scopes at sign-in and sends only the new token                                 | Each person is signed in again once, usually without a click | Deploy the older RiverWomp     |
+| 5    | OpmlWomp and TubeWomp, as soon as their logs show no old tokens for a day. They accept only the new token | The move is done                                             | Deploy the version from step 3 |
+| 6    | No deploy. Remove `bearerSubject` from `@wompland/oidc-client`                                            | One way remains                                              |                                |
+
+- **The order matters in two places.** With step 4 before step 2 or 3, RiverWomp's form
+  says that it cannot reach the lists, and a list address can still be typed in.
+- **In step 3 the token's form decides how it is checked.** One that is a JWT gets the
+  new checks only. When it fails them, it is not tried as an old one.
+- **Do step 5 soon after step 4.** After it, a RiverWomp from before step 4 no longer
+  gets lists, so go back in the opposite order.
+- **Going back in step 1 stays safe after step 4.** RiverWomp's form then offers no
+  lists until AuthWomp is new again, and sign-in goes on working. AuthWomp keeps the new scopes
+  in columns of their own. The older version reads the existing `scopes` column
+  strictly, and would fail on a name it does not know.
+- **A form that is open during step 4 may have to be filled in again**, because its
+  session is replaced.
+
+### The order after that
+
+1. AuthWomp with #124. Nothing uses it until ReaderWomp exists.
+2. For each new scope: AuthWomp, then `/admin`, then the destination, then the caller.
+3. For private lists: RiverWomp with private rivers (#129) and OpmlWomp with private
+   lists (#128), in any order, then RiverWomp with #130. Until then, a private list
+   shared with RiverWomp answers it 404, which reveals nothing.
+
+## Third-party apps later
+
+All apps are first-party today, and admins register them. Opening this to others needs
+the following. None of it changes the token or a receiver's checks.
+
+- **A consent screen for every sign-in**, not only for connections. The **Connect** page
+  and the plain words for each scope are the start of it. It would remember what a
+  person agreed to.
+- **Signed client keys** (`private_key_jwt`, RFC 7523) in place of shared secrets, so
+  that AuthWomp holds nothing that can be used to act as the app.
+- **Replacing refresh tokens on use** for public clients, or tying tokens to a key with
+  DPoP (RFC 9449).
+- **Registration and review** of apps, with limits on requests for each.
+- **Sharing with any registered app.** Womps would ask AuthWomp for the list of apps,
+  in place of client ids in settings.
+- **A revocation endpoint** (RFC 7009), so an app can end its own connection. It would
+  also suit ReaderWomp's "unlink".
+- **A different `sub` for each third-party app**, so that apps cannot compare accounts.
+  Womps rely on sharing one `sub`, so they keep it.
+
+## What was not chosen
+
+- **Asking AuthWomp about each token** (introspection, RFC 7662) would end a revoked
+  grant at once. Every call would then need AuthWomp to be up, and wait for it.
+- **A shared secret between each pair of womps** has no person, scope or expiry in it,
+  and every new womp adds more secrets.
+- **Token exchange** (RFC 8693), where a womp trades a token it received for another.
+  No planned call needs a chain like that. `Wompland-Owner` covers the one case that
+  came close.
+- **Showing nothing when a connection starts.** It saves a click, but a person would
+  first learn from their account page that an app acts for them while they are away.
