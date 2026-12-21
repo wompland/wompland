@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
 import { withoutNullish } from '../records.ts';
 import type { AppDeps } from './app.ts';
+import { askedFolder } from './folder.ts';
 import { riverView, sectionRiver } from './river.ts';
 
 const DEFAULT_MAX_ITEMS = 20;
@@ -19,18 +20,13 @@ export function apiRoutes(deps: AppDeps): Hono {
   api.use('/api/*', cors());
   api.get(
     '/api/river',
-    listEndpoint(deps, (url) =>
-      riverView({
-        items: deps.store.items.riverRows(url, deps.config.riverMaxItems),
-        feeds: deps.store.feeds.forList(url),
-      }),
-    ),
+    listEndpoint(deps, (c, url) => getRiver(deps, c, url)),
   );
   api.get(
     '/getfeedlistfromopml',
-    listEndpoint(deps, (url) => feedListBody(deps, url)),
+    listEndpoint(deps, (c, url) => sendJson(c, feedListBody(deps, url))),
   );
-  const riverEndpoint = listEndpoint(deps, (url) => riverBody(deps, url));
+  const riverEndpoint = listEndpoint(deps, (c, url) => sendJson(c, riverBody(deps, url)));
   api.get('/getriverfromopml', riverEndpoint);
   // FeedLand's api.js asks for `getriver` instead when the list URL doesn't end in
   // ".opml", adding a screenname and sign-in params, which mean nothing here.
@@ -42,13 +38,13 @@ export function apiRoutes(deps: AppDeps): Hono {
 
 type Handler = (c: Context) => Promise<Response> | Response;
 
-function listEndpoint(deps: AppDeps, build: (opmlUrl: string) => unknown): Handler {
+function listEndpoint(deps: AppDeps, answer: (c: Context, opmlUrl: string) => Response): Handler {
   return (c) => {
     const url = c.req.query('url');
     if (!url) return sendError(c, 400, 'The url parameter is required.');
     if (!deps.store.lists.get(url))
       return sendError(c, 403, 'This server does not serve that OPML list.');
-    return sendJson(c, build(url));
+    return answer(c, url);
   };
 }
 
@@ -61,6 +57,19 @@ function feedEndpoint(
     if (!url) return sendError(c, 400, 'The url parameter is required.');
     return handle(deps, c, deps.store.feedAliases.canonical(url));
   };
+}
+
+function getRiver({ store, config }: AppDeps, c: Context, opmlUrl: string): Response {
+  const folder = askedFolder(c);
+  if (folder !== undefined && !store.lists.folders(opmlUrl).some(({ title }) => title === folder))
+    return sendError(c, 404, 'This list has no folder with that name.');
+  return sendJson(
+    c,
+    riverView({
+      items: store.items.riverRows(opmlUrl, config.riverMaxItems, folder),
+      feeds: store.feeds.forList(opmlUrl),
+    }),
+  );
 }
 
 /** What `/getfeedlistfromopml` answers. */

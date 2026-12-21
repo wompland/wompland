@@ -26,7 +26,8 @@ const RIVER_SQL = `SELECT i.id, i.feed_url, i.when_received, i.when_updated, i.l
     substr(i.description, 1, ?1) AS preview,
     i.body_html AS body
   FROM items i JOIN list_feeds lf ON lf.feed_url = i.feed_url
-  WHERE lf.opml_url = ?2
+  WHERE lf.opml_url = ?2 AND (?4 IS NULL OR EXISTS (
+    SELECT 1 FROM json_each(lf.folders_json) folder WHERE folder.value ->> '$.title' = ?4))
   ORDER BY i.pub_date DESC, i.id DESC LIMIT ?3`;
 
 /** A list's `max` newest items, newest first. */
@@ -35,8 +36,13 @@ export interface RiverWindow {
   max: number;
 }
 
-export function selectRiverRows(db: Database, { opmlUrl, max }: RiverWindow): RiverRow[] {
-  return db.all(RIVER_SQL, RIVER_PREVIEW_LENGTH, opmlUrl, max).map(toRiverRow);
+/** Only from the feeds in `folder`, when there is one. */
+export function selectRiverRows(
+  db: Database,
+  { opmlUrl, max }: RiverWindow,
+  folder?: string,
+): RiverRow[] {
+  return db.all(RIVER_SQL, RIVER_PREVIEW_LENGTH, opmlUrl, max, folder ?? null).map(toRiverRow);
 }
 
 function toRiverRow(r: Row): RiverRow {

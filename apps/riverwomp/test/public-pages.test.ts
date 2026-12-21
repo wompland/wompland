@@ -243,6 +243,14 @@ describe('public addresses and usernames', () => {
     }
   });
 
+  it('keeps the query, so an old address of a folder leads to the same folder', async () => {
+    store.usernames.recordUsername(ada, 'ada', 100);
+    expect(await get('/r/id-ada/news/?folder=R%26D%20%C3%A9')).toBe(
+      '301 /r/ada/news/?folder=R%26D%20%C3%A9',
+    );
+    expect(await get('/r/ada/news?folder=Tech')).toBe('301 /r/ada/news/?folder=Tech');
+  });
+
   it('gives a username to whoever claims it later, and ends its redirects', async () => {
     store.usernames.recordUsername(ada, 'ada', 100);
     store.usernames.recordUsername(ada, 'countess', 200);

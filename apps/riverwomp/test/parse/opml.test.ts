@@ -48,13 +48,15 @@ describe('parseOpml', () => {
       title: 'Nested & duplicated',
       ownerName: 'Test',
     });
+    const folders = [{ title: 'Category A', position: 0 }];
     expect(await feedsOf(xml)).toEqual([
-      { xmlUrl: 'HTTP://Example.com/a.xml?b=1&a=2', title: 'Text only' },
+      { xmlUrl: 'HTTP://Example.com/a.xml?b=1&a=2', title: 'Text only', folders },
       {
         xmlUrl: 'https://deep.example/feed',
         title: 'Deep title',
         htmlUrl: 'https://deep.example/',
         description: 'Deep one',
+        folders,
       },
       { xmlUrl: 'https://untitled.example/rss', title: 'https://untitled.example/rss' },
     ]);
@@ -95,7 +97,9 @@ describe('include outlines', () => {
           include('not a url'),
       ),
     );
-    expect(opml.entries).toEqual([{ kind: 'include', url: 'https://a.example/a.opml' }]);
+    expect(opml.entries).toEqual([
+      { kind: 'include', url: 'https://a.example/a.opml', folder: 'inc' },
+    ]);
   });
 
   it('are also links to an OPML file, but not to anything else', () => {
@@ -111,8 +115,8 @@ describe('include outlines', () => {
       LIST,
     );
     expect(entries).toEqual([
-      { kind: 'include', url: 'https://a.example/a.opml' },
-      { kind: 'include', url: 'https://list.example/B.OPML?v=1' },
+      { kind: 'include', url: 'https://a.example/a.opml', folder: 'inc' },
+      { kind: 'include', url: 'https://list.example/B.OPML?v=1', folder: 'inc' },
     ]);
   });
 
@@ -228,9 +232,9 @@ describe('include outlines', () => {
       'https://list.example/lists/main.opml',
     );
     expect(opml.entries).toEqual([
-      { kind: 'include', url: 'https://list.example/lists/friends.opml' },
-      { kind: 'include', url: 'https://h.example/x.opml' },
-      { kind: 'include', url: 'https://list.example/up.opml' },
+      { kind: 'include', url: 'https://list.example/lists/friends.opml', folder: 'inc' },
+      { kind: 'include', url: 'https://h.example/x.opml', folder: 'inc' },
+      { kind: 'include', url: 'https://list.example/up.opml', folder: 'inc' },
     ]);
   });
 

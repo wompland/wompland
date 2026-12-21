@@ -75,9 +75,9 @@ export class ItemRepository {
     return selectFeedLandItems(this.db, listWindow({ opmlUrl, max }));
   }
 
-  /** `forRiver` as `<river-river>` shows it. */
-  riverRows(opmlUrl: string, max: number): RiverRow[] {
-    return selectRiverRows(this.db, { opmlUrl, max });
+  /** `forRiver` as `<river-river>` shows it, or only the items of one folder's feeds. */
+  riverRows(opmlUrl: string, max: number, folder?: string): RiverRow[] {
+    return selectRiverRows(this.db, { opmlUrl, max }, folder);
   }
 
   /**

@@ -8,6 +8,8 @@
  *   server  the River server, defaulting to the one this module came from. The
  *           element puts the bodies that server sends into the page as markup, so
  *           setting it is trusting that server as much as a script on the page.
+ *   folder  one of the list's folders, to show only its posts. RiverWomp's own river
+ *           page sets it.
  *
  * Changing an attribute while the element is on the page starts it over.
  *
@@ -27,10 +29,14 @@ import { RiverSectionView } from './river-section.js';
 /** @typedef {import('./river-api.js').RiverSection} RiverSection */
 
 export class RiverRiver extends RiverElement {
-  static observedAttributes = ['opml', 'server'];
+  static observedAttributes = ['opml', 'server', 'folder'];
 
   /** @type {RiverSectionView[]} */
   #sections = [];
+
+  get #folder() {
+    return this.getAttribute('folder') ?? '';
+  }
 
   /** @override */
   get noun() {
@@ -53,7 +59,7 @@ export class RiverRiver extends RiverElement {
    */
   async render(config) {
     const { signal } = this;
-    const sections = await fetchRiver(config.server, config.opml, signal);
+    const sections = await fetchRiver(config.server, config.opml, signal, this.#folder);
     if (!signal.aborted) this.#show(sections, signal);
   }
 
@@ -63,7 +69,10 @@ export class RiverRiver extends RiverElement {
    */
   #show(sections, signal) {
     if (sections.length === 0) {
-      this.replaceChildren(statusMessage('There is nothing in this river yet.'));
+      const place = this.#folder
+        ? 'There are no posts in this folder'
+        : 'There is nothing in this river';
+      this.replaceChildren(statusMessage(`${place} yet.`));
       return;
     }
     const now = new Date();

@@ -148,10 +148,13 @@ export class ServerBody {
  * @param {string} server
  * @param {string} opmlUrl
  * @param {AbortSignal} signal
+ * @param {string} [folder]  only this folder's posts, or every post when empty
  * @returns {Promise<RiverSection[]>}
  */
-export async function fetchRiver(server, opmlUrl, signal) {
-  const body = await getJson(endpoint(server, 'api/river', { url: opmlUrl }), signal);
+export async function fetchRiver(server, opmlUrl, signal, folder = '') {
+  /** @type {Record<string, string>} */
+  const params = folder ? { url: opmlUrl, folder } : { url: opmlUrl };
+  const body = await getJson(endpoint(server, 'api/river', params), signal);
   if (!isRecord(body) || !Array.isArray(body.sections)) return [];
   const feeds = isRecord(body.feeds) ? body.feeds : {};
   return body.sections

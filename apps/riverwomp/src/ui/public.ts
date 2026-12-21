@@ -1,9 +1,11 @@
 import { html } from 'hono/html';
 
+import type { FolderChoice } from '../http/folder.ts';
 import type { ServerOrigin } from '../http/origin.ts';
 import type { ShownRiver } from '../http/shown-river.ts';
 import { escapeHtml } from '../parse/html.ts';
 import { personPath } from '../river-path.ts';
+import { folderMenu } from './folder-menu.ts';
 import { GUIDE_PATH } from './guide.ts';
 import { assetUrl, pageLayout, type Html } from './layout.ts';
 
@@ -40,19 +42,22 @@ export interface HostedRiver {
   origin: ServerOrigin;
 }
 
-export function riverPage(hosted: HostedRiver): Html {
+export function riverPage(hosted: HostedRiver, folders: FolderChoice): Html {
   const { river, origin } = hosted;
+  const { chosen } = folders;
+  const folder = chosen === undefined ? '' : html` folder="${chosen}"`;
   return hostedPage(
-    'river',
+    { view: 'river', title: chosen === undefined ? river.title : `${river.title}: ${chosen}` },
     hosted,
-    html`<river-river opml="${river.opmlUrl}" server="${origin.base}"></river-river>`,
+    html`${folderMenu(river.path, folders)}
+      <river-river opml="${river.opmlUrl}" server="${origin.base}"${folder}></river-river>`,
   );
 }
 
 export function blogrollPage(hosted: HostedRiver): Html {
   const { river, origin } = hosted;
   return hostedPage(
-    'blogroll',
+    { view: 'blogroll', title: `${river.title}: blogroll` },
     hosted,
     html`<river-blogroll
       opml="${river.opmlUrl}"
@@ -107,16 +112,32 @@ export function notFoundPage(): Html {
   );
 }
 
+/** For an address that names a folder the river's list does not have. */
+export function unknownFolderPage(river: ShownRiver, folder: string): Html {
+  return pageLayout(
+    { title: 'Folder not found' },
+    html`<h1 class="text-h1 mb-4 font-bold tracking-tight">Folder not found</h1>
+      <p>
+        ${river.title} has no folder named “${folder}”.
+        <a class="link link-primary" href="${river.path}">See the whole river</a>.
+      </p>`,
+  );
+}
+
 type View = 'river' | 'blogroll' | 'embed';
 type Embedded = Exclude<View, 'embed'>;
 
 /** The style sheet comes after the page's own: see src/client/styles.css. */
-function hostedPage(view: Embedded, hosted: HostedRiver, element: Html): Html {
+function hostedPage(
+  { view, title }: { view: Embedded; title: string },
+  hosted: HostedRiver,
+  element: Html,
+): Html {
   const { river } = hosted;
   const head = html`<link rel="stylesheet" href="/static/client/river.css" />
     <script type="module" src="/static/client/river-${view}.js"></script>`;
   return pageLayout(
-    { title: view === 'river' ? river.title : `${river.title}: blogroll`, head },
+    { title, head },
     html`${riverHeader(view, hosted)} ${element}
       <noscript>
         <p>

@@ -23,6 +23,23 @@ A river shows its list's newest posts, however old they are, up to
 Posts are deleted `ITEM_TTL_DAYS` (30) after they were published, so a river
 never reaches further back than that.
 
+A visitor can pick one of the list's **folders** and see the newest posts from
+its feeds alone. The limit applies to those posts, so a quiet folder shows ones
+that the whole river has no room for.
+
+- A folder is a titled outline at the top of the list. Everything beneath it is
+  in it, at any depth. An untitled outline is no folder, and what it holds counts
+  as being at the top.
+- An included list at the top is a folder too. Its title is the include's own, or
+  the included document's, or else its host name. Folders inside an included
+  document are ignored.
+- Folders with the same title are one. A feed is in every folder that names it,
+  though the river and the blogroll show it once.
+
+`flattenList` works folders out when a list is read, and `list_feeds` keeps them
+with each feed. Only the river page and `/api/river` know of them. The
+blogroll, the embeds and the FeedLand calls do not.
+
 ## What names a post
 
 A post is known by its feed's URL and its guid. The guid is never shown as a
@@ -36,7 +53,8 @@ as new.
 | ----------------------------------------- | -------------------------------------------------------- |
 | `/`, `/rivers/*`                          | Your rivers, and the forms that change them              |
 | `/r/<username>/`                          | A person's rivers                                        |
-| `/r/<username>/<slug>/`                   | The river page                                           |
+| `/r/<username>/<slug>/`                   | The river page, or one folder of it with `?folder=`      |
+| `/api/river?url=`                         | What the river page's element shows, also per folder     |
 | `/r/<username>/<slug>/blogroll`           | Its feeds, by which was updated last                     |
 | `/r/<username>/<slug>/embed`              | The markup that puts its blogroll or river on a site     |
 | `/r/<username>/<slug>/river.json`         | The same body as `/getriverfromopml` for its list        |
@@ -81,8 +99,8 @@ header, and `src/client/app-menu.ts` shows the one that fits, from
 - `src/river-draft.ts`: turns the form into a river to save, or says what is
   wrong with each field.
 - `src/http`, `src/ui`: routes, and the pages they serve as Hono `html`.
-- `src/client`: the styles, the app menu script and the script that copies code,
-  which Vite builds into `dist/`.
+- `src/client`: the styles and the scripts for the app menu, the folder menu and
+  copying code, which Vite builds into `dist/`.
 - `public/client`: the embedded elements. Browsers on other sites load them as
   they are, so they never depend on the build.
 

@@ -327,4 +327,11 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE lists SET etag = NULL, last_modified = NULL;
   UPDATE list_includes SET etag = NULL, last_modified = NULL;
   `,
+  `
+  -- The folders of the list that name each feed, as ListFolder in JSON. Lists stored
+  -- before have none, and their next fetch is parsed again, for its folders.
+  ALTER TABLE list_feeds ADD COLUMN folders_json TEXT NOT NULL DEFAULT '[]';
+  UPDATE lists SET etag = NULL, last_modified = NULL;
+  UPDATE list_includes SET etag = NULL, last_modified = NULL;
+  `,
 ];
