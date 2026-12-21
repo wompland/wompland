@@ -82,6 +82,7 @@ describe('GET /authorize with prompt=none', () => {
       redirectUris: [REDIRECT_URI],
       secretHash: null,
       mayAskFor: [],
+      mayConnect: false,
       access: { kind: 'groups', groupIds: [] },
       createdBy: ada.user.id,
     });

@@ -304,6 +304,7 @@ grants are not listed, because they end by themselves.
 | The person loses access to the calling womp            | No tokens until it is back | No tokens until it is back |
 | The person loses access to a destination               | No tokens for that one     | No tokens for that one     |
 | An admin unticks a scope                               | No tokens with that scope  | No tokens with that scope  |
+| An admin unticks **May keep a connection**             | Continues                  | No tokens until it is back |
 
 Each of these stops new tokens at once. A token that was already issued goes on
 working until it expires, **for up to about 5 minutes**. Receivers do not ask

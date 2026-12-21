@@ -155,6 +155,7 @@ export interface ClientFormValues {
   api: DestinationName | '';
   apiAddress: string;
   mayAskFor: WompScope[];
+  mayConnect: boolean;
 }
 
 export interface ClientFormProps {
@@ -219,8 +220,7 @@ ${values.redirectUris}</textarea>
           ${accessFieldset(values.access, props.groups)}
           ${urlField('App URL', 'home_url', values.homeUrl, 'Where the app menu sends people. Leave it empty to keep the app out of the menu.')}
           ${urlField('Logo URL', 'logo_url', values.logoUrl, 'A square image for the app menu. Without one, the menu shows the first letter of the name.')}
-          ${apiFields(values)}
-          ${client?.secretHash === null ? '' : scopesFieldset(values.mayAskFor)}
+          ${apiFields(values)} ${client?.secretHash === null ? '' : scopesFieldset(values)}
           <div class="card-actions">
             <button class="btn btn-primary" type="submit">
               ${client === undefined ? 'Register' : 'Save'}
@@ -317,7 +317,7 @@ function apiFields(values: ClientFormValues): Html {
     ${urlField('API address', 'api_address', values.apiAddress, "The womp's APP_URL, such as https://opml.wompland.com. Tokens name it exactly.")}`;
 }
 
-function scopesFieldset(mayAskFor: WompScope[]): Html {
+function scopesFieldset({ mayAskFor, mayConnect }: ClientFormValues): Html {
   return html`<fieldset class="flex flex-col gap-2">
     <legend class="caps-label mb-1">May ask other womps for</legend>
     ${WOMP_SCOPES.map(
@@ -339,6 +339,20 @@ function scopesFieldset(mayAskFor: WompScope[]): Html {
           </span>
         </label>`,
     )}
+    <label class="mt-2 flex items-start gap-2">
+      <input
+        class="checkbox checkbox-sm mt-1"
+        type="checkbox"
+        name="may_connect"
+        ${mayConnect ? 'checked' : ''}
+      />
+      <span class="flex flex-col">
+        <span>May keep a connection</span>
+        <span class="text-label text-base-content/70">
+          It can then act for them while they are away, until they disconnect it.
+        </span>
+      </span>
+    </label>
     <span class="text-label text-base-content/70">Only a confidential app can have these.</span>
   </fieldset>`;
 }

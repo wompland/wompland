@@ -16,6 +16,7 @@ export interface ClientSettings {
   logoUrl?: string | undefined;
   api?: ClientApi | undefined;
   mayAskFor: WompScope[];
+  mayConnect: boolean;
 }
 
 export interface ClientDraft extends ClientSettings {
@@ -43,8 +44,8 @@ export class ClientStore {
       this.#db
         .prepare(
           `INSERT INTO clients (id, name, redirect_uris, secret_hash, created_by, created_at,
-             access, home_url, logo_url, api_destination, api_address)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             access, home_url, logo_url, api_destination, api_address, may_connect)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -58,6 +59,7 @@ export class ClientStore {
           draft.logoUrl ?? null,
           draft.api?.destination ?? null,
           draft.api?.address ?? null,
+          draft.mayConnect ? 1 : 0,
         );
       this.#setClientGroups(id, draft.access);
       this.#setScopes(id, draft.mayAskFor);
@@ -95,7 +97,7 @@ export class ClientStore {
       this.#db
         .prepare(
           `UPDATE clients SET name = ?, redirect_uris = ?, access = ?, home_url = ?, logo_url = ?,
-             api_destination = ?, api_address = ?
+             api_destination = ?, api_address = ?, may_connect = ?
            WHERE id = ?`,
         )
         .run(
@@ -106,6 +108,7 @@ export class ClientStore {
           settings.logoUrl ?? null,
           settings.api?.destination ?? null,
           settings.api?.address ?? null,
+          settings.mayConnect ? 1 : 0,
           id,
         );
       this.#setClientGroups(id, settings.access);

@@ -106,6 +106,16 @@ export const TABLES = `
     expires_at INTEGER NOT NULL,
     code_hash TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS connections (
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    client_id TEXT NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+    womp_scopes TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    code_hash TEXT NOT NULL,
+    connected_at TEXT NOT NULL,
+    last_used_at TEXT,
+    PRIMARY KEY (user_id, client_id)
+  );
   CREATE TABLE IF NOT EXISTS email_sends (
     email TEXT NOT NULL,
     ip TEXT NOT NULL,
@@ -155,6 +165,8 @@ export const ADDED_COLUMNS = [
   ['clients', 'logo_url', 'TEXT'],
   ['clients', 'api_destination', 'TEXT'],
   ['clients', 'api_address', 'TEXT'],
+  ['clients', 'may_connect', 'INTEGER NOT NULL DEFAULT 0'],
+  ['codes', 'connects', 'INTEGER NOT NULL DEFAULT 0'],
   // Beside `scopes`, not in it, so that an older AuthWomp can still read these rows after a rollback.
   ['codes', 'womp_scopes', "TEXT NOT NULL DEFAULT '[]'"],
   ['refresh_tokens', 'womp_scopes', "TEXT NOT NULL DEFAULT '[]'"],

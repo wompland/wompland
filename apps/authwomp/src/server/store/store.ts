@@ -1,6 +1,7 @@
 import type { UserId } from '../../core/ids.ts';
 import { AccountStore } from './accounts.ts';
 import { ClientStore } from './clients.ts';
+import { ConnectionStore } from './connections.ts';
 import { Database } from './database.ts';
 import { EmailSendStore } from './email-sends.ts';
 import { EmailTemplateStore } from './email-templates.ts';
@@ -18,6 +19,7 @@ export class Store {
   readonly clients: ClientStore;
   readonly sessions: SessionStore;
   readonly grants: GrantStore;
+  readonly connections: ConnectionStore;
   readonly tickets: TicketStore;
   readonly emailSends: EmailSendStore;
   readonly emailTemplates: EmailTemplateStore;
@@ -33,6 +35,7 @@ export class Store {
     this.clients = new ClientStore(this.#db);
     this.sessions = new SessionStore(this.#db);
     this.grants = new GrantStore(this.#db);
+    this.connections = new ConnectionStore(this.#db);
     this.tickets = new TicketStore(this.#db);
     this.emailSends = new EmailSendStore(this.#db);
     this.emailTemplates = new EmailTemplateStore(this.#db);
@@ -41,7 +44,7 @@ export class Store {
     this.groups.addStartingGroups();
   }
 
-  /** Blocks the account and signs it out of AuthWomp and every app. */
+  /** Blocks the account, signs it out of AuthWomp and every app, and disconnects its apps. */
   blockAccount(id: UserId): void {
     this.#db.transaction(() => {
       this.accounts.block(id);
@@ -68,6 +71,7 @@ export class Store {
   #signOutEverywhere(id: UserId): void {
     this.sessions.deleteAllFor(id);
     this.grants.revokeAllFor(id);
+    this.connections.disconnectAllFor(id);
   }
 
   close(): void {

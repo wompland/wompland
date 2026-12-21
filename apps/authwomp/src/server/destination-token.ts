@@ -1,3 +1,4 @@
+import type { WompScope } from '@wompland/domain';
 import type { User } from '../core/account.ts';
 import type { Client, ClientApi } from '../core/client.ts';
 import { scopesForToken } from '../core/destinations.ts';
@@ -5,7 +6,6 @@ import { OAuthError } from '../core/errors.ts';
 import { randomToken } from '../core/ids.ts';
 import type { AppDeps } from './app.ts';
 import { userMayUse } from './apps.ts';
-import type { RefreshGrant } from './store/grants.ts';
 
 /** Womps check these themselves, so this is also how long one works after its grant is revoked. */
 export const DESTINATION_TOKEN_LIFETIME_SECONDS = 5 * 60;
@@ -17,11 +17,17 @@ export interface DestinationTokenRequest {
   scope: string | undefined;
 }
 
+/** A person who lets an app act for them, and what they agreed to. */
+export interface Consent {
+  user: User;
+  wompScopes: WompScope[];
+}
+
 /** Answers with a token that lets an app act for a person at one destination. */
 export function tokenForPerson(
   deps: AppDeps,
   request: DestinationTokenRequest,
-  { user, grant }: { user: User; grant: RefreshGrant },
+  { user, wompScopes }: Consent,
 ) {
   const { client } = request;
   const destination = destinationOf(deps, request);
@@ -32,7 +38,7 @@ export function tokenForPerson(
     destination: destination.api.destination,
     kind: 'person',
     requested: request.scope,
-    allowed: grant.wompScopes.filter((scope) => client.mayAskFor.includes(scope)),
+    allowed: wompScopes.filter((scope) => client.mayAskFor.includes(scope)),
   });
   return issue(deps, { client, api: destination.api, subject: user.id, scopes });
 }

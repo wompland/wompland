@@ -80,6 +80,10 @@ Do this once, before the first deploy.
 keys**. The new key is published at once and signs a day later. The old one stays
 published for a day after that. There is nothing else to do, and nobody notices.
 
+For those two days, do not roll back to a version from before key rotation unless you
+have to. It publishes only the newest key, so tokens signed with the other one stop
+working.
+
 **When the key may have leaked**, such as through a copy of the database or a backup:
 
 1. In `/admin`, click **Replace leaked key…** and confirm. AuthWomp signs with a new key

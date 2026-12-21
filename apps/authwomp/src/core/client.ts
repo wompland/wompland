@@ -28,6 +28,8 @@ export interface Client {
   api?: ClientApi;
   /** What it may ask other womps for. Always empty for a public client. */
   mayAskFor: WompScope[];
+  /** Whether people can connect it, so that it can act for them while they are away. */
+  mayConnect: boolean;
   createdBy: UserId;
   createdAt: string;
 }

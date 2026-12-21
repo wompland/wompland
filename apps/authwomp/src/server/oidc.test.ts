@@ -32,6 +32,7 @@ describe('discovery', () => {
       'profile',
       'email',
       'groups',
+      'offline_access',
       'opmlwomp.titles.read',
       'opmlwomp.shared-lists.read',
       'tubewomp.titles.read',

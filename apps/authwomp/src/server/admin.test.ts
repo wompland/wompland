@@ -118,6 +118,17 @@ describe('what an app offers and may ask other womps for', () => {
     assert.match(page, /value="tubewomp\.titles\.read"\s+checked/);
   });
 
+  it('saves whether it may keep a connection, and shows it again', async () => {
+    const settings = { ...opmlWomp, scopes: 'tubewomp.titles.read' };
+    await post('/admin/clients', { ...settings, may_connect: 'on' });
+    const { id, mayConnect } = t.store.clients.list()[0] ?? assert.fail();
+    assert.equal(mayConnect, true);
+    const page = await t.app.request(`/admin/clients/${id}`, { headers: { cookie: admin.cookie } });
+    assert.match(await page.text(), /name="may_connect"\s+checked/);
+    await post(`/admin/clients/${id}`, settings);
+    assert.equal(t.store.clients.get(id).mayConnect, false);
+  });
+
   it('starts an app with neither', async () => {
     await post('/admin/clients', { name: 'App', redirect_uris: 'https://app.example/cb' });
     const [client] = t.store.clients.list();
@@ -139,6 +150,11 @@ describe('what an app offers and may ask other womps for', () => {
     [
       'a public app that asks for scopes',
       { kind: 'public', scopes: 'tubewomp.titles.read' },
+      /Only a confidential app/,
+    ],
+    [
+      'a public app that may keep a connection',
+      { kind: 'public', may_connect: 'on' },
       /Only a confidential app/,
     ],
   ];

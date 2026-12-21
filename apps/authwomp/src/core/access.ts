@@ -25,11 +25,13 @@ export const GROUP_NAME_MAX = 40;
 export const STARTING_GROUPS = ['Guest', 'Standard', 'Premium'] as const;
 
 /**
- * Whether `user`, in the groups `memberOf`, may use an app. Admins may use
+ * Whether `user`, in the groups `memberOf`, may use an app. No one may while
+ * they are blocked. Admins may use
  * every app: they could add themselves to any group anyway, and it lets them
  * try a new app before they open it.
  */
 export function mayUse(user: User, memberOf: GroupId[], access: AppAccess): boolean {
+  if (user.blockedAt !== undefined) return false;
   if (user.isAdmin || access.kind === 'everyone') return true;
   return access.groupIds.some((id) => memberOf.includes(id));
 }

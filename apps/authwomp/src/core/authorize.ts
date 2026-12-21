@@ -3,6 +3,7 @@ import type { Scope } from './claims.ts';
 import { SCOPES } from './claims.ts';
 import type { Client } from './client.ts';
 import { isRegisteredRedirect } from './client.ts';
+import { startsConnection } from './connection.ts';
 import { scopesToGrant } from './destinations.ts';
 import { OAuthError } from './errors.ts';
 
@@ -13,6 +14,8 @@ export interface AuthorizationRequest {
   scopes: Scope[];
   /** What the app may then ask other womps for, for this person. */
   wompScopes: WompScope[];
+  /** Asks for a connection, which the person has to agree to first. */
+  connects: boolean;
   state?: string;
   nonce?: string;
   /** S256 only. */
@@ -74,8 +77,16 @@ export function parseAuthorizationRequest(
   }
 
   const silent = prompts.includes('none');
-  const wompScopes = scopesToGrant(params.get('scope') ?? '', trusted.client.mayAskFor);
-  const request: AuthorizationRequest = { ...trusted, scopes, wompScopes, codeChallenge, silent };
+  const requested = params.get('scope') ?? '';
+  const wompScopes = scopesToGrant(requested, trusted.client.mayAskFor);
+  const request: AuthorizationRequest = {
+    ...trusted,
+    scopes,
+    wompScopes,
+    connects: startsConnection(requested, trusted.client, wompScopes),
+    codeChallenge,
+    silent,
+  };
   const state = params.get('state');
   const nonce = params.get('nonce');
   if (state !== null) request.state = state;

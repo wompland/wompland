@@ -18,7 +18,7 @@ export type TemplateEmailResult =
 
 /** What /authorize answered a `prompt=none` request with. */
 export type SilentSignInResult =
-  'code' | 'login_required' | 'interaction_required' | 'access_denied';
+  'code' | 'login_required' | 'interaction_required' | 'consent_required' | 'access_denied';
 
 /**
  * What AuthWomp counts. No attribute names a person: methods, results,
