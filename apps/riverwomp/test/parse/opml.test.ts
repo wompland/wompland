@@ -92,11 +92,28 @@ describe('include outlines', () => {
       doc(
         include('https://a.example/a.opml', 'INCLUDE') +
           include('ftp://a.example/b.opml') +
-          include('not a url') +
-          include('https://a.example/c.opml', 'link'),
+          include('not a url'),
       ),
     );
     expect(opml.entries).toEqual([{ kind: 'include', url: 'https://a.example/a.opml' }]);
+  });
+
+  it('are also links to an OPML file, but not to anything else', () => {
+    const { entries } = parseOpml(
+      doc(
+        include('https://a.example/a.opml', 'link') +
+          include('B.OPML?v=1', 'Link') +
+          include('https://a.example/', 'link') +
+          include('https://a.example/page?next=c.opml', 'link') +
+          include('ftp://a.example/d.opml', 'link') +
+          include('https://a.example/e.opml', 'rss'),
+      ),
+      LIST,
+    );
+    expect(entries).toEqual([
+      { kind: 'include', url: 'https://a.example/a.opml' },
+      { kind: 'include', url: 'https://list.example/B.OPML?v=1' },
+    ]);
   });
 
   it('are replaced in document order by the feeds they include, recursively', async () => {

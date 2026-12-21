@@ -62,13 +62,20 @@ function collectEntries(
 }
 
 /**
- * OPML 2.0's `type="include"`, matched without regard to case. Its `url`, once
- * resolved against `baseUrl`, must be an http(s) URL on a plain host; anything else
- * is not an include.
+ * The document an outline includes. OPML 2.0 has two ways to say so: `type="include"`,
+ * and a `type="link"` whose address ends in `.opml`. Any other link is a web page. The
+ * type is matched without regard to case. The `url`, once resolved against `baseUrl`,
+ * must be an http(s) URL on a plain host; anything else is not an include.
  */
 function readInclude(outline: unknown, baseUrl: string | undefined): string | undefined {
-  if (attr(outline, 'type')?.trim().toLowerCase() !== 'include') return undefined;
-  return httpUrl(attr(outline, 'url')?.trim(), baseUrl);
+  const type = attr(outline, 'type')?.trim().toLowerCase();
+  if (type !== 'include' && type !== 'link') return undefined;
+  const url = httpUrl(attr(outline, 'url')?.trim(), baseUrl);
+  return type === 'include' || namesOpmlFile(url) ? url : undefined;
+}
+
+function namesOpmlFile(url: string | undefined): boolean {
+  return url !== undefined && /\.opml$/i.test(new URL(url).pathname);
 }
 
 function readOutline(outline: unknown): OpmlOutline | undefined {
