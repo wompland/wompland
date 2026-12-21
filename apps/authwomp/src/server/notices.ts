@@ -22,6 +22,10 @@ const NOTICES = {
     tone: 'warning',
     text: 'We could not send the email. Please try again in a moment.',
   },
+  disconnected: {
+    tone: 'success',
+    text: 'App disconnected. What it already started may finish within 5 minutes.',
+  },
   'last-sign-in': {
     tone: 'warning',
     text: 'That is your only way to sign in, so it stays. Add another one first.',

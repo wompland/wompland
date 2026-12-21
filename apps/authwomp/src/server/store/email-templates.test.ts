@@ -28,6 +28,7 @@ function addClient(): ClientId {
     redirectUris: ['https://home.example/cb'],
     secretHash: null,
     mayAskFor: [],
+    mayConnect: false,
     access: { kind: 'everyone' },
     createdBy: adminId,
   }).id;

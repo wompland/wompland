@@ -1,9 +1,11 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { csrf } from 'hono/csrf';
 import { SCOPES } from '../core/claims.ts';
+import { CONNECT_SCOPE } from '../core/connection.ts';
 import { WOMP_SCOPES } from '../core/destinations.ts';
 import type { AppDeps } from './app.ts';
-import { authorize } from './authorize.ts';
+import { answerConnectPage, authorize } from './authorize.ts';
 import { appMenu, userinfo } from './bearer.ts';
 import { sendTemplateEmail } from './send-email.ts';
 import type { Sessions } from './session.ts';
@@ -21,6 +23,9 @@ export function oidcRoutes(deps: AppDeps, sessions: Sessions): Hono {
   routes.get('/.well-known/openid-configuration', (c) => c.json(discovery(deps.issuer)));
   routes.get('/jwks', (c) => c.json(deps.signingKeys.jwks()));
   routes.get('/authorize', (c) => authorize(c, deps, sessions));
+  routes.post('/authorize', csrf({ origin: new URL(deps.issuer).origin }), (c) =>
+    answerConnectPage(c, deps, sessions),
+  );
   routes.post('/token', (c) => token(c, deps));
   routes.on(['GET', 'POST'], '/userinfo', (c) => userinfo(c, deps));
   routes.get('/apps', (c) => appMenu(c, deps));
@@ -44,7 +49,7 @@ function discovery(issuer: string) {
     code_challenge_methods_supported: ['S256'],
     // Only none changes anything. login, consent and select_account are accepted and ignored.
     prompt_values_supported: ['none'],
-    scopes_supported: [...SCOPES, ...WOMP_SCOPES],
+    scopes_supported: [...SCOPES, CONNECT_SCOPE, ...WOMP_SCOPES],
     token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post', 'none'],
     id_token_signing_alg_values_supported: ['RS256'],
     claims_supported: [

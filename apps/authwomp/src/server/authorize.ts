@@ -3,6 +3,7 @@ import type { AuthorizationRequest } from '../core/authorize.ts';
 import { parseAuthorizationRequest } from '../core/authorize.ts';
 import type { OAuthErrorCode } from '../core/errors.ts';
 import { OAuthError } from '../core/errors.ts';
+import { connectPage } from '../ui/connections.ts';
 import { messagePage } from '../ui/layout.ts';
 import type { AppDeps } from './app.ts';
 import { userMayUse } from './apps.ts';
@@ -20,8 +21,50 @@ export function authorize(
   deps: AppDeps,
   sessions: Sessions,
 ): Response | Promise<Response> {
+  return withValidRequest(c, deps, (request) => {
+    const step = nextStep(deps, request, sessions.current(c), continuationOf(c));
+    if (request.silent) deps.metrics.silentSignIn(request.client.id, silentResult(step));
+    return answer(c, deps, request, step);
+  });
+}
+
+/**
+ * POST /authorize: the person's answer to the connect page. The request is in
+ * the URL and is checked again, as if it had just arrived.
+ */
+export async function answerConnectPage(
+  c: Context,
+  deps: AppDeps,
+  sessions: Sessions,
+): Promise<Response> {
+  const form = await c.req.parseBody();
+  return withValidRequest(c, deps, (request) => {
+    if (form['decision'] === 'cancel') {
+      return c.redirect(errorRedirect(request, 'access_denied', 'The person did not agree.'));
+    }
+    const step = nextStep(deps, request, sessions.current(c), continuationOf(c));
+    if (step.kind !== 'connect') return answer(c, deps, request, step);
+    // Since the page was shown, someone else may have signed in from another tab,
+    // or an admin may have changed what the app can ask for.
+    const agreed =
+      form['decision'] === 'connect' &&
+      form['user'] === step.session.user.id &&
+      form['scopes'] === request.wompScopes.join(' ');
+    return answer(c, deps, request, agreed ? { ...step, kind: 'code' } : step);
+  });
+}
+
+function continuationOf(c: Context): string {
   const url = new URL(c.req.url);
-  const params = url.searchParams;
+  return url.pathname + url.search;
+}
+
+function withValidRequest(
+  c: Context,
+  deps: AppDeps,
+  respond: (request: AuthorizationRequest) => Response | Promise<Response>,
+): Response | Promise<Response> {
+  const params = new URL(c.req.url).searchParams;
   let request: AuthorizationRequest;
   try {
     request = parseAuthorizationRequest(
@@ -38,21 +81,36 @@ export function authorize(
     }
     return c.redirect(redirectWithError(params, error));
   }
-  const continuation = url.pathname + url.search;
-  const step = nextStep(deps, request, sessions.current(c), continuation);
-  if (request.silent) deps.metrics.silentSignIn(request.client.id, silentResult(step));
+  return respond(request);
+}
+
+function answer(
+  c: Context,
+  deps: AppDeps,
+  request: AuthorizationRequest,
+  step: Step,
+): Response | Promise<Response> {
   switch (step.kind) {
     case 'sign_in':
       if (request.silent) {
         return c.redirect(errorRedirect(request, 'login_required', 'No one is signed in.'));
       }
-      return c.redirect(`/login?return_to=${encodeURIComponent(continuation)}`);
+      return c.redirect(`/login?return_to=${encodeURIComponent(continuationOf(c))}`);
     case 'finish_account':
       if (request.silent) {
         const message = 'The account must be finished on AuthWomp first.';
         return c.redirect(errorRedirect(request, 'interaction_required', message));
       }
       return c.redirect(step.location);
+    case 'connect': {
+      if (request.silent) {
+        const message = 'The person must agree to the connection first.';
+        return c.redirect(errorRedirect(request, 'consent_required', message));
+      }
+      const { client, wompScopes } = request;
+      const { user } = step.session;
+      return c.html(connectPage({ user, client, wompScopes, action: continuationOf(c) }));
+    }
     case 'denied':
       return c.redirect(
         errorRedirect(request, 'access_denied', `This account may not use ${request.client.name}.`),
@@ -67,6 +125,7 @@ type Step =
   | { kind: 'sign_in' }
   | { kind: 'finish_account'; location: string }
   | { kind: 'denied' }
+  | { kind: 'connect'; session: CurrentSession }
   | { kind: 'code'; session: CurrentSession };
 
 function nextStep(
@@ -80,7 +139,7 @@ function nextStep(
   // No app gets a code for an account that is missing a username or email.
   const next = continueAfterSignIn(deps, session.user, continuation);
   if (next !== continuation) return { kind: 'finish_account', location: next };
-  return { kind: 'code', session };
+  return { kind: request.connects ? 'connect' : 'code', session };
 }
 
 function silentResult(step: Step): SilentSignInResult {
@@ -89,6 +148,8 @@ function silentResult(step: Step): SilentSignInResult {
       return 'login_required';
     case 'finish_account':
       return 'interaction_required';
+    case 'connect':
+      return 'consent_required';
     case 'denied':
       return 'access_denied';
     case 'code':
@@ -124,6 +185,7 @@ function issueCode(deps: AppDeps, request: AuthorizationRequest, session: Curren
     redirectUri: request.redirectUri,
     scopes: request.scopes,
     wompScopes: request.wompScopes,
+    connects: request.connects,
     codeChallenge: request.codeChallenge,
     authTime: session.authTime,
   };

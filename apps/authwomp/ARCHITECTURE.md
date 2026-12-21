@@ -42,6 +42,8 @@ src/
     signing-key.ts        statusOfKeys(): what each signing key is for now
     destinations.ts       what each womp scope means, scopesToGrant(),
                           scopesForToken()
+    connection.ts         Connection, startsConnection(), and permissionsOf():
+                          scopes in words, for each womp
     pkce.ts               verifyPkce()
     claims.ts             claimsFor({ user, identities, groupNames }, scopes)
     errors.ts             OAuthError (code, description, redirectable)
@@ -55,13 +57,14 @@ src/
     store/                node:sqlite; the only owner of persisted state.
                           store.ts opens the database and holds one class for
                           each kind of data: accounts, groups, clients,
-                          sessions, grants, tickets, email sends, email
-                          templates, template sends, signing keys
+                          sessions, grants, connections, tickets, email
+                          sends, email templates, template sends, signing
+                          keys
     keys.ts               SigningKeys: create, sign, publish JWKS, rotate, replace
     session.ts            browser session cookie for AuthWomp itself
     oidc.ts               /.well-known/openid-configuration, /jwks, and the
                           routes of the next three
-    authorize.ts          /authorize
+    authorize.ts          /authorize, and the answer to its connect page
     token.ts              /token
     destination-token.ts  tokens for calling another womp, for /token
     bearer.ts             /userinfo and /apps, for an access token
@@ -156,6 +159,7 @@ interface Client {
   logoUrl?: string;
   api?: ClientApi; // which womp API it is, and the address tokens name
   mayAskFor: WompScope[]; // at other womps; empty for a public client
+  mayConnect: boolean; // whether people can connect it; false for a public client
   createdBy: UserId;
   createdAt: string;
 }
@@ -173,9 +177,19 @@ interface AuthorizationRequest {
   redirectUri: string;
   scopes: Scope[]; // always includes 'openid'
   wompScopes: WompScope[]; // what the app may ask other womps for
+  connects: boolean; // asks for a connection, so the connect page is shown
   state?: string;
   nonce?: string;
   codeChallenge: string; // S256 only
+}
+
+/** One for each person and app. */
+interface Connection {
+  userId: UserId;
+  clientId: ClientId;
+  wompScopes: WompScope[];
+  connectedAt: string;
+  lastUsedAt?: string;
 }
 ```
 
@@ -228,17 +242,17 @@ treated like any new sign-in.
 
 An admin can block a person from their page in `/admin`, to stop spam and
 keep a way back. A blocked person is one whose `blockedAt` is set; there is
-no other status. Blocking ends their sessions and revokes their codes, access
-tokens and refresh tokens, in one transaction, so every app's next call with
+no other status. Blocking ends their sessions and connections and revokes their
+codes, access tokens and refresh tokens, in one transaction, so every app's next call with
 those tokens gets `invalid_token` or `invalid_grant`. Every way to sign in
 (a provider, an email link, a passkey) ends in `Sessions.start`, which throws
 `AccountBlockedError` for a blocked account, so no session starts and the
 person sees "This account is blocked." Unblocking clears `blockedAt`; the
-person then signs in as before.
+person then signs in as before, and connects their apps again.
 
 Deleting is for good, such as to reset a test account. After a confirmation
 page, `Store.deleteAccount` removes the user, their identities, passkeys,
-group memberships, sessions, codes and tokens, template sends and tickets, in
+group memberships, sessions, codes and tokens, connections, template sends and tickets, in
 one transaction. The apps and email templates they created stay, and
 `created_by` passes to the admin who deleted them, so it always names an
 account that exists. Signing in again with the same provider or email makes a
@@ -268,13 +282,31 @@ groups in a `groups` claim. Admins can rename groups, so an app that keys on
 a name breaks when that group is renamed: use the claim for simple gates,
 such as "is in Beta", that an admin sets up for the app on purpose.
 
+### Connections
+
+A sign-in's refresh token lasts 30 days. An app that works for a person while they
+are away, such as one that syncs in the background, asks for `offline_access` too.
+When an admin has ticked "May keep a connection" and the app gets at least one womp
+scope, `/authorize` shows a page that says what the app will be able to do. **Connect**
+posts back to the same `/authorize` URL, which is checked again and answered with a
+code, or with the page again when the person or the scopes are not the ones it showed. **Cancel** answers `access_denied`. For any other app `offline_access` is left
+out and the sign-in goes on as usual.
+
+The code starts a connection in place of a sign-in refresh token. It has no expiry
+and its refresh token, stored hashed, stays the same. There is one for each person
+and app, so connecting again replaces it. It ends when the person clicks
+**Disconnect** on `/account`, when its code is used a second time, or when the
+account or the app is deleted or the account is blocked. While the person may not
+use the app, or the app may not keep connections, it gives no tokens. Signing out in
+the browser does not end it.
+
 ## Protocol
 
 - **Discovery** lists only what is implemented: `response_types_supported:
 ["code"]`, `grant_types_supported: ["authorization_code", "refresh_token",
 "client_credentials"]`,
   `code_challenge_methods_supported: ["S256"]`, `prompt_values_supported:
-["none"]`, scopes `openid profile email groups` and every womp scope,
+["none"]`, scopes `openid profile email groups offline_access` and every womp scope,
   `token_endpoint_auth_methods_supported: ["client_secret_basic",
 "client_secret_post", "none"]`, `id_token_signing_alg_values_supported:
 ["RS256"]`.
@@ -285,7 +317,8 @@ such as "is in Beta", that an admin sets up for the app on purpose.
   account that is missing a username or a verified email, it redirects to
   `/account/welcome?return_to=<this /authorize URL>` (see
   [Finishing an account](#finishing-an-account)). Otherwise it issues a
-  code. Registered clients are first-party, so there is no consent screen.
+  code. Registered clients are first-party, so a sign-in has no consent screen.
+  Only a [connection](#connections) asks first.
   `prompt=none` never shows a page (see [Silent sign-in](#silent-sign-in)).
   Other `prompt` values, such as `login` and `consent`, are ignored.
 - **Codes** are random, stored as a SHA-256 hash, single use, and expire after
@@ -306,7 +339,8 @@ such as "is in Beta", that an admin sets up for the app on purpose.
   keep tokens in a cookie would race with themselves.
 - **Tokens for other womps.** A refresh request that names a `resource`, or a
   `client_credentials` request, gets a signed access token (RFC 9068) for that one
-  womp, for 5 minutes. AuthWomp keeps no record of it, and the womp checks it against
+  womp, for 5 minutes. A connection's refresh token gets these and nothing else.
+  AuthWomp keeps no record of it, and the womp checks it against
   the JWKS. Which womp is at which address, and which scopes an app may ask for, are
   set in `/admin`. What each scope means is in `core/destinations.ts`.
   `docs/authorization.md` in the repository root is the design.
@@ -396,6 +430,7 @@ one of:
 | No session, or the session's account is blocked           | `error=login_required`                     |
 | Signed in, but the account is missing a username or email | `error=interaction_required`               |
 | Signed in, but not allowed to use the client              | `error=access_denied`, as without `prompt` |
+| Asks for a connection                                     | `error=consent_required`                   |
 | Any other request error, such as bad PKCE parameters      | the same error as without `prompt`         |
 | `prompt` names `none` with another value                  | `error=invalid_request`                    |
 

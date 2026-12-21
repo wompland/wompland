@@ -168,6 +168,7 @@ export function registerClient(
     redirectUris: [REDIRECT_URI],
     secretHash: kind === 'confidential' ? hashToken(CLIENT_SECRET) : null,
     mayAskFor: [],
+    mayConnect: false,
     access: { kind: 'everyone' },
     createdBy: t.store.accounts.create({ name: 'Admin', isAdmin: true }).id,
     ...settings,

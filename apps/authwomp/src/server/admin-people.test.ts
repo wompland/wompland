@@ -159,6 +159,7 @@ describe('deleting an account', () => {
       redirectUris: ['https://bob.example/cb'],
       secretHash: null,
       mayAskFor: [],
+      mayConnect: false,
       access: { kind: 'everyone' },
       createdBy: bob.id,
     });

@@ -332,6 +332,7 @@ describe('signing in to an app that only some groups may use', () => {
       redirectUris: [REDIRECT_URI],
       secretHash: null,
       mayAskFor: [],
+      mayConnect: false,
       createdBy: admin.user.id,
     };
     const everyone: AppAccess = { kind: 'everyone' };

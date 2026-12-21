@@ -13,6 +13,7 @@ function client(secretHash: string | null): Client {
     redirectUris: [],
     secretHash,
     mayAskFor: [],
+    mayConnect: false,
     access: { kind: 'everyone' },
     createdBy: 'u' as UserId,
     createdAt: '',

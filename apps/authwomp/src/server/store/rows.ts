@@ -4,6 +4,7 @@ import type { Identity, Passkey, User } from '../../core/account.ts';
 import { PROVIDER_IDS } from '../../core/account.ts';
 import { SCOPES } from '../../core/claims.ts';
 import type { Client } from '../../core/client.ts';
+import type { Connection } from '../../core/connection.ts';
 import { isDestinationName, isWompScope } from '../../core/destinations.ts';
 import type { EmailTemplate, TemplateKey } from '../../core/email-template.ts';
 import type { ClientId, GroupId, UserId } from '../../core/ids.ts';
@@ -131,6 +132,7 @@ export const clientRowSchema: z.ZodType<Client, unknown> = z
     api_destination: optionalText,
     api_address: optionalText,
     may_ask_for: wompScopes,
+    may_connect: z.number(),
     created_by: userId,
     created_at: z.string(),
   })
@@ -145,6 +147,7 @@ export const clientRowSchema: z.ZodType<Client, unknown> = z
           ? { kind: 'everyone' }
           : { kind: 'groups', groupIds: row.group_ids },
       mayAskFor: row.may_ask_for,
+      mayConnect: row.may_connect === 1,
       createdBy: row.created_by,
       createdAt: row.created_at,
     };
@@ -164,6 +167,7 @@ export const codeRowSchema: z.ZodType<CodeGrant, unknown> = z
     redirect_uri: z.string(),
     scopes,
     womp_scopes: wompScopes,
+    connects: z.number(),
     nonce: optionalText,
     code_challenge: z.string(),
     auth_time: z.number(),
@@ -175,6 +179,7 @@ export const codeRowSchema: z.ZodType<CodeGrant, unknown> = z
       redirectUri: row.redirect_uri,
       scopes: row.scopes,
       wompScopes: row.womp_scopes,
+      connects: row.connects === 1,
       codeChallenge: row.code_challenge,
       authTime: row.auth_time,
     };
@@ -208,6 +213,25 @@ export const refreshRowSchema: z.ZodType<RefreshGrant, unknown> = z
     authTime: row.auth_time,
     codeHash: row.code_hash,
   }));
+
+export const connectionRowSchema: z.ZodType<Connection, unknown> = z
+  .object({
+    user_id: userId,
+    client_id: clientId,
+    womp_scopes: wompScopes,
+    connected_at: z.string(),
+    last_used_at: optionalText,
+  })
+  .transform((row) => {
+    const connection: Connection = {
+      userId: row.user_id,
+      clientId: row.client_id,
+      wompScopes: row.womp_scopes,
+      connectedAt: row.connected_at,
+    };
+    if (row.last_used_at !== undefined) connection.lastUsedAt = row.last_used_at;
+    return connection;
+  });
 
 /** `client_ids` is not a column: the store's query gathers it from email_template_clients. */
 export const emailTemplateRowSchema: z.ZodType<EmailTemplate, unknown> = z

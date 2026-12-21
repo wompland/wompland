@@ -3,13 +3,16 @@ import { z } from 'zod';
 import type { User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
 import { authenticateClient } from '../core/client.ts';
+import type { Connection } from '../core/connection.ts';
+import { CONNECT_SCOPE } from '../core/connection.ts';
 import { OAuthError } from '../core/errors.ts';
+import type { UserId } from '../core/ids.ts';
 import { verifyPkce } from '../core/pkce.ts';
 import type { AppDeps } from './app.ts';
 import { userMayUse } from './apps.ts';
 import { claimsOf } from './claims.ts';
 import { requireConfidential, tokenForApp, tokenForPerson } from './destination-token.ts';
-import type { CodeGrant, RefreshGrant } from './store/grants.ts';
+import type { CodeGrant, RedeemedCode, RefreshGrant } from './store/grants.ts';
 import { ACCESS_TOKEN_LIFETIME_MS } from './store/grants.ts';
 
 const ID_TOKEN_LIFETIME_SECONDS = 60 * 60;
@@ -84,13 +87,18 @@ async function redeemCode(
   // The tokens are stored before anything is awaited, so that the code cannot
   // be used again before there is something to revoke. A public client would
   // need each refresh token replaced on use (RFC 9700), so it gets none.
-  const refreshToken =
-    client.secretHash === null ? undefined : deps.store.grants.createRefreshToken(grant);
+  const refreshToken = client.secretHash === null ? undefined : lastingToken(deps, grant);
   const tokens = await tokensFor(deps, { client, user, grant });
   return sendTokens(
     c,
     refreshToken === undefined ? tokens : { ...tokens, refresh_token: refreshToken },
   );
+}
+
+/** The refresh token of a new connection, or of the sign-in alone. */
+function lastingToken(deps: AppDeps, grant: RedeemedCode): string {
+  const { connections, grants } = deps.store;
+  return grant.connects ? connections.connect(grant) : grants.createRefreshToken(grant);
 }
 
 async function appToken(
@@ -118,6 +126,10 @@ async function refresh(
   if (form.refresh_token === undefined) {
     throw new OAuthError('invalid_request', 'refresh_token is required.');
   }
+  const connection = deps.store.connections.findByToken(form.refresh_token);
+  if (connection !== undefined) {
+    return sendTokens(c, await tokenFromConnection(deps, client, connection, form));
+  }
   const grant = deps.store.grants.findRefreshToken(form.refresh_token);
   if (grant === undefined || grant.clientId !== client.id) {
     throw new OAuthError('invalid_grant', 'The refresh token is invalid, expired or not yours.');
@@ -127,11 +139,30 @@ async function refresh(
     return sendTokens(c, await tokensFor(deps, { client, user, grant }));
   }
   const request = { client, resources: form.resource, scope: form.scope };
-  return sendTokens(c, await tokenForPerson(deps, request, { user, grant }));
+  const { wompScopes } = grant;
+  return sendTokens(c, await tokenForPerson(deps, request, { user, wompScopes }));
+}
+
+/** A connection is only for calling other womps, so it always needs a `resource`. */
+async function tokenFromConnection(
+  deps: AppDeps,
+  client: Client,
+  connection: Connection,
+  { resource, scope }: TokenForm,
+) {
+  if (connection.clientId !== client.id || !client.mayConnect) {
+    throw new OAuthError('invalid_grant', 'The refresh token is not yours, or no longer allowed.');
+  }
+  const user = authorizedUser(deps, client, connection);
+  const { wompScopes } = connection;
+  const request = { client, resources: resource, scope };
+  const token = await tokenForPerson(deps, request, { user, wompScopes });
+  deps.store.connections.recordUse(connection);
+  return token;
 }
 
 /** The person a grant is for, if they may still use the app. */
-function authorizedUser(deps: AppDeps, client: Client, grant: RefreshGrant): User {
+function authorizedUser(deps: AppDeps, client: Client, grant: { userId: UserId }): User {
   const user = deps.store.accounts.get(grant.userId);
   if (!userMayUse(deps, user, client)) {
     throw new OAuthError('invalid_grant', `This account may not use ${client.name}.`);
@@ -142,8 +173,8 @@ function authorizedUser(deps: AppDeps, client: Client, grant: RefreshGrant): Use
 interface SignInGrant {
   client: Client;
   user: User;
-  /** The nonce is only there when a code is redeemed. */
-  grant: RefreshGrant & Pick<CodeGrant, 'nonce'>;
+  /** The nonce, and whether it connects the app, are only there when a code is redeemed. */
+  grant: RefreshGrant & Partial<Pick<CodeGrant, 'nonce' | 'connects'>>;
 }
 
 /** Stores the access token before it awaits anything. */
@@ -165,7 +196,11 @@ async function tokensFor(deps: AppDeps, { client, user, grant }: SignInGrant) {
     token_type: 'Bearer',
     expires_in: ACCESS_TOKEN_LIFETIME_MS / 1000,
     id_token: idToken,
-    scope: [...grant.scopes, ...grant.wompScopes].join(' '),
+    scope: [
+      ...grant.scopes,
+      ...(grant.connects === true ? [CONNECT_SCOPE] : []),
+      ...grant.wompScopes,
+    ].join(' '),
   };
 }
 

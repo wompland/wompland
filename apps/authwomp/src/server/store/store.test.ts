@@ -30,6 +30,7 @@ function grant(userId: UserId): CodeGrant {
     redirectUri: 'https://app.example/callback',
     scopes: ['openid'],
     wompScopes: [],
+    connects: false,
     codeChallenge: 'challenge',
     authTime: 1,
   };

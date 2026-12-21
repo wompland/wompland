@@ -29,6 +29,7 @@ const clientFormSchema = z.object({
   api: z.enum(['', ...DESTINATION_NAMES]).default(''),
   api_address: z.string().trim().default(''),
   scopes: checkboxValues,
+  may_connect: z.literal('on').optional(),
 });
 
 const NEW_CLIENT: ClientFormValues = {
@@ -41,6 +42,7 @@ const NEW_CLIENT: ClientFormValues = {
   api: '',
   apiAddress: '',
   mayAskFor: [],
+  mayConnect: false,
 };
 
 export function adminClientRoutes(store: Store): Hono<AdminEnv> {
@@ -143,6 +145,7 @@ async function clientForm(c: Context, store: Store): Promise<ClientFormValues> {
     api: form.api,
     apiAddress: form.api_address,
     mayAskFor: form.scopes.filter(isWompScope),
+    mayConnect: form.may_connect === 'on',
   };
 }
 
@@ -151,7 +154,7 @@ function parseClientForm(values: ClientFormValues): ClientSettings {
   if (values.name === '' || values.name.length > 80) {
     throw new InvalidClientError('Give the app a name.');
   }
-  if (values.kind === 'public' && values.mayAskFor.length > 0) {
+  if (values.kind === 'public' && (values.mayAskFor.length > 0 || values.mayConnect)) {
     throw new InvalidClientError('Only a confidential app can ask other womps for anything.');
   }
   return {
@@ -162,6 +165,7 @@ function parseClientForm(values: ClientFormValues): ClientSettings {
     logoUrl: parseAppUrl('Logo URL', values.logoUrl),
     api: parseApi(values),
     mayAskFor: values.mayAskFor,
+    mayConnect: values.mayConnect,
   };
 }
 
@@ -194,6 +198,7 @@ function formValuesOf(client: Client): ClientFormValues {
     api: client.api?.destination ?? '',
     apiAddress: client.api?.address ?? '',
     mayAskFor: client.mayAskFor,
+    mayConnect: client.mayConnect,
   };
 }
 

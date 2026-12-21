@@ -55,6 +55,10 @@ export function accountRoutes(
         canRemove: canRemoveSignIn(signInMethods(deps, user.id)),
         providers: deps.providers.map(({ id, label }) => ({ id, label })),
         apps: appsFor(deps.store, user),
+        connectedApps: deps.store.connections.listFor(user.id).map((connection) => ({
+          connection,
+          client: deps.store.clients.get(connection.clientId),
+        })),
         emailEnabled: deps.mailer !== undefined,
         notice: findNotice(c.req.query('notice')),
       }),
@@ -136,6 +140,11 @@ export function accountRoutes(
     return removeSignIn(c, deps, 'identity-removed', (userId) =>
       deps.store.accounts.deleteIdentity(userId, provider, subject),
     );
+  });
+
+  routes.post('/connections/:clientId/disconnect', (c) => {
+    deps.store.connections.disconnect(c.var.session.user.id, c.req.param('clientId'));
+    return c.redirect(accountWith('disconnected'));
   });
 
   routes.post('/link/email', async (c) => {
