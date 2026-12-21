@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/wompland/wompland/compare/branding-v0.3.0...branding-v0.4.0) (2026-12-21)
+
+
+### Features
+
+* **branding:** add ReaderWomp ([bbbc3a9](https://github.com/wompland/wompland/commit/bbbc3a93ed3f9c86a1147d3a2f3f6e4067566a63))
+* **branding:** add ReaderWomp ([1ec0bd0](https://github.com/wompland/wompland/commit/1ec0bd0b75a1ee8037239c6efd985685b6f11917))
+
 ## [0.3.0](https://github.com/wompland/wompland/compare/branding-v0.2.2...branding-v0.3.0) (2026-12-19)
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/wompland/wompland/compare/domain-v1.2.0...domain-v1.3.0) (2026-12-21)
+
+
+### Features
+
+* **authwomp:** issue access tokens for one destination ([dd4cb1a](https://github.com/wompland/wompland/commit/dd4cb1a0fd8a21dbee6b994adc7de882ef78beca))
+* **domain:** name the scopes womps can have at each other ([fe68541](https://github.com/wompland/wompland/commit/fe68541546e543132eb07d437bb1d508519218d7)), refs [#122](https://github.com/wompland/wompland/issues/122)
+
 ## [1.2.0](https://github.com/wompland/wompland/compare/domain-v1.1.0...domain-v1.2.0) (2026-12-13)
 
 
