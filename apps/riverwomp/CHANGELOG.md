@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.7.0](https://github.com/wompland/wompland/compare/riverwomp-v1.6.0...riverwomp-v1.7.0) (2026-12-21)
+
+
+### Features
+
+* **opmlwomp:** show which feeds on a list are broken ([14897ec](https://github.com/wompland/wompland/commit/14897ecdd812dbc0c42c5aba833fb0de1523c165))
+* **riverwomp:** show a river's newest posts however old they are ([98b6204](https://github.com/wompland/wompland/commit/98b620465dd2a9cc56b4f352e89661b46e98845c))
+* **riverwomp:** show one folder of a river ([c2478e1](https://github.com/wompland/wompland/commit/c2478e172095a20b53a9b36e5dadd1236af6572b))
+* **riverwomp:** show one folder of a river ([3ace730](https://github.com/wompland/wompland/commit/3ace7301ec85558aad334da3290d6abe153caaa6))
+* **riverwomp:** tell other womps which addresses are broken ([9f4f5ba](https://github.com/wompland/wompland/commit/9f4f5ba79d41a3096ff0c7624eb7b5b9abb922cb))
+
 ## [1.6.0](https://github.com/wompland/wompland/compare/riverwomp-v1.5.3...riverwomp-v1.6.0) (2026-12-21)
 
 
