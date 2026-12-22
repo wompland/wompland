@@ -26,9 +26,12 @@ them.
 3. **Everything in a document is on the app's own origin.**
 4. **An admin approves exactly what the page showed.**
 5. **A document that is missing, broken or out of reach changes nothing.**
-6. **Who may use an app is the admin's choice.** A document says nothing about it.
-7. **Every womp works alone.** Another womp adds something, and is never needed to start.
-8. **A womp needs a sign-in server, not AuthWomp.** What only AuthWomp can do is extra.
+6. **Time and lack of use never take a permission away.** An app that nobody touches for a
+   year keeps everything, and `/admin` does not ask about it. Only a person takes a
+   permission away.
+7. **Who may use an app is the admin's choice.** A document says nothing about it.
+8. **Every womp works alone.** Another womp adds something, and is never needed to start.
+9. **A womp needs a sign-in server, not AuthWomp.** What only AuthWomp can do is extra.
 
 ## The document
 
@@ -144,6 +147,9 @@ should take it away when it is gone for good. Until then it counts as something 
 and the app's page has a **Take away** button for it. AuthWomp never takes it away by
 itself, because it cannot tell a rollback from a removal.
 
+"No longer listed" is about the document, never about use. AuthWomp does not look at when
+a scope was last used.
+
 AuthWomp logs each difference between a document and the one before it. A scope that an
 app stops asking for and later asks for again is therefore in the log, although nobody had
 to approve it.
@@ -228,7 +234,7 @@ their own. WompLand itself starts without ReaderWomp.
 - **A womp that is removed** leaves scopes that lead nowhere. AuthWomp refuses a token for
   it, and the womp that asked says it cannot reach it. Clearing the setting ends that.
 
-ReaderWomp is the exception to rule 7. It is built on OpmlWomp and RiverWomp, so without
+ReaderWomp is the exception to rule 8. It is built on OpmlWomp and RiverWomp, so without
 their addresses it does not start, and says which one is missing.
 
 ## With another sign-in server
