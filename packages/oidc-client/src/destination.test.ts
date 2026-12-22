@@ -20,6 +20,8 @@ import {
 
 const ADAS_GRANT: Grant = { refreshToken: 'refresh-ada' };
 const SCOPE = 'opmlwomp.titles.read';
+/** A scope of a later version. */
+const OTHER_SCOPE = 'opmlwomp.lists.read' as PersonScope;
 
 let clock: TestClock;
 let keys: FakeKeyServer;
@@ -53,6 +55,8 @@ function riverWomp(fetchFn: typeof fetch): OidcClient {
   return new OidcClient({
     config: configOf(RIVER_WOMP, RIVER_WOMP_ID),
     cookiePrefix: 'riverwomp',
+    wompScopes: [SCOPE, OTHER_SCOPE],
+    appScopes: ['opmlwomp.shared-lists.read'],
     fetch: fetchFn,
     now: clock.now,
   });
@@ -140,7 +144,7 @@ describe('keeping tokens for other womps', () => {
 
   it('never uses a token for another womp or scope', async () => {
     const client = riverWomp(fakeFetch);
-    const scopes = [SCOPE, 'opmlwomp.lists.read' as PersonScope] as const;
+    const scopes: PersonScope[] = [SCOPE, OTHER_SCOPE];
     for (const address of [OPML_WOMP, 'https://tube.example']) {
       for (const scope of scopes) {
         await client.destination(address).forPerson(ADAS_GRANT, scope)('/');
@@ -269,6 +273,7 @@ it('does not follow a redirect with the refresh token and the client secret', as
   const client = new OidcClient({
     config: configOf(RIVER_WOMP, RIVER_WOMP_ID, origin),
     cookiePrefix: 'riverwomp',
+    wompScopes: [SCOPE],
   });
   await assert.rejects(client.destination(OPML_WOMP).forPerson(ADAS_GRANT, SCOPE)('/'));
   assert.deepEqual(reached, ['/token']);

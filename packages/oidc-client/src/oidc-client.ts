@@ -8,6 +8,8 @@ import type { JWTPayload } from 'jose';
 import { decodeJwt } from 'jose';
 import { z } from 'zod';
 import type { OidcConfig } from './config.ts';
+import type { Declared } from './declaration.ts';
+import { Declaration } from './declaration.ts';
 import type { Grant } from './destination.ts';
 import { Destination, DestinationTokens } from './destination.ts';
 import { noAccessPage, signedOutPage, signInExpiredPage, signInFailedPage } from './pages.ts';
@@ -43,7 +45,7 @@ export interface OidcEnv {
   Variables: { user: SignedInUser };
 }
 
-export interface OidcClientOptions {
+export interface OidcClientOptions extends Declared {
   config: OidcConfig;
   /** Names this womp's cookies, such as `tubewomp`, so womps on one host keep apart. */
   cookiePrefix: string;
@@ -54,11 +56,6 @@ export interface OidcClientOptions {
    * it only when it puts the client's `silentSignIn` middleware in front.
    */
   silentSignIn?: boolean;
-  /**
-   * What the womp may do at other womps for the people who sign in to it. Someone
-   * who signed in before this changed is signed in again when they load a page.
-   */
-  wompScopes?: PersonScope[];
   fetch?: typeof fetch;
   now?: () => Date;
 }
@@ -102,7 +99,7 @@ export class OidcClient {
   readonly #receivedTokens: ReceivedTokens;
   readonly #destinationTokens: DestinationTokens;
   readonly #fetch: typeof fetch;
-  readonly #wompScopes: string;
+  readonly #declaration: Declaration;
   readonly #sealer: Sealer;
   readonly #sessionCookie: string;
   readonly #signInCookie: string;
@@ -121,7 +118,7 @@ export class OidcClient {
     this.#rechecker = new Rechecker(this.#provider, seconds);
     this.#receivedTokens = new ReceivedTokens(options.config, this.#provider.keys, this.#now);
     this.#destinationTokens = new DestinationTokens(this.#provider, seconds);
-    this.#wompScopes = (options.wompScopes ?? []).join(' ');
+    this.#declaration = new Declaration(options);
     this.#sealer = new Sealer(options.config.sessionSecret, this.#now);
     this.#sessionCookie = `${options.cookiePrefix}_session`;
     this.#signInCookie = `${options.cookiePrefix}_sign_in`;
@@ -159,11 +156,13 @@ export class OidcClient {
 
   /** Lets through another womp that may do `scope` here for a person. Sets `c.var.caller`. */
   requirePersonToken(scope: PersonScope): MiddlewareHandler<PersonCallerEnv> {
+    this.#declaration.requireOwnScope(scope);
     return this.#receivedTokens.requirePerson(scope);
   }
 
   /** Lets through another womp that may do `scope` here as itself. Sets `c.var.caller`. */
   requireAppToken(scope: AppScope): MiddlewareHandler<AppCallerEnv> {
+    this.#declaration.requireOwnScope(scope);
     return this.#receivedTokens.requireApp(scope);
   }
 
@@ -175,11 +174,17 @@ export class OidcClient {
 
   /** Another womp to call. `address` comes from this womp's settings, because it is sent tokens. */
   destination(address: string): Destination {
-    return new Destination(address, this.#destinationTokens, this.#fetch);
+    return new Destination(address, {
+      declaration: this.#declaration,
+      tokens: this.#destinationTokens,
+      fetch: this.#fetch,
+    });
   }
 
   #createRoutes(): Hono<OidcEnv> {
     const routes = new Hono<OidcEnv>();
+    const document = this.#declaration.documentOf(this.#config, this.#provider.redirectUri);
+    if (document !== undefined) routes.get('/auth/client.json', (c) => c.json(document));
     routes.get('/auth/login', (c) => this.#startSignIn(c));
     routes.get('/auth/callback', (c) => this.#finishSignIn(c));
     routes.post('/auth/logout', csrf({ origin: this.#config.appUrl }), (c) => this.#signOut(c));
@@ -241,7 +246,7 @@ export class OidcClient {
       ...goal,
     };
     const url = await this.#provider.authorizationUrl({
-      scope: `openid profile email ${this.#wompScopes}`.trimEnd(),
+      scope: this.#declaration.signInScope,
       state: attempt.state,
       nonce: attempt.nonce,
       code_challenge: await s256(attempt.codeVerifier),
@@ -290,7 +295,7 @@ export class OidcClient {
     const now = this.#seconds();
     const session: StoredSession = {
       ...sessionFrom(tokens, now, now + SESSION_LIFETIME_SECONDS),
-      wompScopes: this.#wompScopes,
+      wompScopes: this.#declaration.wompScopes,
     };
     setCookie(
       c,
@@ -353,7 +358,7 @@ export class OidcClient {
    */
   async #currentSession(c: Context): Promise<Session | undefined> {
     const stored = await this.#storedSession(c);
-    if (stored?.wompScopes !== this.#wompScopes) return undefined;
+    if (stored?.wompScopes !== this.#declaration.wompScopes) return undefined;
     return this.#rechecker.current(stored);
   }
 

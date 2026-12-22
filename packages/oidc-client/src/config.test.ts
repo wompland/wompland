@@ -21,6 +21,11 @@ describe('loadOidcConfig', () => {
     assert.equal(config.appUrl, 'https://app.example');
   });
 
+  it('writes APP_URL the way a browser does, because redirect URIs are compared exactly', () => {
+    const config = loadOidcConfig({ ...complete, APP_URL: 'https://App.example:443/' });
+    assert.equal(config?.appUrl, 'https://app.example');
+  });
+
   it('names what is missing when only some variables are set', () => {
     assert.throws(
       () => loadOidcConfig({ ...complete, OIDC_CLIENT_SECRET: undefined }),

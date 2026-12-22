@@ -1,5 +1,6 @@
 import type { AppScope, PersonScope, WompScope } from '@wompland/domain';
 import { decodeJwt, decodeProtectedHeader } from 'jose';
+import type { Declaration } from './declaration.ts';
 import type { Provider } from './provider.ts';
 
 /** How long before a token expires a new one is fetched, so that none expires on its way. */
@@ -80,30 +81,41 @@ export class DestinationTokens {
   }
 }
 
+/** What a womp needs to call another one. */
+export interface Calling {
+  declaration: Declaration;
+  tokens: DestinationTokens;
+  fetch: typeof fetch;
+}
+
 /**
  * Another womp, at an address from this womp's own settings. Never make one
  * for an address that a person or a feed supplied: it is sent tokens.
  */
 export class Destination {
   readonly #origin: string;
+  readonly #declaration: Declaration;
   readonly #tokens: DestinationTokens;
   readonly #fetch: typeof fetch;
 
-  constructor(address: string, tokens: DestinationTokens, fetchFn: typeof fetch) {
+  constructor(address: string, calling: Calling) {
     const url = new URL(address);
     if (url.pathname !== '/') throw new Error(`A womp's address has no path, but got ${address}`);
     this.#origin = url.origin;
-    this.#tokens = tokens;
-    this.#fetch = fetchFn;
+    this.#declaration = calling.declaration;
+    this.#tokens = calling.tokens;
+    this.#fetch = calling.fetch;
   }
 
-  /** Calls for the person who gave this womp `grant`. */
+  /** Calls for the person who gave this womp `grant`, with a scope from the `wompScopes` option. */
   forPerson(grant: Grant, scope: PersonScope): FetchWithToken {
+    this.#declaration.requirePersonScope(scope);
     return this.#fetchWith({ destination: this.#origin, scope, grant });
   }
 
-  /** Calls as this womp itself. */
+  /** Calls as this womp itself, with a scope from the `appScopes` option. */
   asApp(scope: AppScope): FetchWithToken {
+    this.#declaration.requireAppScope(scope);
     return this.#fetchWith({ destination: this.#origin, scope, grant: undefined });
   }
 

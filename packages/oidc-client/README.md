@@ -28,14 +28,15 @@ if (config !== undefined) {
 
 `routes` serves:
 
-| Route                  | What it does                                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `GET /auth/login`      | Starts a sign-in. `return_to` is a path on the womp to go to afterwards.                                           |
-| `GET /auth/callback`   | Finishes it. Register `<APP_URL>/auth/callback` as the client's redirect URI in AuthWomp.                          |
-| `POST /auth/logout`    | Signs the person out of the womp and of AuthWomp, then shows `/auth/signed-out`.                                   |
-| `GET /auth/signed-out` | Says the person has signed out, with a link to sign in again. Open to anyone.                                      |
-| `GET /auth/apps`       | `{ apps: [{ name, url, logo? }] }`: the womps the person may use, for a menu. The first is their AuthWomp account. |
-| `GET /auth/me`         | The signed-in user as JSON: `sub`, and `name`, `email` and `picture` when AuthWomp gives them.                     |
+| Route                   | What it does                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `GET /auth/login`       | Starts a sign-in. `return_to` is a path on the womp to go to afterwards.                                           |
+| `GET /auth/callback`    | Finishes it. Register `<APP_URL>/auth/callback` as the client's redirect URI in AuthWomp.                          |
+| `POST /auth/logout`     | Signs the person out of the womp and of AuthWomp, then shows `/auth/signed-out`.                                   |
+| `GET /auth/signed-out`  | Says the person has signed out, with a link to sign in again. Open to anyone.                                      |
+| `GET /auth/apps`        | `{ apps: [{ name, url, logo? }] }`: the womps the person may use, for a menu. The first is their AuthWomp account. |
+| `GET /auth/client.json` | What the womp says about itself, for an admin of AuthWomp to approve. See below.                                   |
+| `GET /auth/me`          | The signed-in user as JSON: `sub`, and `name`, `email` and `picture` when AuthWomp gives them.                     |
 
 `requireUser` sends a page request with no session to sign in, answers other
 requests 401. Someone who may not use the womp gets a "No access" page when
@@ -44,6 +45,39 @@ they come back from AuthWomp. Key anything you store on `sub`.
 `await signIn.signedIn(c)` tells whether a request comes from someone signed
 in, without sending them to sign in or setting `c.var.user`. Use it to show a
 public page, such as a homepage, to people who are not signed in.
+
+## What the womp says about itself
+
+An admin of AuthWomp can add a womp by its address, and approve what it asks for.
+AuthWomp then reads it from `/auth/client.json`. `docs/app-registration.md` in the
+repository root is the design. The womp publishes it when its options say what it is:
+
+```ts
+const signIn = new OidcClient({
+  config,
+  cookiePrefix: 'mywomp',
+  app: { name: 'MyWomp', logoPath: '/favicon.svg', api: 'mywomp' },
+  wompScopes: ['opmlwomp.titles.read'],
+  appScopes: ['opmlwomp.shared-lists.read'],
+});
+```
+
+| Option             | Says                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| `app.name`         | The womp's name                                                                    |
+| `app.logoPath`     | The path of a square image for the app menu. Optional                              |
+| `app.api`          | The API it offers other womps. Leave it out when it offers none                    |
+| `wompScopes`       | What it asks to do at other womps for a person                                     |
+| `appScopes`        | What it asks to do at other womps as itself                                        |
+| `keepsConnections` | `true` when people can connect it, so that it can act for them while they are away |
+
+The rest comes from the configuration. The document is public and holds no secret.
+Without `app` there is no document, and an admin types these things into `/admin`.
+
+The code cannot use what the options do not declare. Calling another womp with another
+scope throws, and so does protecting a route of a womp that has `app` with a scope of
+another API. Name only scopes of womps whose addresses are in the settings, so that the womp
+does not ask for one that is not there.
 
 ## Silent sign-in
 
@@ -121,14 +155,13 @@ app.get('/lists', async (c) => {
 });
 ```
 
-- `opmlWomp.asApp(scope)` calls as the womp itself, for the scopes of apps.
+- `opmlWomp.asApp(scope)` calls as the womp itself, for the scopes in `appScopes`.
 - It takes a path, never a full address, and never follows a redirect.
 - Tokens are kept in memory until 30 seconds before they expire. After a 401 it gets a
   new one and tries once more.
 - It throws `TokenRefusedError` when AuthWomp refuses a token. The code `invalid_grant`
   means the person has to sign in again. `invalid_scope` means that AuthWomp's `/admin`
-  does not allow the scope, or did not when the person signed in, and then they have to
-  sign in again. Any other code means that `/admin` does not allow the call.
+  does not allow the scope yet. Any other code means that `/admin` does not allow the call.
 - When `wompScopes` changes, someone who signed in before is signed in again at their
   next page load, usually without a click. That happens once, also when AuthWomp does
   not grant the scopes.

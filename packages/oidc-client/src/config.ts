@@ -19,13 +19,14 @@ const VARIABLES = [
   'SESSION_SECRET',
 ] as const;
 
-const baseUrl = z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, ''));
+const withoutTrailingSlashes = (url: string) => url.replace(/\/+$/, '');
+const webUrl = z.url({ protocol: /^https?$/ });
 
 const environmentSchema = z.object({
-  OIDC_ISSUER: baseUrl,
+  OIDC_ISSUER: webUrl.transform(withoutTrailingSlashes),
   OIDC_CLIENT_ID: z.string().min(1),
   OIDC_CLIENT_SECRET: z.string().min(1),
-  APP_URL: baseUrl,
+  APP_URL: webUrl.transform((url) => withoutTrailingSlashes(new URL(url).href)),
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET needs at least 32 characters'),
 });
 
