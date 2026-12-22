@@ -60,7 +60,7 @@ export function tokenForApp(deps: AppDeps, request: DestinationTokenRequest) {
 
 /** A public client cannot prove who it is, so it gets no token for another womp. */
 export function requireConfidential(client: Client): void {
-  if (client.secretHash === null) {
+  if (client.authentication.kind === 'public') {
     throw new OAuthError('unauthorized_client', 'Only a confidential app can call other womps.');
   }
 }

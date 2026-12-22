@@ -1,9 +1,9 @@
-import { timingSafeEqual } from 'node:crypto';
 import type { DestinationName, WompScope } from '@wompland/domain';
 import type { AppAccess } from './access.ts';
+import type { Authentication, Proof } from './client-authentication.ts';
+import { isSecret, isSignedWith } from './client-authentication.ts';
 import { OAuthError } from './errors.ts';
 import type { ClientId, UserId } from './ids.ts';
-import { hashToken } from './ids.ts';
 
 /** What an app offers other womps, at the address their tokens name. */
 export interface ClientApi {
@@ -17,8 +17,7 @@ export interface Client {
   name: string;
   /** Exact match, no wildcards. */
   redirectUris: string[];
-  /** null for a public client, which authenticates with PKCE alone. */
-  secretHash: string | null;
+  authentication: Authentication;
   access: AppAccess;
   /** Where the app menu sends people. The menu leaves the app out when this is unset. */
   homeUrl?: string;
@@ -116,22 +115,25 @@ export function assertRedirectUri(uri: string): void {
   }
 }
 
-/**
- * Checks the secret a client presented at the token endpoint. A confidential
- * client must present its secret; a public client must present none.
- */
-export function authenticateClient(client: Client, secret: string | undefined): void {
-  if (client.secretHash === null) {
-    if (secret !== undefined) throw new OAuthError('invalid_client', 'This client has no secret.');
-    return;
+/** Throws an OAuthError unless `proof` is the kind that the app is registered with, and right. */
+export async function authenticateClient(
+  { id, authentication }: Pick<Client, 'id' | 'authentication'>,
+  proof: Proof,
+  server: { issuer: string; now: number },
+): Promise<void> {
+  switch (authentication.kind) {
+    case 'public':
+      if (proof.kind === 'none') return;
+      break;
+    case 'secret':
+      if (proof.kind === 'secret' && isSecret(proof.secret, authentication.hash)) return;
+      break;
+    case 'keys':
+      if (proof.kind !== 'assertion') break;
+      for (const key of authentication.keys) {
+        if (await isSignedWith(key, proof.assertion, { ...server, clientId: id })) return;
+      }
+      break;
   }
-  if (secret === undefined || !hashesMatch(hashToken(secret), client.secretHash)) {
-    throw new OAuthError('invalid_client', 'Client authentication failed.');
-  }
-}
-
-function hashesMatch(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
+  throw new OAuthError('invalid_client', 'Client authentication failed.');
 }

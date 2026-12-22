@@ -2,6 +2,7 @@ import type { AppAccess, Group } from '../core/access.ts';
 import { html } from 'hono/html';
 import type { User } from '../core/account.ts';
 import type { Change, Review, Unlisted } from '../core/client-changes.ts';
+import type { ClientKey } from '../core/client-authentication.ts';
 import { needsAdmin } from '../core/client-changes.ts';
 import type { Client, ClientApi } from '../core/client.ts';
 import type { StoredDocument } from '../core/client-document.ts';
@@ -49,6 +50,9 @@ export function addAppPage(props: {
             />
           </label>
           ${addressInput(values.address, true)} ${accessFieldset(values.access, props.groups)}
+          <p class="text-small text-base-content/70">
+            Start the app first. When it has its own key, it needs no client ID or secret from here.
+          </p>
           <div class="card-actions">
             <button class="btn btn-primary" type="submit">Add</button>
           </div>
@@ -96,10 +100,12 @@ export function appPage(props: AppPageProps): Html {
 
 function failureAlert(client: Client, { address, failure }: StoredDocument): Html {
   if (failure === undefined) return html``;
-  const consequence =
-    client.redirectUris.length === 0
+  const start =
+    client.authentication.kind === 'secret'
       ? 'Give the app its client ID and secret, start it, and open this page again.'
-      : 'Everything that was approved goes on working.';
+      : 'Start the app, and open this page again.';
+  const consequence =
+    client.redirectUris.length === 0 ? start : 'Everything that was approved goes on working.';
   return html`<div class="alert alert-warning" role="status">
     <div class="flex min-w-0 flex-col gap-1">
       <p>
@@ -175,7 +181,7 @@ function unlistedSection(client: Client, unlisted: Unlisted[]): Html {
           html`<li class="flex flex-col items-start gap-2 py-3">
             ${approvedWords(item)}
             ${
-              item.kind === 'redirect' && client.redirectUris.length === 1
+              isLast(client, item)
                 ? html`<strong class="text-small">Without it nobody can sign in.</strong>`
                 : ''
             }
@@ -189,6 +195,12 @@ function unlistedSection(client: Client, unlisted: Unlisted[]): Html {
   </div>`;
 }
 
+/** Whether nobody can sign in once `item` is gone. */
+function isLast({ redirectUris, authentication }: Client, item: Unlisted): boolean {
+  if (item.kind === 'redirect') return redirectUris.length === 1;
+  return item.kind === 'key' && authentication.kind === 'keys' && authentication.keys.length === 1;
+}
+
 function approvedWords(item: Unlisted): Html {
   switch (item.kind) {
     case 'redirect':
@@ -199,6 +211,8 @@ function approvedWords(item: Unlisted): Html {
       return html`<span>${scopeWords(item.approved)}</span>${scopeName(item.approved)}`;
     case 'connection':
       return html`<span>${CONNECTION_WORDS}</span>`;
+    case 'key':
+      return html`<span>${keyWords(item.approved)}</span>`;
   }
 }
 
@@ -221,6 +235,10 @@ function changeWords(change: Change): Html {
       return html`<span>${scopeWords(change.to)}</span>${scopeName(change.to)}`;
     case 'connection':
       return html`<span>${CONNECTION_WORDS}</span>`;
+    case 'key':
+      return html`<span>${keyWords(change.to)}</span>${
+          change.endsSecret ? now('its secret, which then stops working') : ''
+        }`;
   }
 }
 
@@ -237,6 +255,10 @@ function address(url: string): Html {
 
 function redirectWords(uri: string): Html {
   return html`People sign in and go back to ${address(uri)}`;
+}
+
+function keyWords({ kid }: ClientKey): Html {
+  return html`Prove itself with its own key ${address(kid)}`;
 }
 
 function apiWords({ destination, address: at }: ClientApi): Html {
@@ -257,13 +279,14 @@ function scopeName(scope: WompScope): Html {
 
 /** What AuthWomp works with now. */
 function approvedCard(client: Client): Html {
-  const { redirectUris, homeUrl, logoUrl, api, mayAskFor, mayConnect } = client;
+  const { redirectUris, homeUrl, logoUrl, api, mayAskFor, mayConnect, authentication } = client;
   const approved = redirectUris.map(redirectWords);
   if (homeUrl !== undefined) approved.push(html`In the app menu, at ${address(homeUrl)}`);
   if (logoUrl !== undefined) approved.push(html`Logo ${address(logoUrl)}`);
   if (api !== undefined) approved.push(apiWords(api));
   approved.push(...mayAskFor.map((scope) => html`${scopeWords(scope)} ${scopeName(scope)}`));
   if (mayConnect) approved.push(html`${CONNECTION_WORDS}`);
+  if (authentication.kind === 'keys') approved.push(...authentication.keys.map(keyWords));
   return html`<section class="card bg-base-100 border-base-300 border-2">
     <div class="card-body gap-4">
       <h2 class="text-h3 font-bold">Approved</h2>

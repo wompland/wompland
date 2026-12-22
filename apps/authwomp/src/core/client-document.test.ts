@@ -14,6 +14,14 @@ const DOCUMENT = {
   scope: 'openid profile email opmlwomp.titles.read',
 };
 
+/** From RFC 7517, appendix A.1. */
+const KEY = {
+  kty: 'EC',
+  crv: 'P-256',
+  x: 'MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4',
+  y: '4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM',
+};
+
 const parse = (fields: object) =>
   parseClientDocument(JSON.stringify({ ...DOCUMENT, ...fields }), source);
 
@@ -26,6 +34,7 @@ describe('reading a document', () => {
       redirectUris: ['https://river.example/auth/callback'],
       scopes: ['openid'],
       connects: true,
+      keys: [],
       api: 'riverwomp',
     });
   });
@@ -34,6 +43,13 @@ describe('reading a document', () => {
     const request = parse({ logo_uri: undefined, new_field: 1 });
     assert.equal(request.logoUrl, undefined);
     assert.equal(request.api, undefined);
+  });
+
+  it('names each key by its thumbprint, and leaves out other kinds and repeats', () => {
+    const rsa = { kty: 'RSA', n: 'x', e: 'AQAB' };
+    const { keys } = parse({ jwks: { keys: [rsa, { ...KEY, kid: 'mine' }, KEY] } });
+    const kid = 'cn-I_WNMClehiVp51i_0VpOENW1upEerA8sEam5hn-s';
+    assert.deepEqual(keys, [{ kid, x: KEY.x, y: KEY.y }]);
   });
 
   const refusals: [string, object, RegExp][] = [
@@ -56,6 +72,9 @@ describe('reading a document', () => {
     ['a name with a variation selector', { client_name: 'RiverWomp\uFE0F' }, /name/],
     ['a name with a blank letter', { client_name: 'RiverWomp\u3164' }, /name/],
     ['a name with a blank braille pattern', { client_name: 'RiverWomp\u2800' }, /name/],
+    ['the private half of a key', { jwks: { keys: [{ ...KEY, d: 'x' }] } }, /private key/],
+    ['a shared key', { jwks: { keys: [{ kty: 'oct', k: 'x' }] } }, /private key/],
+    ['a key that is not on the curve', { jwks: { keys: [{ ...KEY, x: KEY.y }] } }, /key in it/],
     ['a scope with a quote', { scope: 'openid "x"' }, /characters/],
   ];
   for (const [what, fields, message] of refusals) {

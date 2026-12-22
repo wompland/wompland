@@ -158,3 +158,37 @@ describe('Store', () => {
     reopened.close();
   });
 });
+
+describe('an app with keys', () => {
+  const keys = [{ kid: 'k', x: 'x', y: 'y' }];
+
+  /** A database on disk with such an app, opened the way an AuthWomp without keys does. */
+  function databaseWithKeys() {
+    const path = join(mkdtempSync(join(tmpdir(), 'authwomp-')), 'auth.db');
+    const { accounts, clients } = new Store(path);
+    const { id } = clients.create({
+      name: 'River',
+      redirectUris: [],
+      access: { kind: 'everyone' },
+      mayAskFor: [],
+      mayConnect: false,
+      authentication: { kind: 'keys', keys },
+      createdBy: accounts.create({ name: 'Admin', isAdmin: true }).id,
+    });
+    assert.deepEqual(clients.get(id).authentication, { kind: 'keys', keys });
+    return { path, id, older: new DatabaseSync(path) };
+  }
+
+  it('is not a public app to an older AuthWomp, which takes NULL for one', () => {
+    const { older, id } = databaseWithKeys();
+    const row = older.prepare('SELECT secret_hash FROM clients WHERE id = ?').get(id);
+    assert.equal(row?.['secret_hash'], '');
+  });
+
+  it('has only the secret that an older AuthWomp gave it', () => {
+    const { older, path, id } = databaseWithKeys();
+    older.prepare('UPDATE clients SET secret_hash = ? WHERE id = ?').run('hash', id);
+    const authentication = new Store(path).clients.get(id).authentication;
+    assert.deepEqual(authentication, { kind: 'secret', hash: 'hash' });
+  });
+});

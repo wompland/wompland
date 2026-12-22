@@ -3,6 +3,7 @@ import { html } from 'hono/html';
 import type { AppAccess, Group } from '../core/access.ts';
 import type { User } from '../core/account.ts';
 import { needsAdmin } from '../core/client-changes.ts';
+import type { Authentication } from '../core/client-authentication.ts';
 import type { DocumentState } from '../core/client-changes.ts';
 import type { Client } from '../core/client.ts';
 import {
@@ -109,7 +110,7 @@ function accessSummary(access: AppAccess, groups: Group[]): string {
 }
 
 function clientKind(client: Client): string {
-  return client.secretHash === null ? 'Public' : 'Confidential';
+  return client.authentication.kind === 'public' ? 'Public' : 'Confidential';
 }
 
 function usersCard(
@@ -252,7 +253,7 @@ ${values.redirectUris}</textarea>
           ${urlField('App URL', 'home_url', values.homeUrl, 'Where the app menu sends people. Leave it empty to keep the app out of the menu.')}
           ${urlField('Logo URL', 'logo_url', values.logoUrl, 'A square image for the app menu. Without one, the menu shows the first letter of the name.')}
           ${apiFields(values)}
-          ${client?.secretHash === null ? '' : scopesFieldset(values, props.installed)}
+          ${client?.authentication.kind === 'public' ? '' : scopesFieldset(values, props.installed)}
           <div class="card-actions">
             <button class="btn btn-primary" type="submit">
               ${client === undefined ? 'Register' : 'Save'}
@@ -398,7 +399,7 @@ function scopesFieldset(
 
 /** Turns an app whose settings were typed into one that describes itself. */
 function addressCard(client: Client): Html {
-  if (client.secretHash === null) return html``;
+  if (client.authentication.kind === 'public') return html``;
   return html`<section class="card bg-base-100 border-base-300 border-2">
     <form class="card-body gap-4" method="post" action="${adminPathOf(client)}/address">
       <h2 class="text-h3 font-bold">Let the app describe itself</h2>
@@ -431,18 +432,32 @@ export function addressInput(value: string, isRequired: boolean): Html {
   </label>`;
 }
 
+const SECRET_WORDS: Record<Authentication['kind'], { help: string; button: string }> = {
+  public: {
+    help: 'A secret makes the app confidential. It cannot sign people in until it has the secret.',
+    button: 'Add a secret',
+  },
+  secret: {
+    help: 'A new secret replaces the old one at once, so the app stops working until it has the new one.',
+    button: 'Replace the secret',
+  },
+  keys: {
+    help: 'The app proves itself with its own key. A secret ends that key at once, so the app stops working until it has the secret. An older version of the app needs one.',
+    button: 'Use a secret instead',
+  },
+};
+
 export function dangerCard(client: Client): Html {
   return html`<section class="card bg-base-100 border-base-300 border-2">
     <div class="card-body gap-4">
       <h2 class="text-h3 font-bold">Secret and removal</h2>
       <p class="text-small text-base-content/70">
-        A new secret replaces the old one at once, so the app stops working until it has the new
-        one.
+        ${SECRET_WORDS[client.authentication.kind].help}
       </p>
       <div class="flex flex-wrap gap-2">
         <form method="post" action="${adminPathOf(client)}/secret">
           <button class="btn btn-sm btn-outline" type="submit">
-            ${client.secretHash === null ? 'Add a secret' : 'Replace the secret'}
+            ${SECRET_WORDS[client.authentication.kind].button}
           </button>
         </form>
         <form method="post" action="${adminPathOf(client)}/delete">

@@ -330,7 +330,7 @@ describe('signing in to an app that only some groups may use', () => {
   it('lists the account, then the apps the person may use that have a URL', async () => {
     const draft = {
       redirectUris: [REDIRECT_URI],
-      secretHash: null,
+      authentication: { kind: 'public' as const },
       mayAskFor: [],
       mayConnect: false,
       createdBy: admin.user.id,

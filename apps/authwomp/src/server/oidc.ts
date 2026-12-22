@@ -50,7 +50,13 @@ function discovery(issuer: string) {
     // Only none changes anything. login, consent and select_account are accepted and ignored.
     prompt_values_supported: ['none'],
     scopes_supported: [...SCOPES, CONNECT_SCOPE, ...WOMP_SCOPES],
-    token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post', 'none'],
+    token_endpoint_auth_methods_supported: [
+      'client_secret_basic',
+      'client_secret_post',
+      'private_key_jwt',
+      'none',
+    ],
+    token_endpoint_auth_signing_alg_values_supported: ['ES256'],
     id_token_signing_alg_values_supported: ['RS256'],
     claims_supported: [
       'sub',

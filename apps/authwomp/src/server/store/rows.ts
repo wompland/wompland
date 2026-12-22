@@ -4,6 +4,7 @@ import type { Identity, Passkey, User } from '../../core/account.ts';
 import { PROVIDER_IDS } from '../../core/account.ts';
 import { SCOPES } from '../../core/claims.ts';
 import type { StoredDocument } from '../../core/client-document.ts';
+import type { Authentication, ClientKey } from '../../core/client-authentication.ts';
 import type { Client } from '../../core/client.ts';
 import type { Connection } from '../../core/connection.ts';
 import { isDestinationName, isWompScope } from '../../core/destinations.ts';
@@ -129,7 +130,7 @@ export const groupRowSchema: z.ZodType<Group, unknown> = z
   .object({ id: groupId, name: z.string(), is_default: z.number() })
   .transform((row) => ({ id: row.id, name: row.name, isDefault: row.is_default === 1 }));
 
-/** `group_ids` and `may_ask_for` are not columns: the store's query gathers them from other tables. */
+/** `group_ids`, `may_ask_for` and `keys` are not columns: the store's query gathers them from other tables. */
 export const clientRowSchema: z.ZodType<Client, unknown> = z
   .object({
     id: clientId,
@@ -143,6 +144,7 @@ export const clientRowSchema: z.ZodType<Client, unknown> = z
     api_destination: optionalText,
     api_address: optionalText,
     may_ask_for: wompScopes,
+    keys: jsonColumn(z.array(z.object({ kid: z.string(), x: z.string(), y: z.string() }))),
     may_connect: z.number(),
     created_by: userId,
     created_at: z.string(),
@@ -152,7 +154,7 @@ export const clientRowSchema: z.ZodType<Client, unknown> = z
       id: row.id,
       name: row.name,
       redirectUris: row.redirect_uris,
-      secretHash: row.secret_hash,
+      authentication: authenticationOf(row.secret_hash, row.keys),
       access:
         row.access === 'everyone'
           ? { kind: 'everyone' }
@@ -170,6 +172,15 @@ export const clientRowSchema: z.ZodType<Client, unknown> = z
     if (row.logo_url !== undefined) client.logoUrl = row.logo_url;
     return client;
   });
+
+/**
+ * A secret wins over keys that are still there. An AuthWomp from before there were keys may have
+ * given the app one, after a rollback.
+ */
+function authenticationOf(secretHash: string | null, keys: ClientKey[]): Authentication {
+  if (secretHash === null) return { kind: 'public' };
+  return secretHash === '' ? { kind: 'keys', keys } : { kind: 'secret', hash: secretHash };
+}
 
 export const clientDocumentRowSchema: z.ZodType<StoredDocument, unknown> = z
   .object({

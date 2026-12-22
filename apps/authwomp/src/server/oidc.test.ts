@@ -42,8 +42,10 @@ describe('discovery', () => {
     assert.deepEqual(body['token_endpoint_auth_methods_supported'], [
       'client_secret_basic',
       'client_secret_post',
+      'private_key_jwt',
       'none',
     ]);
+    assert.deepEqual(body['token_endpoint_auth_signing_alg_values_supported'], ['ES256']);
   });
 
   it('publishes the signing key', async () => {

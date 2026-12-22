@@ -2,9 +2,11 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { approve, takeAway } from '../core/client-changes.ts';
+import type { Authentication } from '../core/client-authentication.ts';
 import type { StoredDocument } from '../core/client-document.ts';
 import type { Client } from '../core/client.ts';
 import { InvalidClientError, parseOrigin } from '../core/client.ts';
+import type { ClientId } from '../core/ids.ts';
 import { hashToken, randomToken } from '../core/ids.ts';
 import { clientSecretPage } from '../ui/admin.ts';
 import type { AddAppValues } from '../ui/client-documents.ts';
@@ -44,18 +46,28 @@ export function adminClientDocumentRoutes({ store, clientDocuments }: AppDeps): 
     try {
       const name = parseClientName(form.name);
       const address = parseOrigin('Address', form.address);
+      const ownId = await clientDocuments.ownIdAt(address);
+      // Nothing is awaited from here on, so that two requests cannot both find something free.
       assertNameIsFree(store, name);
       assertAddressIsFree(store, address);
-      const secret = randomToken();
-      const client = store.clients.create({
+      const draft = {
         name,
         redirectUris: [],
         access: values.access,
         mayAskFor: [],
         mayConnect: false,
-        secretHash: hashToken(secret),
         createdBy: user.id,
-      });
+      };
+      if (ownId !== undefined) {
+        assertIdIsFree(store, ownId);
+        const authentication: Authentication = { kind: 'keys', keys: [] };
+        const client = store.clients.create({ ...draft, id: ownId, authentication });
+        store.clientDocuments.setAddress(client.id, address);
+        return c.redirect(adminPathOf(client));
+      }
+      const secret = randomToken();
+      const authentication = { kind: 'secret', hash: hashToken(secret) } as const;
+      const client = store.clients.create({ ...draft, authentication });
       store.clientDocuments.setAddress(client.id, address);
       c.header('Cache-Control', 'no-store');
       return c.html(clientSecretPage({ user, client, secret }));
@@ -122,7 +134,7 @@ export function adminClientDocumentRoutes({ store, clientDocuments }: AppDeps): 
   routes.post('/:id/take-away', async (c) => {
     const { item } = takeAwayForm.parse(await c.req.parseBody());
     const stored = store.clientDocuments.find(c.req.param('id'));
-    if (stored === undefined) return c.redirect(`/admin/clients/${c.req.param('id')}`);
+    if (stored === undefined) return c.redirect(adminPathOf({ id: c.req.param('id') }));
     // The app may ask for it again by now.
     await clientDocuments.read(stored);
     const client = store.clients.get(stored.clientId);
@@ -160,12 +172,19 @@ function pathOf({ clientId }: StoredDocument): string {
 /** Gives the app an address, or takes it away when `text` is empty. */
 function setAddress(store: Store, client: Client, text: string): void {
   if (text === '') return store.clientDocuments.removeAddress(client.id);
-  if (client.secretHash === null) {
+  if (client.authentication.kind === 'public') {
     throw new InvalidClientError('Only a confidential app can have an address.');
   }
   const address = parseOrigin('Address', text);
   assertAddressIsFree(store, address, client);
   store.clientDocuments.setAddress(client.id, address);
+}
+
+/** An app that moved to another address keeps its id, so another app cannot start there with it. */
+function assertIdIsFree(store: Store, id: ClientId): void {
+  const holder = store.clients.find(id);
+  if (holder === undefined) return;
+  throw new InvalidClientError(`${holder.name} already has the client ID ${id}.`);
 }
 
 function assertAddressIsFree(store: Store, address: string, client?: Client): void {

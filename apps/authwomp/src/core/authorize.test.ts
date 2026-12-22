@@ -9,7 +9,7 @@ const client: Client = {
   id: 'client-1' as ClientId,
   name: 'App',
   redirectUris: ['https://app.example/callback'],
-  secretHash: null,
+  authentication: { kind: 'public' },
   mayAskFor: [],
   mayConnect: false,
   access: { kind: 'everyone' },

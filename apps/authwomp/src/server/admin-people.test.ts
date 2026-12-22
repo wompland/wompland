@@ -157,7 +157,7 @@ describe('deleting an account', () => {
     const app = t.store.clients.create({
       name: 'Bob app',
       redirectUris: ['https://bob.example/cb'],
-      secretHash: null,
+      authentication: { kind: 'public' },
       mayAskFor: [],
       mayConnect: false,
       access: { kind: 'everyone' },
