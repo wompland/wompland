@@ -169,3 +169,14 @@ npm login --registry https://npm.wompland.com
 ```
 
 Packages are `private` until their API is stable enough to publish.
+
+## License
+
+The code is under the [MIT License](LICENSE). Anyone may run, change and share it.
+
+These are not covered by it:
+
+- The WompLand and "Womp" names, logos, icons and brand marks, wherever they are in this
+  repository. They are trademarks, and you may use them only to refer to the WompLand
+  projects. [`sites/branding/LICENSE`](sites/branding/LICENSE) has the terms.
+- The Archivo and JetBrains Mono fonts, which are under the SIL Open Font License 1.1.
