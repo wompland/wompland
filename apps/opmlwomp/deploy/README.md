@@ -20,13 +20,10 @@ Do this once, before the first deploy.
    `opmlwomp` package under the wompland organization's packages, choose
    **Package settings**, and change its visibility to public.
 
-3. **Register OpmlWomp in AuthWomp.** At https://auth.wompland.com/admin, add
-   a confidential client named OpmlWomp with the redirect URI
-   `https://opml.wompland.com/auth/callback`. Choose who may use it: a new app
-   is open only to admins. To put it in the app menu, set the App URL to
-   `https://opml.wompland.com/` and the Logo URL to
-   `https://opml.wompland.com/favicon.svg`. Keep the client id and secret for
-   the next step.
+3. **Add OpmlWomp to AuthWomp.** At https://auth.wompland.com/admin, choose **Add an app**.
+   Type the name OpmlWomp and the address `https://opml.wompland.com`, and choose who may
+   use it: a new app is open only to admins. Keep the client id and secret for the next
+   step.
 
 4. **Create the stack.**
 
@@ -47,7 +44,9 @@ Do this once, before the first deploy.
    `/etc/caddy/Caddyfile`, then back it up, validate and reload as AuthWomp's
    README shows.
 
-6. **Deploy.** Run `scripts/deploy-app` with the release tag.
+6. **Deploy, then approve.** Run `scripts/deploy-app` with the release tag. Then open
+   OpmlWomp in `/admin`, check what it asks for and choose **Approve**. Nobody can sign in
+   before that.
 
 ## Other womps
 
@@ -62,3 +61,13 @@ OpmlWomp needs only AuthWomp. It can also use this womp, when its address is in
 
 `data/opmlwomp.db` holds everyone's lists and usernames. web01's daily
 DigitalOcean backups include it.
+
+## When OpmlWomp asks for something new
+
+If OpmlWomp was added before it had a document, first give it its address: open it in
+`/admin`, type `https://opml.wompland.com` under **Address** and choose
+**Use this address**. It keeps its client id, secret, sign-ins and connections.
+
+After a deploy, open OpmlWomp in `/admin`. The page shows what is not approved yet, with
+**Approve**. Until then the old settings go on working. See
+[How a womp registers with AuthWomp](../../../docs/app-registration.md).
