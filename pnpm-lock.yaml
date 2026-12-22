@@ -663,6 +663,27 @@ importers:
 
   sites/homepage: {}
 
+  tests/womps:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      authwomp:
+        specifier: workspace:*
+        version: link:../../apps/authwomp
+      opmlwomp:
+        specifier: workspace:*
+        version: link:../../apps/opmlwomp
+      riverwomp:
+        specifier: workspace:*
+        version: link:../../apps/riverwomp
+      tubewomp:
+        specifier: workspace:*
+        version: link:../../apps/tubewomp
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
 packages:
 
   '@andrewshell/socklog@0.3.0':

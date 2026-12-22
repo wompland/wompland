@@ -2,5 +2,6 @@ packages:
   - apps/*
   - packages/*
   - sites/*
+  - tests/*
 allowBuilds:
   protobufjs: false

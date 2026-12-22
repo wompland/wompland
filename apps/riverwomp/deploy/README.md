@@ -48,6 +48,19 @@ Do this once, before the first deploy.
 
 6. **Deploy.** Run `scripts/deploy-app` with the release tag.
 
+## Other womps
+
+RiverWomp needs only AuthWomp. Without other womps, people type the address of any
+OPML list. It can also use these, when their addresses are in `.env`:
+
+| Setting        | Womp     | What it adds                                                           |
+| -------------- | -------- | ---------------------------------------------------------------------- |
+| `OPMLWOMP_URL` | OpmlWomp | The Add river page offers the lists that the person has in OpmlWomp    |
+| `TUBEWOMP_URL` | TubeWomp | The Add river page offers the OPML lists that they publish in TubeWomp |
+
+An admin of AuthWomp also has to allow it: in `/admin`, that womp needs its API set, and
+RiverWomp needs its scope. Until then the page says that it could not reach the womp.
+
 ## Backups
 
 `data/riverwomp.db` holds everyone's rivers and usernames, and the posts read

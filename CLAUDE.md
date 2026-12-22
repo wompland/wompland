@@ -65,6 +65,12 @@ links into `packages/`. Copy `apps/authwomp/Dockerfile`.
 2. Add its scope to `commitlint.config.js`.
 3. Add it to `release-please-config.json` and `.release-please-manifest.json`.
 
+## Tests
+
+Each package and app tests itself. `tests/womps` runs the apps together, each in its own
+process with its own settings, as someone who hosts them does. Everything is open source, so
+every womp must work with only AuthWomp and no other womp.
+
 ## Commits
 
 Use Conventional Commits. The hooks check the message, lint and format staged
