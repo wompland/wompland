@@ -66,6 +66,24 @@ export interface PublishedOpmlList {
   url: Url;
 }
 
+/**
+ * What a womp says about itself, for an admin of AuthWomp to approve. The names are those of
+ * OAuth client metadata (RFC 7591). See docs/app-registration.md.
+ */
+export interface ClientDocument {
+  client_id: string;
+  client_name: string;
+  /** Its home page. */
+  client_uri: string;
+  logo_uri?: string;
+  /** Where a sign-in may go back to. */
+  redirect_uris: string[];
+  /** Everything the womp asks for, separated by spaces. */
+  scope: string;
+  /** The API it offers other womps. */
+  wompland_api?: DestinationName;
+}
+
 /** A womp that accepts tokens from other womps. */
 export type DestinationName = 'opmlwomp' | 'tubewomp';
 
