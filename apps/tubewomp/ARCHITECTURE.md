@@ -434,7 +434,8 @@ leave them open. Published URLs under
 
 Someone already signed in to AuthWomp is signed in when they open TubeWomp,
 with no "Sign in" click, through the client's silent sign-in. Their browser
-makes one round trip to AuthWomp with `prompt=none`. Visitors AuthWomp does
+makes one round trip to AuthWomp with `prompt=none`, and another on a page load
+more than 10 seconds later while nobody is signed in. Visitors AuthWomp does
 not know see the homepage, and crawlers always get it with a 200. Published
 URLs, `/health`, `/favicon.svg` and `/shared/*` come before sign-in in
 `createApp`, so they are never redirected.
