@@ -8,7 +8,7 @@ import { serverOrigin } from './origin.ts';
 
 /** What other womps may ask OpmlWomp for, on behalf of a person signed in to them. */
 export function sharedRoutes({ store, config }: AppDeps, signIn: SignIn): Hono {
-  const mayReadTitles = signIn.requirePersonTokenOrAccessToken('opmlwomp.titles.read');
+  const mayReadTitles = signIn.requirePersonToken('opmlwomp.titles.read');
   return new Hono().get('/shared/opml-lists', mayReadTitles, (c) => {
     c.header('Cache-Control', 'no-store');
     const owner = ownerId(c.var.caller.sub);

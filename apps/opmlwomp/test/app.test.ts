@@ -33,10 +33,10 @@ const headerSignIn: SignIn = {
     c.set('user', { sub, confirmedAt: Number(confirmedAt ?? 0), ...(username && { username }) });
     await next();
   },
-  requirePersonTokenOrAccessToken: (scope) => async (c, next) => {
+  requirePersonToken: (scope) => async (c, next) => {
     const [token, sub] = (c.req.header('authorization') ?? '').split(' for ');
     if (token !== `Bearer ${scope}` || sub === undefined) return c.text('No', 401);
-    c.set('caller', { sub });
+    c.set('caller', { sub, clientId: 'riverwomp' });
     return next();
   },
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
