@@ -19,10 +19,7 @@ import { publishedRoutes } from './published.ts';
 import { sharedRoutes } from './shared.ts';
 
 /** The part of the sign-in client the app uses. */
-export type SignIn = Pick<
-  OidcClient,
-  'routes' | 'requireUser' | 'signedIn' | 'requirePersonTokenOrAccessToken'
->;
+export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn' | 'requirePersonToken'>;
 
 /** What is behind an address a person typed, or a `DiscoveryError`. */
 export type Discover = (address: string) => Promise<Discovery>;

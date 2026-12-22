@@ -18,14 +18,13 @@ let shared: Hono;
 beforeEach(() => {
   store = new Store(':memory:');
   // Checking tokens is tested in @wompland/oidc-client; here one is `<scope> for <account id>`.
-  const requirePersonTokenOrAccessToken: SignIn['requirePersonTokenOrAccessToken'] =
-    (scope) => async (c, next) => {
-      const [token, sub] = (c.req.header('authorization') ?? '').split(' for ');
-      if (token !== `Bearer ${scope}` || sub === undefined) return c.text('No', 401);
-      c.set('caller', { sub });
-      return next();
-    };
-  shared = sharedRoutes(store, { appUrl: 'https://tube.example', requirePersonTokenOrAccessToken });
+  const requirePersonToken: SignIn['requirePersonToken'] = (scope) => async (c, next) => {
+    const [token, sub] = (c.req.header('authorization') ?? '').split(' for ');
+    if (token !== `Bearer ${scope}` || sub === undefined) return c.text('No', 401);
+    c.set('caller', { sub, clientId: 'riverwomp' });
+    return next();
+  };
+  shared = sharedRoutes(store, { appUrl: 'https://tube.example', requirePersonToken });
 });
 
 afterEach(() => store.close());

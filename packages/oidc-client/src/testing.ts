@@ -38,12 +38,9 @@ export class FakeKeyServer {
   readonly #clock: TestClock;
   readonly #published: JWK[] = [];
   #signing: { kid: string; privateKey: CryptoKey } | undefined;
-  /** Whose sign-in access token `opaque` is. */
-  readonly opaqueSubject = 'grace';
   isDown = false;
   requests = 0;
   keyRequests = 0;
-  userinfoRequests = 0;
 
   constructor(clock: TestClock) {
     this.#clock = clock;
@@ -56,27 +53,18 @@ export class FakeKeyServer {
     this.#signing = { kid, privateKey };
   }
 
-  readonly fetch: typeof fetch = (input, init) => {
+  readonly fetch: typeof fetch = (input) => {
     const url = input instanceof Request ? input.url : input.toString();
     this.requests++;
     if (url === `${ISSUER}/jwks`) this.keyRequests++;
     if (this.isDown) return Promise.reject(new TypeError('fetch failed'));
     if (url === `${ISSUER}/jwks`) return Promise.resolve(Response.json({ keys: this.#published }));
-    if (url === `${ISSUER}/userinfo`) {
-      this.userinfoRequests++;
-      const isGood = new Headers(init?.headers).get('authorization') === 'Bearer opaque';
-      const answer = isGood
-        ? Response.json({ sub: this.opaqueSubject })
-        : new Response('no', { status: 401 });
-      return Promise.resolve(answer);
-    }
     return Promise.resolve(
       Response.json({
         issuer: ISSUER,
         authorization_endpoint: `${ISSUER}/authorize`,
         token_endpoint: `${ISSUER}/token`,
         jwks_uri: `${ISSUER}/jwks`,
-        userinfo_endpoint: `${ISSUER}/userinfo`,
       }),
     );
   };
