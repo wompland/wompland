@@ -1,7 +1,9 @@
-import type { JWTPayload } from 'jose';
-import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
+import type { JSONWebKeySet, JWTPayload } from 'jose';
+import { jwtVerify } from 'jose';
 import { z } from 'zod';
 import type { OidcConfig } from './config.ts';
+import type { TokenRequest } from './destination.ts';
+import { PublishedKeys } from './published-keys.ts';
 
 const discoverySchema = z.object({
   issuer: z.string(),
@@ -18,6 +20,21 @@ const tokenResponseSchema = z.object({
   id_token: z.string(),
   access_token: z.string(),
   refresh_token: z.string().optional(),
+});
+
+const destinationTokenSchema = z.object({
+  access_token: z.string(),
+  expires_in: z.number().positive(),
+});
+
+const errorResponseSchema = z.object({
+  error: z.string(),
+  error_description: z.string().default('no reason given'),
+});
+
+/** The parts of a JSON Web Key Set this client reads. `jose` checks each key when it is used. */
+const jwksSchema = z.object({
+  keys: z.array(z.looseObject({ kty: z.string(), kid: z.string() })).min(1),
 });
 
 const userinfoSchema = z.object({ sub: z.string() });
@@ -38,8 +55,30 @@ export interface VerifiedTokens {
   refreshToken?: string;
 }
 
+/** What the token endpoint gave us for calling another womp. */
+export interface DestinationToken {
+  token: string;
+  lifetimeSeconds: number;
+}
+
+/**
+ * The provider refuses a token for another womp. The code `invalid_grant` means
+ * that the grant is over, so the person has to sign in or connect again.
+ */
+export class TokenRefusedError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'TokenRefusedError';
+    this.code = code;
+  }
+}
+
 /** A womp waits for the provider on ordinary requests, so it must not wait long. */
 const TIMEOUT_MS = 5_000;
+/** Shorter, because a womp that sent a token is waiting too, and old keys go on working. */
+const KEYS_TIMEOUT_MS = 2_000;
 
 export interface CodeRedemption {
   code: string;
@@ -52,12 +91,15 @@ export class Provider {
   readonly #config: OidcConfig;
   readonly #fetch: typeof fetch;
   #discovery: Promise<Discovery> | undefined;
-  #keys: ReturnType<typeof createRemoteJWKSet> | undefined;
+  /** What tokens from the provider are checked against. */
+  readonly keys: PublishedKeys;
 
-  constructor(config: OidcConfig, fetchFn: typeof fetch) {
+  constructor(config: OidcConfig, fetchFn: typeof fetch, seconds: () => number) {
     this.#config = config;
+    // The provider never redirects these requests, and most carry a secret or a token.
     this.#fetch = (input, init) =>
-      fetchFn(input, { signal: AbortSignal.timeout(TIMEOUT_MS), ...init });
+      fetchFn(input, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error', ...init });
+    this.keys = new PublishedKeys(() => this.#fetchKeys(), seconds);
   }
 
   get redirectUri(): string {
@@ -70,7 +112,6 @@ export class Provider {
       response_type: 'code',
       client_id: this.#config.clientId,
       redirect_uri: this.redirectUri,
-      scope: 'openid profile email',
       code_challenge_method: 'S256',
       ...params,
     }).toString();
@@ -124,6 +165,27 @@ export class Provider {
     return this.#verifiedTokens(response);
   }
 
+  /** A token for calling another womp, for the person who gave the grant or as this womp itself. */
+  async destinationToken({ destination, scope, grant }: TokenRequest): Promise<DestinationToken> {
+    const response = await this.#requestTokens({
+      ...(grant === undefined
+        ? { grant_type: 'client_credentials' }
+        : { grant_type: 'refresh_token', refresh_token: grant.refreshToken }),
+      resource: destination,
+      scope,
+    });
+    if (response.status === 400 || response.status === 401) {
+      const { error, error_description } = errorResponseSchema.parse(await response.json());
+      throw new TokenRefusedError(
+        error,
+        `The provider refused a token for ${scope} at ${destination}: ${error} (${error_description})`,
+      );
+    }
+    if (!response.ok) throw new Error(`The token endpoint answered ${response.status}`);
+    const body = destinationTokenSchema.parse(await response.json());
+    return { token: body.access_token, lifetimeSeconds: body.expires_in };
+  }
+
   /** The apps the person may use, or none when the provider keeps no such list. */
   async apps(accessToken: string): Promise<MenuApp[]> {
     const endpoint = (await this.#discover()).wompland_apps_endpoint;
@@ -164,7 +226,7 @@ export class Provider {
 
   async #verifiedTokens(response: Response): Promise<VerifiedTokens> {
     const body = tokenResponseSchema.parse(await response.json());
-    const { payload } = await jwtVerify(body.id_token, this.#jwks(await this.#discover()), {
+    const { payload } = await jwtVerify(body.id_token, this.keys.find, {
       issuer: this.#config.issuer,
       audience: this.#config.clientId,
       algorithms: ['RS256'],
@@ -203,10 +265,10 @@ export class Provider {
     return discovery;
   }
 
-  #jwks(discovery: Discovery) {
-    this.#keys ??= createRemoteJWKSet(new URL(discovery.jwks_uri), {
-      [customFetch]: this.#fetch,
-    });
-    return this.#keys;
+  async #fetchKeys(): Promise<JSONWebKeySet> {
+    const { jwks_uri } = await this.#discover();
+    const response = await this.#fetch(jwks_uri, { signal: AbortSignal.timeout(KEYS_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`${jwks_uri} answered ${response.status}`);
+    return jwksSchema.parse(await response.json());
   }
 }

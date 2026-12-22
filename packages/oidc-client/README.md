@@ -93,14 +93,71 @@ The rules:
 AuthWomp must support `prompt=none`. One that ignores it shows its sign-in
 page to every visitor.
 
-## Asking another womp
+## Calling another womp
 
-Every womp gets the same `sub` for a person, so one womp can ask another for
-that person's things. The asking womp sends `await signIn.accessToken(c)` as a
-bearer token, from its server. The womp that answers calls
-`await signIn.bearerSubject(c)`, which asks AuthWomp whose token it is. It
-gives `undefined` for a missing or bad token, and throws when AuthWomp cannot
-be reached. Never send an access token to anything but a WompLand womp.
+Womps call each other with tokens that AuthWomp makes for one womp, one app and a
+few scopes. `docs/authorization.md` in the repository root is the design. An admin
+sets in AuthWomp's `/admin` which womp is at which address, and which scopes each app
+may ask for.
+
+A womp that calls for people names the scopes it needs when it is created:
+
+```ts
+const signIn = new OidcClient({
+  config,
+  cookiePrefix: 'mywomp',
+  wompScopes: ['opmlwomp.titles.read'],
+});
+const opmlWomp = signIn.destination(process.env.OPMLWOMP_URL); // an origin, from settings
+
+app.get('/lists', async (c) => {
+  const grant = await signIn.signInGrant(c); // undefined when nobody is signed in
+  if (grant === undefined) return c.text('Sign in first', 401);
+  const readTitles = opmlWomp.forPerson(grant, 'opmlwomp.titles.read');
+  const response = await readTitles('/shared/opml-lists', {
+    signal: AbortSignal.timeout(5_000),
+  });
+  return c.json(await response.json());
+});
+```
+
+- `opmlWomp.asApp(scope)` calls as the womp itself, for the scopes of apps.
+- It takes a path, never a full address, and never follows a redirect.
+- Tokens are kept in memory until 30 seconds before they expire. After a 401 it gets a
+  new one and tries once more.
+- It throws `TokenRefusedError` when AuthWomp refuses a token. The code `invalid_grant`
+  means the person has to sign in again. `invalid_scope` means that AuthWomp's `/admin`
+  does not allow the scope, or did not when the person signed in, and then they have to
+  sign in again. Any other code means that `/admin` does not allow the call.
+- When `wompScopes` changes, someone who signed in before is signed in again at their
+  next page load, usually without a click. That happens once, also when AuthWomp does
+  not grant the scopes.
+
+## Taking calls from other womps
+
+```ts
+app.get(
+  '/shared/opml-lists',
+  signIn.requirePersonToken('opmlwomp.titles.read'),
+  (c) => {
+    const { sub, clientId } = c.var.caller; // the person, and the womp that calls for them
+    return c.json(listsOf(sub));
+  },
+);
+```
+
+`requireAppToken(scope)` is for womps that call as themselves, and gives only `clientId`.
+Register these routes before `requireUser`, which wants a person's session. The route
+still has to check that the item belongs to the person, or is shared with the app.
+
+| Answer | When                                                                    |
+| ------ | ----------------------------------------------------------------------- |
+| 401    | The token is missing, expired, for another womp, or not good            |
+| 403    | The token is good, but without the scope, or of the wrong kind          |
+| 503    | AuthWomp's keys are needed and it has not been reached for over an hour |
+
+Tokens are checked here, against AuthWomp's published keys. The keys are fetched every
+10 minutes, and when a token names a new one. A short AuthWomp outage stops nothing.
 
 ## Configuration
 
@@ -112,7 +169,7 @@ who may use it (a new app is open only to admins), then set:
 | `OIDC_ISSUER`        | AuthWomp's URL, such as `https://auth.wompland.com`.                                                   |
 | `OIDC_CLIENT_ID`     | The client id AuthWomp gave the womp.                                                                  |
 | `OIDC_CLIENT_SECRET` | Its client secret.                                                                                     |
-| `APP_URL`            | The womp's public URL, such as `https://tube.wompland.com`.                                            |
+| `APP_URL`            | The womp's public URL, such as `https://tube.wompland.com`. Tokens from other womps must name it.      |
 | `SESSION_SECRET`     | At least 32 random characters, such as from `openssl rand -base64 32`. Changing it signs everyone out. |
 
 Sign-in is off when none of these are set, and the womp refuses to start when

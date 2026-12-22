@@ -1,3 +1,4 @@
+import type { AppScope, PersonScope } from '@wompland/domain';
 import { log } from '@wompland/telemetry';
 import type { Context, MiddlewareHandler } from 'hono';
 import { Hono } from 'hono';
@@ -7,9 +8,13 @@ import type { JWTPayload } from 'jose';
 import { decodeJwt } from 'jose';
 import { z } from 'zod';
 import type { OidcConfig } from './config.ts';
+import type { Grant } from './destination.ts';
+import { Destination, DestinationTokens } from './destination.ts';
 import { noAccessPage, signedOutPage, signInExpiredPage, signInFailedPage } from './pages.ts';
 import type { CodeRedemption, VerifiedTokens } from './provider.ts';
 import { Provider } from './provider.ts';
+import type { AppCallerEnv, PersonCallerEnv } from './received-token.ts';
+import { bearerToken, ReceivedTokens } from './received-token.ts';
 import type { Session } from './rechecker.ts';
 import { Rechecker, sessionFrom } from './rechecker.ts';
 import { safeReturnTo } from './return-to.ts';
@@ -49,16 +54,29 @@ export interface OidcClientOptions {
    * it only when it puts the client's `silentSignIn` middleware in front.
    */
   silentSignIn?: boolean;
+  /**
+   * What the womp may do at other womps for the people who sign in to it. Someone
+   * who signed in before this changed is signed in again when they load a page.
+   */
+  wompScopes?: PersonScope[];
   fetch?: typeof fetch;
   now?: () => Date;
 }
 
-const sessionSchema: z.ZodType<Session, unknown> = z.object({
+/** What the session cookie holds. */
+interface StoredSession extends Session {
+  /** The scopes at other womps that the sign-in asked for, granted or not. */
+  wompScopes: string;
+}
+
+const sessionSchema: z.ZodType<StoredSession, unknown> = z.object({
   idToken: z.string(),
   accessToken: z.string(),
   refreshToken: z.string().exactOptional(),
   checkedAt: z.number(),
   expiresAt: z.number(),
+  // A cookie from before womps called each other has none.
+  wompScopes: z.string().default(''),
 });
 
 const attemptSchema = z.object({
@@ -81,6 +99,10 @@ export class OidcClient {
   readonly #config: OidcConfig;
   readonly #provider: Provider;
   readonly #rechecker: Rechecker;
+  readonly #receivedTokens: ReceivedTokens;
+  readonly #destinationTokens: DestinationTokens;
+  readonly #fetch: typeof fetch;
+  readonly #wompScopes: string;
   readonly #sealer: Sealer;
   readonly #sessionCookie: string;
   readonly #signInCookie: string;
@@ -92,9 +114,14 @@ export class OidcClient {
 
   constructor(options: OidcClientOptions) {
     this.#config = options.config;
-    this.#provider = new Provider(options.config, options.fetch ?? fetch);
+    this.#fetch = options.fetch ?? fetch;
     this.#now = options.now ?? (() => new Date());
-    this.#rechecker = new Rechecker(this.#provider, () => this.#seconds());
+    const seconds = () => this.#seconds();
+    this.#provider = new Provider(options.config, this.#fetch, seconds);
+    this.#rechecker = new Rechecker(this.#provider, seconds);
+    this.#receivedTokens = new ReceivedTokens(options.config, this.#provider.keys, this.#now);
+    this.#destinationTokens = new DestinationTokens(this.#provider, seconds);
+    this.#wompScopes = (options.wompScopes ?? []).join(' ');
     this.#sealer = new Sealer(options.config.sessionSecret, this.#now);
     this.#sessionCookie = `${options.cookiePrefix}_session`;
     this.#signInCookie = `${options.cookiePrefix}_sign_in`;
@@ -141,8 +168,29 @@ export class OidcClient {
    * one. Throws when the provider cannot say.
    */
   async bearerSubject(c: Context): Promise<string | undefined> {
-    const token = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '')?.[1];
+    const token = bearerToken(c);
     return token === undefined ? undefined : this.#provider.subjectOf(token);
+  }
+
+  /** Lets through another womp that may do `scope` here for a person. Sets `c.var.caller`. */
+  requirePersonToken(scope: PersonScope): MiddlewareHandler<PersonCallerEnv> {
+    return this.#receivedTokens.requirePerson(scope);
+  }
+
+  /** Lets through another womp that may do `scope` here as itself. Sets `c.var.caller`. */
+  requireAppToken(scope: AppScope): MiddlewareHandler<AppCallerEnv> {
+    return this.#receivedTokens.requireApp(scope);
+  }
+
+  /** What lets this womp act for the person signed in, with the scopes in `wompScopes`. */
+  async signInGrant(c: Context): Promise<Grant | undefined> {
+    const refreshToken = (await this.#currentSession(c))?.refreshToken;
+    return refreshToken === undefined ? undefined : { refreshToken };
+  }
+
+  /** Another womp to call. `address` comes from this womp's settings, because it is sent tokens. */
+  destination(address: string): Destination {
+    return new Destination(address, this.#destinationTokens, this.#fetch);
   }
 
   #createRoutes(): Hono<OidcEnv> {
@@ -208,6 +256,7 @@ export class OidcClient {
       ...goal,
     };
     const url = await this.#provider.authorizationUrl({
+      scope: `openid profile email ${this.#wompScopes}`.trimEnd(),
       state: attempt.state,
       nonce: attempt.nonce,
       code_challenge: await s256(attempt.codeVerifier),
@@ -254,7 +303,10 @@ export class OidcClient {
 
   async #startSession(c: Context, tokens: VerifiedTokens): Promise<void> {
     const now = this.#seconds();
-    const session = sessionFrom(tokens, now, now + SESSION_LIFETIME_SECONDS);
+    const session: StoredSession = {
+      ...sessionFrom(tokens, now, now + SESSION_LIFETIME_SECONDS),
+      wompScopes: this.#wompScopes,
+    };
     setCookie(
       c,
       this.#sessionCookie,
@@ -308,13 +360,19 @@ export class OidcClient {
     }
   }
 
-  /** The session, while the provider still lets the person use the womp. */
+  /**
+   * The session, while the provider still lets the person use the womp. One that
+   * asked for other scopes than the womp needs now does not count, so that the
+   * person signs in again. What was asked decides, not what was granted, or a
+   * scope that is never granted would send them to sign in for ever.
+   */
   async #currentSession(c: Context): Promise<Session | undefined> {
     const stored = await this.#storedSession(c);
-    return stored === undefined ? undefined : this.#rechecker.current(stored);
+    if (stored?.wompScopes !== this.#wompScopes) return undefined;
+    return this.#rechecker.current(stored);
   }
 
-  async #storedSession(c: Context): Promise<Session | undefined> {
+  async #storedSession(c: Context): Promise<StoredSession | undefined> {
     return parseSession(await this.#sealer.unseal(getCookie(c, this.#sessionCookie)));
   }
 
@@ -358,7 +416,7 @@ function userFrom(claims: JWTPayload): SignedInUser {
   return user;
 }
 
-function parseSession(payload: JWTPayload | undefined): Session | undefined {
+function parseSession(payload: JWTPayload | undefined): StoredSession | undefined {
   const result = sessionSchema.safeParse(payload);
   return result.success ? result.data : undefined;
 }

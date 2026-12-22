@@ -536,6 +536,9 @@ importers:
 
   packages/oidc-client:
     dependencies:
+      '@wompland/domain':
+        specifier: workspace:*
+        version: link:../domain
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../telemetry
