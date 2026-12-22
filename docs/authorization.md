@@ -177,8 +177,9 @@ client ids are random in each database, so those cannot be in code.
 A destination is a registered app, so AuthWomp already knows who may use it. A new
 app starts with none of these.
 
-[How a womp registers with AuthWomp](app-registration.md) replaces typing these settings:
-the womp asks for them, and an admin approves.
+An app that has an address asks for these itself, and an admin approves them. See
+[How a womp registers with AuthWomp](app-registration.md). For an app without one, an admin
+types them.
 
 The cost is that a new scope needs an AuthWomp release before any womp can use it.
 Typing scopes into `/admin` would avoid that, but a typing mistake would then show
@@ -481,7 +482,9 @@ sign-in`. The line is written for each old token.
 ### The order after that
 
 1. AuthWomp with #124. Nothing uses it until ReaderWomp exists.
-2. For each new scope: AuthWomp, then `/admin`, then the destination, then the caller.
+2. For each new scope: AuthWomp, then the destination, then the caller. Then, in `/admin`,
+   approve the destination when it had no API before, and after that the caller. The caller
+   says that it cannot reach the destination until it is approved. Nobody has to sign in again.
 3. For private lists: RiverWomp with private rivers (#129) and OpmlWomp with private
    lists (#128), in any order, then RiverWomp with #130. Until then, a private list
    shared with RiverWomp answers it 404, which reveals nothing.

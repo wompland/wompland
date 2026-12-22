@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
-import { OidcClient } from '@wompland/oidc-client';
 import { outboundFetchFor } from '@wompland/outbound';
 import { rssCloudFor } from '@wompland/rsscloud';
 import { log, startTelemetry } from '@wompland/telemetry';
@@ -11,6 +10,7 @@ import { Store } from './db/store.ts';
 import { discover } from './discover/discover.ts';
 import { documentLoader } from './discover/document.ts';
 import { createApp, type Discover, type FindProblems } from './http/app.ts';
+import { createSignIn } from './http/sign-in.ts';
 import { fetchProblems } from './problems.ts';
 
 /** Below compose's `stop_grace_period`, so the store closes before SIGKILL. */
@@ -34,9 +34,7 @@ function main(): void {
     config,
     discover: discoverer(config),
     findProblems: problemFinder(config),
-    signIn:
-      config.signIn &&
-      new OidcClient({ config: config.signIn, cookiePrefix: 'opmlwomp', silentSignIn: true }),
+    signIn: createSignIn(config),
     rssCloud: rssCloudFor(config.publicOrigin, config.userAgent),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });

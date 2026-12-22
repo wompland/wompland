@@ -194,8 +194,8 @@ Tokens are checked here, against AuthWomp's published keys. The keys are fetched
 
 ## Configuration
 
-Register the womp in AuthWomp's `/admin` as a confidential client and choose
-who may use it (a new app is open only to admins), then set:
+Add the womp in AuthWomp's `/admin` by its address, and choose who may use it (a new app is
+open only to admins). Set these, start the womp, and approve in `/admin` what it asks for:
 
 | Variable             | Meaning                                                                                                |
 | -------------------- | ------------------------------------------------------------------------------------------------------ |

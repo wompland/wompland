@@ -20,13 +20,10 @@ Do this once, before the first deploy.
    `riverwomp` package under the wompland organization's packages, choose
    **Package settings**, and change its visibility to public.
 
-3. **Register RiverWomp in AuthWomp.** At https://auth.wompland.com/admin, add
-   a confidential client named RiverWomp with the redirect URI
-   `https://river.wompland.com/auth/callback`. Choose who may use it: a new app
-   is open only to admins. To put it in the app menu, set the App URL to
-   `https://river.wompland.com/` and the Logo URL to
-   `https://river.wompland.com/favicon.svg`. Keep the client id and secret for
-   the next step.
+3. **Add RiverWomp to AuthWomp.** At https://auth.wompland.com/admin, choose **Add an app**.
+   Type the name RiverWomp and the address `https://river.wompland.com`, and choose who may
+   use it: a new app is open only to admins. Keep the client id and secret for the next
+   step.
 
 4. **Create the stack.**
 
@@ -46,7 +43,10 @@ Do this once, before the first deploy.
    `/etc/caddy/Caddyfile`, then back it up, validate and reload as AuthWomp's
    README shows.
 
-6. **Deploy.** Run `scripts/deploy-app` with the release tag.
+6. **Deploy, then approve.** Run `scripts/deploy-app` with the release tag. Then open
+   RiverWomp in `/admin`, check what it asks for and choose **Approve**. Nobody can sign in
+   before that. Its lists from OpmlWomp and TubeWomp
+   can be approved only once those are approved themselves.
 
 ## Other womps
 
@@ -65,3 +65,13 @@ RiverWomp needs its scope. Until then the page says that it could not reach the 
 
 `data/riverwomp.db` holds everyone's rivers and usernames, and the posts read
 from their feeds. web01's daily DigitalOcean backups include it.
+
+## When RiverWomp asks for something new
+
+If RiverWomp was added before it had a document, first give it its address: open it in
+`/admin`, type `https://river.wompland.com` under **Address** and choose
+**Use this address**. It keeps its client id, secret, sign-ins and connections.
+
+After a deploy, open RiverWomp in `/admin`. The page shows what is not approved yet, with
+**Approve**. Until then the old settings go on working. See
+[How a womp registers with AuthWomp](../../../docs/app-registration.md).

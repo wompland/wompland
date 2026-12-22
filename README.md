@@ -38,9 +38,8 @@ pnpm --filter authwomp start   # server, serving the built assets
 TubeWomp reads `PORT` (default 8787) and `TUBEWOMP_DB` (default
 `data/tubewomp.db`). It refuses to start without sign-in settings unless
 `TUBEWOMP_OPEN=1` is set, which opens the admin and `/api` to anyone, for local
-use; `pnpm --filter tubewomp dev` sets it. To sign in with AuthWomp, register TubeWomp in AuthWomp's
-`/admin` as a confidential client with the redirect URI
-`<APP_URL>/auth/callback`, then set `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
+use; `pnpm --filter tubewomp dev` sets it. To sign in with AuthWomp, add TubeWomp by
+its address in AuthWomp's `/admin`, and approve it once it runs. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
 `OIDC_CLIENT_SECRET`, `APP_URL` and `SESSION_SECRET`, as
 `packages/oidc-client/README.md` describes. Published URLs under `/p/` stay
 public. `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` turn on

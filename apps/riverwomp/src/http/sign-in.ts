@@ -12,6 +12,7 @@ export function createSignIn(
     config: signIn,
     cookiePrefix: 'riverwomp',
     silentSignIn: true,
+    app: { name: 'RiverWomp', logoPath: '/favicon.svg' },
     wompScopes: listWomps.map(({ scope }) => scope),
     fetch: fetchFn,
   });
