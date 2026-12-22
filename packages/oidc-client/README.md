@@ -7,9 +7,9 @@ a sealed (encrypted and signed) session cookie for seven days. The womp needs
 no session table.
 
 AuthWomp decides who may use the womp, from the groups an admin chose for it.
-Every 15 minutes, the next request asks AuthWomp again with a refresh token,
-which also brings a changed name or picture. When AuthWomp says no, the
-session ends. When AuthWomp cannot be reached, the session lasts until an hour
+A request that comes more than 5 seconds after the last answer asks AuthWomp again with a
+refresh token, which also brings a changed name or picture. When AuthWomp says no, the
+session ends. It says no once the person signs out of AuthWomp or of any womp in that browser. When AuthWomp cannot be reached, the session lasts until an hour
 after the last check. The answers are kept in memory, so
 each session is checked again after a restart.
 
@@ -37,7 +37,7 @@ if (settings !== undefined) {
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `GET /auth/login`       | Starts a sign-in. `return_to` is a path on the womp to go to afterwards.                                           |
 | `GET /auth/callback`    | Finishes it. Register `<APP_URL>/auth/callback` as the client's redirect URI in AuthWomp.                          |
-| `POST /auth/logout`     | Signs the person out of the womp and of AuthWomp, then shows `/auth/signed-out`.                                   |
+| `POST /auth/logout`     | Signs the person out of AuthWomp and every womp, then shows `/auth/signed-out`.                                    |
 | `GET /auth/signed-out`  | Says the person has signed out, with a link to sign in again. Open to anyone.                                      |
 | `GET /auth/apps`        | `{ apps: [{ name, url, logo? }] }`: the womps the person may use, for a menu. The first is their AuthWomp account. |
 | `GET /auth/client.json` | What the womp says about itself, for an admin of AuthWomp to approve. See below.                                   |

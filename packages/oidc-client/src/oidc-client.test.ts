@@ -182,6 +182,7 @@ async function signIn(returnTo = '/') {
 
 const MINUTE = 60;
 const DAY = 24 * 60 * MINUTE;
+const RECHECK = 5;
 
 /** Moves the clock on by `seconds`. */
 function pass(seconds: number): void {
@@ -197,21 +198,21 @@ describe('rechecking a sign-in', () => {
 
   const secret = async () => app.request('/api/secret', { headers: { cookie } });
 
-  it('waits 15 minutes before asking the provider', async () => {
-    pass(15 * MINUTE - 1);
+  it('shares an answer among requests within 5 seconds, such as those of one page', async () => {
+    pass(RECHECK - 1);
     assert.equal((await secret()).status, 200);
     assert.equal(provider.rechecks, 0);
   });
 
-  it('asks once, then trusts the answer for another 15 minutes, with fresh claims', async () => {
-    pass(15 * MINUTE);
+  it('asks once, then trusts the answer for another 5 seconds, with fresh claims', async () => {
+    pass(RECHECK);
     provider.claims = { ...ADA, name: 'Ada Lovelace', preferred_username: 'countess' };
     provider.refreshToken = undefined; // A provider may leave out a refresh token that has not changed.
     const me = await app.request('/auth/me', { headers: { cookie } });
     const user = (await me.json()) as SignedInUser;
     assert.equal(user.name, 'Ada Lovelace');
     assert.equal(user.username, 'countess');
-    pass(15 * MINUTE - 1);
+    pass(RECHECK - 1);
     assert.equal((await secret()).status, 200);
     assert.equal(provider.rechecks, 1);
     pass(1);
@@ -220,7 +221,7 @@ describe('rechecking a sign-in', () => {
   });
 
   it('ends the session when the person may no longer use the app', async () => {
-    pass(15 * MINUTE);
+    pass(RECHECK);
     provider.recheck = 'refuse';
     const response = await secret();
     assert.equal(response.status, 401);
@@ -230,16 +231,16 @@ describe('rechecking a sign-in', () => {
   });
 
   it('never sets a cookie, so a late answer cannot undo a sign-out', async () => {
-    pass(15 * MINUTE);
+    pass(RECHECK);
     for (const answer of ['allow', 'down', 'refuse'] as const) {
       provider.recheck = answer;
       assert.deepEqual((await secret()).headers.getSetCookie(), []);
-      pass(15 * MINUTE);
+      pass(RECHECK);
     }
   });
 
   it('asks once for requests that arrive together', async () => {
-    pass(15 * MINUTE);
+    pass(RECHECK);
     let release = () => {};
     provider.hold = new Promise((resolve) => (release = resolve));
     const responses = [secret(), secret(), secret()];
@@ -254,7 +255,7 @@ describe('rechecking a sign-in', () => {
 
   it('signs nobody out while an admin replaces the secret or key of the womp', async () => {
     provider.recheck = 'unknown womp';
-    pass(15 * MINUTE);
+    pass(RECHECK);
     assert.equal((await secret()).status, 200);
     provider.recheck = 'allow';
     pass(MINUTE);
@@ -264,7 +265,7 @@ describe('rechecking a sign-in', () => {
 
   it('waits a minute before asking a provider that gave no answer again', async () => {
     provider.recheck = 'down';
-    pass(15 * MINUTE);
+    pass(RECHECK);
     await secret();
     pass(MINUTE - 1);
     assert.equal((await secret()).status, 200);
@@ -283,16 +284,18 @@ describe('rechecking a sign-in', () => {
   });
 
   it('ends the session when the provider answers for someone else', async () => {
-    pass(15 * MINUTE);
+    pass(RECHECK);
     provider.claims = { sub: 'user-eve' };
     assert.equal((await secret()).status, 401);
   });
 
-  it('asks the person to sign in again when the provider gave no refresh token', async () => {
+  it('asks the person to sign in again after 15 minutes when the provider gave no refresh token', async () => {
     provider.refreshToken = undefined;
     cookie = cookiesFrom(await signIn());
     assert.equal((await secret()).status, 200);
-    pass(15 * MINUTE);
+    pass(15 * MINUTE - 1);
+    assert.equal((await secret()).status, 200);
+    pass(1);
     assert.equal((await secret()).status, 401);
   });
 });
