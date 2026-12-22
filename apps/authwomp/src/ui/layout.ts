@@ -88,3 +88,8 @@ export function messagePage(
     </section>`,
   );
 }
+
+/** A moment as the admin pages show it, such as 2026-01-02 00:00 UTC. */
+export function minute(ms: number): string {
+  return `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}

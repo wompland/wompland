@@ -223,6 +223,9 @@ importers:
       '@wompland/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@wompland/outbound':
+        specifier: workspace:*
+        version: link:../../packages/outbound
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry

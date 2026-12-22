@@ -22,6 +22,8 @@ export interface Config {
   mail: MailConfig | undefined;
   /** Whether a reverse proxy in front sets X-Forwarded-For, so the client address is read from it. */
   trustProxy: boolean;
+  /** Whether apps may be at private addresses, such as on a home network or on this machine. */
+  allowPrivateNetworks: boolean;
   /** Whether to send traces and metrics; the OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
   telemetry: boolean;
 }
@@ -44,6 +46,7 @@ const environmentSchema = z.object({
   BREVO_API_KEY: optional,
   AUTHWOMP_MAIL_FROM: optional,
   AUTHWOMP_TRUST_PROXY: z.enum(['0', '1']).default('0'),
+  AUTHWOMP_ALLOW_PRIVATE_NETWORKS: z.enum(['0', '1']).default('0'),
   OTEL_EXPORTER_OTLP_ENDPOINT: optional,
 });
 type Environment = z.infer<typeof environmentSchema>;
@@ -61,6 +64,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     wordpress: credentials(vars.WORDPRESS_CLIENT_ID, vars.WORDPRESS_CLIENT_SECRET),
     mail: mailConfig(vars),
     trustProxy: vars.AUTHWOMP_TRUST_PROXY === '1',
+    allowPrivateNetworks:
+      vars.AUTHWOMP_ALLOW_PRIVATE_NETWORKS === '1' || isLocal(vars.AUTHWOMP_ISSUER),
     telemetry: vars.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined,
   };
 }
@@ -96,12 +101,15 @@ function mailConfig(vars: Environment): MailConfig | undefined {
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
+function isLocal(issuer: string): boolean {
+  return LOCAL_HOSTS.has(new URL(issuer).hostname);
+}
+
 /** The console mailer prints sign-in links to the log, where anyone who reads it could use them. */
 function consoleMailConfig(issuer: string): MailConfig {
-  const host = new URL(issuer).hostname;
-  if (!LOCAL_HOSTS.has(host)) {
+  if (!isLocal(issuer)) {
     throw new Error(
-      `Invalid configuration: AUTHWOMP_MAIL=console logs sign-in links, so it only runs with a localhost or 127.0.0.1 issuer, not ${host}. Use smtp or brevo.`,
+      `Invalid configuration: AUTHWOMP_MAIL=console logs sign-in links, so it only runs with a localhost or 127.0.0.1 issuer, not ${new URL(issuer).hostname}. Use smtp or brevo.`,
     );
   }
   return { kind: 'console' };

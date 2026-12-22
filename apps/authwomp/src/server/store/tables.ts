@@ -63,6 +63,14 @@ export const TABLES = `
     scope TEXT NOT NULL,
     PRIMARY KEY (client_id, scope)
   );
+  CREATE TABLE IF NOT EXISTS client_documents (
+    client_id TEXT PRIMARY KEY REFERENCES clients (id) ON DELETE CASCADE,
+    address TEXT NOT NULL UNIQUE,
+    document TEXT,
+    read_at TEXT,
+    failing_since TEXT,
+    failure TEXT
+  );
   CREATE TABLE IF NOT EXISTS signing_keys (
     kid TEXT PRIMARY KEY,
     private_jwk TEXT NOT NULL,

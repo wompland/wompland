@@ -5,7 +5,9 @@ import type { UpstreamProfile, User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
 import { hashToken } from '../core/ids.ts';
 import { pkceChallenge } from '../core/pkce.ts';
+import type { OutboundFetch } from '@wompland/outbound';
 import { createApp } from './app.ts';
+import { ClientDocuments } from './client-documents.ts';
 import { SigningKeys } from './keys.ts';
 import type { Mailer, MailMessage } from './mail/mailer.ts';
 import { MailError } from './mail/mailer.ts';
@@ -42,6 +44,8 @@ export interface TestApp {
 export interface TestAppOptions {
   providers?: OAuthProvider[];
   mailer?: Mailer;
+  /** How AuthWomp reaches the addresses of apps. By default there is nothing at any of them. */
+  outbound?: OutboundFetch;
   assetsDir?: string;
 }
 
@@ -55,6 +59,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     issuer: ISSUER,
     store,
     signingKeys,
+    clientDocuments: new ClientDocuments(store, options.outbound ?? nothingThere),
     now: clock.now,
     clientIp: () => client.ip,
     providers: options.providers ?? [],
@@ -71,6 +76,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     counted: (name, attributes) => counted(reader, name, attributes),
   };
 }
+
+const nothingThere: OutboundFetch = () => Promise.resolve(new Response('', { status: 404 }));
 
 /** Collects on demand, so a test reads its counters without waiting for an export. */
 class TestMetricReader extends MetricReader {

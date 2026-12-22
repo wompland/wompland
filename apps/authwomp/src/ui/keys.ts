@@ -3,7 +3,7 @@ import type { User } from '../core/account.ts';
 import type { ScheduledKey, SigningKeyState, SigningKeyStatus } from '../core/signing-key.ts';
 import { KEY_OVERLAP_MS } from '../core/signing-key.ts';
 import type { Html } from './layout.ts';
-import { layout } from './layout.ts';
+import { layout, minute } from './layout.ts';
 
 const STATE_LABELS: Record<SigningKeyState, string> = {
   next: 'Next',
@@ -63,10 +63,6 @@ function timing({ state, signsFrom, replacedAt }: KeyStatus): string {
     return `Published until ${minute(replacedAt + KEY_OVERLAP_MS)}`;
   }
   return `Signs since ${minute(signsFrom)}`;
-}
-
-function minute(ms: number): string {
-  return `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 }
 
 /** Asks before every key is thrown away, and says what to do next. */

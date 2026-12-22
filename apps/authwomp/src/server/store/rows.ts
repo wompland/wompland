@@ -3,6 +3,7 @@ import type { Group } from '../../core/access.ts';
 import type { Identity, Passkey, User } from '../../core/account.ts';
 import { PROVIDER_IDS } from '../../core/account.ts';
 import { SCOPES } from '../../core/claims.ts';
+import type { StoredDocument } from '../../core/client-document.ts';
 import type { Client } from '../../core/client.ts';
 import type { Connection } from '../../core/connection.ts';
 import { isDestinationName, isWompScope } from '../../core/destinations.ts';
@@ -168,6 +169,25 @@ export const clientRowSchema: z.ZodType<Client, unknown> = z
     if (row.home_url !== undefined) client.homeUrl = row.home_url;
     if (row.logo_url !== undefined) client.logoUrl = row.logo_url;
     return client;
+  });
+
+export const clientDocumentRowSchema: z.ZodType<StoredDocument, unknown> = z
+  .object({
+    client_id: clientId,
+    address: z.string(),
+    document: optionalText,
+    read_at: optionalText,
+    failing_since: optionalText,
+    failure: optionalText,
+  })
+  .transform((row) => {
+    const stored: StoredDocument = { clientId: row.client_id, address: row.address };
+    if (row.document !== undefined) stored.text = row.document;
+    if (row.read_at !== undefined) stored.readAt = row.read_at;
+    if (row.failing_since !== undefined) {
+      stored.failure = { since: row.failing_since, reason: row.failure ?? '' };
+    }
+    return stored;
   });
 
 export const codeRowSchema: z.ZodType<CodeGrant, unknown> = z

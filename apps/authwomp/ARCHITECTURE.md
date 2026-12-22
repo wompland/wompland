@@ -39,6 +39,10 @@ src/
     authorize.ts          parseAuthorizationRequest() -> AuthorizationRequest
     access.ts             Group, AppAccess, mayUse(): who may use an app
     client.ts             Client, redirect URI matching, secret checks
+    client-document.ts    parseClientDocument(): what an app asks for, read from
+                          its document
+    client-changes.ts     reviewOf(), what an app asks for that is not approved,
+                          and approve()
     signing-key.ts        statusOfKeys(): what each signing key is for now
     destinations.ts       what each womp scope means, personScopesIn(),
                           scopesForToken()
@@ -57,9 +61,12 @@ src/
     store/                node:sqlite; the only owner of persisted state.
                           store.ts opens the database and holds one class for
                           each kind of data: accounts, groups, clients,
+                          client documents,
                           sessions, grants, connections, tickets, email
                           sends, email templates, template sends, signing
                           keys
+    client-documents.ts   ClientDocuments: fetches the documents of apps and
+                          compares them with what is approved
     keys.ts               SigningKeys: create, sign, publish JWKS, rotate, replace
     key-rotation.ts       checks every day whether the signing key is due for rotation
     session.ts            browser session cookie for AuthWomp itself
@@ -86,7 +93,8 @@ src/
     account.ts            /account: profile, linked sign-ins, passkeys
     notices.ts            the messages /account shows after a change
     admin.ts              /admin, for admins only; its parts are
-                          admin-clients.ts, admin-email-templates.ts,
+                          admin-clients.ts, admin-client-documents.ts,
+                          admin-email-templates.ts,
                           admin-groups.ts, admin-keys.ts, admin-people.ts
     providers/            github.ts, wordpress.ts: OAuthProvider
     mail/                 mailer.ts, smtp.ts, brevo.ts, console.ts
@@ -282,6 +290,21 @@ An app that asks for the `groups` scope gets the names of the person's
 groups in a `groups` claim. Admins can rename groups, so an app that keys on
 a name breaks when that group is renamed: use the claim for simple gates,
 such as "is in Beta", that an admin sets up for the app on purpose.
+
+### Apps that describe themselves
+
+An app that has an address publishes a document at `/auth/client.json` there, which says
+what it is and what it asks for. [How a womp registers with
+AuthWomp](../../docs/app-registration.md) has the whole design. In short:
+
+- What an admin approved is in the `Client`, and everything AuthWomp does goes by that. The
+  document is kept apart, in `client_documents`, with its address and why it could last not
+  be used.
+- `reviewOf` works out what is in the document and not approved, each time it is needed.
+  Nothing stores the difference, so it cannot be out of date.
+- The approve form carries the list of changes that its page showed. AuthWomp works the
+  list out again from the stored document, and approves only when the two are the same.
+- An app without an address has its settings typed into a form. So do all public apps.
 
 ### Connections
 
@@ -609,6 +632,7 @@ every template's list.
 | `BREVO_API_KEY`                                  | With `brevo`.                                                                                                                                                                                                            |
 | `AUTHWOMP_MAIL_FROM`                             | Sender address, with `smtp` or `brevo`.                                                                                                                                                                                  |
 | `AUTHWOMP_TRUST_PROXY`                           | `1` when AuthWomp runs behind a reverse proxy such as Caddy: the client address for email link limits is then the last `X-Forwarded-For` entry, the one the proxy added. Default `0`, which uses the connection address. |
+| `AUTHWOMP_ALLOW_PRIVATE_NETWORKS`                | `1` lets apps be at private addresses, such as on a home network or Tailscale, so that AuthWomp can read their documents. Default `0`. Always on when the issuer is on localhost.                                        |
 
 Passkeys are always on. A sign-in method whose settings are missing is left
 off the login page.

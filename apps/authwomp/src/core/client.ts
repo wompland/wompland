@@ -87,13 +87,16 @@ export function parseAppUrl(label: string, text: string): string | undefined {
   return url.href;
 }
 
-/** Parses the address an admin typed for an app's API. Tokens name it exactly, so it is only an origin. */
-export function parseApiAddress(text: string): string {
-  const href = parseAppUrl('API address', text);
-  if (href === undefined) throw new InvalidClientError('Give the API an address.');
+/**
+ * Parses an address an admin typed that has to be only an origin, such as an app's own or its
+ * API's. Tokens name an API by it exactly.
+ */
+export function parseOrigin(label: string, text: string): string {
+  const href = parseAppUrl(label, text);
+  if (href === undefined) throw new InvalidClientError(`${label} is missing.`);
   const { origin } = new URL(href);
   if (href !== `${origin}/`) {
-    throw new InvalidClientError('API address must have nothing after the host name.');
+    throw new InvalidClientError(`${label} must have nothing after the host name.`);
   }
   return origin;
 }
@@ -102,7 +105,7 @@ function isLoopbackHttp(url: URL): boolean {
   return url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
 }
 
-function assertRedirectUri(uri: string): void {
+export function assertRedirectUri(uri: string): void {
   if (!URL.canParse(uri)) throw new InvalidClientError(`${uri} is not an absolute URL.`);
   const url = new URL(uri);
   if (url.hash !== '' || uri.includes('#')) {

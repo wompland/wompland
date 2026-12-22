@@ -2,8 +2,10 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { metrics } from '@opentelemetry/api';
+import { outboundFetchFor } from '@wompland/outbound';
 import { log, startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
+import { ClientDocuments } from './client-documents.ts';
 import { clientIpResolver } from './client-ip.ts';
 import type { Config, MailConfig } from './config.ts';
 import { loadConfig } from './config.ts';
@@ -32,6 +34,7 @@ const app = createApp({
   issuer: config.issuer,
   store,
   signingKeys,
+  clientDocuments: new ClientDocuments(store, outboundFetchFor(config)),
   now: Date.now,
   clientIp: clientIpResolver(config.trustProxy),
   providers: providersOf(config),
