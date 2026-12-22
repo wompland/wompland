@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.5.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.4.0...opmlwomp-v1.5.0) (2026-12-22)
+
+
+### Features
+
+* let a womp prove itself to AuthWomp with its own key ([5b3e83d](https://github.com/wompland/wompland/commit/5b3e83d17e6fd8f6f60a52532ecde93b21e9c016))
+* let the womps describe themselves to AuthWomp ([aa74f2e](https://github.com/wompland/wompland/commit/aa74f2e581a24f38905a3ee7bba28a43f2c632fa))
+* **opmlwomp:** describe itself to AuthWomp ([d9b9bd7](https://github.com/wompland/wompland/commit/d9b9bd72e50544887dea4fb4eda47200319414bf))
+* **opmlwomp:** sign in with its own key ([bd84a62](https://github.com/wompland/wompland/commit/bd84a62ea9fe984addb14c9abe996027dee008b8))
+
 ## [1.4.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.3.0...opmlwomp-v1.4.0) (2026-12-22)
 
 
