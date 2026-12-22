@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.1](https://github.com/wompland/wompland/compare/opmlwomp-v1.5.0...opmlwomp-v1.5.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **opmlwomp:** sign people out when they sign out of AuthWomp ([ca6c8a6](https://github.com/wompland/wompland/commit/ca6c8a6849022d1f85fb70572c0a88503cb9d6c6))
+* sign people out of every womp when they sign out ([e32d0f2](https://github.com/wompland/wompland/commit/e32d0f2f2472e0e3f02126f418f1f27d7b6bd376))
+
 ## [1.5.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.4.0...opmlwomp-v1.5.0) (2026-12-22)
 
 

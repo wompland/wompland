@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.1](https://github.com/wompland/wompland/compare/oidc-client-v0.11.0...oidc-client-v0.11.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **oidc-client:** notice within seconds that someone signed out ([9dffa19](https://github.com/wompland/wompland/commit/9dffa19b99dd406f8cfc9d98213e29d7cc3d8067))
+* sign people out of every womp when they sign out ([e32d0f2](https://github.com/wompland/wompland/commit/e32d0f2f2472e0e3f02126f418f1f27d7b6bd376))
+
 ## [0.11.0](https://github.com/wompland/wompland/compare/oidc-client-v0.10.0...oidc-client-v0.11.0) (2026-12-22)
 
 
