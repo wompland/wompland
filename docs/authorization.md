@@ -374,7 +374,8 @@ people supply.
 
 ## Signing keys
 
-A key's state follows from times stored with it, so nothing has to run on a schedule.
+A key's state follows from times stored with it. Only starting the yearly rotation runs on
+a schedule.
 
 | State    | From                        | Until                       | In the JWKS | Signs |
 | -------- | --------------------------- | --------------------------- | ----------- | ----- |
@@ -387,8 +388,9 @@ Receivers fetch keys at least every 10 minutes while they are in use, and the lo
 token is an ID token of one hour, so 24 hours is ample for both waits. The first key
 of a new database is active at once.
 
-**Planned rotation.** An admin clicks **Rotate signing key** in `/admin`. The rest
-happens by itself over two days. Once a year is enough.
+**Planned rotation.** AuthWomp starts one by itself when the active key has signed for a
+year. An admin can start one sooner with **Rotate signing key** in `/admin`. Either way
+the rest happens by itself over two days.
 
 **Leaked key.** An admin clicks **Replace leaked key** in `/admin`. AuthWomp deletes
 every key it has, because they were stored together, and signs with a new one at once.
