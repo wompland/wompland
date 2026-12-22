@@ -45,6 +45,11 @@ Do this once, before the first deploy.
 
 5. **Deploy.** Run `scripts/deploy-app` with the release tag.
 
+## Other womps
+
+TubeWomp needs only AuthWomp, and uses no other womp. RiverWomp can offer people the
+OPML lists they publish in TubeWomp.
+
 ## Backups
 
 `data/tubewomp.db` holds every pipe, run and published result. web01's daily
