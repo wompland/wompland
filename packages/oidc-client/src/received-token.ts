@@ -60,11 +60,18 @@ export class ReceivedTokens {
 
   requirePerson(scope: PersonScope): MiddlewareHandler<PersonCallerEnv> {
     return async (c, next) => {
-      const claims = await this.#check(c, { scope, kind: 'person' });
-      if (claims instanceof Response) return claims;
-      c.set('caller', { sub: claims.sub, clientId: claims.client_id });
+      const caller = await this.personCaller(c, scope);
+      if (caller instanceof Response) return caller;
+      c.set('caller', caller);
       return next();
     };
+  }
+
+  /** Who calls and for whom, or the answer that refuses the request. */
+  async personCaller(c: Context, scope: PersonScope): Promise<PersonCaller | Response> {
+    const claims = await this.#check(c, { scope, kind: 'person' });
+    if (claims instanceof Response) return claims;
+    return { sub: claims.sub, clientId: claims.client_id };
   }
 
   requireApp(scope: AppScope): MiddlewareHandler<AppCallerEnv> {

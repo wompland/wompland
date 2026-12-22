@@ -450,7 +450,14 @@ two womps at the same moment.
 | 6    | No deploy. Remove `bearerSubject` from `@wompland/oidc-client`                                            | One way remains                                              |                                |
 
 - **The order matters in two places.** With step 4 before step 2 or 3, RiverWomp's form
-  says that it cannot reach the lists, and a list address can still be typed in.
+  says that it cannot reach the lists, and a list address can still be typed in. A person
+  who signed in to RiverWomp before step 2 was done has to sign out and in once, because
+  their sign-in was granted no scopes.
+- **In step 2** the addresses are `https://opml.wompland.com` and
+  `https://tube.wompland.com`, exactly as in RiverWomp's `OPMLWOMP_URL` and
+  `TUBEWOMP_URL`.
+- **For step 5**, search the logs of OpmlWomp and TubeWomp for `Took the access token of a
+sign-in`. The line is written for each old token.
 - **In step 3 the token's form decides how it is checked.** One that is a JWT gets the
   new checks only. When it fails them, it is not tried as an old one.
 - **Do step 5 soon after step 4.** After it, a RiverWomp from before step 4 no longer

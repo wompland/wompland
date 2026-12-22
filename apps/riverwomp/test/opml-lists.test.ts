@@ -62,13 +62,13 @@ function offers(page: string): Record<string, string>[] {
 }
 
 describe('the lists a person publishes on another womp', () => {
-  it('are offered on the Add river page, asked for with the person’s own token', async () => {
+  it('are offered on the Add river page, asked for with a token for that person and womp', async () => {
     const { ada } = adasBrowser({ TUBEWOMP_URL: `${wompUrl}/` });
     expect(offers(await addPage(ada))).toEqual([
       { url: BLOGROLL.url, slug: 'my-blogroll', title: 'Blogs &amp; &lt;friends&gt;' },
       { url: NEWS.url, slug: 'news', title: 'News' },
     ]);
-    expect(asked).toEqual(['GET /shared/opml-lists Bearer token of id-ada']);
+    expect(asked).toEqual(['GET /shared/opml-lists Bearer tubewomp.titles.read for id-ada']);
   });
 
   it('are added with one click, and then no longer offered', async () => {
@@ -111,6 +111,6 @@ describe('the lists a person publishes on another womp', () => {
     expect(page).toContain('Could not reach TubeWomp.');
     expect(offers(page)).toEqual([]);
     expect(logged).toHaveBeenCalledOnce();
-    expect(String(logged.mock.calls)).not.toContain('token of');
+    expect(String(logged.mock.calls)).not.toContain('titles.read for');
   });
 });

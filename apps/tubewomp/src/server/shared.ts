@@ -9,13 +9,12 @@ import { ownerId } from './store.ts';
 /** What other womps may ask TubeWomp for, on behalf of a person signed in to them. */
 export function sharedRoutes(
   store: Store,
-  signIn: Pick<OidcClient, 'appUrl' | 'bearerSubject'>,
+  signIn: Pick<OidcClient, 'appUrl' | 'requirePersonTokenOrAccessToken'>,
 ): Hono {
-  return new Hono().get('/opml-lists', async (c) => {
+  const mayReadTitles = signIn.requirePersonTokenOrAccessToken('tubewomp.titles.read');
+  return new Hono().get('/opml-lists', mayReadTitles, (c) => {
     c.header('cache-control', 'no-store');
-    const sub = await signIn.bearerSubject(c);
-    if (sub === undefined) return c.json({ error: 'Send a WompLand access token' }, 401);
-    return c.json({ lists: opmlListsOf(store, ownerId(sub), signIn.appUrl) });
+    return c.json({ lists: opmlListsOf(store, ownerId(c.var.caller.sub), signIn.appUrl) });
   });
 }
 

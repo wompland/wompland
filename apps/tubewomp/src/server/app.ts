@@ -16,7 +16,7 @@ import { LOCAL_OWNER, ownerId } from './store.ts';
 /** The part of the sign-in client the app uses. */
 export type SignIn = Pick<
   OidcClient,
-  'routes' | 'requireUser' | 'signedIn' | 'appUrl' | 'bearerSubject'
+  'routes' | 'requireUser' | 'signedIn' | 'appUrl' | 'requirePersonTokenOrAccessToken'
 >;
 
 export interface AppOptions {

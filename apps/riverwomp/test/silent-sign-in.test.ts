@@ -1,7 +1,7 @@
-import { OidcClient } from '@wompland/oidc-client';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Store } from '../src/db/store.ts';
+import { createSignIn } from '../src/http/sign-in.ts';
 import { A, ago, B, LIST, seed, setup } from './support/http-app.ts';
 
 const ISSUER = 'https://auth.example';
@@ -12,17 +12,21 @@ let app: ReturnType<typeof setup>['app'];
 let store: Store;
 
 beforeEach(() => {
-  const signIn = new OidcClient({
-    config: {
-      issuer: ISSUER,
-      clientId: 'riverwomp',
-      clientSecret: 'secret',
-      appUrl: 'https://river.example',
-      sessionSecret: 'a session secret of at least 32 chars',
+  const signIn = createSignIn(
+    {
+      signIn: {
+        issuer: ISSUER,
+        clientId: 'riverwomp',
+        clientSecret: 'secret',
+        appUrl: 'https://river.example',
+        sessionSecret: 'a session secret of at least 32 chars',
+      },
+      listWomps: [
+        { name: 'OpmlWomp', url: 'https://opml.example', scope: 'opmlwomp.titles.read' },
+        { name: 'TubeWomp', url: 'https://tube.example', scope: 'tubewomp.titles.read' },
+      ],
     },
-    cookiePrefix: 'riverwomp',
-    silentSignIn: true,
-    fetch: () =>
+    () =>
       Promise.resolve(
         Response.json({
           issuer: ISSUER,
@@ -31,7 +35,7 @@ beforeEach(() => {
           jwks_uri: `${ISSUER}/jwks`,
         }),
       ),
-  });
+  );
   store = seed();
   ({ app } = setup({ store, signIn }));
 });
@@ -43,6 +47,14 @@ describe('silent sign-in', () => {
     const authorize = new URL(res.headers.get('location') ?? '');
     expect(authorize.origin + authorize.pathname).toBe(`${ISSUER}/authorize`);
     expect(authorize.searchParams.get('prompt')).toBe('none');
+  });
+
+  it('asks to see the person’s lists at the other womps', async () => {
+    const res = await app.request('/', { headers: NAVIGATION });
+    const scope = new URL(res.headers.get('location') ?? '').searchParams.get('scope') ?? '';
+    expect(scope.split(' ')).toEqual(
+      expect.arrayContaining(['opmlwomp.titles.read', 'tubewomp.titles.read']),
+    );
   });
 
   it('shows the homepage to crawlers and link unfurlers', async () => {

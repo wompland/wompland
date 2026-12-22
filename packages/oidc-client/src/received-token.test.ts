@@ -34,6 +34,9 @@ beforeEach(async () => {
   app.get('/titles', client.requirePersonToken('opmlwomp.titles.read'), (c) =>
     c.json(c.var.caller),
   );
+  app.get('/moving', client.requirePersonTokenOrAccessToken('opmlwomp.titles.read'), (c) =>
+    c.json({ sub: c.var.caller.sub }),
+  );
   app.get('/shared', client.requireAppToken('opmlwomp.shared-lists.read'), (c) =>
     c.json(c.var.caller),
   );
@@ -138,6 +141,30 @@ describe('taking a token from another womp', () => {
     const forPerson = await authWomp.token({ scope: 'opmlwomp.shared-lists.read' });
     assert.equal((await ask('/titles', forApp)).status, 403);
     assert.equal((await ask('/shared', forPerson)).status, 403);
+  });
+});
+
+describe('taking a token while womps move to the new ones', () => {
+  it('takes a new token, and a sign-in access token, which it logs', async (test) => {
+    const lines: string[] = [];
+    test.mock.method(console, 'info', (line: string) => lines.push(line));
+    assert.deepEqual(await (await ask('/moving', await authWomp.token())).json(), { sub: ADA });
+    assert.deepEqual(lines, []);
+    assert.deepEqual(await (await ask('/moving', 'opaque')).json(), {
+      sub: authWomp.opaqueSubject,
+    });
+    assert.deepEqual(lines, ['Took the access token of a sign-in at /moving']);
+  });
+
+  it('refuses any other token, and none', async () => {
+    assert.equal((await ask('/moving', 'forged')).status, 401);
+    assert.equal((await ask('/moving', await authWomp.token({ aud: ISSUER }))).status, 401);
+    assert.equal((await ask('/moving')).status, 401);
+  });
+
+  it('never tries a JWT as a sign-in access token', async () => {
+    await ask('/moving', await authWomp.token({ aud: ISSUER }));
+    assert.equal(authWomp.userinfoRequests, 0);
   });
 });
 

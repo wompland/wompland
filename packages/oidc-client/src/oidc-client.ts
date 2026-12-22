@@ -13,7 +13,7 @@ import { Destination, DestinationTokens } from './destination.ts';
 import { noAccessPage, signedOutPage, signInExpiredPage, signInFailedPage } from './pages.ts';
 import type { CodeRedemption, VerifiedTokens } from './provider.ts';
 import { Provider } from './provider.ts';
-import type { AppCallerEnv, PersonCallerEnv } from './received-token.ts';
+import type { AppCallerEnv, PersonCaller, PersonCallerEnv } from './received-token.ts';
 import { bearerToken, ReceivedTokens } from './received-token.ts';
 import type { Session } from './rechecker.ts';
 import { Rechecker, sessionFrom } from './rechecker.ts';
@@ -175,6 +175,24 @@ export class OidcClient {
   /** Lets through another womp that may do `scope` here for a person. Sets `c.var.caller`. */
   requirePersonToken(scope: PersonScope): MiddlewareHandler<PersonCallerEnv> {
     return this.#receivedTokens.requirePerson(scope);
+  }
+
+  /**
+   * `requirePersonToken` while womps move to it. It also takes the access token of a
+   * sign-in, and logs each one, so that the logs show when none is left.
+   */
+  requirePersonTokenOrAccessToken(scope: PersonScope): MiddlewareHandler<{
+    Variables: { caller: Pick<PersonCaller, 'sub'> };
+  }> {
+    return async (c, next) => {
+      const sub = holdsJwt(c) ? undefined : await this.bearerSubject(c);
+      if (sub !== undefined) log.info(`Took the access token of a sign-in at ${c.req.path}`);
+      const caller =
+        sub === undefined ? await this.#receivedTokens.personCaller(c, scope) : { sub };
+      if (caller instanceof Response) return caller;
+      c.set('caller', caller);
+      return next();
+    };
   }
 
   /** Lets through another womp that may do `scope` here as itself. Sets `c.var.caller`. */
@@ -414,6 +432,11 @@ function userFrom(claims: JWTPayload): SignedInUser {
   const username = claims['preferred_username'];
   if (typeof username === 'string') user.username = username;
   return user;
+}
+
+/** Whether the bearer token is a JWT. The access token of a sign-in is random characters, with no dot. */
+function holdsJwt(c: Context): boolean {
+  return bearerToken(c)?.includes('.') ?? false;
 }
 
 function parseSession(payload: JWTPayload | undefined): StoredSession | undefined {

@@ -90,7 +90,9 @@ the client's silent sign-in. Anyone else sees the homepage.
 
 `GET /shared/opml-lists` gives a person's lists to another womp they are signed in
 to, as TubeWomp's does. RiverWomp asks it to offer the lists as rivers. The asking
-womp sends the person's AuthWomp access token, and AuthWomp says whose it is.
+womp sends a token that AuthWomp made for OpmlWomp, with the scope
+`opmlwomp.titles.read`. OpmlWomp checks it against AuthWomp's published keys. Until
+RiverWomp's move to these tokens is done, it also takes the access token of a sign-in.
 
 ## Broken feeds
 

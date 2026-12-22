@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
-import { OidcClient } from '@wompland/oidc-client';
 import { log, startTelemetry, untraced } from '@wompland/telemetry';
 
 import { loadConfig, type Config } from './config.ts';
 import { openStore, type Store } from './db/store.ts';
 import { createApp } from './http/app.ts';
+import { createSignIn } from './http/sign-in.ts';
 import { Clock } from './poll/clock.ts';
 import { Poller } from './poll/poller.ts';
 import { createPush } from './push/index.ts';
@@ -37,9 +37,7 @@ function main(): void {
     config,
     push,
     syncLists: () => untraced(() => poller.syncLists()),
-    signIn:
-      config.signIn &&
-      new OidcClient({ config: config.signIn, cookiePrefix: 'riverwomp', silentSignIn: true }),
+    signIn: createSignIn(config),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   const poller = new Poller({

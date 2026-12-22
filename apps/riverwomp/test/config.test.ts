@@ -67,6 +67,18 @@ describe('loadConfig', () => {
     },
   );
 
+  it('asks each womp it knows for the names of a person’s lists', () => {
+    expect(
+      openConfig({
+        OPMLWOMP_URL: 'https://opml.example',
+        TUBEWOMP_URL: 'https://tube.example',
+      }).listWomps,
+    ).toEqual([
+      { name: 'OpmlWomp', url: 'https://opml.example', scope: 'opmlwomp.titles.read' },
+      { name: 'TubeWomp', url: 'https://tube.example', scope: 'tubewomp.titles.read' },
+    ]);
+  });
+
   it('names itself to the servers it fetches from', () => {
     expect(openConfig().userAgent).toMatch(
       /^RiverWomp\/\d+\.\d+\.\d+ \(\+https:\/\/river\.wompland\.com\)$/,

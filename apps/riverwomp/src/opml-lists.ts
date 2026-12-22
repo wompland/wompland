@@ -1,4 +1,5 @@
 import type { PublishedOpmlList, Url } from '@wompland/domain';
+import type { FetchWithToken } from '@wompland/oidc-client';
 import { z } from 'zod';
 
 /** The person waits for their lists before they see the form, so it must not be long. */
@@ -15,24 +16,17 @@ const responseSchema = z.object({
 });
 
 /**
- * The OPML lists that the person `accessToken` stands for publishes on another womp.
- * `wompUrl` is the operator's own setting, so this needs no address check. Throws when
- * the womp does not answer with the lists.
+ * The OPML lists that a person publishes on another womp, which `fetchFromWomp` calls for
+ * them. Throws when the womp does not answer with the lists.
  */
 export async function fetchOpmlLists(
-  wompUrl: string,
-  accessToken: string,
+  fetchFromWomp: FetchWithToken,
   userAgent: string,
 ): Promise<PublishedOpmlList[]> {
-  const url = `${wompUrl}/shared/opml-lists`;
-  const response = await fetch(url, {
-    headers: {
-      authorization: `Bearer ${accessToken}`,
-      accept: 'application/json',
-      'user-agent': userAgent,
-    },
+  const response = await fetchFromWomp('/shared/opml-lists', {
+    headers: { accept: 'application/json', 'user-agent': userAgent },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+  if (!response.ok) throw new Error(`/shared/opml-lists answered ${response.status}`);
   return responseSchema.parse(await response.json()).lists;
 }

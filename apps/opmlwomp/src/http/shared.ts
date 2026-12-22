@@ -8,11 +8,10 @@ import { serverOrigin } from './origin.ts';
 
 /** What other womps may ask OpmlWomp for, on behalf of a person signed in to them. */
 export function sharedRoutes({ store, config }: AppDeps, signIn: SignIn): Hono {
-  return new Hono().get('/shared/opml-lists', async (c) => {
+  const mayReadTitles = signIn.requirePersonTokenOrAccessToken('opmlwomp.titles.read');
+  return new Hono().get('/shared/opml-lists', mayReadTitles, (c) => {
     c.header('Cache-Control', 'no-store');
-    const sub = await signIn.bearerSubject(c);
-    if (sub === undefined) return c.json({ error: 'Send a WompLand access token' }, 401);
-    const owner = ownerId(sub);
+    const owner = ownerId(c.var.caller.sub);
     const publicName = store.usernames.publicNameOf(owner);
     const lists = store.lists.listFor(owner).map(({ title, slug }): PublishedOpmlList => ({
       title,

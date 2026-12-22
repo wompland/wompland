@@ -17,7 +17,16 @@ export const headerSignIn: SignIn = {
   },
   silentSignIn: (_c, next) => next(),
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
-  accessToken: (c) => Promise.resolve(`token of ${c.req.header('x-person') ?? 'nobody'}`),
+  signInGrant: (c) => Promise.resolve({ refreshToken: c.req.header('x-person') ?? 'nobody' }),
+  destination: (address) => ({
+    forPerson:
+      ({ refreshToken }, scope) =>
+      (path, request) => {
+        const headers = new Headers(request?.headers);
+        headers.set('authorization', `Bearer ${scope} for ${refreshToken}`);
+        return fetch(address + path, { ...request, headers });
+      },
+  }),
 };
 
 const ORIGIN = 'http://localhost';
