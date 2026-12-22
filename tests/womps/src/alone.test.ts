@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import type { Page } from './browser.ts';
+import { Browser } from './browser.ts';
 import { Operator } from './operator.ts';
 
 const OTHER_WOMPS = /(Opml|Tube|River|Reader)Womp/g;
@@ -55,6 +56,9 @@ describe('a womp with AuthWomp and no other womp', () => {
 
   it('TubeWomp signs in and lists pipes', async () => {
     const { address } = await ada.run('tubewomp');
+    const homepage = await new Browser().open(address);
+    assertShown(homepage, /Sign in/);
+    assertNamesOnly('TubeWomp', homepage);
     const landing = await ada.browser.open(`${address}/auth/me`);
     assertShown(landing, /"username":"ada"|"name":"Ada"/);
     const pipes = await ada.browser.open(`${address}/api/pipes`);

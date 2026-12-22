@@ -58,6 +58,9 @@ OPML list. It can also use these, when their addresses are in `.env`:
 | `OPMLWOMP_URL` | OpmlWomp | The Add river page offers the lists that the person has in OpmlWomp    |
 | `TUBEWOMP_URL` | TubeWomp | The Add river page offers the OPML lists that they publish in TubeWomp |
 
+An admin of AuthWomp also has to allow it: in `/admin`, that womp needs its API set, and
+RiverWomp needs its scope. Until then the page says that it could not reach the womp.
+
 ## Backups
 
 `data/riverwomp.db` holds everyone's rivers and usernames, and the posts read

@@ -35,7 +35,13 @@ export class Operator {
       AUTHWOMP_MAIL: 'console',
     });
     const operator = new Operator(folder, authWomp);
-    await operator.#makeAccount();
+    try {
+      await operator.#makeAccount();
+    } catch (error) {
+      // Nobody else can stop it, and a running AuthWomp would keep the tests from ending.
+      await operator.stop();
+      throw error;
+    }
     return operator;
   }
 
