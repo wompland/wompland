@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import type { PersonScope } from '@wompland/domain';
-import { loadOidcConfig, type OidcConfig } from '@wompland/oidc-client';
+import { loadOidcConfig, type OidcSettings } from '@wompland/oidc-client';
 
 import manifest from '../package.json' with { type: 'json' };
 import { DAY, HOUR, MINUTE } from './time.ts';
@@ -19,7 +19,7 @@ export interface Config {
   host: string;
   dbPath: string;
   /** Sign-in with AuthWomp. When undefined, anyone can manage the rivers, which RIVERWOMP_OPEN=1 allows. */
-  signIn: OidcConfig | undefined;
+  signIn: OidcSettings | undefined;
   /** The womps whose lists the Add river page offers to the people who publish them. */
   listWomps: ListWomp[];
   /** Whether to send traces and metrics. The OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
@@ -91,7 +91,7 @@ function positive(env: NodeJS.ProcessEnv, key: string, fallback: number): number
 }
 
 /** APP_URL has a use without sign-in too, so on its own it does not ask for sign-in. */
-function loadSignIn(env: NodeJS.ProcessEnv): OidcConfig | undefined {
+function loadSignIn(env: NodeJS.ProcessEnv): OidcSettings | undefined {
   if (Object.entries(env).some(([key, value]) => key.startsWith('OIDC_') && value)) {
     return loadOidcConfig(env);
   }

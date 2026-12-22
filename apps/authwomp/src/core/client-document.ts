@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { ClientKey } from './client-authentication.ts';
+import { parseClientKey } from './client-authentication.ts';
 import type { Client } from './client.ts';
 import { assertRedirectUri, InvalidClientError } from './client.ts';
 import { CONNECT_SCOPE } from './connection.ts';
@@ -20,6 +22,8 @@ export interface AppRequest {
   connects: boolean;
   /** The name of the API it offers, also one that this AuthWomp does not know. */
   api?: string;
+  /** The keys it wants to prove itself with. Empty when it uses a secret. */
+  keys: ClientKey[];
 }
 
 /** What AuthWomp last saw at an app's own address. What an admin approved is in the client itself. */
@@ -55,6 +59,7 @@ const documentSchema = z.object({
   redirect_uris: z.array(z.string()).min(1),
   scope: z.string(),
   wompland_api: z.string().regex(SCOPE_TOKEN).optional(),
+  jwks: z.object({ keys: z.array(z.looseObject({})) }).optional(),
 });
 
 /** Which app a document has to be for, and the origin it came from. */
@@ -79,6 +84,7 @@ export function parseClientDocument(text: string, source: DocumentSource): AppRe
     redirectUris: [...new Set(document.redirect_uris)].map((uri) => redirectOn(source.origin, uri)),
     scopes: scopes.filter((scope) => scope !== CONNECT_SCOPE),
     connects: scopes.includes(CONNECT_SCOPE),
+    keys: parseKeys(document.jwks?.keys ?? []),
   };
   if (document.logo_uri !== undefined) request.logoUrl = urlOn(source.origin, document.logo_uri);
   if (document.wompland_api !== undefined) request.api = document.wompland_api;
@@ -95,13 +101,14 @@ export function differencesBetween(before: AppRequest, after: AppRequest): strin
 }
 
 function partsOf(request: AppRequest): string[] {
-  const { name, homeUrl, logoUrl, redirectUris, scopes, connects, api } = request;
+  const { name, homeUrl, logoUrl, redirectUris, scopes, connects, api, keys } = request;
   const parts = [`the name ${name}`, `the home page ${homeUrl}`];
   if (logoUrl !== undefined) parts.push(`the logo ${logoUrl}`);
   parts.push(...redirectUris.map((uri) => `the redirect URI ${uri}`));
   parts.push(...scopes.map((scope) => `the scope ${scope}`));
   if (connects) parts.push(`the scope ${CONNECT_SCOPE}`);
   if (api !== undefined) parts.push(`the API ${api}`);
+  parts.push(...keys.map(({ kid }) => `the key ${kid}`));
   return parts;
 }
 
@@ -145,6 +152,20 @@ function parseFields(text: string): z.infer<typeof documentSchema> {
     throw new InvalidDocumentError(`Missing or wrong in it: ${[...fields].join(', ')}.`);
   }
   return result.data;
+}
+
+/** The keys that this AuthWomp can use. It leaves out other kinds, which a newer womp may add. */
+function parseKeys(jwks: object[]): ClientKey[] {
+  // `d` is the private half of a key pair, and `k` is a shared key.
+  if (jwks.some((jwk) => 'd' in jwk || 'k' in jwk)) {
+    throw new InvalidDocumentError('It shows a private key to everyone. Replace that key.');
+  }
+  try {
+    const keys = jwks.flatMap((jwk) => parseClientKey(jwk) ?? []);
+    return [...new Map(keys.map((key) => [key.kid, key])).values()];
+  } catch {
+    throw new InvalidDocumentError('A key in it cannot be used.');
+  }
 }
 
 /** Characters that show nothing. The last is a braille pattern without dots. */

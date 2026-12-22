@@ -82,6 +82,19 @@ export interface ClientDocument {
   scope: string;
   /** The API it offers other womps. */
   wompland_api?: DestinationName;
+  /** The keys that it may prove itself with at AuthWomp, in place of a secret. Only public halves. */
+  jwks?: { keys: ClientPublicKey[] };
+}
+
+/** The public half of a womp's own key, as a JSON Web Key (RFC 7517) for ES256. */
+export interface ClientPublicKey {
+  kty: 'EC';
+  crv: 'P-256';
+  x: string;
+  y: string;
+  kid?: string;
+  alg?: 'ES256';
+  use?: 'sig';
 }
 
 /** A womp that accepts tokens from other womps. */

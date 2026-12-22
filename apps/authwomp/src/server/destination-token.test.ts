@@ -41,8 +41,8 @@ beforeEach(async () => {
 });
 
 function settingsOf(client: Client) {
-  const { name, redirectUris, access, api, mayAskFor, mayConnect } = client;
-  return { name, redirectUris, access, api, mayAskFor, mayConnect };
+  const { name, redirectUris, access, api, mayAskFor, mayConnect, authentication } = client;
+  return { name, redirectUris, access, api, mayAskFor, mayConnect, authentication };
 }
 
 interface TokenAnswer {
@@ -52,7 +52,7 @@ interface TokenAnswer {
 
 async function askForToken(form: [string, string][], client = river): Promise<TokenAnswer> {
   const credentials: [string, string][] = [['client_id', client.id]];
-  if (client.secretHash !== null) credentials.push(['client_secret', CLIENT_SECRET]);
+  if (client.authentication.kind === 'secret') credentials.push(['client_secret', CLIENT_SECRET]);
   const response = await t.app.request('/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },

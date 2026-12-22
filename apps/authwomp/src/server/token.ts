@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { decodeJwt } from 'jose';
 import { z } from 'zod';
 import type { User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
@@ -7,6 +8,7 @@ import type { Connection } from '../core/connection.ts';
 import { CONNECT_SCOPE } from '../core/connection.ts';
 import { OAuthError } from '../core/errors.ts';
 import type { UserId } from '../core/ids.ts';
+import type { Proof } from '../core/client-authentication.ts';
 import { verifyPkce } from '../core/pkce.ts';
 import type { AppDeps } from './app.ts';
 import { userMayUse } from './apps.ts';
@@ -25,6 +27,8 @@ const tokenFormSchema = z.object({
   refresh_token: z.string().optional(),
   client_id: z.string().optional(),
   client_secret: z.string().optional(),
+  client_assertion_type: z.string().optional(),
+  client_assertion: z.string().optional(),
   scope: z.string().optional(),
   /** The destination of the token (RFC 8707). A repeated one is refused later, by name. */
   resource: z
@@ -54,11 +58,11 @@ async function grantTokens(c: Context, deps: AppDeps): Promise<Response> {
   const authorization = c.req.header('authorization');
   switch (form.grant_type) {
     case 'authorization_code':
-      return redeemCode(c, deps, authenticatedClient(deps, authorization, form), form);
+      return redeemCode(c, deps, await authenticatedClient(deps, authorization, form), form);
     case 'refresh_token':
-      return refresh(c, deps, authenticatedClient(deps, authorization, form), form);
+      return refresh(c, deps, await authenticatedClient(deps, authorization, form), form);
     case 'client_credentials':
-      return appToken(c, deps, authenticatedClient(deps, authorization, form), form);
+      return appToken(c, deps, await authenticatedClient(deps, authorization, form), form);
     default:
       throw new OAuthError(
         'unsupported_grant_type',
@@ -87,7 +91,8 @@ async function redeemCode(
   // The tokens are stored before anything is awaited, so that the code cannot
   // be used again before there is something to revoke. A public client would
   // need each refresh token replaced on use (RFC 9700), so it gets none.
-  const refreshToken = client.secretHash === null ? undefined : lastingToken(deps, grant);
+  const refreshToken =
+    client.authentication.kind === 'public' ? undefined : lastingToken(deps, grant);
   const tokens = await tokensFor(deps, { client, user, grant });
   return sendTokens(
     c,
@@ -210,24 +215,55 @@ function sendTokens(c: Context, tokens: Record<string, string | number>): Respon
   return c.json(tokens);
 }
 
-/** Authenticates the client by HTTP Basic, by client_secret in the form, or as a public client. */
-function authenticatedClient(
+/** The app that sent the request, once it has proved that it is that app. */
+async function authenticatedClient(
   deps: AppDeps,
   authorization: string | undefined,
   form: TokenForm,
-): Client {
+): Promise<Client> {
+  const { clientId, proof } = claimedClient(authorization, form);
+  const client = clientId === undefined ? undefined : deps.store.clients.find(clientId);
+  if (client === undefined) throw new OAuthError('invalid_client', 'Unknown client.');
+  await authenticateClient(client, proof, { issuer: deps.issuer, now: deps.now() });
+  return client;
+}
+
+const JWT_ASSERTION = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
+
+/** Which app the request says it is from, and its proof: Basic, a secret or assertion, or none. */
+function claimedClient(
+  authorization: string | undefined,
+  form: TokenForm,
+): { clientId: string | undefined; proof: Proof } {
   const basic = basicCredentials(authorization);
-  if (basic !== undefined && form.client_secret !== undefined) {
+  const proofs: Proof[] = [];
+  if (basic !== undefined) proofs.push({ kind: 'secret', secret: basic.secret });
+  if (form.client_secret !== undefined) proofs.push({ kind: 'secret', secret: form.client_secret });
+  if (form.client_assertion !== undefined) {
+    if (form.client_assertion_type !== JWT_ASSERTION) {
+      throw new OAuthError('invalid_request', `client_assertion_type has to be ${JWT_ASSERTION}.`);
+    }
+    proofs.push({ kind: 'assertion', assertion: form.client_assertion });
+  }
+  const [proof = { kind: 'none' }, second] = proofs;
+  if (second !== undefined) {
     throw new OAuthError('invalid_request', 'Use one client authentication method.');
   }
   if (basic !== undefined && form.client_id !== undefined && form.client_id !== basic.clientId) {
     throw new OAuthError('invalid_request', 'client_id does not match the Basic credentials.');
   }
-  const clientId = basic?.clientId ?? form.client_id;
-  const client = clientId === undefined ? undefined : deps.store.clients.find(clientId);
-  if (client === undefined) throw new OAuthError('invalid_client', 'Unknown client.');
-  authenticateClient(client, basic?.secret ?? form.client_secret);
-  return client;
+  return { clientId: basic?.clientId ?? form.client_id ?? subjectOf(proof), proof };
+}
+
+/** `client_id` may be left out beside an assertion, which names the app too (RFC 7521, 4.2). */
+function subjectOf(proof: Proof): string | undefined {
+  if (proof.kind !== 'assertion') return undefined;
+  try {
+    const { sub } = decodeJwt(proof.assertion) as { sub?: unknown };
+    return typeof sub === 'string' ? sub : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function basicCredentials(

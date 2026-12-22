@@ -80,7 +80,7 @@ describe('GET /authorize with prompt=none', () => {
     client = t.store.clients.create({
       name: 'Closed',
       redirectUris: [REDIRECT_URI],
-      secretHash: null,
+      authentication: { kind: 'public' },
       mayAskFor: [],
       mayConnect: false,
       access: { kind: 'groups', groupIds: [] },

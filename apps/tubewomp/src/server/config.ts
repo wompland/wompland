@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import type { OidcConfig } from '@wompland/oidc-client';
+import type { OidcSettings } from '@wompland/oidc-client';
 import { loadOidcConfig } from '@wompland/oidc-client';
 import { z } from 'zod';
 
@@ -9,7 +9,7 @@ export interface Config {
   port: number;
   databasePath: string;
   /** Sign-in with AuthWomp; when undefined, the admin and /api are open, which TUBEWOMP_OPEN=1 allows. */
-  signIn: OidcConfig | undefined;
+  signIn: OidcSettings | undefined;
   /** Whether to send traces and metrics; the OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
   telemetry: boolean;
   /** Sent with every page and robots.txt request. */

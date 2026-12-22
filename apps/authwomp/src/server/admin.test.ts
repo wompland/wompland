@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import { hashToken } from '../core/ids.ts';
+import type { Client } from '../core/client.ts';
 import type { SignedIn, TestApp } from './testing.ts';
 import { createTestApp, formHeaders, signIn } from './testing.ts';
 
@@ -57,7 +59,7 @@ describe('registering an app', () => {
       'https://tube.example/callback',
       'http://localhost:8787/callback',
     ]);
-    assert.notEqual(client?.secretHash, secret);
+    assert.deepEqual(client?.authentication, { kind: 'secret', hash: hashToken(secret) });
 
     const edit = await t.app.request(`/admin/clients/${client?.id}`, {
       headers: { cookie: admin.cookie },
@@ -72,7 +74,7 @@ describe('registering an app', () => {
       kind: 'public',
     });
     assert.equal(secretOn(await response.text()), undefined);
-    assert.equal(t.store.clients.list()[0]?.secretHash, null);
+    assert.deepEqual(t.store.clients.list()[0]?.authentication, { kind: 'public' });
   });
 
   it('refuses a redirect URI that is not https, and keeps what was typed', async () => {
@@ -197,7 +199,7 @@ describe('managing an app', () => {
     const updated = t.store.clients.get(client.id);
     assert.equal(updated.name, 'Renamed');
     assert.deepEqual(updated.redirectUris, ['https://app.example/new']);
-    assert.equal(updated.secretHash, client.secretHash);
+    assert.deepEqual(updated.authentication, client.authentication);
   });
 
   it('replaces the secret and shows the new one once', async () => {
@@ -206,7 +208,42 @@ describe('managing an app', () => {
     const replaced = secretOn(await response.text());
     assert.ok(replaced);
     assert.notEqual(replaced, secret);
-    assert.notEqual(t.store.clients.get(client.id).secretHash, client.secretHash);
+    assert.notDeepEqual(t.store.clients.get(client.id).authentication, client.authentication);
+  });
+
+  /** Sends the form of an app, whose last part arrives only once `meanwhile` is done. */
+  async function saveSlowly({ id, name }: Client, meanwhile: () => unknown): Promise<Response> {
+    const form = new URLSearchParams({ name, redirect_uris: 'https://app.example/new' });
+    async function* parts() {
+      yield Buffer.from('access=everyone&');
+      await meanwhile();
+      yield Buffer.from(form.toString());
+    }
+    return t.app.request(`/admin/clients/${id}`, {
+      method: 'POST',
+      headers: formHeaders(admin.cookie),
+      body: ReadableStream.from(parts()),
+      duplex: 'half',
+    });
+  }
+
+  it('keeps a secret that was replaced while the form was sent', async () => {
+    const { client } = await register();
+    const authentication = { kind: 'secret', hash: 'new' } as const;
+    await saveSlowly(client, () => {
+      t.store.clients.update(client.id, { ...client, authentication });
+    });
+    const saved = t.store.clients.get(client.id);
+    assert.deepEqual(saved.redirectUris, ['https://app.example/new']);
+    assert.deepEqual(saved.authentication, authentication);
+  });
+
+  it('saves nothing when the app was given an address while the form was sent', async () => {
+    const { client } = await register();
+    await saveSlowly(client, () => {
+      t.store.clientDocuments.setAddress(client.id, 'https://app.example');
+    });
+    assert.deepEqual(t.store.clients.get(client.id), client);
   });
 
   it('deletes an app', async () => {

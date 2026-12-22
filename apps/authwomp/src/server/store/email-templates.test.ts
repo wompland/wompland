@@ -26,7 +26,7 @@ function addClient(): ClientId {
   return store.clients.create({
     name: 'Home',
     redirectUris: ['https://home.example/cb'],
-    secretHash: null,
+    authentication: { kind: 'public' },
     mayAskFor: [],
     mayConnect: false,
     access: { kind: 'everyone' },

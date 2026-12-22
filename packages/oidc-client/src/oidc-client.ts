@@ -8,6 +8,7 @@ import type { JWTPayload } from 'jose';
 import { decodeJwt } from 'jose';
 import { z } from 'zod';
 import type { OidcConfig } from './config.ts';
+import { DOCUMENT_PATH } from './config.ts';
 import type { Declared } from './declaration.ts';
 import { Declaration } from './declaration.ts';
 import type { Grant } from './destination.ts';
@@ -184,7 +185,7 @@ export class OidcClient {
   #createRoutes(): Hono<OidcEnv> {
     const routes = new Hono<OidcEnv>();
     const document = this.#declaration.documentOf(this.#config, this.#provider.redirectUri);
-    if (document !== undefined) routes.get('/auth/client.json', (c) => c.json(document));
+    if (document !== undefined) routes.get(DOCUMENT_PATH, (c) => c.json(document));
     routes.get('/auth/login', (c) => this.#startSignIn(c));
     routes.get('/auth/callback', (c) => this.#finishSignIn(c));
     routes.post('/auth/logout', csrf({ origin: this.#config.appUrl }), (c) => this.#signOut(c));

@@ -1,7 +1,7 @@
 import type { OutboundFetch } from '@wompland/outbound';
 import { describeNetworkError, readLimited, ResponseTooLarge } from '@wompland/outbound';
 import { log } from '@wompland/telemetry';
-import type { DocumentState, Review } from '../core/client-changes.ts';
+import type { Change, DocumentState, Review } from '../core/client-changes.ts';
 import {
   appliesByItself,
   approve,
@@ -18,6 +18,7 @@ import {
   parseClientDocument,
 } from '../core/client-document.ts';
 import type { Client } from '../core/client.ts';
+import type { ClientId } from '../core/ids.ts';
 import type { Store } from './store/store.ts';
 
 const TIMEOUT_MS = 5_000;
@@ -75,6 +76,21 @@ export class ClientDocuments {
     }
   }
 
+  /**
+   * The client id of an app that needs nothing from AuthWomp: it names itself by the address of its
+   * document, and has a key to prove itself with. Undefined for others, and when nothing answers.
+   */
+  async ownIdAt(address: string): Promise<ClientId | undefined> {
+    const source = { clientId: (address + DOCUMENT_PATH) as ClientId, origin: address };
+    try {
+      const { keys } = parseClientDocument(await this.#fetchFrom(address), source);
+      return keys.length > 0 ? source.clientId : undefined;
+    } catch (error) {
+      if (!(error instanceof InvalidDocumentError)) throw error;
+      return undefined;
+    }
+  }
+
   /** What the app asks for next to what is approved. Undefined while no document of it can be used. */
   review(client: Client): Review | undefined {
     const stored = this.#store.clientDocuments.find(client.id);
@@ -83,12 +99,14 @@ export class ClientDocuments {
     const clients = this.#store.clients.list();
     // Another app may have taken its name or API since the document was read.
     if (conflictOf(request, sourceOf(stored), clients) !== undefined) return undefined;
-    return reviewOf({
+    const review = reviewOf({
       client,
       request,
       origin: stored.address,
       installed: installedApis(clients),
     });
+    if (stored.failure === undefined) return review;
+    return { ...review, changes: review.changes.filter((change) => !endsSecret(change)) };
   }
 
   #parse(stored: StoredDocument, text: string): AppRequest {
@@ -126,6 +144,11 @@ export class ClientDocuments {
     }
     return body.toString('utf8');
   }
+}
+
+/** An app whose document is gone may be back at a version that knows only its secret. */
+function endsSecret(change: Change): boolean {
+  return change.kind === 'key' && change.endsSecret;
 }
 
 function sourceOf({ clientId, address }: StoredDocument): DocumentSource {

@@ -176,7 +176,10 @@ export function registerClient(
   return t.store.clients.create({
     name: 'App',
     redirectUris: [REDIRECT_URI],
-    secretHash: kind === 'confidential' ? hashToken(CLIENT_SECRET) : null,
+    authentication:
+      kind === 'confidential'
+        ? { kind: 'secret', hash: hashToken(CLIENT_SECRET) }
+        : { kind: 'public' },
     mayAskFor: [],
     mayConnect: false,
     access: { kind: 'everyone' },

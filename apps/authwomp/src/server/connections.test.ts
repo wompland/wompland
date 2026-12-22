@@ -41,9 +41,7 @@ beforeEach(async () => {
 });
 
 function change(client: Client, settings: Partial<ClientSettings>): void {
-  const { name, redirectUris, access, api, mayAskFor, mayConnect } = client;
-  const current = { name, redirectUris, access, api, mayAskFor, mayConnect };
-  t.store.clients.update(client.id, { ...current, ...settings });
+  t.store.clients.update(client.id, { ...client, ...settings });
 }
 
 function authorizeUrl(params: Record<string, string> = {}): string {

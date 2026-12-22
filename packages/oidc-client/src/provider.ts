@@ -2,6 +2,7 @@ import type { JSONWebKeySet, JWTPayload } from 'jose';
 import { jwtVerify } from 'jose';
 import { z } from 'zod';
 import type { OidcConfig } from './config.ts';
+import { Credentials, refusesClient } from './credentials.ts';
 import type { TokenRequest } from './destination.ts';
 import { PublishedKeys } from './published-keys.ts';
 
@@ -10,6 +11,7 @@ const discoverySchema = z.object({
   authorization_endpoint: z.url(),
   token_endpoint: z.url(),
   jwks_uri: z.url(),
+  token_endpoint_auth_methods_supported: z.array(z.string()).default([]),
   end_session_endpoint: z.url().optional(),
   wompland_apps_endpoint: z.url().optional(),
 });
@@ -83,10 +85,15 @@ export interface CodeRedemption {
   nonce: string;
 }
 
+function takesKeys({ token_endpoint_auth_methods_supported: methods }: Discovery): boolean {
+  return methods.includes('private_key_jwt');
+}
+
 /** The OpenID Connect provider as this client uses it: discovery, the token endpoint and its keys. */
 export class Provider {
   readonly #config: OidcConfig;
   readonly #fetch: typeof fetch;
+  readonly #credentials: Credentials;
   #discovery: Promise<Discovery> | undefined;
   /** What tokens from the provider are checked against. */
   readonly keys: PublishedKeys;
@@ -96,6 +103,7 @@ export class Provider {
     // The provider never redirects these requests, and most carry a secret or a token.
     this.#fetch = (input, init) =>
       fetchFn(input, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: 'error', ...init });
+    this.#credentials = new Credentials(config, seconds);
     this.keys = new PublishedKeys(() => this.#fetchKeys(), seconds);
   }
 
@@ -157,6 +165,9 @@ export class Provider {
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
     });
+    if (await refusesClient(response)) {
+      throw new Error('The provider does not know this womp by its secret or key');
+    }
     if (response.status === 400 || response.status === 401) return undefined;
     if (!response.ok) throw new Error(`The token endpoint answered ${response.status}`);
     return this.#verifiedTokens(response);
@@ -196,14 +207,22 @@ export class Provider {
 
   async #requestTokens(form: Record<string, string>): Promise<Response> {
     const { token_endpoint } = await this.#discover();
-    return this.#fetch(token_endpoint, {
-      method: 'POST',
-      headers: {
-        authorization: this.#basicAuthorization(),
-        'content-type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams(form),
-    });
+    return this.#credentials.send(
+      () => this.#takesKeys(),
+      (proof) =>
+        this.#fetch(token_endpoint, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded', ...proof.headers },
+          body: new URLSearchParams({ ...form, ...proof.form }),
+        }),
+    );
+  }
+
+  /** A provider that took no keys before may have been updated since, so that is asked again. */
+  async #takesKeys(): Promise<boolean> {
+    if (takesKeys(await this.#discover())) return true;
+    this.#discovery = undefined;
+    return takesKeys(await this.#discover());
   }
 
   async #verifiedTokens(response: Response): Promise<VerifiedTokens> {
@@ -220,12 +239,6 @@ export class Provider {
     };
     if (body.refresh_token !== undefined) tokens.refreshToken = body.refresh_token;
     return tokens;
-  }
-
-  /** client_secret_basic form-encodes the id and secret before joining them (RFC 6749, section 2.3.1). */
-  #basicAuthorization(): string {
-    const encode = (value: string) => new URLSearchParams({ v: value }).toString().slice(2);
-    return `Basic ${btoa(`${encode(this.#config.clientId)}:${encode(this.#config.clientSecret)}`)}`;
   }
 
   #discover(): Promise<Discovery> {

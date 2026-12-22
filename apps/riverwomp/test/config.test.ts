@@ -44,8 +44,8 @@ describe('loadConfig', () => {
   });
 
   it('refuses to start when only some of the sign-in variables are set, even when open', () => {
-    const { OIDC_CLIENT_SECRET: _missing, ...some } = SIGN_IN;
-    expect(() => openConfig(some)).toThrow('OIDC_CLIENT_SECRET');
+    const { OIDC_ISSUER: _missing, ...some } = SIGN_IN;
+    expect(() => openConfig(some)).toThrow('OIDC_ISSUER');
   });
 
   it('keeps sign-in on when RIVERWOMP_OPEN=1 is set beside it', () => {

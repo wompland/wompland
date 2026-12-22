@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Store } from '../src/db/store.ts';
@@ -25,6 +28,7 @@ beforeEach(() => {
         { name: 'OpmlWomp', url: 'https://opml.example', scope: 'opmlwomp.titles.read' },
         { name: 'TubeWomp', url: 'https://tube.example', scope: 'tubewomp.titles.read' },
       ],
+      dbPath: join(mkdtempSync(join(tmpdir(), 'riverwomp-')), 'riverwomp.db'),
     },
     () =>
       Promise.resolve(

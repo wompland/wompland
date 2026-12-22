@@ -1,5 +1,6 @@
 import type { DestinationName, WompScope } from '@wompland/domain';
 import { SCOPES } from './claims.ts';
+import type { ClientKey } from './client-authentication.ts';
 import type { AppRequest, DocumentFailure } from './client-document.ts';
 import type { Client, ClientApi } from './client.ts';
 import { DESTINATION_NAMES, isDestinationName, isWompScope, meaningOf } from './destinations.ts';
@@ -12,14 +13,17 @@ export type Change =
   | { kind: 'logo'; from: string | null; to: string }
   | { kind: 'api'; from: ClientApi | null; to: ClientApi }
   | { kind: 'scope'; to: WompScope }
-  | { kind: 'connection' };
+  | { kind: 'connection' }
+  /** `endsSecret` when the app proves itself with a secret now, which then stops working. */
+  | { kind: 'key'; endsSecret: boolean; to: ClientKey };
 
 /** One thing that is approved, and that the app no longer asks for. */
 export type Unlisted =
   | { kind: 'redirect'; approved: string }
   | { kind: 'api'; approved: ClientApi }
   | { kind: 'scope'; approved: WompScope }
-  | { kind: 'connection' };
+  | { kind: 'connection' }
+  | { kind: 'key'; approved: ClientKey };
 
 /** What an app asks for, next to what an admin approved. */
 export interface Review {
@@ -73,6 +77,7 @@ export function reviewOf({ client, request, origin, installed }: Reviewed): Revi
       ...apiChange(client, request, origin),
       ...[...new Set(wanted.filter(isInstalled))].map((to): Change => ({ kind: 'scope', to })),
       ...(request.connects && !client.mayConnect ? [{ kind: 'connection' } as const] : []),
+      ...keyChanges(client, request),
     ],
     unlisted: unlistedIn(client, request),
     missingWomps: DESTINATION_NAMES.filter((name) => missing.has(name)),
@@ -115,6 +120,8 @@ function applied(client: Client, change: Change): Client {
       return { ...client, mayAskFor: [...client.mayAskFor, change.to] };
     case 'connection':
       return { ...client, mayConnect: true };
+    case 'key':
+      return withKeys(client, [...approvedKeys(client), change.to]);
   }
 }
 
@@ -134,7 +141,22 @@ export function takeAway(client: Client, item: Unlisted): Client {
       return { ...client, mayAskFor: client.mayAskFor.filter((scope) => scope !== item.approved) };
     case 'connection':
       return { ...client, mayConnect: false };
+    case 'key':
+      return withKeys(client, without(approvedKeys(client), [item.approved]));
   }
+}
+
+function approvedKeys({ authentication }: Client): ClientKey[] {
+  return authentication.kind === 'keys' ? authentication.keys : [];
+}
+
+/** An app has a secret or keys, never both, so this ends its secret. */
+function withKeys(client: Client, keys: ClientKey[]): Client {
+  return { ...client, authentication: { kind: 'keys', keys } };
+}
+
+function without(keys: ClientKey[], others: ClientKey[]): ClientKey[] {
+  return keys.filter(({ kid }) => !others.some((other) => other.kid === kid));
 }
 
 function unlistedIn(client: Client, request: AppRequest): Unlisted[] {
@@ -150,6 +172,10 @@ function unlistedIn(client: Client, request: AppRequest): Unlisted[] {
       .filter((scope) => !request.scopes.includes(scope))
       .map((approved): Unlisted => ({ kind: 'scope', approved })),
     ...(mayConnect && !request.connects ? [{ kind: 'connection' } as const] : []),
+    ...without(approvedKeys(client), request.keys).map((approved): Unlisted => ({
+      kind: 'key',
+      approved,
+    })),
   ];
 }
 
@@ -170,6 +196,11 @@ function apiChange({ api }: Client, request: AppRequest, address: string): Chang
   if (request.api === undefined || !isDestinationName(request.api)) return [];
   if (api?.destination === request.api && api.address === address) return [];
   return [{ kind: 'api', from: api ?? null, to: { destination: request.api, address } }];
+}
+
+function keyChanges(client: Client, { keys }: AppRequest): Change[] {
+  const endsSecret = client.authentication.kind === 'secret';
+  return without(keys, approvedKeys(client)).map((to) => ({ kind: 'key', endsSecret, to }));
 }
 
 function unknownIn({ scopes, api }: AppRequest): string[] {

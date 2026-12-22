@@ -14,12 +14,17 @@ after the last check. The answers are kept in memory, so
 each session is checked again after a restart.
 
 ```ts
-import { loadOidcConfig, OidcClient } from '@wompland/oidc-client';
+import {
+  loadOidcConfig,
+  OidcClient,
+  withOwnSecrets,
+} from '@wompland/oidc-client';
 import type { OidcEnv } from '@wompland/oidc-client';
 
-const config = loadOidcConfig(process.env); // undefined when sign-in is off
+const settings = loadOidcConfig(process.env); // undefined when sign-in is off
 const app = new Hono<OidcEnv>();
-if (config !== undefined) {
+if (settings !== undefined) {
+  const config = withOwnSecrets(settings, 'data/mywomp.sign-in.json');
   const signIn = new OidcClient({ config, cookiePrefix: 'mywomp' });
   app.route('/', signIn.routes);
   app.use('*', signIn.requireUser); // every route after this sees c.var.user
@@ -194,16 +199,46 @@ Tokens are checked here, against AuthWomp's published keys. The keys are fetched
 
 ## Configuration
 
-Add the womp in AuthWomp's `/admin` by its address, and choose who may use it (a new app is
-open only to admins). Set these, start the womp, and approve in `/admin` what it asks for:
+A womp needs only two addresses. Set them, start the womp, and then add it by its address in
+AuthWomp's `/admin`, where you also choose who may use it and approve what it asks for:
 
-| Variable             | Meaning                                                                                                |
-| -------------------- | ------------------------------------------------------------------------------------------------------ |
-| `OIDC_ISSUER`        | AuthWomp's URL, such as `https://auth.wompland.com`.                                                   |
-| `OIDC_CLIENT_ID`     | The client id AuthWomp gave the womp.                                                                  |
-| `OIDC_CLIENT_SECRET` | Its client secret.                                                                                     |
-| `APP_URL`            | The womp's public URL, such as `https://tube.wompland.com`. Tokens from other womps must name it.      |
-| `SESSION_SECRET`     | At least 32 random characters, such as from `openssl rand -base64 32`. Changing it signs everyone out. |
+| Variable             | Meaning                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `OIDC_ISSUER`        | AuthWomp's URL, such as `https://auth.wompland.com`.                                                                       |
+| `APP_URL`            | The womp's public URL, such as `https://tube.wompland.com`. Tokens from other womps must name it.                          |
+| `OIDC_CLIENT_ID`     | Only for a womp that was given a client id. Default: the address of its document.                                          |
+| `OIDC_CLIENT_SECRET` | Only for a womp that was given a secret, such as by a sign-in server that is not AuthWomp.                                 |
+| `SESSION_SECRET`     | Only to use one of your own: at least 32 random characters. Without it the womp makes one. Changing it signs everyone out. |
 
 Sign-in is off when none of these are set, and the womp refuses to start when
-only some are.
+only some of what it needs is.
+
+## The womp's own key
+
+`withOwnSecrets` makes a key and a session secret at the first start, and keeps them in the
+file it is given. Only the womp's user can read that file. Keep it with the womp's data: when
+it is lost, everyone signs in again and an admin has to approve a new key.
+
+The womp publishes the public half of its key in its document. With it, the womp proves to
+AuthWomp who it is (`private_key_jwt`, RFC 7523), once an admin approved the key. A womp that
+has a secret too uses that until AuthWomp no longer takes it, and then goes over to the key
+without a restart. While AuthWomp takes neither, nobody new can sign in, and people who are
+signed in stay so for up to an hour.
+
+### Changing the key
+
+1. Run `node packages/oidc-client/src/change-key.ts add <file>` as the womp's user, and restart
+   the womp. It publishes the next key beside the old one, and goes on using the old one.
+2. Approve the next key in AuthWomp.
+3. Run it again with `keep-newest` in place of `add`, and restart the womp.
+4. Take the old key away in AuthWomp.
+
+When someone else may have the file, don't use the command, because it keeps the session
+secret. With that, they could sign in as anyone. Do this instead:
+
+1. Delete the file and restart the womp. It makes a new key and a new session secret, and
+   everyone signs in again.
+2. In AuthWomp, approve the new key and take the old one away. Until then the old key works.
+
+A `SESSION_SECRET` in the settings is not in the file. Replace it too when someone else may
+have the settings.

@@ -36,6 +36,14 @@ describe('the document a womp publishes for AuthWomp', () => {
     });
   });
 
+  it('has the public half of each of its keys', async () => {
+    const key = { kty: 'EC', crv: 'P-256', x: 'x1', y: 'y1', kid: 'k1' } as const;
+    const config = { ...riverWomp.config, clientKeys: [{ ...key, d: 'the private half' }] };
+    assert.deepEqual((await publishedBy({ ...riverWomp, config })).jwks, {
+      keys: [{ ...key, alg: 'ES256', use: 'sig' }],
+    });
+  });
+
   it('names scopes of the app itself, lasting connections and the API when it has them', async () => {
     const document = await publishedBy({
       ...riverWomp,

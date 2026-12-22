@@ -8,6 +8,7 @@ import { DESTINATION_NAMES, isWompScope } from '../core/destinations.ts';
 import { hashToken, randomToken } from '../core/ids.ts';
 import type { ClientFormProps, ClientFormValues } from '../ui/admin.ts';
 import { clientFormPage, clientSecretPage } from '../ui/admin.ts';
+import { adminPathOf } from '../ui/client-path.ts';
 import type { AdminEnv } from './admin-form.ts';
 import {
   accessFields,
@@ -18,6 +19,9 @@ import {
 } from './admin-form.ts';
 import type { ClientSettings } from './store/clients.ts';
 import type { Store } from './store/store.ts';
+
+/** An admin types everything but how the app proves itself. */
+type TypedSettings = Omit<ClientSettings, 'authentication'>;
 
 const clientFormSchema = z.object({
   name: z.string().trim().default(''),
@@ -66,7 +70,8 @@ export function adminClientRoutes(store: Store): Hono<AdminEnv> {
       const secret = values.kind === 'confidential' ? randomToken() : undefined;
       const client = store.clients.create({
         ...settings,
-        secretHash: secret === undefined ? null : hashToken(secret),
+        authentication:
+          secret === undefined ? { kind: 'public' } : { kind: 'secret', hash: hashToken(secret) },
         createdBy: user.id,
       });
       return showSecretOnce(c, client, secret);
@@ -87,11 +92,14 @@ export function adminClientRoutes(store: Store): Hono<AdminEnv> {
 
   routes.post('/:id', async (c) => {
     const { user } = c.var.session;
+    const typed = await clientForm(c, store);
+    // Read once the form is here, because another admin may have changed the app meanwhile.
     const client = store.clients.get(c.req.param('id'));
-    const values = { ...(await clientForm(c, store)), kind: formValuesOf(client).kind };
+    if (store.clientDocuments.find(client.id) !== undefined) return c.redirect(adminPathOf(client));
+    const values = { ...typed, kind: formValuesOf(client).kind };
     const form = { user, client, ...choicesIn(store), values };
     return saveOrShowAgain(c, store, form, (settings) => {
-      store.clients.update(client.id, settings);
+      store.clients.update(client.id, { ...settings, authentication: client.authentication });
       return c.redirect('/admin');
     });
   });
@@ -99,7 +107,8 @@ export function adminClientRoutes(store: Store): Hono<AdminEnv> {
   routes.post('/:id/secret', (c) => {
     const client = store.clients.get(c.req.param('id'));
     const secret = randomToken();
-    store.clients.setSecretHash(client.id, hashToken(secret));
+    const authentication = { kind: 'secret', hash: hashToken(secret) } as const;
+    store.clients.update(client.id, { ...client, authentication });
     return showSecretOnce(c, client, secret);
   });
 
@@ -121,9 +130,9 @@ function saveOrShowAgain(
   c: Context<AdminEnv>,
   store: Store,
   form: ClientFormProps,
-  save: (settings: ClientSettings) => Response | Promise<Response>,
+  save: (settings: TypedSettings) => Response | Promise<Response>,
 ): Response | Promise<Response> {
-  let settings: ClientSettings;
+  let settings: TypedSettings;
   try {
     settings = parseClientForm(form.values);
     assertNameIsFree(store, settings.name, form.client);
@@ -152,7 +161,7 @@ async function clientForm(c: Context, store: Store): Promise<ClientFormValues> {
 }
 
 /** The app's settings. Throws an InvalidClientError that says what is wrong with the form. */
-function parseClientForm(values: ClientFormValues): ClientSettings {
+function parseClientForm(values: ClientFormValues): TypedSettings {
   if (values.kind === 'public' && (values.mayAskFor.length > 0 || values.mayConnect)) {
     throw new InvalidClientError('Only a confidential app can ask other womps for anything.');
   }
@@ -190,7 +199,7 @@ function formValuesOf(client: Client): ClientFormValues {
   return {
     name: client.name,
     redirectUris: client.redirectUris.join('\n'),
-    kind: client.secretHash === null ? 'public' : 'confidential',
+    kind: client.authentication.kind === 'public' ? 'public' : 'confidential',
     access: client.access,
     homeUrl: client.homeUrl ?? '',
     logoUrl: client.logoUrl ?? '',

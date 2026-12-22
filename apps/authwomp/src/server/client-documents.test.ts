@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { beforeEach, describe, it } from 'node:test';
-import type { ClientDocument } from '@wompland/domain';
+import type { ClientDocument, ClientPublicKey } from '@wompland/domain';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { Client } from '../core/client.ts';
 import type { ClientSettings } from './store/clients.ts';
 import type { SignedIn, TestApp } from './testing.ts';
-import { createTestApp, formHeaders, PKCE_CHALLENGE, registerClient, signIn } from './testing.ts';
+import {
+  CLIENT_SECRET,
+  ISSUER,
+  createTestApp,
+  formHeaders,
+  PKCE_CHALLENGE,
+  registerClient,
+  signIn,
+} from './testing.ts';
 
 const RIVER = 'https://river.example';
 const OPML = 'https://opml.example';
@@ -108,7 +117,7 @@ describe('adding an app by its address', () => {
     assert.ok(client);
     assert.match(page, new RegExp(client.id));
     assert.match(page, /Client secret/);
-    assert.notEqual(client.secretHash, null);
+    assert.equal(client.authentication.kind, 'secret');
     assert.deepEqual(client.redirectUris, []);
     assert.equal(client.homeUrl, undefined);
     assert.deepEqual(client.access, { kind: 'groups', groupIds: [] });
@@ -636,5 +645,153 @@ describe('a document that changes', () => {
     assert.doesNotMatch(await get('/admin'), /Something to review/);
     typedOpmlWomp();
     assert.match(await get('/admin'), /Something to review/);
+  });
+});
+
+describe('an app that has its own key', () => {
+  const OWN_ID = `${RIVER}/auth/client.json`;
+  let key: KeyPair;
+
+  interface KeyPair {
+    privateKey: CryptoKey;
+    published: ClientPublicKey;
+  }
+
+  async function newKey(): Promise<KeyPair> {
+    const { privateKey, publicKey } = await generateKeyPair('ES256');
+    return { privateKey, published: (await exportJWK(publicKey)) as ClientPublicKey };
+  }
+
+  beforeEach(async () => {
+    key = await newKey();
+  });
+
+  const withKeys = (...keys: KeyPair[]) => ({
+    jwks: { keys: keys.map(({ published }) => published) },
+  });
+
+  /** RiverWomp as it is after an admin typed its name and address, with its own id. */
+  async function addWithKey(): Promise<Client> {
+    publish(RIVER, { id: OWN_ID, name: 'RiverWomp' } as Client, withKeys(key));
+    const response = await post('/admin/clients/by-address', { name: 'RiverWomp', address: RIVER });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), `/admin/clients/${encodeURIComponent(OWN_ID)}`);
+    return t.store.clients.get(OWN_ID);
+  }
+
+  /** Why AuthWomp refuses a request that proves itself this way. It knows no such refresh token. */
+  async function refusal(proof: Record<string, string>): Promise<unknown> {
+    const response = await t.app.request('/token', {
+      method: 'POST',
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: 'x', ...proof }),
+    });
+    return ((await response.json()) as { error: unknown }).error;
+  }
+  const KNOWN = 'invalid_grant';
+  const NOT_KNOWN = 'invalid_client';
+
+  async function signedBy({ privateKey }: KeyPair, id: string): Promise<Record<string, string>> {
+    const now = Math.floor(t.clock.ms / 1000);
+    const jwt = new SignJWT({ iss: id, sub: id, aud: ISSUER, exp: now + 60 });
+    return {
+      client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+      client_assertion: await jwt.setProtectedHeader({ alg: 'ES256' }).sign(privateKey),
+    };
+  }
+  const withSecret = ({ id }: Client) => ({ client_id: id, client_secret: CLIENT_SECRET });
+  const adminPage = ({ id }: Client) => get(`/admin/clients/${encodeURIComponent(id)}`);
+  const approveIt = ({ id }: Client, page: string) =>
+    post(`/admin/clients/${encodeURIComponent(id)}/approve`, { changes: changesOn(page) });
+
+  it('is added without an id or secret from AuthWomp, and works once it is approved', async () => {
+    const river = await addWithKey();
+    assert.equal(await refusal(await signedBy(key, OWN_ID)), NOT_KNOWN);
+    await approveIt(river, await adminPage(river));
+    assert.equal(await refusal(await signedBy(key, OWN_ID)), KNOWN);
+    assert.equal((await visitSignIn(river)).status, 302);
+    assert.match(await adminPage(river), /Nothing to review/);
+  });
+
+  it('gets an id and secret when it is not running yet', async () => {
+    const response = await post('/admin/clients/by-address', { name: 'RiverWomp', address: RIVER });
+    assert.match(await response.text(), /Client secret/);
+  });
+
+  it('cannot take the id of an app that moved away', async () => {
+    const river = await addWithKey();
+    const path = `/admin/clients/${encodeURIComponent(river.id)}/address`;
+    await post(path, { address: 'https://elsewhere.example' });
+    const response = await post('/admin/clients/by-address', { name: 'Copy', address: RIVER });
+    assert.equal(response.status, 400);
+    assert.match(await response.text(), /RiverWomp already has the client ID/);
+  });
+
+  it('cannot end its secret while its document cannot be read, as after going back', async () => {
+    const river = typedApp('RiverWomp', RIVER);
+    await post(`/admin/clients/${river.id}/address`, { address: RIVER });
+    publish(RIVER, river, withKeys(key));
+    const before = await pageOf(river);
+    sites.clear();
+    assert.doesNotMatch(await pageOf(river), /its own key/);
+    assert.equal((await approve(river, before)).status, 409);
+    assert.equal(await refusal(withSecret(river)), KNOWN);
+  });
+
+  it('keeps its secret until an admin approves the key, and then has only the key', async () => {
+    const river = typedApp('RiverWomp', RIVER);
+    await post(`/admin/clients/${river.id}/address`, { address: RIVER });
+    publish(RIVER, river, withKeys(key));
+    const page = await pageOf(river);
+    assert.match(page, /Now: its secret, which then stops working/);
+    assert.equal(await refusal(withSecret(river)), KNOWN);
+    assert.equal(await refusal(await signedBy(key, river.id)), NOT_KNOWN);
+    await approve(river, page);
+    assert.equal(await refusal(withSecret(river)), NOT_KNOWN);
+    assert.equal(await refusal(await signedBy(key, river.id)), KNOWN);
+  });
+
+  it('changes over to a new key, and loses the old one only when an admin takes it away', async () => {
+    const river = await addWithKey();
+    await approveIt(river, await adminPage(river));
+    const next = await newKey();
+    publish(RIVER, river, withKeys(next, key));
+    const page = await adminPage(river);
+    assert.equal(await refusal(await signedBy(next, OWN_ID)), NOT_KNOWN);
+    await approveIt(river, page);
+    assert.equal(await refusal(await signedBy(next, OWN_ID)), KNOWN);
+
+    publish(RIVER, river, withKeys(next));
+    const item = /name="item" value="([^"]*)"/.exec(await adminPage(river))?.[1] ?? assert.fail();
+    assert.equal(await refusal(await signedBy(key, OWN_ID)), KNOWN);
+    await post(`/admin/clients/${encodeURIComponent(OWN_ID)}/take-away`, {
+      item: item.replaceAll('&quot;', '"'),
+    });
+    assert.equal(await refusal(await signedBy(key, OWN_ID)), NOT_KNOWN);
+    assert.equal(await refusal(await signedBy(next, OWN_ID)), KNOWN);
+  });
+
+  it('goes back to a secret, which ends the key', async () => {
+    const river = await addWithKey();
+    await approveIt(river, await adminPage(river));
+    const response = await post(`/admin/clients/${encodeURIComponent(OWN_ID)}/secret`, {});
+    const secret = /break-all">([\w-]{43})</.exec(await response.text())?.[1] ?? assert.fail();
+    assert.equal(await refusal({ client_id: OWN_ID, client_secret: secret }), KNOWN);
+    assert.equal(await refusal(await signedBy(key, OWN_ID)), NOT_KNOWN);
+  });
+
+  it('proves itself in one way at a time, and says which way', async () => {
+    const river = await addWithKey();
+    const proof = await signedBy(key, OWN_ID);
+    assert.equal(await refusal({ ...proof, ...withSecret(river) }), 'invalid_request');
+    assert.equal(await refusal({ ...proof, client_assertion_type: 'other' }), 'invalid_request');
+  });
+
+  it('is not known by a statement that names it in a strange way', async () => {
+    const encode = (part: object) => Buffer.from(JSON.stringify(part)).toString('base64url');
+    const proof = await signedBy(key, OWN_ID);
+    for (const sub of [{ a: 1 }, ['x'], 1, null]) {
+      const assertion = `${encode({ alg: 'ES256' })}.${encode({ sub })}.AAAA`;
+      assert.equal(await refusal({ ...proof, client_assertion: assertion }), NOT_KNOWN);
+    }
   });
 });

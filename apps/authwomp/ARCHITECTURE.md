@@ -38,7 +38,10 @@ src/
                           usernameSuggestions(), and the messages they give
     authorize.ts          parseAuthorizationRequest() -> AuthorizationRequest
     access.ts             Group, AppAccess, mayUse(): who may use an app
-    client.ts             Client, redirect URI matching, secret checks
+    client.ts             Client, redirect URI matching, authenticateClient()
+    client-authentication.ts
+                          Authentication: public, a secret or keys, and how
+                          each is checked
     client-document.ts    parseClientDocument(): what an app asks for, read from
                           its document
     client-changes.ts     reviewOf(), what an app asks for that is not approved,
@@ -162,8 +165,7 @@ interface Client {
   id: ClientId;
   name: string;
   redirectUris: string[]; // exact match, no wildcards
-  /** null for a public client, which authenticates with PKCE alone. */
-  secretHash: string | null;
+  authentication: Authentication;
   access: AppAccess;
   homeUrl?: string; // where the app menu sends people
   logoUrl?: string;
@@ -173,6 +175,12 @@ interface Client {
   createdBy: UserId;
   createdAt: string;
 }
+
+/** How an app proves that it is itself. A public one signs people in with PKCE alone. */
+type Authentication =
+  | { kind: 'public' }
+  | { kind: 'secret'; hash: string }
+  | { kind: 'keys'; keys: ClientKey[] }; // approved, for ES256
 
 interface Group {
   id: GroupId;
@@ -337,7 +345,8 @@ the browser does not end it.
   `code_challenge_methods_supported: ["S256"]`, `prompt_values_supported:
 ["none"]`, scopes `openid profile email groups offline_access` and every womp scope,
   `token_endpoint_auth_methods_supported: ["client_secret_basic",
-"client_secret_post", "none"]`, `id_token_signing_alg_values_supported:
+"client_secret_post", "private_key_jwt", "none"]`,
+  `token_endpoint_auth_signing_alg_values_supported: ["ES256"]`, `id_token_signing_alg_values_supported:
 ["RS256"]`.
 - **Authorize** (`GET /authorize`). An unknown `client_id` or a `redirect_uri`
   that is not registered shows an error page and never redirects. Every other
@@ -354,17 +363,22 @@ the browser does not end it.
   60 seconds. A second use of a code is refused and revokes the access token
   and refresh token its first use issued, since a reused code means it
   leaked. Redeemed code hashes are kept until those tokens would have expired.
-- **Token** (`POST /token`) checks client authentication (Basic, POST, or none
-  for a public client), the code, `redirect_uri` and PKCE. It returns an
+- **Token** (`POST /token`) checks client authentication (Basic, POST, a statement
+  signed with an approved key, or none for a public client), the code, `redirect_uri` and PKCE. It returns an
   RS256 `id_token` (`iss`, `sub`, `aud`, `exp`, `iat`, `auth_time`, `nonce`
   and the claims the scopes allow) and an opaque access token, stored hashed,
   valid for one hour.
+- **Keys** (`private_key_jwt`, RFC 7523). The statement has the app's id as `iss` and `sub`,
+  the issuer alone as `aud`, and an `exp` of at most 5 minutes ahead. `secret_hash` is
+  empty for an app with keys, not NULL: an AuthWomp from before keys takes NULL for a public
+  app. When such an AuthWomp gave the app a secret after a rollback, that secret counts, and
+  not the keys.
 - **Refresh** (`grant_type=refresh_token`) lets an app check that a person may
   still use it. It returns a new ID token, with current claims and the
   original `auth_time`, and a new access token. Only confidential clients get
   a refresh token. It is stored hashed, lasts 30 days, and stays the same when
   used: replacing it on every use protects public clients (RFC 9700), but a
-  confidential client already proves itself with its secret, and womps that
+  confidential client already proves itself, and womps that
   keep tokens in a cookie would race with themselves.
 - **Tokens for other womps.** A refresh request that names a `resource`, or a
   `client_credentials` request, gets a signed access token (RFC 9068) for that one

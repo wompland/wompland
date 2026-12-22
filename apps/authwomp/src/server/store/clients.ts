@@ -1,5 +1,6 @@
 import type { WompScope } from '@wompland/domain';
 import type { AppAccess } from '../../core/access.ts';
+import type { Authentication, ClientKey } from '../../core/client-authentication.ts';
 import type { Client, ClientApi } from '../../core/client.ts';
 import type { ClientId, UserId } from '../../core/ids.ts';
 import { newClientId } from '../../core/ids.ts';
@@ -17,10 +18,12 @@ export interface ClientSettings {
   api?: ClientApi | undefined;
   mayAskFor: WompScope[];
   mayConnect: boolean;
+  authentication: Authentication;
 }
 
 export interface ClientDraft extends ClientSettings {
-  secretHash: string | null;
+  /** Set for an app that names itself by the address of its document. Others get a new one. */
+  id?: ClientId;
   createdBy: UserId;
 }
 
@@ -28,7 +31,16 @@ const SELECT_CLIENTS = `SELECT clients.*, (
     SELECT json_group_array(group_id) FROM client_groups WHERE client_id = clients.id
   ) AS group_ids, (
     SELECT json_group_array(scope) FROM client_scopes WHERE client_id = clients.id
-  ) AS may_ask_for FROM clients`;
+  ) AS may_ask_for, (
+    SELECT json_group_array(json_object('kid', kid, 'x', x, 'y', y)) FROM client_keys
+    WHERE client_id = clients.id
+  ) AS keys FROM clients`;
+
+/**
+ * What `secret_hash` holds for an app with keys. No secret has this hash. It is not NULL, which
+ * means a public app, also to an older AuthWomp that knows nothing of keys.
+ */
+const NO_SECRET = '';
 
 /** The apps registered with AuthWomp, and which groups may use them. */
 export class ClientStore {
@@ -39,7 +51,7 @@ export class ClientStore {
   }
 
   create(draft: ClientDraft): Client {
-    const id = newClientId();
+    const id = draft.id ?? newClientId();
     this.#db.transaction(() => {
       this.#db
         .prepare(
@@ -51,7 +63,7 @@ export class ClientStore {
           id,
           draft.name,
           JSON.stringify(draft.redirectUris),
-          draft.secretHash,
+          secretHashOf(draft.authentication),
           draft.createdBy,
           this.#db.timestamp(),
           draft.access.kind,
@@ -63,6 +75,7 @@ export class ClientStore {
         );
       this.#setClientGroups(id, draft.access);
       this.#setScopes(id, draft.mayAskFor);
+      this.#setKeys(id, draft.authentication);
     });
     return this.get(id);
   }
@@ -96,13 +109,14 @@ export class ClientStore {
     this.#db.transaction(() => {
       this.#db
         .prepare(
-          `UPDATE clients SET name = ?, redirect_uris = ?, access = ?, home_url = ?, logo_url = ?,
+          `UPDATE clients SET name = ?, redirect_uris = ?, secret_hash = ?, access = ?, home_url = ?, logo_url = ?,
              api_destination = ?, api_address = ?, may_connect = ?
            WHERE id = ?`,
         )
         .run(
           settings.name,
           JSON.stringify(settings.redirectUris),
+          secretHashOf(settings.authentication),
           settings.access.kind,
           settings.homeUrl ?? null,
           settings.logoUrl ?? null,
@@ -113,6 +127,7 @@ export class ClientStore {
         );
       this.#setClientGroups(id, settings.access);
       this.#setScopes(id, settings.mayAskFor);
+      this.#setKeys(id, settings.authentication);
     });
   }
 
@@ -129,14 +144,18 @@ export class ClientStore {
     for (const scope of new Set(scopes)) add.run(id, scope);
   }
 
+  #setKeys(id: ClientId, authentication: Authentication): void {
+    this.#db.prepare('DELETE FROM client_keys WHERE client_id = ?').run(id);
+    const keys: ClientKey[] = authentication.kind === 'keys' ? authentication.keys : [];
+    const add = this.#db.prepare(
+      'INSERT INTO client_keys (client_id, kid, x, y) VALUES (?, ?, ?, ?)',
+    );
+    for (const { kid, x, y } of keys) add.run(id, kid, x, y);
+  }
+
   /** Credits the apps `from` registered to `to`. */
   reassignCreator(from: UserId, to: UserId): void {
     this.#db.prepare('UPDATE clients SET created_by = ? WHERE created_by = ?').run(to, from);
-  }
-
-  setSecretHash(id: ClientId, secretHash: string | null): void {
-    this.get(id);
-    this.#db.prepare('UPDATE clients SET secret_hash = ? WHERE id = ?').run(secretHash, id);
   }
 
   /** Deletes the client with its unredeemed codes and live tokens. */
@@ -148,5 +167,16 @@ export class ClientStore {
       this.#db.prepare('DELETE FROM refresh_tokens WHERE client_id = ?').run(id);
       this.#db.prepare('DELETE FROM clients WHERE id = ?').run(id);
     });
+  }
+}
+
+function secretHashOf(authentication: Authentication): string | null {
+  switch (authentication.kind) {
+    case 'public':
+      return null;
+    case 'secret':
+      return authentication.hash;
+    case 'keys':
+      return NO_SECRET;
   }
 }
