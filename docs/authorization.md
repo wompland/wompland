@@ -177,6 +177,9 @@ client ids are random in each database, so those cannot be in code.
 A destination is a registered app, so AuthWomp already knows who may use it. A new
 app starts with none of these.
 
+[How a womp registers with AuthWomp](app-registration.md) replaces typing these settings:
+the womp asks for them, and an admin approves.
+
 The cost is that a new scope needs an AuthWomp release before any womp can use it.
 Typing scopes into `/admin` would avoid that, but a typing mistake would then show
 up only when a call fails.
