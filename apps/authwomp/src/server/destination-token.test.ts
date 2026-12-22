@@ -242,11 +242,34 @@ describe('a token for a person', () => {
 });
 
 describe('what a sign-in grants', () => {
-  it('leaves out what the app is not registered for, and what no person can grant', async () => {
-    const tokens = await signInFor(
-      'openid opmlwomp.titles.read tubewomp.titles.read opmlwomp.shared-lists.read',
-    );
+  const both = 'openid opmlwomp.titles.read tubewomp.titles.read';
+
+  it('leaves out what the app may not have, and what no person can grant', async () => {
+    const tokens = await signInFor(`${both} opmlwomp.shared-lists.read`);
     assert.equal(tokens['scope'], 'openid opmlwomp.titles.read');
+  });
+
+  it('gets a scope that an admin allows afterwards at the next token', async () => {
+    const { refresh_token: refreshToken } = await signInFor(both);
+    const forTube = forPerson(refreshToken, ['resource', TUBE]);
+    assertRefused(await askForToken(forTube), 'invalid_scope');
+    t.store.clients.update(river.id, {
+      ...settingsOf(river),
+      mayAskFor: ['opmlwomp.titles.read', 'tubewomp.titles.read'],
+    });
+    assert.equal((await askForToken(forTube)).body['scope'], 'tubewomp.titles.read');
+    assert.equal((await askForToken(forPerson(refreshToken))).body['scope'], both);
+  });
+
+  it('no longer names a scope that an admin took away', async () => {
+    const { refresh_token: refreshToken } = await signInFor(both);
+    t.store.clients.update(river.id, { ...settingsOf(river), mayAskFor: [] });
+    assert.equal((await askForToken(forPerson(refreshToken))).body['scope'], 'openid');
+  });
+
+  it('never gets a scope it did not ask for, although the app may have it', async () => {
+    const { refresh_token: refreshToken } = await signInFor('openid');
+    assertRefused(await askForToken(forPerson(refreshToken, ['resource', OPML])), 'invalid_scope');
   });
 
   it('refuses a resource, which belongs at the token endpoint', async () => {

@@ -1,6 +1,7 @@
 import type { WompScope } from '@wompland/domain';
 import type { User } from '../core/account.ts';
 import type { Client, ClientApi } from '../core/client.ts';
+import { allowedScopes } from '../core/client.ts';
 import { scopesForToken } from '../core/destinations.ts';
 import { OAuthError } from '../core/errors.ts';
 import { randomToken } from '../core/ids.ts';
@@ -17,7 +18,7 @@ export interface DestinationTokenRequest {
   scope: string | undefined;
 }
 
-/** A person who lets an app act for them, and what they agreed to. */
+/** A person who lets an app act for them, and what their sign-in or connection asked for. */
 export interface Consent {
   user: User;
   wompScopes: WompScope[];
@@ -38,7 +39,7 @@ export function tokenForPerson(
     destination: destination.api.destination,
     kind: 'person',
     requested: request.scope,
-    allowed: wompScopes.filter((scope) => client.mayAskFor.includes(scope)),
+    allowed: allowedScopes(client, wompScopes),
   });
   return issue(deps, { client, api: destination.api, subject: user.id, scopes });
 }

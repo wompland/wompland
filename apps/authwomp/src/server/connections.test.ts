@@ -210,6 +210,33 @@ describe('an app that may not keep a connection', () => {
   });
 });
 
+describe('a connection of an app that asks for more than it may have', () => {
+  const both = 'openid offline_access opmlwomp.titles.read tubewomp.titles.read';
+
+  beforeEach(() => change(reader, { mayAskFor: ['opmlwomp.titles.read'] }));
+
+  it('is asked about without the rest', async () => {
+    const page = await (await visit(authorizeUrl({ scope: both }))).text();
+    assert.match(page, /In OpmlWomp/);
+    assert.doesNotMatch(page, /In TubeWomp/);
+  });
+
+  it('does not get the rest when an admin allows it later, because no page named it', async () => {
+    const answer = answerOf(await decide('connect', { url: authorizeUrl({ scope: both }) }));
+    const { body } = await redeem(answer.get('code') ?? assert.fail('no code'));
+    assert.equal(body['scope'], 'openid offline_access opmlwomp.titles.read');
+    const token = String(body['refresh_token']);
+    change(reader, { mayAskFor: ['opmlwomp.titles.read', 'tubewomp.titles.read'] });
+    assert.equal((await useConnection(token)).status, 200);
+    await assertRefused(useConnection(token, TUBE), 'invalid_scope');
+  });
+
+  it('is not started when it may have none of it', async () => {
+    change(reader, { mayAskFor: [] });
+    assert.ok(answerOf(await visit(authorizeUrl({ scope: both }))).get('code'));
+  });
+});
+
 describe('a connection', () => {
   it('says it was granted offline_access', async () => {
     const code = answerOf(await decide('connect')).get('code');

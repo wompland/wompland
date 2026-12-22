@@ -2,9 +2,9 @@ import type { WompScope } from '@wompland/domain';
 import type { Scope } from './claims.ts';
 import { SCOPES } from './claims.ts';
 import type { Client } from './client.ts';
-import { isRegisteredRedirect } from './client.ts';
+import { allowedScopes, isRegisteredRedirect } from './client.ts';
 import { startsConnection } from './connection.ts';
-import { scopesToGrant } from './destinations.ts';
+import { personScopesIn } from './destinations.ts';
 import { OAuthError } from './errors.ts';
 
 export interface AuthorizationRequest {
@@ -12,7 +12,11 @@ export interface AuthorizationRequest {
   redirectUri: string;
   /** Always includes 'openid'. */
   scopes: Scope[];
-  /** What the app may then ask other womps for, for this person. */
+  /**
+   * What the app asks to do at other womps for this person. A sign-in keeps scopes that the
+   * app may not have, because /token checks that each time and an admin may allow them
+   * later. A connection has only those it may have, because its page names no others.
+   */
   wompScopes: WompScope[];
   /** Asks for a connection, which the person has to agree to first. */
   connects: boolean;
@@ -78,12 +82,14 @@ export function parseAuthorizationRequest(
 
   const silent = prompts.includes('none');
   const requested = params.get('scope') ?? '';
-  const wompScopes = scopesToGrant(requested, trusted.client.mayAskFor);
+  const asked = personScopesIn(requested);
+  const allowed = allowedScopes(trusted.client, asked);
+  const connects = startsConnection(requested, trusted.client, allowed);
   const request: AuthorizationRequest = {
     ...trusted,
     scopes,
-    wompScopes,
-    connects: startsConnection(requested, trusted.client, wompScopes),
+    wompScopes: connects ? allowed : asked,
+    connects,
     codeChallenge,
     silent,
   };
