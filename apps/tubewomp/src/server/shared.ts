@@ -9,9 +9,9 @@ import { ownerId } from './store.ts';
 /** What other womps may ask TubeWomp for, on behalf of a person signed in to them. */
 export function sharedRoutes(
   store: Store,
-  signIn: Pick<OidcClient, 'appUrl' | 'requirePersonTokenOrAccessToken'>,
+  signIn: Pick<OidcClient, 'appUrl' | 'requirePersonToken'>,
 ): Hono {
-  const mayReadTitles = signIn.requirePersonTokenOrAccessToken('tubewomp.titles.read');
+  const mayReadTitles = signIn.requirePersonToken('tubewomp.titles.read');
   return new Hono().get('/opml-lists', mayReadTitles, (c) => {
     c.header('cache-control', 'no-store');
     return c.json({ lists: opmlListsOf(store, ownerId(c.var.caller.sub), signIn.appUrl) });
