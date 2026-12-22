@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.14.0](https://github.com/wompland/wompland/compare/tubewomp-v1.13.0...tubewomp-v1.14.0) (2026-12-22)
+
+
+### Features
+
+* let a womp prove itself to AuthWomp with its own key ([5b3e83d](https://github.com/wompland/wompland/commit/5b3e83d17e6fd8f6f60a52532ecde93b21e9c016))
+* let the womps describe themselves to AuthWomp ([aa74f2e](https://github.com/wompland/wompland/commit/aa74f2e581a24f38905a3ee7bba28a43f2c632fa))
+* **tubewomp:** describe itself to AuthWomp ([0c8c86a](https://github.com/wompland/wompland/commit/0c8c86a5f8a4362cf08e5d44e95125c000010742))
+* **tubewomp:** sign in with its own key ([da59d16](https://github.com/wompland/wompland/commit/da59d160196925e82bf2fa3c38329cd138c5fcb4))
+
 ## [1.13.0](https://github.com/wompland/wompland/compare/tubewomp-v1.12.0...tubewomp-v1.13.0) (2026-12-22)
 
 

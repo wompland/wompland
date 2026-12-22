@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.11.0](https://github.com/wompland/wompland/compare/authwomp-v1.10.0...authwomp-v1.11.0) (2026-12-22)
+
+
+### Features
+
+* **authwomp:** add an app by its address, and approve what it asks for ([8fd1d31](https://github.com/wompland/wompland/commit/8fd1d31182b586f90a8ee3923bd655490990aeb3))
+* **authwomp:** add an app by its address, and approve what it asks for ([316f28a](https://github.com/wompland/wompland/commit/316f28a04720ef3c25a137f404fa010300fe9fe5))
+* **authwomp:** let an app prove itself with its own key ([8dc281e](https://github.com/wompland/wompland/commit/8dc281eb8f8a38ba9c5c0cb71d9345cd1f1cd96c))
+* **authwomp:** let an approval take effect without signing in again ([fd8124d](https://github.com/wompland/wompland/commit/fd8124dae74a555b0e4aba1a500f0ad51a57bf94)), refs [#155](https://github.com/wompland/wompland/issues/155)
+* **authwomp:** make an approval count without signing in again ([5254d4e](https://github.com/wompland/wompland/commit/5254d4eb919064aeab104279d5f77f92f94cb8bd))
+* **authwomp:** notice when an app's document changes ([72704be](https://github.com/wompland/wompland/commit/72704beae46d5a565324ce44f49154b9c54c0836))
+* **authwomp:** notice when an app's document changes ([d9bab24](https://github.com/wompland/wompland/commit/d9bab246858b21c76163c2557a974950d8d094c2))
+* let a womp prove itself to AuthWomp with its own key ([5b3e83d](https://github.com/wompland/wompland/commit/5b3e83d17e6fd8f6f60a52532ecde93b21e9c016))
+
 ## [1.10.0](https://github.com/wompland/wompland/compare/authwomp-v1.9.0...authwomp-v1.10.0) (2026-12-22)
 
 

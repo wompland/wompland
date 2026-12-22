@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.0](https://github.com/wompland/wompland/compare/riverwomp-v1.8.0...riverwomp-v1.9.0) (2026-12-22)
+
+
+### Features
+
+* let a womp prove itself to AuthWomp with its own key ([5b3e83d](https://github.com/wompland/wompland/commit/5b3e83d17e6fd8f6f60a52532ecde93b21e9c016))
+* let the womps describe themselves to AuthWomp ([aa74f2e](https://github.com/wompland/wompland/commit/aa74f2e581a24f38905a3ee7bba28a43f2c632fa))
+* **riverwomp:** describe itself to AuthWomp ([2c2f350](https://github.com/wompland/wompland/commit/2c2f350e2fc62fb786f3c1b1f920a8c8b7fb2cbc))
+* **riverwomp:** sign in with its own key ([ffb1c9c](https://github.com/wompland/wompland/commit/ffb1c9c8b9d15f1dceb545705847b5d2ed03f348))
+
 ## [1.8.0](https://github.com/wompland/wompland/compare/riverwomp-v1.7.0...riverwomp-v1.8.0) (2026-12-22)
 
 

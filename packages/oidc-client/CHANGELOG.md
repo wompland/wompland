@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.11.0](https://github.com/wompland/wompland/compare/oidc-client-v0.10.0...oidc-client-v0.11.0) (2026-12-22)
+
+
+### Features
+
+* let a womp prove itself to AuthWomp with its own key ([5b3e83d](https://github.com/wompland/wompland/commit/5b3e83d17e6fd8f6f60a52532ecde93b21e9c016))
+* let the womps describe themselves to AuthWomp ([aa74f2e](https://github.com/wompland/wompland/commit/aa74f2e581a24f38905a3ee7bba28a43f2c632fa))
+* **oidc-client:** publish what a womp asks of AuthWomp ([92947c7](https://github.com/wompland/wompland/commit/92947c7a4bd956340f1f8d56e93c0ef633e35ad4))
+* **oidc-client:** publish what a womp asks of AuthWomp ([8cda180](https://github.com/wompland/wompland/commit/8cda1800117b72f726653bcf449d9d9e291934a1)), refs [#156](https://github.com/wompland/wompland/issues/156)
+* **oidc-client:** sign in with a key that the womp makes itself ([c31916a](https://github.com/wompland/wompland/commit/c31916aaadd02eadc3f20d6632977e6f4f0bf0c4))
+
 ## [0.10.0](https://github.com/wompland/wompland/compare/oidc-client-v0.9.1...oidc-client-v0.10.0) (2026-12-22)
 
 
