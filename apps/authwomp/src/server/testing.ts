@@ -35,6 +35,7 @@ export interface TestApp {
   store: Store;
   clock: TestClock;
   signingKeys: SigningKeys;
+  clientDocuments: ClientDocuments;
   /** The address every request comes from; a test may change it. */
   client: { ip: string };
   /** The total a counter has recorded with exactly these attributes. */
@@ -53,13 +54,14 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const clock = new TestClock();
   const store = new Store(':memory:', clock.now);
   const signingKeys = await SigningKeys.open(store.signingKeys, clock.now);
+  const clientDocuments = new ClientDocuments(store, options.outbound ?? nothingThere, clock.now);
   const client = { ip: '192.0.2.1' };
   const reader = new TestMetricReader();
   const app = createApp({
     issuer: ISSUER,
     store,
     signingKeys,
-    clientDocuments: new ClientDocuments(store, options.outbound ?? nothingThere),
+    clientDocuments,
     now: clock.now,
     clientIp: () => client.ip,
     providers: options.providers ?? [],
@@ -72,6 +74,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     store,
     clock,
     signingKeys,
+    clientDocuments,
     client,
     counted: (name, attributes) => counted(reader, name, attributes),
   };

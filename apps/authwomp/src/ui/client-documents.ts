@@ -1,7 +1,8 @@
 import type { AppAccess, Group } from '../core/access.ts';
 import { html } from 'hono/html';
 import type { User } from '../core/account.ts';
-import type { Change, Review } from '../core/client-changes.ts';
+import type { Change, Review, Unlisted } from '../core/client-changes.ts';
+import { needsAdmin } from '../core/client-changes.ts';
 import type { Client, ClientApi } from '../core/client.ts';
 import type { StoredDocument } from '../core/client-document.ts';
 import { DOCUMENT_PATH } from '../core/client-document.ts';
@@ -113,14 +114,12 @@ function failureAlert(client: Client, { address, failure }: StoredDocument): Htm
 }
 
 function reviewCard(client: Client, review: Review): Html {
-  const { changes, missingWomps, unknown } = review;
+  const { changes, unlisted, missingWomps, unknown } = review;
   return html`<section class="card bg-base-100 border-base-300 border-2" id="review">
     <div class="card-body gap-4">
-      ${
-        changes.length === 0
-          ? html`<h2 class="text-h3 font-bold">Nothing to approve</h2>`
-          : approveForm(client, changes)
-      }
+      ${needsAdmin(review) ? '' : html`<h2 class="text-h3 font-bold">Nothing to review</h2>`}
+      ${changes.length === 0 ? '' : approveForm(client, changes)}
+      ${unlisted.length === 0 ? '' : unlistedSection(client, unlisted)}
       ${missingWomps.map(
         (womp) =>
           html`<p class="text-small">
@@ -163,13 +162,53 @@ function approveForm(client: Client, changes: Change[]): Html {
   </form>`;
 }
 
+function unlistedSection(client: Client, unlisted: Unlisted[]): Html {
+  return html`<div class="flex flex-col gap-2">
+    <h2 class="text-h3 font-bold">${client.name} no longer asks for this</h2>
+    <p class="text-small text-base-content/70">
+      It is still approved and goes on working. Leave it when the app only went back to an older
+      version. Take it away when it is gone for good.
+    </p>
+    <ul class="divide-base-300 divide-y-2">
+      ${unlisted.map(
+        (item) =>
+          html`<li class="flex flex-col items-start gap-2 py-3">
+            ${approvedWords(item)}
+            ${
+              item.kind === 'redirect' && client.redirectUris.length === 1
+                ? html`<strong class="text-small">Without it nobody can sign in.</strong>`
+                : ''
+            }
+            <form method="post" action="${adminPathOf(client)}/take-away">
+              <input type="hidden" name="item" value="${JSON.stringify(item)}" />
+              <button class="btn btn-sm btn-outline" type="submit">Take away</button>
+            </form>
+          </li>`,
+      )}
+    </ul>
+  </div>`;
+}
+
+function approvedWords(item: Unlisted): Html {
+  switch (item.kind) {
+    case 'redirect':
+      return html`<span>${redirectWords(item.approved)}</span>`;
+    case 'api':
+      return html`<span>${apiWords(item.approved)}</span>`;
+    case 'scope':
+      return html`<span>${scopeWords(item.approved)}</span>${scopeName(item.approved)}`;
+    case 'connection':
+      return html`<span>${CONNECTION_WORDS}</span>`;
+  }
+}
+
 function changeWords(change: Change): Html {
   switch (change.kind) {
     case 'name':
       return html`<span>Be called <strong>${change.to}</strong></span
         >${now(change.from)}`;
     case 'redirect':
-      return html`<span>People sign in and go back to ${address(change.to)}</span>`;
+      return html`<span>${redirectWords(change.to)}</span>`;
     case 'home':
       return html`<span>Be in the app menu, which sends people to ${address(change.to)}</span
         >${now(change.from ?? 'not in the menu')}`;
@@ -196,6 +235,10 @@ function address(url: string): Html {
   return html`<code class="font-mono text-small wrap-anywhere">${url}</code>`;
 }
 
+function redirectWords(uri: string): Html {
+  return html`People sign in and go back to ${address(uri)}`;
+}
+
 function apiWords({ destination, address: at }: ClientApi): Html {
   return html`Be the ${DESTINATION_LABELS[destination]} that other womps call, at ${address(at)}`;
 }
@@ -215,7 +258,7 @@ function scopeName(scope: WompScope): Html {
 /** What AuthWomp works with now. */
 function approvedCard(client: Client): Html {
   const { redirectUris, homeUrl, logoUrl, api, mayAskFor, mayConnect } = client;
-  const approved = redirectUris.map((uri) => html`People sign in and go back to ${address(uri)}`);
+  const approved = redirectUris.map(redirectWords);
   if (homeUrl !== undefined) approved.push(html`In the app menu, at ${address(homeUrl)}`);
   if (logoUrl !== undefined) approved.push(html`Logo ${address(logoUrl)}`);
   if (api !== undefined) approved.push(apiWords(api));

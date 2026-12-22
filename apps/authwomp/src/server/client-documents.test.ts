@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import type { TestContext } from 'node:test';
 import { beforeEach, describe, it } from 'node:test';
 import type { ClientDocument } from '@wompland/domain';
 import type { Client } from '../core/client.ts';
@@ -147,7 +148,7 @@ describe('adding an app by its address', () => {
       mayAskFor: ['opmlwomp.titles.read'],
       mayConnect: true,
     });
-    assert.match(await pageOf(river), /Nothing to approve/);
+    assert.match(await pageOf(river), /Nothing to review/);
   });
 
   it('shows the first home page for approval, because it puts the app in the menu', async () => {
@@ -199,7 +200,7 @@ describe('approving when something changed while the page was open', () => {
     assert.equal(response.status, 409);
     assert.deepEqual(reload(river), before);
     const again = await response.text();
-    assert.match(again, /Nothing was approved/);
+    assert.match(again, /Nothing was saved/);
     return again;
   }
 
@@ -341,9 +342,9 @@ describe('giving an app that exists an address', () => {
     });
     const connected = store.connections.connect({ ...grant, wompScopes: [] });
     await post(`/admin/clients/${river.id}/address`, { address: RIVER });
-    publish(RIVER, river);
+    publish(RIVER, river, { scope: 'openid offline_access' });
     const page = await pageOf(river);
-    assert.match(page, /Nothing to approve/);
+    assert.match(page, /Nothing to review/);
     assert.deepEqual(reload(river), river);
     assert.ok(store.grants.findRefreshToken(signedIn));
     assert.ok(store.connections.findByToken(connected));
@@ -415,5 +416,225 @@ describe('the form where an admin types the settings', () => {
       assert.equal(response.status, 400);
       assert.match(await response.text(), /Another app is named OpmlWomp/);
     }
+  });
+});
+
+describe('a document that changes', () => {
+  /** RiverWomp, with everything in its first document approved. */
+  async function approvedRiverWomp(fields: Partial<ClientDocument> = {}): Promise<Client> {
+    if (t.store.clients.findByApiAddress(OPML) === undefined) typedOpmlWomp();
+    const river = await addRiverWomp();
+    publish(RIVER, river, { ...FULL, ...fields });
+    await approve(river, await pageOf(river));
+    return reload(river);
+  }
+
+  const FULL = {
+    logo_uri: `${RIVER}/favicon.svg`,
+    scope: 'openid opmlwomp.titles.read offline_access',
+  };
+
+  const takeAwayForms = (page: string) =>
+    [...page.matchAll(/name="item" value="([^"]*)"/g)].map(([, item = '']) =>
+      item.replaceAll('&quot;', '"'),
+    );
+  const takeAway = ({ id }: Client, item: string) =>
+    post(`/admin/clients/${id}/take-away`, { item });
+
+  const readAll = () => t.clientDocuments.readAll();
+
+  /** What was logged while `act` ran. */
+  async function logged(test: TestContext, act: () => Promise<unknown>): Promise<string> {
+    const lines: string[] = [];
+    for (const level of ['info', 'warn'] as const) {
+      test.mock.method(console, level, (line: string) => void lines.push(line));
+    }
+    await act();
+    test.mock.restoreAll();
+    return lines.join('\n');
+  }
+
+  it('is read every day, and then listed and logged as something to review', async (test) => {
+    const river = await approvedRiverWomp({ scope: 'openid' });
+    assert.doesNotMatch(await logged(test, readAll), /review/);
+    assert.doesNotMatch(await get('/admin'), /Something to review/);
+    publish(RIVER, river, FULL);
+    assert.match(await logged(test, readAll), /RiverWomp has something to review in \/admin/);
+    assert.match(await get('/admin'), /Something to review/);
+    assert.deepEqual(reload(river), river);
+  });
+
+  it('applies another logo or home page on its own site by itself', async () => {
+    const river = await approvedRiverWomp();
+    publish(RIVER, river, { ...FULL, logo_uri: `${RIVER}/new.svg`, client_uri: `${RIVER}/home` });
+    await readAll();
+    assert.deepEqual(reload(river), {
+      ...river,
+      logoUrl: `${RIVER}/new.svg`,
+      homeUrl: `${RIVER}/home`,
+    });
+  });
+
+  it('lets a home page wait when the approved one is on another site', async () => {
+    const river = typedApp('RiverWomp', 'https://old.example');
+    await post(`/admin/clients/${river.id}/address`, { address: RIVER });
+    publish(RIVER, river);
+    assert.match(await pageOf(river), /Now: https:\/\/old\.example\//);
+    assert.deepEqual(reload(river), river);
+  });
+
+  it('lets a new name, redirect URI, scope and connection wait', async () => {
+    const river = await approvedRiverWomp({ scope: 'openid' });
+    publish(RIVER, river, {
+      ...FULL,
+      client_name: 'River',
+      redirect_uris: [CALLBACK, `${RIVER}/new`],
+    });
+    const page = await pageOf(river);
+    assert.deepEqual(reload(river), river);
+    const kinds = (JSON.parse(changesOn(page)) as { kind: string }[]).map(({ kind }) => kind);
+    assert.deepEqual(kinds, ['name', 'redirect', 'scope', 'connection']);
+  });
+
+  it('keeps what it no longer lists until an admin takes it away', async () => {
+    const river = await approvedRiverWomp();
+    const callback = `${RIVER}/new`;
+    publish(RIVER, river, { logo_uri: FULL.logo_uri, scope: 'openid', redirect_uris: [callback] });
+    await approve(river, await pageOf(river));
+    assert.deepEqual(reload(river), { ...river, redirectUris: [CALLBACK, callback] });
+    assert.match(await get('/admin'), /Something to review/);
+
+    const page = await pageOf(river);
+    assert.match(page, /RiverWomp no longer asks for this/);
+    const items = takeAwayForms(page);
+    assert.equal(items.length, 3);
+    for (const item of items) assert.equal((await takeAway(river, item)).status, 302);
+    assert.deepEqual(reload(river), {
+      ...river,
+      redirectUris: [callback],
+      mayAskFor: [],
+      mayConnect: false,
+    });
+    assert.match(await pageOf(river), /Nothing to review/);
+  });
+
+  it('keeps an API it no longer lists until an admin takes it away', async () => {
+    const opml = typedOpmlWomp();
+    await post(`/admin/clients/${opml.id}/address`, { address: OPML });
+    publish(OPML, opml);
+    const [item = ''] = takeAwayForms(await pageOf(opml));
+    assert.deepEqual(reload(opml).api, opml.api);
+    await takeAway(opml, item);
+    assert.equal(reload(opml).api, undefined);
+  });
+
+  it('takes nothing away that the app asks for again', async () => {
+    const river = await approvedRiverWomp();
+    publish(RIVER, river, { ...FULL, scope: 'openid' });
+    const [item = ''] = takeAwayForms(await pageOf(river));
+    publish(RIVER, river, FULL);
+    await readAll();
+    assert.equal((await takeAway(river, item)).status, 409);
+    assert.deepEqual(reload(river), river);
+  });
+
+  it('is read again before anything is taken away', async () => {
+    const river = await approvedRiverWomp();
+    publish(RIVER, river, { ...FULL, scope: 'openid' });
+    const [item = ''] = takeAwayForms(await pageOf(river));
+    publish(RIVER, river, FULL);
+    assert.equal((await takeAway(river, item)).status, 409);
+    assert.deepEqual(reload(river), river);
+  });
+
+  it('warns before the last redirect URI is taken away', async () => {
+    const river = await approvedRiverWomp();
+    const both = { ...FULL, redirect_uris: [`${RIVER}/new`] };
+    publish(RIVER, river, both);
+    const page = await pageOf(river);
+    assert.match(page, /Without it nobody can sign in/);
+    await approve(river, page);
+    assert.doesNotMatch(await pageOf(river), /Without it nobody can sign in/);
+  });
+
+  /** Starts reading the document as it is now. The answer arrives when the returned function runs. */
+  async function slowRead(river: Client): Promise<() => Promise<unknown>> {
+    const site = sites.get(`${RIVER}/auth/client.json`) ?? assert.fail();
+    const gate = Promise.withResolvers<undefined>();
+    sites.set(`${RIVER}/auth/client.json`, async () => {
+      await gate.promise;
+      return site();
+    });
+    const page = pageOf(river);
+    await new Promise(setImmediate);
+    t.clock.ms += 1000;
+    return () => {
+      gate.resolve(undefined);
+      return page;
+    };
+  }
+
+  it('is not replaced by an older one that arrives later', async () => {
+    const river = await approvedRiverWomp();
+    const finish = await slowRead(river);
+    publish(RIVER, river, { ...FULL, logo_uri: `${RIVER}/new.svg` });
+    await pageOf(river);
+    await finish();
+    assert.equal(reload(river).logoUrl, `${RIVER}/new.svg`);
+    assert.match(t.store.clientDocuments.find(river.id)?.text ?? '', /new\.svg/);
+  });
+
+  it('applies nothing when the address changed while it was read', async () => {
+    const river = await approvedRiverWomp();
+    const finish = await slowRead(river);
+    const elsewhere = 'https://elsewhere.example';
+    await post(`/admin/clients/${river.id}/address`, { address: elsewhere });
+    publish(elsewhere, river, { logo_uri: `${elsewhere}/favicon.svg` });
+    await pageOf(river);
+    await finish();
+    assert.deepEqual(reload(river), river);
+  });
+
+  it('needs no new approval after going back and then forward, but logs both', async (test) => {
+    const river = await approvedRiverWomp();
+    publish(RIVER, river, { ...FULL, scope: 'openid' });
+    const back = await logged(test, readAll);
+    assert.match(back, /RiverWomp \(.*\) no longer lists the scope opmlwomp\.titles\.read/);
+    assert.match(back, /no longer lists the scope offline_access/);
+    publish(RIVER, river, FULL);
+    const forward = await logged(test, readAll);
+    assert.match(forward, /now lists the scope opmlwomp\.titles\.read/);
+    assert.doesNotMatch(forward, /review/);
+    assert.match(await pageOf(river), /Nothing to review/);
+    assert.deepEqual(reload(river), river);
+  });
+
+  it('that cannot be used is logged on one line, and shown in the list', async (test) => {
+    const river = await approvedRiverWomp();
+    publish(RIVER, river, { client_id: 'x\ny' });
+    const lines = await logged(test, readAll);
+    assert.match(lines, /The document of RiverWomp cannot be used since .*another client id, x y/);
+    assert.match(await get('/admin'), /Not read since 2026-01-01 00:00 UTC/);
+    assert.deepEqual(reload(river), river);
+  });
+
+  it('keeps every permission of an app that nobody uses for a year', async () => {
+    const river = await approvedRiverWomp();
+    for (let day = 0; day < 365; day += 73) {
+      t.clock.advance(73 * 24 * 60 * 60_000);
+      await readAll();
+    }
+    admin = signIn(t, { isAdmin: true });
+    assert.deepEqual(reload(river), river);
+    assert.doesNotMatch(await get('/admin'), /Something to review/);
+  });
+
+  it('does not count a womp that is not here as something to review, until it is', async () => {
+    const river = await addRiverWomp();
+    publish(RIVER, river, { scope: 'openid opmlwomp.titles.read' });
+    await approve(river, await pageOf(river));
+    assert.doesNotMatch(await get('/admin'), /Something to review/);
+    typedOpmlWomp();
+    assert.match(await get('/admin'), /Something to review/);
   });
 });

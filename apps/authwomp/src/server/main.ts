@@ -9,7 +9,7 @@ import { ClientDocuments } from './client-documents.ts';
 import { clientIpResolver } from './client-ip.ts';
 import type { Config, MailConfig } from './config.ts';
 import { loadConfig } from './config.ts';
-import { rotateYearly } from './key-rotation.ts';
+import { everyDay } from './every-day.ts';
 import { SigningKeys } from './keys.ts';
 import { brevoMailer } from './mail/brevo.ts';
 import { consoleMailer } from './mail/console.ts';
@@ -30,11 +30,12 @@ const assetsDir = resolve(import.meta.dirname, '../../dist');
 mkdirSync(dirname(config.databasePath), { recursive: true });
 const store = new Store(config.databasePath);
 const signingKeys = await SigningKeys.open(store.signingKeys, Date.now);
+const clientDocuments = new ClientDocuments(store, outboundFetchFor(config), Date.now);
 const app = createApp({
   issuer: config.issuer,
   store,
   signingKeys,
-  clientDocuments: new ClientDocuments(store, outboundFetchFor(config)),
+  clientDocuments,
   now: Date.now,
   clientIp: clientIpResolver(config.trustProxy),
   providers: providersOf(config),
@@ -42,7 +43,8 @@ const app = createApp({
   metrics: new AuthMetrics(metrics.getMeter('authwomp')),
   assetsDir: existsSync(assetsDir) ? assetsDir : undefined,
 });
-rotateYearly(signingKeys);
+everyDay(() => signingKeys.rotateWhenDue(), 'Could not rotate the signing key');
+everyDay(() => clientDocuments.readAll(), 'Could not read the documents of the apps');
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   log.info(
     `AuthWomp listening on http://localhost:${info.port} as ${config.issuer} (database ${config.databasePath})${stopTelemetry === undefined ? '' : ', sending telemetry'}`,

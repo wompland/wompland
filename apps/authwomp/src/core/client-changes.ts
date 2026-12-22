@@ -1,6 +1,6 @@
 import type { DestinationName, WompScope } from '@wompland/domain';
 import { SCOPES } from './claims.ts';
-import type { AppRequest } from './client-document.ts';
+import type { AppRequest, DocumentFailure } from './client-document.ts';
 import type { Client, ClientApi } from './client.ts';
 import { DESTINATION_NAMES, isDestinationName, isWompScope, meaningOf } from './destinations.ts';
 
@@ -14,14 +14,31 @@ export type Change =
   | { kind: 'scope'; to: WompScope }
   | { kind: 'connection' };
 
+/** One thing that is approved, and that the app no longer asks for. */
+export type Unlisted =
+  | { kind: 'redirect'; approved: string }
+  | { kind: 'api'; approved: ClientApi }
+  | { kind: 'scope'; approved: WompScope }
+  | { kind: 'connection' };
+
 /** What an app asks for, next to what an admin approved. */
 export interface Review {
   /** What approving would do, in a fixed order, so that two reviews can be compared. */
   changes: Change[];
+  /** What stays approved until an admin takes it away, because the app may only have gone back. */
+  unlisted: Unlisted[];
   /** Womps it asks something of that are not set up here. Nobody can approve that yet. */
   missingWomps: DestinationName[];
   /** Scopes and APIs that this AuthWomp does not know, such as those of a newer womp. */
   unknown: string[];
+}
+
+/** How an app that has an address stands. */
+export interface DocumentState {
+  client: Client;
+  /** Undefined while no document of the app could be used. */
+  review: Review | undefined;
+  failure: DocumentFailure | undefined;
 }
 
 export interface Reviewed {
@@ -57,9 +74,24 @@ export function reviewOf({ client, request, origin, installed }: Reviewed): Revi
       ...[...new Set(wanted.filter(isInstalled))].map((to): Change => ({ kind: 'scope', to })),
       ...(request.connects && !client.mayConnect ? [{ kind: 'connection' } as const] : []),
     ],
+    unlisted: unlistedIn(client, request),
     missingWomps: DESTINATION_NAMES.filter((name) => missing.has(name)),
     unknown: unknownIn(request),
   };
+}
+
+/** Whether an admin has something to decide. Nobody can decide about a womp that is not here. */
+export function needsAdmin({ changes, unlisted }: Review): boolean {
+  return changes.length > 0 || unlisted.length > 0;
+}
+
+/**
+ * Whether a change needs no admin: another home page or logo on the app's own site. One that was
+ * on another site waits, because the app is then moving.
+ */
+export function appliesByItself(change: Change, origin: string): boolean {
+  if (change.kind !== 'home' && change.kind !== 'logo') return false;
+  return change.from !== null && new URL(change.from).origin === origin;
 }
 
 /** The app as it is once an admin has approved `changes`. */
@@ -84,6 +116,41 @@ function applied(client: Client, change: Change): Client {
     case 'connection':
       return { ...client, mayConnect: true };
   }
+}
+
+/** The app as it is once an admin has taken `item` away. */
+export function takeAway(client: Client, item: Unlisted): Client {
+  switch (item.kind) {
+    case 'redirect':
+      return {
+        ...client,
+        redirectUris: client.redirectUris.filter((uri) => uri !== item.approved),
+      };
+    case 'api': {
+      const { api: _, ...rest } = client;
+      return rest;
+    }
+    case 'scope':
+      return { ...client, mayAskFor: client.mayAskFor.filter((scope) => scope !== item.approved) };
+    case 'connection':
+      return { ...client, mayConnect: false };
+  }
+}
+
+function unlistedIn(client: Client, request: AppRequest): Unlisted[] {
+  const { api, redirectUris, mayAskFor, mayConnect } = client;
+  // An API that takes the place of the approved one is a change, and not here.
+  const isReplaced = request.api !== undefined && isDestinationName(request.api);
+  return [
+    ...redirectUris
+      .filter((uri) => !request.redirectUris.includes(uri))
+      .map((approved): Unlisted => ({ kind: 'redirect', approved })),
+    ...(api === undefined || isReplaced ? [] : [{ kind: 'api', approved: api } as const]),
+    ...mayAskFor
+      .filter((scope) => !request.scopes.includes(scope))
+      .map((approved): Unlisted => ({ kind: 'scope', approved })),
+    ...(mayConnect && !request.connects ? [{ kind: 'connection' } as const] : []),
+  ];
 }
 
 function nameChange(client: Client, { name }: AppRequest): Change[] {

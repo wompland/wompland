@@ -127,15 +127,15 @@ says which ones have something to review, and the log has a line for it.
 
 ### What waits for an admin
 
-| Change                                                             | What happens                                                                                                                    |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Logo or home page                                                  | A changed one applies by itself. It is always on the app's own origin. The first one waits, because it puts the app in the menu |
-| Name                                                               | Waits. People see it on the **Connect** page and trust it                                                                       |
-| A new redirect URI                                                 | Waits. Codes are sent there                                                                                                     |
-| API                                                                | Waits. Tokens are made for it                                                                                                   |
-| A new scope, or `offline_access`                                   | Waits                                                                                                                           |
-| A scope, `offline_access` or redirect URI that is no longer listed | Stays approved, and goes on working. `/admin` asks whether to take it away                                                      |
-| The app moves to another address                                   | Never from a document. An admin changes the address, then approves                                                              |
+| Change                                                                  | What happens                                                                                                                                                                             |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Logo or home page                                                       | A changed one applies by itself, when the approved one is on the app's own origin too. The first one waits, because it puts the app in the menu, and so do the ones of an app that moves |
+| Name                                                                    | Waits. People see it on the **Connect** page and trust it                                                                                                                                |
+| A new redirect URI                                                      | Waits. Codes are sent there                                                                                                                                                              |
+| API                                                                     | Waits. Tokens are made for it                                                                                                                                                            |
+| A new scope, or `offline_access`                                        | Waits                                                                                                                                                                                    |
+| A scope, `offline_access`, redirect URI or API that is no longer listed | Stays approved, and goes on working. `/admin` asks whether to take it away                                                                                                               |
+| The app moves to another address                                        | Never from a document. An admin changes the address, then approves                                                                                                                       |
 
 **What an app stops asking for stays approved**, because the usual reason is a womp that
 went back to an older version. When it goes forward again, nothing needs approving and
@@ -144,7 +144,8 @@ stop everyone from signing in.
 
 It is also still usable. The app can get a token with that scope at any time, so an admin
 should take it away when it is gone for good. Until then it counts as something to review,
-and the app's page has a **Take away** button for it. AuthWomp never takes it away by
+and the app's page has a **Take away** button for it. That button also does nothing when the
+app has asked for it again since the page was shown. AuthWomp never takes it away by
 itself, because it cannot tell a rollback from a removal.
 
 "No longer listed" is about the document, never about use. AuthWomp does not look at when

@@ -41,6 +41,7 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
       adminPage({
         user: c.var.session.user,
         clients: store.clients.list(),
+        documents: deps.clientDocuments.states(),
         templates: store.emailTemplates.list(),
         mailOn: deps.mailer !== undefined,
         users: store.accounts.list(),
