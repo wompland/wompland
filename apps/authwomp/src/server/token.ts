@@ -2,7 +2,7 @@ import type { Context } from 'hono';
 import { z } from 'zod';
 import type { User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
-import { authenticateClient } from '../core/client.ts';
+import { allowedScopes, authenticateClient } from '../core/client.ts';
 import type { Connection } from '../core/connection.ts';
 import { CONNECT_SCOPE } from '../core/connection.ts';
 import { OAuthError } from '../core/errors.ts';
@@ -199,7 +199,7 @@ async function tokensFor(deps: AppDeps, { client, user, grant }: SignInGrant) {
     scope: [
       ...grant.scopes,
       ...(grant.connects === true ? [CONNECT_SCOPE] : []),
-      ...grant.wompScopes,
+      ...allowedScopes(client, grant.wompScopes),
     ].join(' '),
   };
 }

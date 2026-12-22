@@ -17,8 +17,8 @@ export interface Connection {
 }
 
 /** Whether a sign-in that asks for `requested` starts a connection, which a page must ask about first. */
-export function startsConnection(requested: string, client: Client, granted: WompScope[]): boolean {
-  return client.mayConnect && granted.length > 0 && requested.split(' ').includes(CONNECT_SCOPE);
+export function startsConnection(requested: string, client: Client, allowed: WompScope[]): boolean {
+  return client.mayConnect && allowed.length > 0 && requested.split(' ').includes(CONNECT_SCOPE);
 }
 
 export interface PermissionGroup {

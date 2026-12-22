@@ -50,10 +50,10 @@ export function meaningOf(scope: WompScope): ScopeMeaning {
   return MEANINGS[scope];
 }
 
-/** The scopes a sign-in grants: those it asks for that a person can grant and the app may have. */
-export function scopesToGrant(requested: string, mayAskFor: WompScope[]): WompScope[] {
+/** The scopes a sign-in asks for that a person can grant, whether or not the app may have them. */
+export function personScopesIn(requested: string): WompScope[] {
   const names = new Set(requested.split(' '));
-  return mayAskFor.filter((scope) => names.has(scope) && meaningOf(scope).kind === 'person');
+  return WOMP_SCOPES.filter((scope) => names.has(scope) && meaningOf(scope).kind === 'person');
 }
 
 export interface TokenScopeRequest {

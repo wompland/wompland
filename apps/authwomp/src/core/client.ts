@@ -43,6 +43,11 @@ export function isRegisteredRedirect(client: Client, redirectUri: string): boole
   return client.redirectUris.includes(redirectUri);
 }
 
+/** Those of `scopes` that the app may have now. */
+export function allowedScopes(client: Client, scopes: WompScope[]): WompScope[] {
+  return scopes.filter((scope) => client.mayAskFor.includes(scope));
+}
+
 /**
  * Where a client may send a person back to after they sign out: anywhere on
  * the origin of one of its redirect URIs. Clients are first-party and

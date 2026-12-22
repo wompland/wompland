@@ -40,7 +40,7 @@ src/
     access.ts             Group, AppAccess, mayUse(): who may use an app
     client.ts             Client, redirect URI matching, secret checks
     signing-key.ts        statusOfKeys(): what each signing key is for now
-    destinations.ts       what each womp scope means, scopesToGrant(),
+    destinations.ts       what each womp scope means, personScopesIn(),
                           scopesForToken()
     connection.ts         Connection, startsConnection(), and permissionsOf():
                           scopes in words, for each womp
@@ -177,7 +177,7 @@ interface AuthorizationRequest {
   client: Client;
   redirectUri: string;
   scopes: Scope[]; // always includes 'openid'
-  wompScopes: WompScope[]; // what the app may ask other womps for
+  wompScopes: WompScope[]; // what it asks to do at other womps, allowed or not
   connects: boolean; // asks for a connection, so the connect page is shown
   state?: string;
   nonce?: string;
@@ -347,8 +347,10 @@ the browser does not end it.
   `docs/authorization.md` in the repository root is the design.
   - These tokens do not work at `/userinfo`, `/apps` or `/email/:key`, which take only
     the opaque access token.
-  - `/authorize` leaves out womp scopes that the app may not have, so that a missing
-    setting never stops people from signing in. `/token` refuses them.
+  - `/authorize` keeps the person scopes that a sign-in asks for, also those the app may
+    not have, so that a missing setting never stops people from signing in. `/token`
+    refuses them until an admin allows them, which then needs no new sign-in. A
+    connection keeps only what its page named.
   - ID tokens and these are signed with the same key. The `typ` header tells them
     apart, and `/end-session` accepts only an ID token as a hint.
 - **Apps** (`GET /apps`, named by `wompland_apps_endpoint` in discovery) is not

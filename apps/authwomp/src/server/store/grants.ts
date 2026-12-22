@@ -17,6 +17,7 @@ export interface CodeGrant {
   userId: UserId;
   redirectUri: string;
   scopes: Scope[];
+  /** See AuthorizationRequest. */
   wompScopes: WompScope[];
   /** Whether it starts a connection instead of a sign-in grant. */
   connects: boolean;
@@ -38,7 +39,7 @@ export interface TokenGrant {
 
 /** A sign-in an app may recheck. It keeps `authTime`, since rechecking is not signing in again. */
 export interface RefreshGrant extends TokenGrant {
-  /** What the app may ask other womps for, for this person. */
+  /** What the sign-in asked to do at other womps, whether or not the app may do it now. */
   wompScopes: WompScope[];
   authTime: number;
 }

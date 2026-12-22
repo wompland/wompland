@@ -227,8 +227,11 @@ A womp names the scopes it needs in its normal sign-in request to `/authorize`. 
 page is shown, as now. The grant works only as long as the sign-in does, and it is
 for womps that call another one while the person is using them.
 
-`/authorize` leaves out scopes the app is not registered for, and the token
-response's `scope` says what was granted. An error there would stop everyone from
+`/authorize` keeps every scope it knows that is for a person, also one the app may not
+have. `/token` checks what the app may have each time it issues a token. A scope that an
+admin allows therefore works from the next token on, without a new sign-in, and one
+that an admin takes away stops there. The `scope` in the token response names only what
+the app may have now. An error at `/authorize` would stop everyone from
 signing in to a womp because of one missing checkbox. `/authorize` answers
 `invalid_target` when it is sent `resource`, because each scope already names its
 destination.
@@ -276,8 +279,11 @@ the person should have seen it start:
    ReaderWomp, then stores the refresh token in its database. Without that check,
    someone could attach their connection to another person's account.
 
-An app that may not keep a connection does not get `offline_access`, and signs the
-person in as usual.
+The page names only what the app may have, and the connection gets no more than that.
+When an admin allows more later, the person has to connect again.
+
+An app that may not keep a connection, or may have none of the scopes it asks for, does
+not get `offline_access`, and signs the person in as usual.
 
 There is one connection for each person and app. Connecting again replaces its scopes
 and its refresh token when the code is redeemed, so an attempt that is given up
@@ -453,9 +459,9 @@ two womps at the same moment.
 | 6    | No deploy. Remove `bearerSubject` from `@wompland/oidc-client`                                            | One way remains                                              |                                |
 
 - **The order matters in two places.** With step 4 before step 2 or 3, RiverWomp's form
-  says that it cannot reach the lists, and a list address can still be typed in. A person
-  who signed in to RiverWomp before step 2 was done has to sign out and in once, because
-  their sign-in was granted no scopes.
+  says that it cannot reach the lists, and a list address can still be typed in. With an
+  AuthWomp up to 1.10, a person who signed in to RiverWomp before step 2 was done has to
+  sign out and in once, because their sign-in was granted no scopes.
 - **In step 2** the addresses are `https://opml.wompland.com` and
   `https://tube.wompland.com`, exactly as in RiverWomp's `OPMLWOMP_URL` and
   `TUBEWOMP_URL`.
