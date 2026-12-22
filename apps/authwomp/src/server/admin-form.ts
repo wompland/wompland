@@ -1,6 +1,10 @@
 import { z } from 'zod';
-import type { CurrentSession } from './session.ts';
+import type { AppAccess } from '../core/access.ts';
+import { isSameName } from '../core/client-document.ts';
+import type { Client } from '../core/client.ts';
+import { InvalidClientError } from '../core/client.ts';
 import type { GroupId } from '../core/ids.ts';
+import type { CurrentSession } from './session.ts';
 import type { Store } from './store/store.ts';
 
 /** The environment of the admin pages, whose session is always an admin's. */
@@ -20,4 +24,33 @@ export function knownGroups(store: Store, ids: string[]): GroupId[] {
     .list()
     .map((group) => group.id)
     .filter((id) => ids.includes(id));
+}
+
+/** The fields that say who may use an app. */
+export const accessFields = {
+  access: z.enum(['everyone', 'groups']).default('groups'),
+  groups: checkboxValues,
+};
+
+export function parseAccess(
+  store: Store,
+  form: { access: AppAccess['kind']; groups: string[] },
+): AppAccess {
+  if (form.access === 'everyone') return { kind: 'everyone' };
+  return { kind: 'groups', groupIds: knownGroups(store, form.groups) };
+}
+
+/** Throws an InvalidClientError when the app cannot have the name. */
+export function parseClientName(name: string): string {
+  if (name === '' || name.length > 80) throw new InvalidClientError('Give the app a name.');
+  return name;
+}
+
+/** People trust an app by its name, so no app can take the name of another. */
+export function assertNameIsFree(store: Store, name: string, client?: Client): void {
+  if (name === client?.name) return;
+  const holder = store.clients.list().find((other) => isSameName(other.name, name));
+  if (holder !== undefined && holder.id !== client?.id) {
+    throw new InvalidClientError(`Another app is named ${holder.name}.`);
+  }
 }

@@ -74,10 +74,10 @@ The document is public. It holds no secret, and nothing in it is secret.
 ### Checks
 
 AuthWomp fetches the document over https, with a time limit of 5 seconds and a size limit
-of 16 KB. It does not follow redirects, and refuses private addresses, with
-`@wompland/outbound`. `AUTHWOMP_ALLOW_PRIVATE_NETWORKS=1` allows private addresses, for
+of 16 KB. Only an app on localhost can use http. AuthWomp does not follow redirects, and
+refuses private addresses, with `@wompland/outbound`. `AUTHWOMP_ALLOW_PRIVATE_NETWORKS=1` allows private addresses, for
 someone who runs their womps on a home network or a VPN such as Tailscale. It is on by
-itself when AuthWomp's own issuer is on localhost, where http is allowed too.
+itself when AuthWomp's own issuer is on localhost.
 
 It then refuses a document as a whole when:
 
@@ -162,7 +162,8 @@ addresses for one release.
 
 The page shows each change next to what is approved now, and one **Approve** button for
 all of them. The form carries the list of changes that the page showed. AuthWomp works the
-changes out again when it is sent, and shows the page again when they differ.
+changes out again when it is sent, from the document it read last, and shows the page again
+when they differ.
 
 Comparing only the document would not be enough. The changes also depend on what is
 approved, on which APIs are here, and on which scopes this AuthWomp knows. Any of these

@@ -60,7 +60,10 @@ export function connectionsCard(apps: ConnectedApp[]): Html {
             html`<li class="flex flex-col gap-3 py-3">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-semibold">${client.name}</span>
-                <form method="post" action="/account/connections/${client.id}/disconnect">
+                <form
+                  method="post"
+                  action="/account/connections/${encodeURIComponent(client.id)}/disconnect"
+                >
                   <button
                     class="btn btn-sm btn-ghost text-error"
                     type="submit"

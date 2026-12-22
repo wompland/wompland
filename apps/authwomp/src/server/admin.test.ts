@@ -36,7 +36,7 @@ describe('/admin', () => {
     const page = await (
       await t.app.request('/admin', { headers: { cookie: admin.cookie } })
     ).text();
-    assert.match(page, /Register an app/);
+    assert.match(page, /Add an app/);
     assert.match(page, /Bob/);
   });
 });
@@ -145,7 +145,7 @@ describe('what an app offers and may ask other womps for', () => {
 
   const refusals: [string, Record<string, string>, RegExp][] = [
     ['an address with a path', { api_address: 'https://opml.example/api' }, /nothing after/],
-    ['an API with no address', { api_address: '' }, /Give the API an address/],
+    ['an API with no address', { api_address: '' }, /API address is missing/],
     ['an address with no API', { api: '' }, /Choose which API/],
     [
       'a public app that asks for scopes',

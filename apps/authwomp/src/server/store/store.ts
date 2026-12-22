@@ -1,5 +1,6 @@
 import type { UserId } from '../../core/ids.ts';
 import { AccountStore } from './accounts.ts';
+import { ClientDocumentStore } from './client-documents.ts';
 import { ClientStore } from './clients.ts';
 import { ConnectionStore } from './connections.ts';
 import { Database } from './database.ts';
@@ -17,6 +18,7 @@ export class Store {
   readonly accounts: AccountStore;
   readonly groups: GroupStore;
   readonly clients: ClientStore;
+  readonly clientDocuments: ClientDocumentStore;
   readonly sessions: SessionStore;
   readonly grants: GrantStore;
   readonly connections: ConnectionStore;
@@ -33,6 +35,7 @@ export class Store {
     this.accounts = new AccountStore(this.#db);
     this.groups = new GroupStore(this.#db);
     this.clients = new ClientStore(this.#db);
+    this.clientDocuments = new ClientDocumentStore(this.#db);
     this.sessions = new SessionStore(this.#db);
     this.grants = new GrantStore(this.#db);
     this.connections = new ConnectionStore(this.#db);

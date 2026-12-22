@@ -60,6 +60,14 @@ describe('loadConfig', () => {
     assert.throws(() => loadConfig({ ...issuer, AUTHWOMP_TRUST_PROXY: 'yes' }), /TRUST_PROXY/);
   });
 
+  it('reaches apps at private addresses only when told to, or when it runs on localhost', () => {
+    assert.equal(loadConfig(issuer).allowPrivateNetworks, false);
+    const allowed = { ...issuer, AUTHWOMP_ALLOW_PRIVATE_NETWORKS: '1' };
+    assert.equal(loadConfig(allowed).allowPrivateNetworks, true);
+    const local = { AUTHWOMP_ISSUER: 'http://localhost:8788' };
+    assert.equal(loadConfig(local).allowPrivateNetworks, true);
+  });
+
   it('requires the settings the chosen mailer needs', () => {
     assert.throws(() => loadConfig({ ...issuer, AUTHWOMP_MAIL: 'brevo' }), /BREVO_API_KEY/);
     assert.deepEqual(

@@ -1,20 +1,21 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { AppAccess } from '../core/access.ts';
+import { installedApis } from '../core/client-changes.ts';
 import type { Client, ClientApi } from '../core/client.ts';
-import {
-  InvalidClientError,
-  parseApiAddress,
-  parseAppUrl,
-  parseRedirectUris,
-} from '../core/client.ts';
+import { InvalidClientError, parseAppUrl, parseOrigin, parseRedirectUris } from '../core/client.ts';
 import { DESTINATION_NAMES, isWompScope } from '../core/destinations.ts';
 import { hashToken, randomToken } from '../core/ids.ts';
 import type { ClientFormProps, ClientFormValues } from '../ui/admin.ts';
 import { clientFormPage, clientSecretPage } from '../ui/admin.ts';
 import type { AdminEnv } from './admin-form.ts';
-import { checkboxValues, knownGroups } from './admin-form.ts';
+import {
+  accessFields,
+  assertNameIsFree,
+  checkboxValues,
+  parseAccess,
+  parseClientName,
+} from './admin-form.ts';
 import type { ClientSettings } from './store/clients.ts';
 import type { Store } from './store/store.ts';
 
@@ -22,8 +23,7 @@ const clientFormSchema = z.object({
   name: z.string().trim().default(''),
   redirect_uris: z.string().default(''),
   kind: z.enum(['confidential', 'public']).default('confidential'),
-  access: z.enum(['everyone', 'groups']).default('groups'),
-  groups: checkboxValues,
+  ...accessFields,
   home_url: z.string().trim().default(''),
   logo_url: z.string().trim().default(''),
   api: z.enum(['', ...DESTINATION_NAMES]).default(''),
@@ -48,11 +48,11 @@ const NEW_CLIENT: ClientFormValues = {
 export function adminClientRoutes(store: Store): Hono<AdminEnv> {
   const routes = new Hono<AdminEnv>();
 
-  routes.get('/new', (c) =>
+  routes.get('/new/form', (c) =>
     c.html(
       clientFormPage({
         user: c.var.session.user,
-        groups: store.groups.list(),
+        ...choicesIn(store),
         values: NEW_CLIENT,
       }),
     ),
@@ -61,7 +61,7 @@ export function adminClientRoutes(store: Store): Hono<AdminEnv> {
   routes.post('/', async (c) => {
     const { user } = c.var.session;
     const values = await clientForm(c, store);
-    const form = { user, groups: store.groups.list(), values };
+    const form = { user, ...choicesIn(store), values };
     return saveOrShowAgain(c, store, form, (settings) => {
       const secret = values.kind === 'confidential' ? randomToken() : undefined;
       const client = store.clients.create({
@@ -79,7 +79,7 @@ export function adminClientRoutes(store: Store): Hono<AdminEnv> {
       clientFormPage({
         user: c.var.session.user,
         client,
-        groups: store.groups.list(),
+        ...choicesIn(store),
         values: formValuesOf(client),
       }),
     );
@@ -89,7 +89,7 @@ export function adminClientRoutes(store: Store): Hono<AdminEnv> {
     const { user } = c.var.session;
     const client = store.clients.get(c.req.param('id'));
     const values = { ...(await clientForm(c, store)), kind: formValuesOf(client).kind };
-    const form = { user, client, groups: store.groups.list(), values };
+    const form = { user, client, ...choicesIn(store), values };
     return saveOrShowAgain(c, store, form, (settings) => {
       store.clients.update(client.id, settings);
       return c.redirect('/admin');
@@ -111,6 +111,11 @@ export function adminClientRoutes(store: Store): Hono<AdminEnv> {
   return routes;
 }
 
+/** What an admin can choose from on the form. */
+function choicesIn(store: Store): Pick<ClientFormProps, 'groups' | 'installed'> {
+  return { groups: store.groups.list(), installed: installedApis(store.clients.list()) };
+}
+
 /** Saves what the form holds, or shows the form again with what is wrong with it. */
 function saveOrShowAgain(
   c: Context<AdminEnv>,
@@ -121,6 +126,7 @@ function saveOrShowAgain(
   let settings: ClientSettings;
   try {
     settings = parseClientForm(form.values);
+    assertNameIsFree(store, settings.name, form.client);
     assertApiAddressIsFree(store, settings.api, form.client);
   } catch (error) {
     if (!(error instanceof InvalidClientError)) throw error;
@@ -131,15 +137,11 @@ function saveOrShowAgain(
 
 async function clientForm(c: Context, store: Store): Promise<ClientFormValues> {
   const form = clientFormSchema.parse(await c.req.parseBody({ all: true }));
-  const access: AppAccess =
-    form.access === 'everyone'
-      ? { kind: 'everyone' }
-      : { kind: 'groups', groupIds: knownGroups(store, form.groups) };
   return {
     name: form.name,
     redirectUris: form.redirect_uris,
     kind: form.kind,
-    access,
+    access: parseAccess(store, form),
     homeUrl: form.home_url,
     logoUrl: form.logo_url,
     api: form.api,
@@ -151,14 +153,11 @@ async function clientForm(c: Context, store: Store): Promise<ClientFormValues> {
 
 /** The app's settings. Throws an InvalidClientError that says what is wrong with the form. */
 function parseClientForm(values: ClientFormValues): ClientSettings {
-  if (values.name === '' || values.name.length > 80) {
-    throw new InvalidClientError('Give the app a name.');
-  }
   if (values.kind === 'public' && (values.mayAskFor.length > 0 || values.mayConnect)) {
     throw new InvalidClientError('Only a confidential app can ask other womps for anything.');
   }
   return {
-    name: values.name,
+    name: parseClientName(values.name),
     redirectUris: parseRedirectUris(values.redirectUris),
     access: values.access,
     homeUrl: parseAppUrl('App URL', values.homeUrl),
@@ -170,7 +169,7 @@ function parseClientForm(values: ClientFormValues): ClientSettings {
 }
 
 function parseApi({ api, apiAddress }: ClientFormValues): ClientApi | undefined {
-  if (api !== '') return { destination: api, address: parseApiAddress(apiAddress) };
+  if (api !== '') return { destination: api, address: parseOrigin('API address', apiAddress) };
   if (apiAddress === '') return undefined;
   throw new InvalidClientError('Choose which API is at the API address.');
 }

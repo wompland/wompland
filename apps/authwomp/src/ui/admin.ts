@@ -12,6 +12,7 @@ import {
 import type { EmailTemplate } from '../core/email-template.ts';
 import type { GroupId, UserId } from '../core/ids.ts';
 import type { ScheduledKey, SigningKeyStatus } from '../core/signing-key.ts';
+import { adminPathOf } from './client-path.ts';
 import { templatesCard } from './email-templates.ts';
 import { groupCheckboxes, groupsCard } from './groups.ts';
 import { keysCard } from './keys.ts';
@@ -47,7 +48,7 @@ function clientsCard(clients: Client[], groups: Group[]): Html {
     <div class="card-body gap-4">
       <div class="flex items-center justify-between gap-4">
         <h2 class="text-h3 font-bold">Apps</h2>
-        <a class="btn btn-sm btn-primary" href="/admin/clients/new">Register an app</a>
+        <a class="btn btn-sm btn-primary" href="/admin/clients/new">Add an app</a>
       </div>
       ${
         clients.length === 0
@@ -57,9 +58,7 @@ function clientsCard(clients: Client[], groups: Group[]): Html {
                 (client) =>
                   html`<li class="flex flex-wrap items-center justify-between gap-2 py-3">
                     <span class="flex flex-col">
-                      <a class="link font-semibold" href="/admin/clients/${client.id}"
-                        >${client.name}</a
-                      >
+                      <a class="link font-semibold" href="${adminPathOf(client)}">${client.name}</a>
                       <code class="text-label text-base-content/70 font-mono">${client.id}</code>
                     </span>
                     <span class="text-small text-base-content/70"
@@ -162,6 +161,8 @@ export interface ClientFormProps {
   user: User;
   values: ClientFormValues;
   groups: Group[];
+  /** The APIs that apps registered here offer. */
+  installed: ReadonlySet<DestinationName>;
   client?: Client | undefined;
   error?: string | undefined;
 }
@@ -177,7 +178,7 @@ export function clientFormPage(props: ClientFormProps): Html {
         <form
           class="card-body gap-4"
           method="post"
-          action="${client === undefined ? '/admin/clients' : `/admin/clients/${client.id}`}"
+          action="${client === undefined ? '/admin/clients' : adminPathOf(client)}"
         >
           <h1 class="text-h2 font-bold">${title}</h1>
           ${
@@ -220,7 +221,8 @@ ${values.redirectUris}</textarea>
           ${accessFieldset(values.access, props.groups)}
           ${urlField('App URL', 'home_url', values.homeUrl, 'Where the app menu sends people. Leave it empty to keep the app out of the menu.')}
           ${urlField('Logo URL', 'logo_url', values.logoUrl, 'A square image for the app menu. Without one, the menu shows the first letter of the name.')}
-          ${apiFields(values)} ${client?.secretHash === null ? '' : scopesFieldset(values)}
+          ${apiFields(values)}
+          ${client?.secretHash === null ? '' : scopesFieldset(values, props.installed)}
           <div class="card-actions">
             <button class="btn btn-primary" type="submit">
               ${client === undefined ? 'Register' : 'Save'}
@@ -228,7 +230,7 @@ ${values.redirectUris}</textarea>
           </div>
         </form>
       </section>
-      ${client === undefined ? '' : dangerCard(client)}`,
+      ${client === undefined ? '' : html`${addressCard(client)} ${dangerCard(client)}`}`,
   );
 }
 
@@ -258,7 +260,7 @@ function kindFieldset(kind: ClientFormValues['kind']): Html {
   </fieldset>`;
 }
 
-function accessFieldset(access: AppAccess, groups: Group[]): Html {
+export function accessFieldset(access: AppAccess, groups: Group[]): Html {
   return html`<fieldset class="group flex flex-col gap-2">
     <legend class="caps-label mb-1">Who may use it</legend>
     <label class="flex items-center gap-2">
@@ -317,10 +319,17 @@ function apiFields(values: ClientFormValues): Html {
     ${urlField('API address', 'api_address', values.apiAddress, "The womp's APP_URL, such as https://opml.wompland.com. Tokens name it exactly.")}`;
 }
 
-function scopesFieldset({ mayAskFor, mayConnect }: ClientFormValues): Html {
+function scopesFieldset(
+  { mayAskFor, mayConnect }: ClientFormValues,
+  installed: ReadonlySet<DestinationName>,
+): Html {
+  const offered = WOMP_SCOPES.filter(
+    (scope) => installed.has(meaningOf(scope).destination) || mayAskFor.includes(scope),
+  );
   return html`<fieldset class="flex flex-col gap-2">
     <legend class="caps-label mb-1">May ask other womps for</legend>
-    ${WOMP_SCOPES.map(
+    ${offered.length === 0 ? html`<p>No app here offers other womps anything yet.</p>` : ''}
+    ${offered.map(
       (scope) =>
         html`<label class="flex items-start gap-2">
           <input
@@ -357,7 +366,42 @@ function scopesFieldset({ mayAskFor, mayConnect }: ClientFormValues): Html {
   </fieldset>`;
 }
 
-function dangerCard(client: Client): Html {
+/** Turns an app whose settings were typed into one that describes itself. */
+function addressCard(client: Client): Html {
+  if (client.secretHash === null) return html``;
+  return html`<section class="card bg-base-100 border-base-300 border-2">
+    <form class="card-body gap-4" method="post" action="${adminPathOf(client)}/address">
+      <h2 class="text-h3 font-bold">Let the app describe itself</h2>
+      <p class="text-small text-base-content/70">
+        AuthWomp then reads these settings from the app, and you approve them. Nothing changes until
+        you do.
+      </p>
+      ${addressInput('', true)}
+      <div class="card-actions">
+        <button class="btn btn-sm btn-primary" type="submit">Use this address</button>
+      </div>
+    </form>
+  </section>`;
+}
+
+export function addressInput(value: string, isRequired: boolean): Html {
+  return html`<label class="flex flex-col gap-1">
+    <span class="caps-label">Address</span>
+    <input
+      class="input input-bordered w-full"
+      type="url"
+      name="address"
+      value="${value}"
+      placeholder="https://river.wompland.com"
+      ${isRequired ? 'required' : ''}
+    />
+    <span class="text-label text-base-content/70"
+      >Where the app runs, the same as its APP_URL.</span
+    >
+  </label>`;
+}
+
+export function dangerCard(client: Client): Html {
   return html`<section class="card bg-base-100 border-base-300 border-2">
     <div class="card-body gap-4">
       <h2 class="text-h3 font-bold">Secret and removal</h2>
@@ -366,12 +410,12 @@ function dangerCard(client: Client): Html {
         one.
       </p>
       <div class="flex flex-wrap gap-2">
-        <form method="post" action="/admin/clients/${client.id}/secret">
+        <form method="post" action="${adminPathOf(client)}/secret">
           <button class="btn btn-sm btn-outline" type="submit">
             ${client.secretHash === null ? 'Add a secret' : 'Replace the secret'}
           </button>
         </form>
-        <form method="post" action="/admin/clients/${client.id}/delete">
+        <form method="post" action="${adminPathOf(client)}/delete">
           <button class="btn btn-sm btn-error" type="submit">Delete this app</button>
         </form>
       </div>
@@ -381,11 +425,12 @@ function dangerCard(client: Client): Html {
 
 /** Shown once, right after a secret is made: AuthWomp keeps only its hash. */
 export function clientSecretPage(props: { user: User; client: Client; secret?: string }): Html {
+  const isWaiting = props.client.redirectUris.length === 0;
   return layout(
     { title: props.client.name, user: props.user },
     html`<section class="card bg-base-100 border-base-300 border-2">
       <div class="card-body gap-4">
-        <h1 class="text-h2 font-bold">${props.client.name} is ready</h1>
+        <h1 class="text-h2 font-bold">${props.client.name} is ${isWaiting ? 'added' : 'ready'}</h1>
         <dl class="flex flex-col gap-3">
           <div>
             <dt class="caps-label">Client ID</dt>
@@ -410,8 +455,18 @@ export function clientSecretPage(props: { user: User; client: Client; secret?: s
                 Copy the secret now. It will not be shown again.
               </div>`
         }
+        ${
+          isWaiting
+            ? html`<p>
+                Put both in the app's settings and start it. Then open the app here, to approve what
+                it asks for. Until then nobody can sign in to it.
+              </p>`
+            : ''
+        }
         <div class="card-actions">
-          <a class="btn btn-primary" href="/admin">Done</a>
+          <a class="btn btn-primary" href="${isWaiting ? adminPathOf(props.client) : '/admin'}"
+            >${isWaiting ? 'Open the app' : 'Done'}</a
+          >
         </div>
       </div>
     </section>`,
