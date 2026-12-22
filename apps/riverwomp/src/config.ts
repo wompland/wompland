@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import type { PersonScope } from '@wompland/domain';
 import { loadOidcConfig, type OidcConfig } from '@wompland/oidc-client';
 
 import manifest from '../package.json' with { type: 'json' };
@@ -9,6 +10,8 @@ export interface ListWomp {
   name: string;
   /** Its base URL with no trailing slash. */
   url: string;
+  /** What RiverWomp asks to do there: see the names and addresses of a person's lists. */
+  scope: PersonScope;
 }
 
 export interface Config {
@@ -50,8 +53,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dbPath: resolve(env.RIVERWOMP_DB || 'data/riverwomp.db'),
     signIn: loadSignIn(env),
     listWomps: [
-      ...listWomp('OpmlWomp', baseUrl(env, 'OPMLWOMP_URL')),
-      ...listWomp('TubeWomp', baseUrl(env, 'TUBEWOMP_URL')),
+      ...listWomp('OpmlWomp', 'opmlwomp.titles.read', baseUrl(env, 'OPMLWOMP_URL')),
+      ...listWomp('TubeWomp', 'tubewomp.titles.read', baseUrl(env, 'TUBEWOMP_URL')),
     ],
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
     publicUrl: reachableOrigin(baseUrl(env, 'APP_URL')),
@@ -109,8 +112,8 @@ function baseUrl(env: NodeJS.ProcessEnv, key: string): string | undefined {
 }
 
 /** None when the womp's URL is not set. */
-function listWomp(name: string, url: string | undefined): ListWomp[] {
-  return url === undefined ? [] : [{ name, url }];
+function listWomp(name: string, scope: PersonScope, url: string | undefined): ListWomp[] {
+  return url === undefined ? [] : [{ name, url, scope }];
 }
 
 /** Push needs a callback the internet can reach, so localhost counts as unset. */

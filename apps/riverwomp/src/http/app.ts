@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import type { OidcClient, OidcEnv, SignedInUser } from '@wompland/oidc-client';
+import type { Destination, OidcClient, OidcEnv, SignedInUser } from '@wompland/oidc-client';
 import { log, requestSpans } from '@wompland/telemetry';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -25,8 +25,8 @@ import { createSocketHub, MAX_FRAME_BYTES } from './socket.ts';
 /** The part of the sign-in client the app uses. */
 export type SignIn = Pick<
   OidcClient,
-  'routes' | 'requireUser' | 'silentSignIn' | 'signedIn' | 'accessToken'
->;
+  'routes' | 'requireUser' | 'silentSignIn' | 'signedIn' | 'signInGrant'
+> & { destination: (address: string) => Pick<Destination, 'forPerson'> };
 
 export interface AppDeps {
   store: Store;

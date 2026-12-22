@@ -1,3 +1,4 @@
+import type { PublishedOpmlList } from '@wompland/domain';
 import { log } from '@wompland/telemetry';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -70,21 +71,25 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
 
   /** What each womp has for the person, all asked at once. */
   async function offers(c: Context<ManageEnv>): Promise<ListOffer[]> {
-    const token = await deps.signIn?.accessToken(c);
-    if (token === undefined) return [];
+    const { signIn } = deps;
+    const grant = await signIn?.signInGrant(c);
+    if (signIn === undefined || grant === undefined) return [];
     const followed = new Set(store.rivers.listFor(c.var.owner).map((river) => river.opmlUrl));
-    return Promise.all(deps.config.listWomps.map((womp) => offerFrom(womp, token, followed)));
+    const listsOn = async ({ url, scope }: ListWomp) =>
+      fetchOpmlLists(signIn.destination(url).forPerson(grant, scope), deps.config.userAgent);
+    return Promise.all(
+      deps.config.listWomps.map((womp) => offerFrom(womp.name, listsOn(womp), followed)),
+    );
   }
 
   /** The form works without the other womp, so a failure there is only logged and said. */
   async function offerFrom(
-    { name, url }: ListWomp,
-    token: string,
+    name: string,
+    published: Promise<PublishedOpmlList[]>,
     followed: Set<string>,
   ): Promise<ListOffer> {
     try {
-      const lists = await fetchOpmlLists(url, token, deps.config.userAgent);
-      const unfollowed = lists.filter((list) => !followed.has(list.url));
+      const unfollowed = (await published).filter((list) => !followed.has(list.url));
       return { kind: 'lists', womp: name, lists: unfollowed.map(formForPublishedList) };
     } catch (error) {
       log.error(`Could not get the OPML lists from ${name}`, error);
