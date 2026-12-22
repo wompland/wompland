@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { approve } from '../core/client-changes.ts';
+import { approve, takeAway } from '../core/client-changes.ts';
 import type { StoredDocument } from '../core/client-document.ts';
 import type { Client } from '../core/client.ts';
 import { InvalidClientError, parseOrigin } from '../core/client.ts';
@@ -20,6 +20,7 @@ const addressField = z.object({ address: z.string().trim().default('') });
 const accessForm = z.object(accessFields);
 const addForm = accessForm.extend({ name: z.string().trim().default(''), ...addressField.shape });
 const approveForm = z.object({ changes: z.string() });
+const takeAwayForm = z.object({ item: z.string() });
 
 const NEW_APP: AddAppValues = {
   name: '',
@@ -118,6 +119,20 @@ export function adminClientDocumentRoutes({ store, clientDocuments }: AppDeps): 
     return c.redirect(pathOf(stored));
   });
 
+  routes.post('/:id/take-away', async (c) => {
+    const { item } = takeAwayForm.parse(await c.req.parseBody());
+    const stored = store.clientDocuments.find(c.req.param('id'));
+    if (stored === undefined) return c.redirect(`/admin/clients/${c.req.param('id')}`);
+    // The app may ask for it again by now.
+    await clientDocuments.read(stored);
+    const client = store.clients.get(stored.clientId);
+    const unlisted = clientDocuments.review(client)?.unlisted ?? [];
+    const taken = unlisted.find((candidate) => JSON.stringify(candidate) === item);
+    if (taken === undefined) return c.html(await freshPage(c, stored, OUTDATED), 409);
+    store.clients.update(client.id, takeAway(client, taken));
+    return c.redirect(pathOf(stored));
+  });
+
   /** The app's page, after reading its document again. */
   async function freshPage(c: Context<AdminEnv>, stored: StoredDocument, notice?: string) {
     await clientDocuments.read(stored);
@@ -136,7 +151,7 @@ export function adminClientDocumentRoutes({ store, clientDocuments }: AppDeps): 
 }
 
 const OUTDATED =
-  'Nothing was approved, because something changed while the page was open. This is how it is now.';
+  'Nothing was saved, because something changed while the page was open. This is how it is now.';
 
 function pathOf({ clientId }: StoredDocument): string {
   return adminPathOf({ id: clientId });

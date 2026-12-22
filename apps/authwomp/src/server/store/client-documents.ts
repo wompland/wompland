@@ -18,6 +18,13 @@ export class ClientDocumentStore {
     return row === undefined ? undefined : clientDocumentRowSchema.parse(row);
   }
 
+  list(): StoredDocument[] {
+    return this.#db
+      .prepare('SELECT * FROM client_documents')
+      .all()
+      .map((row) => clientDocumentRowSchema.parse(row));
+  }
+
   findByAddress(address: string): StoredDocument | undefined {
     const row = this.#db.prepare('SELECT * FROM client_documents WHERE address = ?').get(address);
     return row === undefined ? undefined : clientDocumentRowSchema.parse(row);
@@ -39,23 +46,27 @@ export class ClientDocumentStore {
     this.#db.prepare('DELETE FROM client_documents WHERE client_id = ?').run(clientId);
   }
 
-  /** Keeps a document. Does nothing when the app's address changed while it was being read. */
-  recordRead({ clientId, address }: StoredDocument, text: string): void {
-    this.#db
+  /**
+   * Keeps a document that was asked for at `askedAt`, and says whether it did. It does not when the
+   * app's address changed meanwhile, or when a document that was asked for later is already here.
+   */
+  recordRead({ clientId, address }: StoredDocument, text: string, askedAt: string): boolean {
+    const { changes } = this.#db
       .prepare(
         `UPDATE client_documents SET document = ?, read_at = ?, failing_since = NULL, failure = NULL
-         WHERE client_id = ? AND address = ?`,
+         WHERE client_id = ? AND address = ? AND (read_at IS NULL OR read_at <= ?)`,
       )
-      .run(text, this.#db.timestamp(), clientId, address);
+      .run(text, askedAt, clientId, address, askedAt);
+    return changes === 1;
   }
 
-  /** Keeps why reading failed, and since when. The last good document stays. */
-  recordFailure({ clientId, address }: StoredDocument, reason: string): void {
+  /** Keeps why a reading that began at `askedAt` failed. The last good document stays. */
+  recordFailure({ clientId, address }: StoredDocument, reason: string, askedAt: string): void {
     this.#db
       .prepare(
         `UPDATE client_documents SET failing_since = COALESCE(failing_since, ?), failure = ?
-         WHERE client_id = ? AND address = ?`,
+         WHERE client_id = ? AND address = ? AND (read_at IS NULL OR read_at <= ?)`,
       )
-      .run(this.#db.timestamp(), reason, clientId, address);
+      .run(askedAt, reason, clientId, address, askedAt);
   }
 }

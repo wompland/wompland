@@ -29,7 +29,7 @@ export interface StoredDocument {
   address: string;
   /** The last document that could be used, as it was read. */
   text?: string;
-  /** When that was. */
+  /** When it was asked for. */
   readAt?: string;
   /** Set while the document cannot be read or used. */
   failure?: DocumentFailure;
@@ -85,6 +85,26 @@ export function parseClientDocument(text: string, source: DocumentSource): AppRe
   return request;
 }
 
+/** What is in one document and not in the one before it, and the other way around, in words. */
+export function differencesBetween(before: AppRequest, after: AppRequest): string[] {
+  const [old, current] = [new Set(partsOf(before)), new Set(partsOf(after))];
+  return [
+    ...[...old.difference(current)].map((part) => `no longer lists ${part}`),
+    ...[...current.difference(old)].map((part) => `now lists ${part}`),
+  ];
+}
+
+function partsOf(request: AppRequest): string[] {
+  const { name, homeUrl, logoUrl, redirectUris, scopes, connects, api } = request;
+  const parts = [`the name ${name}`, `the home page ${homeUrl}`];
+  if (logoUrl !== undefined) parts.push(`the logo ${logoUrl}`);
+  parts.push(...redirectUris.map((uri) => `the redirect URI ${uri}`));
+  parts.push(...scopes.map((scope) => `the scope ${scope}`));
+  if (connects) parts.push(`the scope ${CONNECT_SCOPE}`);
+  if (api !== undefined) parts.push(`the API ${api}`);
+  return parts;
+}
+
 /** Why the app may not have the name or the API it asks for, when another app has it. */
 export function conflictOf(
   { name, api }: AppRequest,
@@ -106,9 +126,10 @@ export function isSameName(a: string, b: string): boolean {
   return plain(a) === plain(b);
 }
 
-/** Enough of a value to recognize it in a message. */
+/** Enough of a value to recognize it in a message, which also goes to the log, on one line. */
 function start(value: string): string {
-  return value.length > 100 ? `${value.slice(0, 100)}…` : value;
+  const line = value.replaceAll(/\p{C}/gu, ' ');
+  return line.length > 100 ? `${line.slice(0, 100)}…` : line;
 }
 
 function parseFields(text: string): z.infer<typeof documentSchema> {

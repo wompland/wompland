@@ -68,7 +68,8 @@ src/
     client-documents.ts   ClientDocuments: fetches the documents of apps and
                           compares them with what is approved
     keys.ts               SigningKeys: create, sign, publish JWKS, rotate, replace
-    key-rotation.ts       checks every day whether the signing key is due for rotation
+    every-day.ts          everyDay(): rotates the signing key when it is due, and
+                          reads the documents of apps
     session.ts            browser session cookie for AuthWomp itself
     oidc.ts               /.well-known/openid-configuration, /jwks, and the
                           routes of the next three
@@ -304,6 +305,10 @@ AuthWomp](../../docs/app-registration.md) has the whole design. In short:
   Nothing stores the difference, so it cannot be out of date.
 - The approve form carries the list of changes that its page showed. AuthWomp works the
   list out again from the stored document, and approves only when the two are the same.
+- AuthWomp reads every document at start and once a day, and an app's document when an admin
+  opens the app. Only a changed home page or logo then applies by itself. What needs an admin
+  is marked in the list of apps and logged, as is each difference from the document before.
+- What an app no longer lists stays approved, until an admin takes it away.
 - An app without an address has its settings typed into a form. So do all public apps.
 
 ### Connections

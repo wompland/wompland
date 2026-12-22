@@ -2,6 +2,8 @@ import type { DestinationName, WompScope } from '@wompland/domain';
 import { html } from 'hono/html';
 import type { AppAccess, Group } from '../core/access.ts';
 import type { User } from '../core/account.ts';
+import { needsAdmin } from '../core/client-changes.ts';
+import type { DocumentState } from '../core/client-changes.ts';
 import type { Client } from '../core/client.ts';
 import {
   DESTINATION_LABELS,
@@ -17,11 +19,13 @@ import { templatesCard } from './email-templates.ts';
 import { groupCheckboxes, groupsCard } from './groups.ts';
 import { keysCard } from './keys.ts';
 import type { Html } from './layout.ts';
-import { layout } from './layout.ts';
+import { layout, minute } from './layout.ts';
 
 export function adminPage(props: {
   user: User;
   clients: Client[];
+  /** How the apps that have an address stand. */
+  documents: DocumentState[];
   templates: EmailTemplate[];
   mailOn: boolean;
   users: User[];
@@ -38,12 +42,20 @@ export function adminPage(props: {
   return layout(
     { title: 'Admin', user: props.user },
     html`<h1 class="text-h1 font-extrabold">Admin</h1>
-      ${clientsCard(props.clients, props.groups)} ${templatesCard(props.templates, props.mailOn)}
+      ${clientsCard(props)} ${templatesCard(props.templates, props.mailOn)}
       ${groupsCard(props.groups)} ${usersCard(props, groupNames)} ${keysCard(props.keys)}`,
   );
 }
 
-function clientsCard(clients: Client[], groups: Group[]): Html {
+function clientsCard({
+  clients,
+  documents,
+  groups,
+}: {
+  clients: Client[];
+  documents: DocumentState[];
+  groups: Group[];
+}): Html {
   return html`<section class="card bg-base-100 border-base-300 border-2">
     <div class="card-body gap-4">
       <div class="flex items-center justify-between gap-4">
@@ -60,6 +72,7 @@ function clientsCard(clients: Client[], groups: Group[]): Html {
                     <span class="flex flex-col">
                       <a class="link font-semibold" href="${adminPathOf(client)}">${client.name}</a>
                       <code class="text-label text-base-content/70 font-mono">${client.id}</code>
+                      ${documentStatus(documents.find((state) => state.client.id === client.id))}
                     </span>
                     <span class="text-small text-base-content/70"
                       >${accessSummary(client.access, groups)}</span
@@ -70,6 +83,23 @@ function clientsCard(clients: Client[], groups: Group[]): Html {
       }
     </div>
   </section>`;
+}
+
+function documentStatus(state: DocumentState | undefined): Html {
+  if (state === undefined) return html``;
+  const { review, failure } = state;
+  return html`${
+    review !== undefined && needsAdmin(review)
+      ? html`<span class="badge badge-warning mt-1">Something to review</span>`
+      : ''
+  }
+  ${
+    failure === undefined
+      ? ''
+      : html`<span class="text-label text-base-content/70"
+          >Not read since ${minute(Date.parse(failure.since))}</span
+        >`
+  }`;
 }
 
 function accessSummary(access: AppAccess, groups: Group[]): string {
