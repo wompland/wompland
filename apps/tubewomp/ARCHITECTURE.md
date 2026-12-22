@@ -441,8 +441,10 @@ URLs, `/health`, `/favicon.svg` and `/shared/*` come before sign-in in
 
 Other womps can ask for a person's published OPML lists at
 `GET /shared/opml-lists`, as RiverWomp does to offer them as rivers. The asking
-womp sends the person's AuthWomp access token, and TubeWomp asks AuthWomp whose
-it is. The answer holds only titles, slugs and URLs that are public already.
+womp sends a token that AuthWomp made for TubeWomp, with the scope
+`tubewomp.titles.read`, and TubeWomp checks it against AuthWomp's published keys.
+Until RiverWomp's move to these tokens is done, it also takes the access token of a
+sign-in. The answer holds only titles, slugs and URLs that are public already.
 
 The admin's header has a menu of every womp the person may use, from
 `/auth/apps`. Below them it shows who is signed in, from `/auth/me`, with a

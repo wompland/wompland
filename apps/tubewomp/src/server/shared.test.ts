@@ -4,6 +4,7 @@ import type { Url } from '@wompland/domain';
 import type { Hono } from 'hono';
 import { formats } from '../core/formats/index.ts';
 import { chain, publish, source } from '../core/pipe-fixtures.ts';
+import type { SignIn } from './app.ts';
 import { sharedRoutes } from './shared.ts';
 import type { OwnerId } from './store.ts';
 import { ownerId, Store } from './store.ts';
@@ -16,10 +17,15 @@ let shared: Hono;
 
 beforeEach(() => {
   store = new Store(':memory:');
-  // Checking tokens is tested in @wompland/oidc-client; here the token is the account id.
-  const bearerSubject = (c: { req: { header(name: string): string | undefined } }) =>
-    Promise.resolve(c.req.header('authorization')?.slice('Bearer '.length));
-  shared = sharedRoutes(store, { appUrl: 'https://tube.example', bearerSubject });
+  // Checking tokens is tested in @wompland/oidc-client; here one is `<scope> for <account id>`.
+  const requirePersonTokenOrAccessToken: SignIn['requirePersonTokenOrAccessToken'] =
+    (scope) => async (c, next) => {
+      const [token, sub] = (c.req.header('authorization') ?? '').split(' for ');
+      if (token !== `Bearer ${scope}` || sub === undefined) return c.text('No', 401);
+      c.set('caller', { sub });
+      return next();
+    };
+  shared = sharedRoutes(store, { appUrl: 'https://tube.example', requirePersonTokenOrAccessToken });
 });
 
 afterEach(() => store.close());
@@ -45,7 +51,9 @@ function opml(title: string) {
 }
 
 const listsFor = (owner: OwnerId) =>
-  shared.request('/opml-lists', { headers: { authorization: `Bearer ${owner}` } });
+  shared.request('/opml-lists', {
+    headers: { authorization: `Bearer tubewomp.titles.read for ${owner}` },
+  });
 
 describe('GET /shared/opml-lists', () => {
   it('lists the OPML the person has published, at its public URL', async () => {

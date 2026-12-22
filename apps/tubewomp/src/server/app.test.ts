@@ -275,7 +275,7 @@ const headerSignIn: SignIn = {
   },
   signedIn: (c) => Promise.resolve(c.req.header('x-person') !== undefined),
   appUrl: 'https://tube.example',
-  bearerSubject: () => Promise.resolve(undefined),
+  requirePersonTokenOrAccessToken: () => (c) => Promise.resolve(c.text('No', 401)),
 };
 
 describe('the homepage', () => {
