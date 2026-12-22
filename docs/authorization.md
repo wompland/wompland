@@ -61,7 +61,7 @@ In this order, in `@wompland/oidc-client`, so that no womp writes its own checks
    form is ignored.
 2. `typ` is `at+jwt` and `alg` is `RS256`. Both are fixed in code, never taken from
    the token. An ID token fails here.
-3. `kid` names a published key, and the signature is right.
+3. `kid` is present and names a published key, and the signature is right.
 4. `iss` is the configured `OIDC_ISSUER`.
 5. `aud` is a string equal to the receiver's own `APP_URL`. A list is refused.
 6. `exp` has not passed and `iat` is not in the future, give or take 5 seconds.
@@ -88,10 +88,12 @@ A receiver keeps AuthWomp's keys in memory.
   `kid`. It does so for an unknown `kid` at most once every 30 seconds, so bad
   tokens cannot make it flood AuthWomp.
 - When that fetch fails, it goes on with the keys it has, for up to an hour after
-  the last successful one. After that it answers 503.
+  the last successful one. It tries again at most once every 30 seconds. After the
+  hour it answers 503.
 
-`jose` does the first part. The second needs code: past its cache age,
-`createRemoteJWKSet` refuses every token when the fetch fails.
+`createRemoteJWKSet` of `jose` does only the first part: past its cache age, it refuses
+every token when the fetch fails. `@wompland/oidc-client` therefore keeps the keys
+itself, and checks ID tokens against the same ones.
 
 ## Getting a token
 

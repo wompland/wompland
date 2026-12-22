@@ -6,6 +6,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { OidcConfig } from './config.ts';
 import type { OidcEnv, SignedInUser } from './oidc-client.ts';
 import { OidcClient } from './oidc-client.ts';
+import { Sealer } from './sealed.ts';
 
 const ISSUER = 'https://auth.example';
 const APP_URL = 'https://app.example';
@@ -328,6 +329,67 @@ describe('telling whether a request is signed in', () => {
     provider.recheck = 'refuse';
     pass(15 * MINUTE + 1);
     assert.deepEqual(await signedIn({ cookie }), { signedIn: false });
+  });
+});
+
+describe('asking for scopes at other womps', () => {
+  /** The womp after a deploy that needs a scope, on the same cookies. */
+  let upgraded: Hono<OidcEnv>;
+
+  beforeEach(() => {
+    const client = new OidcClient({
+      config,
+      cookiePrefix: 'app',
+      wompScopes: ['opmlwomp.titles.read', 'tubewomp.titles.read'],
+      fetch: provider.fetch,
+      now: () => now,
+    });
+    upgraded = new Hono<OidcEnv>();
+    upgraded.route('/', client.routes);
+    upgraded.get('/grant', async (c) => c.json({ grant: (await client.signInGrant(c)) ?? null }));
+    upgraded.get('/', client.requireUser, (c) => c.text('home'));
+  });
+
+  const grant = async (cookie: string) =>
+    (await upgraded.request('/grant', { headers: { cookie } })).json();
+
+  it('names them in the sign-in request', async () => {
+    const login = await upgraded.request('/auth/login');
+    const authorize = new URL(login.headers.get('location') ?? '');
+    assert.equal(
+      authorize.searchParams.get('scope'),
+      'openid profile email opmlwomp.titles.read tubewomp.titles.read',
+    );
+  });
+
+  it('signs a person from before in again, once, though no scope is granted', async () => {
+    const before = cookiesFrom(await signIn());
+    const page = await upgraded.request('/', { headers: { ...PAGE, cookie: before } });
+    assert.equal(page.headers.get('location'), '/auth/login?return_to=%2F');
+    assert.deepEqual(await grant(before), { grant: null });
+    app = upgraded;
+    const after = cookiesFrom(await signIn());
+    assert.equal((await upgraded.request('/', { headers: { cookie: after } })).status, 200);
+    assert.deepEqual(await grant(after), { grant: { refreshToken: 'refresh-1' } });
+  });
+
+  it('keeps a session from a version that recorded no scopes, when the womp needs none', async () => {
+    const sealer = new Sealer(config.sessionSecret, () => now);
+    const [name, sealed] = cookiesFrom(await signIn()).split('=');
+    const { wompScopes, ...older } = (await sealer.unseal(sealed)) ?? {};
+    assert.equal(wompScopes, '');
+    const cookie = `${name}=${await sealer.seal(older, DAY)}`;
+    assert.equal((await app.request('/api/secret', { headers: { cookie } })).status, 200);
+  });
+
+  it('still tells the provider who signs out from a session from before', async () => {
+    const cookie = cookiesFrom(await signIn());
+    const response = await upgraded.request('/auth/logout', {
+      method: 'POST',
+      headers: { cookie, origin: APP_URL },
+    });
+    const location = new URL(response.headers.get('location') ?? '');
+    assert.equal(location.searchParams.get('id_token_hint'), provider.lastIdToken);
   });
 });
 
