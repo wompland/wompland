@@ -233,8 +233,7 @@ pick one. Two people can publish the same slug.
 **Usernames change.** AuthWomp owns usernames and lets people change them, so
 pipes belong to account ids and the `usernames` table only maps names to them.
 Each signed-in request brings the person's username and when AuthWomp confirmed
-it, so a rename arrives when they next open TubeWomp, at most 15 minutes after
-they made it. Their newest name is the current one. Their account id and their
+it, so a rename arrives when they next open TubeWomp. Their newest name is the current one. Their account id and their
 earlier names answer 301 to it, until someone else is confirmed later as the
 holder of an earlier name. Redirects may be cached for a day only, since a name
 can change hands.
@@ -417,7 +416,8 @@ pipe has asked for in 30 days are deleted at startup and once a day.
 The admin and `/api/*` sign in with AuthWomp through `@wompland/oidc-client`,
 when its settings are present. TubeWomp keeps no users of its own.
 AuthWomp decides who may use it, from the groups an admin chose for it there,
-and TubeWomp asks again every 15 minutes. Someone who loses access cannot
+and TubeWomp asks again as they use it. Signing out of AuthWomp or of any womp
+signs them out here too. Someone who loses access cannot
 open the admin, but their schedules still run and their published URLs still
 work.
 

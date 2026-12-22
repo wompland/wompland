@@ -309,7 +309,7 @@ grants are not listed, because they end by themselves.
 
 | What happens                                           | Sign-in grant              | Connection                 |
 | ------------------------------------------------------ | -------------------------- | -------------------------- |
-| The person signs out of the womp                       | The womp forgets it        | Continues                  |
+| The person signs out of AuthWomp, or of any womp       | Ends, in that browser      | Continues                  |
 | 30 days pass                                           | Ends                       | Continues                  |
 | The person clicks **Disconnect**                       | Continues                  | Ends                       |
 | An admin blocks the account, or the account is deleted | Ends                       | Ends                       |

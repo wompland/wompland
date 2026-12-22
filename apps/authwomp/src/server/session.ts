@@ -48,9 +48,12 @@ export class Sessions {
     });
   }
 
+  /** Signs the browser out here, and out of every app the person opened with this session. */
   end(c: Context): void {
     const id = getCookie(c, SESSION_COOKIE);
     if (id === undefined) return;
+    const session = this.#store.sessions.find(id);
+    if (session !== undefined) this.#store.grants.revokeSignIn(session);
     this.#store.sessions.delete(id);
     deleteCookie(c, SESSION_COOKIE, { path: '/', secure: this.#secure });
   }

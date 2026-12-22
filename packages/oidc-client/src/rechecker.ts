@@ -2,8 +2,13 @@ import { log } from '@wompland/telemetry';
 import { decodeJwt } from 'jose';
 import type { Provider, VerifiedTokens } from './provider.ts';
 
-/** How often to ask the provider whether the person may still use the womp. */
-const RECHECK_SECONDS = 15 * 60;
+/**
+ * How long an answer of the provider counts. Long enough for the requests of one page, and so
+ * short that someone who signs out at AuthWomp finds themselves signed out here too.
+ */
+const RECHECK_SECONDS = 5;
+/** How long a session lasts when the provider gave nothing to ask it again with. */
+const UNCHECKABLE_LIMIT_SECONDS = 15 * 60;
 /** How long after the last check a session lasts while the provider cannot be reached. */
 const UNCHECKED_LIMIT_SECONDS = 60 * 60;
 /** How long to wait before asking a provider that gave no answer again. */
@@ -14,7 +19,7 @@ export interface Session {
   /** Names the person, and is the hint the provider wants at sign-out. Verified when we got it. */
   idToken: string;
   accessToken: string;
-  /** Without one the provider cannot be asked again, so the session lasts until its first recheck. */
+  /** Without one the provider cannot be asked again, so the session is short. */
   refreshToken?: string;
   /** When the provider last said the person may use the womp, in seconds since the epoch. */
   checkedAt: number;
@@ -51,7 +56,7 @@ export class Rechecker {
   async current(stored: Session): Promise<Session | undefined> {
     const known = this.#checks.get(stored.idToken);
     const session = known === undefined ? stored : known.session;
-    if (session === undefined || this.#uncheckedFor(session) < RECHECK_SECONDS) return session;
+    if (session === undefined || this.#uncheckedFor(session) < trustedFor(session)) return session;
     if (known === undefined || this.#seconds() >= known.retryAt) {
       await this.#askOnce(stored.idToken, session);
     }
@@ -112,6 +117,10 @@ export class Rechecker {
       if (check.expiresAt <= now) this.#checks.delete(key);
     }
   }
+}
+
+function trustedFor({ refreshToken }: Session): number {
+  return refreshToken === undefined ? UNCHECKABLE_LIMIT_SECONDS : RECHECK_SECONDS;
 }
 
 export function sessionFrom(

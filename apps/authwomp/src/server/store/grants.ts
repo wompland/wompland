@@ -4,6 +4,7 @@ import type { ClientId, UserId } from '../../core/ids.ts';
 import { hashToken, randomToken } from '../../core/ids.ts';
 import type { Database } from './database.ts';
 import { codeRowSchema, refreshRowSchema, tokenRowSchema } from './rows.ts';
+import type { Session } from './sessions.ts';
 
 const MINUTE = 60_000;
 export const CODE_LIFETIME_MS = MINUTE;
@@ -102,6 +103,22 @@ export class GrantStore {
       .run(codeHash, expiresAt + REFRESH_TOKEN_LIFETIME_MS);
     if (expiresAt <= this.#db.now()) return undefined;
     return { ...codeRowSchema.parse(row), codeHash };
+  }
+
+  /**
+   * Ends what apps got from one sign-in to AuthWomp, so that they stop letting the person in.
+   * The time of that sign-in tells it from the person's other browsers.
+   */
+  revokeSignIn({ userId, authTime }: Session): void {
+    const signIn = 'user_id = ? AND auth_time = ?';
+    for (const statement of [
+      `DELETE FROM codes WHERE ${signIn}`,
+      `DELETE FROM access_tokens WHERE code_hash IN
+         (SELECT code_hash FROM refresh_tokens WHERE ${signIn})`,
+      `DELETE FROM refresh_tokens WHERE ${signIn}`,
+    ]) {
+      this.#db.prepare(statement).run(userId, authTime);
+    }
   }
 
   /** Revokes every code and token the user holds, for every app. */

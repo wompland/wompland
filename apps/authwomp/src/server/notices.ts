@@ -5,12 +5,15 @@ import { PROFILE_PROBLEMS } from '../core/profile.ts';
 const NOTICES = {
   linked: { tone: 'success', text: 'Sign-in added. You can now use it to sign in to WompLand.' },
   'identity-removed': { tone: 'success', text: 'Sign-in removed.' },
-  renamed: { tone: 'success', text: 'Name saved. Womps see it within 15 minutes.' },
+  renamed: { tone: 'success', text: 'Name saved. Womps see it when you next open them.' },
   'bad-name': { tone: 'warning', text: `${PROFILE_PROBLEMS['bad-name']} Your name is unchanged.` },
-  'username-saved': { tone: 'success', text: 'Username saved. Womps see it within 15 minutes.' },
+  'username-saved': {
+    tone: 'success',
+    text: 'Username saved. Womps see it when you next open them.',
+  },
   'primary-email-saved': {
     tone: 'success',
-    text: 'Primary email saved. Womps see it within 15 minutes.',
+    text: 'Primary email saved. Womps see it when you next open them.',
   },
   'passkey-added': { tone: 'success', text: 'Passkey added. You can now sign in with it.' },
   'passkey-removed': { tone: 'success', text: 'Passkey removed.' },

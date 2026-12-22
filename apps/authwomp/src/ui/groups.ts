@@ -117,7 +117,7 @@ export function userGroupsPage(props: {
             ${groupCheckboxes(props.groups, props.memberOf)}
           </fieldset>
           <p class="text-label text-base-content/70">
-            Apps notice a change within 15 minutes, or at the person's next sign-in.
+            Apps notice a change when the person next opens a page.
           </p>
           <div class="card-actions">
             <button class="btn btn-primary" type="submit">Save</button>

@@ -399,9 +399,12 @@ the browser does not end it.
   part of OpenID Connect. It accepts the access token and returns
   `{ apps: [{ name, url, logo? }] }`: the person's account page, then each app
   they may use that has an App URL, so that every womp can show the same menu.
+- **Signing out** of AuthWomp, at `/logout` or `/end-session`, ends the codes and tokens
+  that apps got from that session. A womp then hears no at its next check, seconds later.
+  The person and `auth_time` tell which tokens those are, so other browsers stay signed
+  in. Connections continue.
 - **End session** (`/end-session`, RP-Initiated Logout 1.0) signs a person
-  out of AuthWomp for an app, and so out of every app that would sign them
-  straight back in. It takes `id_token_hint`, `client_id`,
+  out of AuthWomp for an app, and so out of every app. It takes `id_token_hint`, `client_id`,
   `post_logout_redirect_uri` and `state`. When the hint is an ID token
   AuthWomp signed for the person signed in here (expired is fine, since a
   session outlives the one-hour token) and for the client named, it signs
