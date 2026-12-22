@@ -1,3 +1,4 @@
+import { log } from '@wompland/telemetry';
 import type { JWK, JWTPayload } from 'jose';
 import {
   calculateJwkThumbprint,
@@ -9,7 +10,7 @@ import {
   SignJWT,
 } from 'jose';
 import type { SigningKeyStatus } from '../core/signing-key.ts';
-import { KEY_OVERLAP_MS, statusOfKeys } from '../core/signing-key.ts';
+import { isRotationDue, KEY_OVERLAP_MS, statusOfKeys } from '../core/signing-key.ts';
 import type { RsaJwk } from './store/rows.ts';
 import { rsaJwkSchema } from './store/rows.ts';
 import type { SigningKeyStore, StoredSigningKey } from './store/signing-keys.ts';
@@ -64,7 +65,12 @@ export class SigningKeys {
   /** Publishes a new key that takes over in a day. Does nothing while one is already waiting. */
   async rotate(): Promise<void> {
     const key = await newKey(this.#now() + KEY_OVERLAP_MS);
-    if (!this.list().some(({ state }) => state === 'next')) this.#store.add(key);
+    if (this.#store.addUnlessOneWaits(key)) logRotation(key);
+  }
+
+  /** Rotates a key that has signed for a year, so that nobody has to remember to. */
+  async rotateWhenDue(): Promise<void> {
+    if (isRotationDue(this.#store.list(), this.#now())) await this.rotate();
   }
 
   /**
@@ -114,6 +120,15 @@ export class SigningKeys {
       if (isReplaced && jwk.d !== undefined) this.#store.replaceJwk(kid, publicHalf(jwk));
     }
   }
+}
+
+/** Says when a rollback is safe again: AuthWomp before 1.9.0 publishes only the newest key. */
+function logRotation({ kid, signsFrom }: StoredSigningKey): void {
+  const takesOver = new Date(signsFrom).toISOString();
+  const isDone = new Date(signsFrom + KEY_OVERLAP_MS).toISOString();
+  log.info(
+    `Rotating the signing key: ${kid} signs from ${takesOver}. Do not roll back to AuthWomp before 1.9.0 until ${isDone}`,
+  );
 }
 
 async function newKey(signsFrom: number): Promise<StoredSigningKey> {

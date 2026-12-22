@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it } from 'node:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from 'jose';
-import { KEY_OVERLAP_MS } from '../core/signing-key.ts';
+import { KEY_LIFETIME_MS, KEY_OVERLAP_MS } from '../core/signing-key.ts';
 import { SigningKeys } from './keys.ts';
 import { Store } from './store/store.ts';
 import { TestClock } from './testing.ts';
@@ -101,6 +105,91 @@ describe('a planned rotation', () => {
     await Promise.all([keys.rotate(), keys.rotate()]);
     await keys.rotate();
     assert.equal(publishedKids().length, 2);
+  });
+});
+
+describe('the yearly rotation', () => {
+  it('starts within a day of the key being a year old', async () => {
+    clock.advance(KEY_LIFETIME_MS - 1);
+    await keys.rotateWhenDue();
+    assert.equal(publishedKids().length, 1);
+    clock.advance(1);
+    await keys.rotateWhenDue();
+    assert.equal(publishedKids().length, 2);
+  });
+
+  it('counts the year from when the key began to sign', async () => {
+    await keys.rotate();
+    clock.advance(KEY_LIFETIME_MS);
+    await keys.rotateWhenDue();
+    assert.equal(publishedKids().length, 1);
+    clock.advance(KEY_OVERLAP_MS);
+    await keys.rotateWhenDue();
+    assert.equal(publishedKids().length, 2);
+  });
+
+  it('leaves a key alone when an admin has already started a rotation', async () => {
+    clock.advance(KEY_LIFETIME_MS);
+    await keys.rotate();
+    const waiting = publishedKids();
+    await keys.rotateWhenDue();
+    assert.deepEqual(publishedKids(), waiting);
+  });
+
+  it('says once in the log that it started', async (test) => {
+    const lines: string[] = [];
+    test.mock.method(console, 'info', (line: string) => lines.push(line));
+    await keys.rotateWhenDue();
+    clock.advance(KEY_LIFETIME_MS);
+    await keys.rotateWhenDue();
+    await keys.rotateWhenDue();
+    assert.equal(lines.length, 1);
+    assert.match(lines[0] ?? '', /signs from 2027-01-02T00:00:00.000Z/);
+  });
+});
+
+describe('a database file', () => {
+  let folder: string;
+  let path: string;
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'authwomp-'));
+    path = join(folder, 'authwomp.db');
+  });
+
+  afterEach(() => rmSync(folder, { recursive: true }));
+
+  it('gets one rotation when two servers share it', async () => {
+    const stores = [new Store(path, clock.now), new Store(path, clock.now)];
+    const servers: SigningKeys[] = [];
+    for (const { signingKeys } of stores) {
+      servers.push(await SigningKeys.open(signingKeys, clock.now));
+    }
+    clock.advance(KEY_LIFETIME_MS);
+    await Promise.all(servers.map((each) => each.rotateWhenDue()));
+    assert.equal(servers[0]?.list().length, 2);
+    for (const each of stores) each.close();
+  });
+
+  it('dates a key from before rotation existed by when it was made', async () => {
+    const [stored] = store.signingKeys.list();
+    const old = new DatabaseSync(path);
+    old.exec(
+      'CREATE TABLE signing_keys (kid TEXT PRIMARY KEY, private_jwk TEXT NOT NULL, created_at TEXT NOT NULL)',
+    );
+    old
+      .prepare('INSERT INTO signing_keys VALUES (?, ?, ?)')
+      .run(stored?.kid ?? '', JSON.stringify(stored?.jwk), new Date(clock.ms).toISOString());
+    old.close();
+    const upgraded = new Store(path, clock.now);
+    const upgradedKeys = await SigningKeys.open(upgraded.signingKeys, clock.now);
+    clock.advance(KEY_LIFETIME_MS - 1);
+    await upgradedKeys.rotateWhenDue();
+    assert.equal(upgradedKeys.list().length, 1);
+    clock.advance(1);
+    await upgradedKeys.rotateWhenDue();
+    assert.equal(upgradedKeys.list().length, 2);
+    upgraded.close();
   });
 });
 

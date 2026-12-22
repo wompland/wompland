@@ -7,6 +7,9 @@ const DAY = 24 * 60 * 60_000;
  */
 export const KEY_OVERLAP_MS = DAY;
 
+/** How long a key signs before AuthWomp replaces it by itself. */
+export const KEY_LIFETIME_MS = 365 * DAY;
+
 /**
  * - `next`: published, so that every womp knows it before it signs anything.
  * - `active`: signs. There is always exactly one.
@@ -27,7 +30,7 @@ export type SigningKeyStatus<Key extends ScheduledKey> = Key & {
   replacedAt?: number;
 };
 
-/** What each key is for at `now`. It follows from the times alone, so nothing has to run on a schedule. */
+/** What each key is for at `now`. It follows from the times alone. */
 export function statusOfKeys<Key extends ScheduledKey>(
   keys: Key[],
   now: number,
@@ -38,6 +41,12 @@ export function statusOfKeys<Key extends ScheduledKey>(
     if (replacedAt === undefined) return { ...key, state: key.signsFrom > now ? 'next' : 'active' };
     return { ...key, replacedAt, state: stateOf(key.signsFrom, replacedAt, now) };
   });
+}
+
+/** Whether the key that signs has done so for its whole lifetime. */
+export function isRotationDue(keys: ScheduledKey[], now: number): boolean {
+  const active = statusOfKeys(keys, now).find(({ state }) => state === 'active');
+  return active !== undefined && active.signsFrom + KEY_LIFETIME_MS <= now;
 }
 
 function stateOf(signsFrom: number, replacedAt: number, now: number): SigningKeyState {

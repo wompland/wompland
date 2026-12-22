@@ -76,13 +76,19 @@ Do this once, before the first deploy.
 
 ## Replacing the signing key
 
-**About once a year**, open `/admin` and click **Rotate signing key** under **Signing
-keys**. The new key is published at once and signs a day later. The old one stays
-published for a day after that. There is nothing else to do, and nobody notices.
+**Once a year, AuthWomp does this by itself.** It checks the age of its key when it
+starts and once a day. The new key is published at once and signs a day later. The old
+one stays published for a day after that. There is nothing to do, and nobody notices.
+To replace the key sooner, open `/admin` and click **Rotate signing key** under
+**Signing keys**.
 
-For those two days, do not roll back to a version from before key rotation unless you
-have to. It publishes only the newest key, so tokens signed with the other one stop
-working.
+For those two days, do not roll back to a version before 1.9.0 unless you have to. It
+publishes only the newest key, so tokens signed with the other one stop working. When a
+rotation starts, the log says so and when it is done. `/admin` shows it too:
+
+```sh
+ssh wompland01web 'docker compose --project-directory /opt/stacks/authwomp logs | grep "Rotating the signing key"'
+```
 
 **When the key may have leaked**, such as through a copy of the database or a backup:
 
