@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.1](https://github.com/wompland/wompland/compare/riverwomp-v1.9.0...riverwomp-v1.9.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **riverwomp:** sign people out when they sign out of AuthWomp ([074e6e1](https://github.com/wompland/wompland/commit/074e6e178987179780adf5cd00ac486e77fd2b8d))
+* sign people out of every womp when they sign out ([e32d0f2](https://github.com/wompland/wompland/commit/e32d0f2f2472e0e3f02126f418f1f27d7b6bd376))
+
 ## [1.9.0](https://github.com/wompland/wompland/compare/riverwomp-v1.8.0...riverwomp-v1.9.0) (2026-12-22)
 
 

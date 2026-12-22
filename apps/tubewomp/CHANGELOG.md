@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.14.1](https://github.com/wompland/wompland/compare/tubewomp-v1.14.0...tubewomp-v1.14.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* sign people out of every womp when they sign out ([e32d0f2](https://github.com/wompland/wompland/commit/e32d0f2f2472e0e3f02126f418f1f27d7b6bd376))
+* **tubewomp:** sign people out when they sign out of AuthWomp ([4c19a4a](https://github.com/wompland/wompland/commit/4c19a4a8d30ecd7cea7f8f6634338b91857307cd))
+
 ## [1.14.0](https://github.com/wompland/wompland/compare/tubewomp-v1.13.0...tubewomp-v1.14.0) (2026-12-22)
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.1](https://github.com/wompland/wompland/compare/authwomp-v1.11.0...authwomp-v1.11.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **authwomp:** sign people out of every womp when they sign out ([bd1acc5](https://github.com/wompland/wompland/commit/bd1acc58a541556fd27c8f0716f8f6b7edc333f3))
+* sign people out of every womp when they sign out ([e32d0f2](https://github.com/wompland/wompland/commit/e32d0f2f2472e0e3f02126f418f1f27d7b6bd376))
+
 ## [1.11.0](https://github.com/wompland/wompland/compare/authwomp-v1.10.0...authwomp-v1.11.0) (2026-12-22)
 
 
