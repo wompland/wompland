@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.0](https://github.com/wompland/wompland/compare/riverwomp-v1.7.0...riverwomp-v1.8.0) (2026-12-22)
+
+
+### Features
+
+* move the shared lists to the new tokens ([8840d12](https://github.com/wompland/wompland/commit/8840d1227334a8e52cc04868e0dc8b5031709b79))
+* **riverwomp:** ask other womps for lists with a token for each ([c29fc00](https://github.com/wompland/wompland/commit/c29fc007c25855360ac36c719c5ad9382a4fd586))
+
 ## [1.7.0](https://github.com/wompland/wompland/compare/riverwomp-v1.6.0...riverwomp-v1.7.0) (2026-12-21)
 
 

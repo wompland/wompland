@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.10.0](https://github.com/wompland/wompland/compare/oidc-client-v0.9.1...oidc-client-v0.10.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **oidc-client:** accessToken, bearerSubject and requirePersonTokenOrAccessToken are gone.
+
+### Features
+
+* move the shared lists to the new tokens ([8840d12](https://github.com/wompland/wompland/commit/8840d1227334a8e52cc04868e0dc8b5031709b79))
+* **oidc-client:** remove bearerSubject ([01fc1fe](https://github.com/wompland/wompland/commit/01fc1fe601905731d2b6c9bbb10b619e5541ed6e)), refs [#126](https://github.com/wompland/wompland/issues/126)
+* **oidc-client:** request and check tokens between womps ([8eeed4f](https://github.com/wompland/wompland/commit/8eeed4f084dffb4042f9a57b2dd9f62c9727e309))
+* **oidc-client:** request and check tokens between womps ([1213a42](https://github.com/wompland/wompland/commit/1213a42ece933873a32a8adb3d037b2d4bdea0df)), refs [#125](https://github.com/wompland/wompland/issues/125)
+* **oidc-client:** take both kinds of token while womps move ([33427bf](https://github.com/wompland/wompland/commit/33427bfc72ac897eb1a2f308545ea8379e3ef071))
+* take only the new tokens for the shared lists ([5c80100](https://github.com/wompland/wompland/commit/5c80100f308a6c1eaed87e97c9d9d6f8ea3cf76e))
+
 ## [0.9.1](https://github.com/wompland/wompland/compare/oidc-client-v0.9.0...oidc-client-v0.9.1) (2026-12-17)
 
 
