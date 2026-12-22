@@ -49,6 +49,15 @@ Do this once, before the first deploy.
 
 6. **Deploy.** Run `scripts/deploy-app` with the release tag.
 
+## Other womps
+
+OpmlWomp needs only AuthWomp. It can also use this womp, when its address is in
+`.env`:
+
+| Setting         | Womp      | What it adds                                                 |
+| --------------- | --------- | ------------------------------------------------------------ |
+| `RIVERWOMP_URL` | RiverWomp | A list's page says which of its feeds RiverWomp finds broken |
+
 ## Backups
 
 `data/opmlwomp.db` holds everyone's lists and usernames. web01's daily
