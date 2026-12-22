@@ -1,7 +1,7 @@
 # How a womp registers with AuthWomp
 
-This is the design for #154. #155 to #160, #161 and #162 build it. Until those are done, it describes
-what will be true, not what is.
+This is the design for #154. #155 to #162 build it. Until those are done,
+it describes what will be true, not what is.
 
 Today an admin types everything AuthWomp knows about an app into `/admin`: its name,
 redirect URI, home page, logo, API, address and scopes. All of that is already in the
@@ -33,8 +33,12 @@ them.
 ## The document
 
 `@wompland/oidc-client` serves it at `/auth/client.json`, next to the other addresses of
-the sign-in. It is made from the options and settings that the sign-in itself uses, so
-what a womp publishes is what it does.
+the sign-in. It is made from the options of the womp's `OidcClient`, which declare its API
+and every scope it asks for.
+
+**Code can use only what is declared.** Calling another womp with a scope that is not in
+the options throws, and so does protecting a route with a scope that is not of the womp's
+own API. The document and the code can then not say different things.
 
 ```json
 {
@@ -68,8 +72,9 @@ The document is public. It holds no secret, and nothing in it is secret.
 
 AuthWomp fetches the document over https, with a time limit of 5 seconds and a size limit
 of 16 KB. It does not follow redirects, and refuses private addresses, with
-`@wompland/outbound`. An AuthWomp whose own issuer is on localhost also takes http and
-private addresses, for development.
+`@wompland/outbound`. `AUTHWOMP_ALLOW_PRIVATE_NETWORKS=1` allows private addresses, for
+someone who runs their womps on a home network or a VPN such as Tailscale. It is on by
+itself when AuthWomp's own issuer is on localhost, where http is allowed too.
 
 It then refuses a document as a whole when:
 
@@ -119,20 +124,29 @@ says which ones have something to review, and the log has a line for it.
 
 ### What waits for an admin
 
-| Change                                          | What happens                                                       |
-| ----------------------------------------------- | ------------------------------------------------------------------ |
-| Logo or home page                               | Applies by itself. It is always on the app's own origin            |
-| Name                                            | Waits. People see it on the **Connect** page and trust it          |
-| Redirect URI                                    | Waits. Codes are sent there                                        |
-| API                                             | Waits. Tokens are made for it                                      |
-| A new scope, or `offline_access`                | Waits                                                              |
-| A scope or `offline_access` no longer asked for | Stays approved. `/admin` shows it with a button to take it away    |
-| The app moves to another address                | Never from a document. An admin changes the address, then approves |
+| Change                                                             | What happens                                                                                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Logo or home page                                                  | A changed one applies by itself. It is always on the app's own origin. The first one waits, because it puts the app in the menu |
+| Name                                                               | Waits. People see it on the **Connect** page and trust it                                                                       |
+| A new redirect URI                                                 | Waits. Codes are sent there                                                                                                     |
+| API                                                                | Waits. Tokens are made for it                                                                                                   |
+| A new scope, or `offline_access`                                   | Waits                                                                                                                           |
+| A scope, `offline_access` or redirect URI that is no longer listed | Stays approved, and goes on working. `/admin` asks whether to take it away                                                      |
+| The app moves to another address                                   | Never from a document. An admin changes the address, then approves                                                              |
 
 **What an app stops asking for stays approved**, because the usual reason is a womp that
 went back to an older version. When it goes forward again, nothing needs approving and
-nobody notices. The app is not using the scope in the meantime, since it does not ask for
-it. An admin takes it away when it is gone for good.
+nobody notices. The same holds for a redirect URI: without the old one, going back would
+stop everyone from signing in.
+
+It is also still usable. The app can get a token with that scope at any time, so an admin
+should take it away when it is gone for good. Until then it counts as something to review,
+and the app's page has a **Take away** button for it. AuthWomp never takes it away by
+itself, because it cannot tell a rollback from a removal.
+
+AuthWomp logs each difference between a document and the one before it. A scope that an
+app stops asking for and later asks for again is therefore in the log, although nobody had
+to approve it.
 
 **A changed redirect URI, name or API must work before and after.** The womp and the
 approval never change at the same moment. A womp that moves its callback lists both
@@ -141,8 +155,13 @@ addresses for one release.
 ### Approving
 
 The page shows each change next to what is approved now, and one **Approve** button for
-all of them. The form carries a hash of the document that the page showed. When AuthWomp
-has read a different one since, it shows the page again in place of saving.
+all of them. The form carries the list of changes that the page showed. AuthWomp works the
+changes out again when it is sent, and shows the page again when they differ.
+
+Comparing only the document would not be enough. The changes also depend on what is
+approved, on which APIs are here, and on which scopes this AuthWomp knows. Any of these
+can change while the page is open. The **Connect** page already compares what it showed in
+this way.
 
 ### An approval works at once
 
@@ -166,7 +185,10 @@ womp, as RiverWomp's form does now.
 
 1. **AuthWomp**, so that it knows the scope and its plain words.
 2. **The womp that offers it**, then **the womp that asks for it**.
-3. **Approve** the second one in `/admin`.
+3. **Approve the womp that offers it**, when it had no API before. Until then `/admin`
+   says that womp is not set up, and does not offer its scopes. RiverWomp is in this
+   position when ReaderWomp comes.
+4. **Approve the womp that asks for it.**
 
 An AuthWomp that does not know a scope yet says so on the page, and the rest can be
 approved. Once it knows the scope, the page offers it.
@@ -263,7 +285,13 @@ be used to act as the app.
 - **A new key waits for an admin**, like a redirect URI. Whoever could change a document
   could otherwise become the app. A womp publishes its next key beside the one it uses,
   and changes over once that is approved.
-- **A secret still works**, for other sign-in servers and for anyone who prefers one.
+- **Approving a key ends the secret.** AuthWomp deletes the secret's hash, so a leaked one
+  is worth nothing afterwards. Going back means giving the app a new secret, which
+  ends the key.
+- **A secret stays possible**, for other sign-in servers and for anyone who prefers one.
+  An app has one or the other, never both.
+- **The womp makes its `SESSION_SECRET` too**, and keeps it beside its key, unless one is
+  set. A new womp then needs only its own address and AuthWomp's.
 
 This is what the
 [Client ID Metadata Document](https://datatracker.ietf.org/doc/draft-ietf-oauth-client-id-metadata-document/)
@@ -272,16 +300,16 @@ use its format and its rules for fetching, and do not claim to support it.
 
 ## Threats
 
-| Threat                                                           | Answer                                                                                               |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| A stranger registers an app                                      | Only an admin can add one. AuthWomp fetches, and takes nothing in                                    |
-| A womp is taken over and asks for more                           | It waits for an admin, who sees what is new                                                          |
-| A womp that is taken over sends sign-in codes somewhere else     | Redirect URIs are on its own origin, and a new one waits                                             |
-| An app takes another's name to win trust on the **Connect** page | A name waits, and no two apps have the same one                                                      |
-| An app claims another womp's API, to be sent its tokens          | An API waits, and belongs to one app. Womps send tokens only to addresses in their own settings      |
-| An address makes AuthWomp fetch something inside its network     | Only an admin types addresses. Private ones are refused, redirects are not followed, size is limited |
-| The document changes between reading the page and approving      | The hash differs, and the page is shown again                                                        |
-| An admin gets used to approving without reading                  | Logo and home page do not ask, so a page that asks is rare and always about access                   |
+| Threat                                                           | Answer                                                                                                                                                   |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A stranger registers an app                                      | Only an admin can add one. AuthWomp fetches, and takes nothing in                                                                                        |
+| A womp is taken over and asks for more                           | It waits for an admin, who sees what is new. What was approved before and not taken away can be used at once, which is why `/admin` asks to take it away |
+| A womp that is taken over sends sign-in codes somewhere else     | Redirect URIs are on its own origin, and a new one waits                                                                                                 |
+| An app takes another's name to win trust on the **Connect** page | A name waits, and no two apps have the same one                                                                                                          |
+| An app claims another womp's API, to be sent its tokens          | An API waits, and belongs to one app. Womps send tokens only to addresses in their own settings                                                          |
+| An address makes AuthWomp fetch something inside its network     | Only an admin types addresses. Private ones are refused unless a setting allows them, redirects are not followed, and size is limited                    |
+| Something changes between reading the page and approving         | The list of changes differs, and the page is shown again                                                                                                 |
+| An admin gets used to approving without reading                  | A changed logo or home page does not ask, so a page that asks is rare and is about access or trust                                                       |
 
 One risk stays. An admin who approves a womp that was taken over gives it what it asks
 for. The page can make that visible, and cannot prevent it.
