@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { loadOidcConfig, type OidcConfig } from '@wompland/oidc-client';
+import { loadOidcConfig, type OidcSettings } from '@wompland/oidc-client';
 
 import manifest from '../package.json' with { type: 'json' };
 
@@ -8,7 +8,7 @@ export interface Config {
   host: string;
   dbPath: string;
   /** Sign-in with AuthWomp. When undefined, anyone can manage the lists, which OPMLWOMP_OPEN=1 allows. */
-  signIn: OidcConfig | undefined;
+  signIn: OidcSettings | undefined;
   /** The origin that browsers reach this server at, from APP_URL. When undefined, each request's own. */
   publicOrigin: string | undefined;
   /** RiverWomp's origin, from RIVERWOMP_URL. When set, a list's page says which of its feeds are broken. */
@@ -53,7 +53,7 @@ function origin(env: NodeJS.ProcessEnv, key: 'APP_URL' | 'RIVERWOMP_URL'): strin
   return url.origin;
 }
 
-function loadSignIn(env: NodeJS.ProcessEnv): OidcConfig | undefined {
+function loadSignIn(env: NodeJS.ProcessEnv): OidcSettings | undefined {
   if (Object.entries(env).some(([key, value]) => key.startsWith('OIDC_') && value)) {
     return loadOidcConfig(env);
   }
