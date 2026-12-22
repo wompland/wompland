@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
-import { OidcClient } from '@wompland/oidc-client';
 import { rssCloudFor } from '@wompland/rsscloud';
 import { log, startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
@@ -11,6 +10,7 @@ import { politeFetch } from './polite-fetch.ts';
 import { publicFetch } from './public-fetch.ts';
 import { Runner } from './runner.ts';
 import { startScheduler } from './scheduler.ts';
+import { createSignIn } from './sign-in.ts';
 import { Store } from './store.ts';
 
 const SCHEDULER_TICK_MS = 30_000;
@@ -36,10 +36,7 @@ const runner = new Runner({
 const app = createApp({
   store,
   runner,
-  signIn:
-    config.signIn === undefined
-      ? undefined
-      : new OidcClient({ config: config.signIn, cookiePrefix: 'tubewomp', silentSignIn: true }),
+  signIn: createSignIn(config),
   rssCloud,
   adminDir: existsSync(adminDir) ? adminDir : undefined,
   userAgent: config.userAgent,

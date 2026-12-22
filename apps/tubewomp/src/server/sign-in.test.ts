@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import { createSignIn } from './sign-in.ts';
+
+const APP_URL = 'https://tube.wompland.com';
+
+// What was approved for it in /admin before it described itself. Anything else waits for an admin.
+it('asks AuthWomp for what TubeWomp needs, and nothing more', async () => {
+  const signIn = createSignIn({
+    signIn: {
+      issuer: 'https://auth.wompland.com',
+      clientId: 'tubewomp',
+      clientSecret: 'secret',
+      appUrl: APP_URL,
+      sessionSecret: 'a session secret of at least 32 chars',
+    },
+  });
+  const response = await signIn?.routes.request('/auth/client.json');
+  assert.deepEqual(await response?.json(), {
+    client_id: 'tubewomp',
+    client_name: 'TubeWomp',
+    client_uri: `${APP_URL}/`,
+    logo_uri: `${APP_URL}/favicon.svg`,
+    redirect_uris: [`${APP_URL}/auth/callback`],
+    scope: 'openid profile email',
+    wompland_api: 'tubewomp',
+  });
+});

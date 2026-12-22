@@ -18,13 +18,10 @@ Do this once, before the first deploy.
    `tubewomp` package under the wompland organization's packages, choose
    **Package settings**, and change its visibility to public.
 
-2. **Register TubeWomp in AuthWomp.** At https://auth.wompland.com/admin, add
-   a confidential client named TubeWomp with the redirect URI
-   `https://tube.wompland.com/auth/callback`. Choose who may use it: a new app
-   is open only to admins. To put it in the app menu, set the App URL to
-   `https://tube.wompland.com/` and the Logo URL to
-   `https://tube.wompland.com/favicon.svg`. Keep the client id and secret for
-   the next step.
+2. **Add TubeWomp to AuthWomp.** At https://auth.wompland.com/admin, choose **Add an app**.
+   Type the name TubeWomp and the address `https://tube.wompland.com`, and choose who may
+   use it: a new app is open only to admins. Keep the client id and secret for the next
+   step.
 
 3. **Create the stack.**
 
@@ -43,7 +40,9 @@ Do this once, before the first deploy.
    `/etc/caddy/Caddyfile`, then back it up, validate and reload as AuthWomp's
    README shows.
 
-5. **Deploy.** Run `scripts/deploy-app` with the release tag.
+5. **Deploy, then approve.** Run `scripts/deploy-app` with the release tag. Then open
+   TubeWomp in `/admin`, check what it asks for and choose **Approve**. Nobody can sign in
+   before that.
 
 ## Other womps
 
@@ -54,3 +53,13 @@ OPML lists they publish in TubeWomp.
 
 `data/tubewomp.db` holds every pipe, run and published result. web01's daily
 DigitalOcean backups include it.
+
+## When TubeWomp asks for something new
+
+If TubeWomp was added before it had a document, first give it its address: open it in
+`/admin`, type `https://tube.wompland.com` under **Address** and choose
+**Use this address**. It keeps its client id, secret, sign-ins and connections.
+
+After a deploy, open TubeWomp in `/admin`. The page shows what is not approved yet, with
+**Approve**. Until then the old settings go on working. See
+[How a womp registers with AuthWomp](../../../docs/app-registration.md).
