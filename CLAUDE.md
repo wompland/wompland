@@ -41,8 +41,9 @@ In practice:
 - `@wompland/domain`: the types and interfaces womps use to communicate with
   each other. It contains types only, with no runtime code and no dependencies.
   Anything may depend on it, and it depends on nothing.
-- `@wompland/oidc-client`: signs people in to a womp with AuthWomp, and keeps
-  their session in a sealed cookie.
+- `@wompland/oidc-client`: signs people in to a womp with AuthWomp, keeps their
+  session in a sealed cookie, and gets and checks the tokens womps call each
+  other with.
 - `@wompland/outbound`: fetches addresses that people supply, refusing private
   networks and bodies that are too long.
 - `@wompland/rsscloud`: tells an rssCloud server when a document a womp publishes
