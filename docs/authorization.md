@@ -98,7 +98,8 @@ itself, and checks ID tokens against the same ones.
 ## Getting a token
 
 Only confidential clients can. A public client, such as the homepage, gets
-`unauthorized_client`.
+`unauthorized_client`. A womp proves itself with a secret, as below, or with
+[its own key](app-registration.md#signing-in-with-a-key).
 
 ### For a person
 
@@ -292,7 +293,7 @@ changes nothing.
 
 The refresh token stays the same when it is used, like a sign-in grant's. RFC 9700
 asks for replacement on every use only from public clients. A stolen one is useless
-without the client secret, which a womp keeps in its settings, never in its database.
+without the womp's secret or key, which it never keeps in its database.
 
 AuthWomp stores the person, the app, the scopes, a hash of the refresh token, and
 when the connection was made and last used. The destinations follow from the scopes,
@@ -419,22 +420,22 @@ for any hint it cannot check.
 
 ## Threats
 
-| Threat                                                         | Answer                                                                                                                                                                   |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A womp sends a token it received on to another womp            | `aud` names one destination, and every other one refuses it                                                                                                              |
-| A token leaks from a log, a proxy or a crash report            | It lasts 5 minutes, at one destination, for a few scopes. Tokens are never logged                                                                                        |
-| A person or a feed names an address, to be sent a token        | Tokens go only to origins in settings, and never through a redirect                                                                                                      |
-| A womp is taken over                                           | It gets only the scopes an admin ticked, for people who signed in to it or connected it, and items shared with it. An admin gives it a new secret and unticks its scopes |
-| An app reads private data with its own token                   | App scopes never cover a person's data. The owner of the data also checks its record of shares                                                                           |
-| A person follows someone else's private list through RiverWomp | RiverWomp compares the list's owner with the river's owner                                                                                                               |
-| Someone guesses which private items exist                      | 404 is the same for "missing" and "not yours", and 401 depends on the token alone                                                                                        |
-| An ID token is used as an access token, or the reverse         | `typ` and `aud` are checked everywhere, `/end-session` included                                                                                                          |
-| A forged token, such as one with `alg: none` or its own key    | The algorithm is fixed, and keys come only from the configured issuer's JWKS                                                                                             |
-| AuthWomp's database leaks                                      | Refresh tokens and secrets are hashes. The signing key is in there, so replace it at once                                                                                |
-| A womp's database leaks                                        | A refresh token needs the client secret, which is not in the database                                                                                                    |
-| A connection is attached to the wrong account                  | ReaderWomp compares the ID token's `sub` with its session, on top of `state` and PKCE                                                                                    |
-| Someone is tricked into clicking **Connect**                   | The page cannot be framed, its form checks the origin, and it lists what is allowed                                                                                      |
-| AuthWomp is down                                               | Tokens in use and cached keys go on working. New tokens wait. Womps say so and keep their stored data usable                                                             |
+| Threat                                                         | Answer                                                                                                                                                                      |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A womp sends a token it received on to another womp            | `aud` names one destination, and every other one refuses it                                                                                                                 |
+| A token leaks from a log, a proxy or a crash report            | It lasts 5 minutes, at one destination, for a few scopes. Tokens are never logged                                                                                           |
+| A person or a feed names an address, to be sent a token        | Tokens go only to origins in settings, and never through a redirect                                                                                                         |
+| A womp is taken over                                           | It gets only the scopes an admin ticked, for people who signed in to it or connected it, and items shared with it. An admin gives it a new secret and takes its scopes away |
+| An app reads private data with its own token                   | App scopes never cover a person's data. The owner of the data also checks its record of shares                                                                              |
+| A person follows someone else's private list through RiverWomp | RiverWomp compares the list's owner with the river's owner                                                                                                                  |
+| Someone guesses which private items exist                      | 404 is the same for "missing" and "not yours", and 401 depends on the token alone                                                                                           |
+| An ID token is used as an access token, or the reverse         | `typ` and `aud` are checked everywhere, `/end-session` included                                                                                                             |
+| A forged token, such as one with `alg: none` or its own key    | The algorithm is fixed, and keys come only from the configured issuer's JWKS                                                                                                |
+| AuthWomp's database leaks                                      | Refresh tokens and secrets are hashes. The signing key is in there, so replace it at once                                                                                   |
+| A womp's database leaks                                        | A refresh token needs the womp's secret or key, which is not in the database                                                                                                |
+| A connection is attached to the wrong account                  | ReaderWomp compares the ID token's `sub` with its session, on top of `state` and PKCE                                                                                       |
+| Someone is tricked into clicking **Connect**                   | The page cannot be framed, its form checks the origin, and it lists what is allowed                                                                                         |
+| AuthWomp is down                                               | Tokens in use and cached keys go on working. New tokens wait. Womps say so and keep their stored data usable                                                                |
 
 Two risks remain. A stolen token works until it expires, because nothing ties it to
 the womp that asked for it. All calls use TLS, and tying tokens to a key (DPoP) can be
@@ -497,8 +498,6 @@ the following. None of it changes the token or a receiver's checks.
 - **A consent screen for every sign-in**, not only for connections. The **Connect** page
   and the plain words for each scope are the start of it. It would remember what a
   person agreed to.
-- **Signed client keys** (`private_key_jwt`, RFC 7523) in place of shared secrets, so
-  that AuthWomp holds nothing that can be used to act as the app.
 - **Replacing refresh tokens on use** for public clients, or tying tokens to a key with
   DPoP (RFC 9449).
 - **Registration and review** of apps, with limits on requests for each.
