@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.3.0...opmlwomp-v1.4.0) (2026-12-22)
+
+
+### Features
+
+* move the shared lists to the new tokens ([8840d12](https://github.com/wompland/wompland/commit/8840d1227334a8e52cc04868e0dc8b5031709b79))
+* **opmlwomp:** take only tokens made for OpmlWomp ([a7782d1](https://github.com/wompland/wompland/commit/a7782d1ab9c7b364350742d81fd5e64742f4dad2))
+* **opmlwomp:** take tokens made for OpmlWomp ([5330f76](https://github.com/wompland/wompland/commit/5330f761ef75b2cf1875c9852cd4fdf4628bab36))
+* take only the new tokens for the shared lists ([5c80100](https://github.com/wompland/wompland/commit/5c80100f308a6c1eaed87e97c9d9d6f8ea3cf76e))
+
 ## [1.3.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.2.0...opmlwomp-v1.3.0) (2026-12-21)
 
 

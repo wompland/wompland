@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/wompland/wompland/compare/authwomp-v1.9.0...authwomp-v1.10.0) (2026-12-22)
+
+
+### Features
+
+* **authwomp:** rotate the signing key once a year ([8affb5f](https://github.com/wompland/wompland/commit/8affb5fae0aa5db75ef1802c24ffbf4ea933c1a5)), refs [#146](https://github.com/wompland/wompland/issues/146)
+
 ## [1.9.0](https://github.com/wompland/wompland/compare/authwomp-v1.8.1...authwomp-v1.9.0) (2026-12-21)
 
 

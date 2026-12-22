@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.13.0](https://github.com/wompland/wompland/compare/tubewomp-v1.12.0...tubewomp-v1.13.0) (2026-12-22)
+
+
+### Features
+
+* move the shared lists to the new tokens ([8840d12](https://github.com/wompland/wompland/commit/8840d1227334a8e52cc04868e0dc8b5031709b79))
+* take only the new tokens for the shared lists ([5c80100](https://github.com/wompland/wompland/commit/5c80100f308a6c1eaed87e97c9d9d6f8ea3cf76e))
+* **tubewomp:** take only tokens made for TubeWomp ([4c954d0](https://github.com/wompland/wompland/commit/4c954d064ab847a97aedeaa0daf10015df6775a6))
+* **tubewomp:** take tokens made for TubeWomp ([6bc1eb8](https://github.com/wompland/wompland/commit/6bc1eb880a35b99ba576176061a9d0c7f8146685))
+
 ## [1.12.0](https://github.com/wompland/wompland/compare/tubewomp-v1.11.0...tubewomp-v1.12.0) (2026-12-20)
 
 
