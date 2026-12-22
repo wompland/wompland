@@ -25,8 +25,13 @@ import { Sealer } from './sealed.ts';
 
 const SESSION_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 const SIGN_IN_LIFETIME_SECONDS = 10 * 60;
-/** How long after a silent sign-in comes back empty-handed before the womp tries another. */
-const SILENT_RETRY_SECONDS = 5 * 60;
+/** How long the womp waits for the provider to answer a silent sign-in before it tries another. */
+const SILENT_ANSWER_SECONDS = 5 * 60;
+/**
+ * How long the answer "not signed in" counts. Long enough to load the page that the person goes
+ * back to, and so short that signing in at AuthWomp carries over to the womps.
+ */
+const SILENT_RETRY_SECONDS = 10;
 
 /** Who is signed in, from the claims AuthWomp gives for the `openid profile email` scopes. */
 export interface SignedInUser {
@@ -211,7 +216,7 @@ export class OidcClient {
    */
   readonly silentSignIn: MiddlewareHandler = async (c, next) => {
     if (!this.#maySignInSilently(c) || (await this.#currentSession(c)) !== undefined) return next();
-    this.#staySignedOut(c, SILENT_RETRY_SECONDS);
+    this.#staySignedOut(c, SILENT_ANSWER_SECONDS);
     const url = new URL(c.req.url);
     return this.#sendToProvider(c, {
       returnTo: safeReturnTo(url.pathname + url.search),
@@ -275,7 +280,7 @@ export class OidcClient {
     deleteCookie(c, cookie, this.#cookieOptions('/auth'));
     if (attempt === undefined || state !== attempt.state) return c.html(signInExpiredPage(), 400);
     if (code === undefined) {
-      if (attempt.silent) return c.redirect(attempt.returnTo);
+      if (attempt.silent) return this.#goBackSignedOut(c, attempt);
       if (error === 'access_denied') return c.html(noAccessPage(), 403);
       const message = `The sign-in service answered ${error ?? 'without a code'}.`;
       return c.html(signInFailedPage(message), 400);
@@ -283,13 +288,19 @@ export class OidcClient {
     const { codeVerifier, nonce } = attempt;
     const tokens = await this.#redeem({ code, codeVerifier, nonce });
     if (tokens === undefined) {
-      if (attempt.silent) return c.redirect(attempt.returnTo);
+      if (attempt.silent) return this.#goBackSignedOut(c, attempt);
       const message = 'The sign-in service could not confirm who you are. Please try again.';
       return c.html(signInFailedPage(message), 502);
     }
     await this.#startSession(c, tokens);
     deleteCookie(c, this.#staySignedOutCookie, this.#cookieOptions('/'));
     return c.redirect(attempt.returnTo);
+  }
+
+  /** Ends a silent sign-in that found nobody. The page loads as it is, instead of trying again. */
+  #goBackSignedOut(c: Context, { returnTo }: SignInAttempt): Response {
+    this.#staySignedOut(c, SILENT_RETRY_SECONDS);
+    return c.redirect(returnTo);
   }
 
   async #startSession(c: Context, tokens: VerifiedTokens): Promise<void> {
@@ -319,14 +330,15 @@ export class OidcClient {
   /**
    * Ends the session here, then at the provider, which sends the person back
    * to /auth/signed-out. Ending only this session would not be enough: the
-   * provider would sign them straight back in. Silent sign-in stays off until
-   * the browser closes, in case the provider does not end its own session.
+   * provider would sign them straight back in. When the provider cannot end
+   * its session, silent sign-in stays off until the browser closes.
    */
   async #signOut(c: Context): Promise<Response> {
     const idToken = (await this.#storedSession(c))?.idToken;
     deleteCookie(c, this.#sessionCookie, this.#cookieOptions('/'));
-    this.#staySignedOut(c);
-    return c.redirect((await this.#endSessionUrl(idToken)) ?? '/auth/signed-out');
+    const endSessionUrl = await this.#endSessionUrl(idToken);
+    if (endSessionUrl === undefined) this.#staySignedOut(c);
+    return c.redirect(endSessionUrl ?? '/auth/signed-out');
   }
 
   /** Undefined when the provider cannot sign people out, or cannot be reached to say how. */
