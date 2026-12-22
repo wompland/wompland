@@ -21,8 +21,8 @@ export function keysCard(keys: KeyStatus[]): Html {
     <div class="card-body gap-4">
       <h2 class="text-h3 font-bold">Signing keys</h2>
       <p class="text-small text-base-content/70">
-        AuthWomp signs tokens with a key, and Womps check them with its published half. Rotate the
-        key about once a year. A new one is published for a day before it signs.
+        AuthWomp signs tokens with a key, and Womps check them with its published half. AuthWomp
+        replaces the key by itself once a year. A new one is published for a day before it signs.
       </p>
       <ul class="divide-base-300 divide-y-2">
         ${published.map(
@@ -62,8 +62,7 @@ function timing({ state, signsFrom, replacedAt }: KeyStatus): string {
   if (state === 'retiring' && replacedAt !== undefined) {
     return `Published until ${minute(replacedAt + KEY_OVERLAP_MS)}`;
   }
-  // The first key of an older database has no recorded time.
-  return signsFrom === 0 ? 'The first key' : `Signs since ${minute(signsFrom)}`;
+  return `Signs since ${minute(signsFrom)}`;
 }
 
 function minute(ms: number): string {

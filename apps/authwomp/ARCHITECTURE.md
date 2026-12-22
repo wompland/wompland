@@ -61,6 +61,7 @@ src/
                           sends, email templates, template sends, signing
                           keys
     keys.ts               SigningKeys: create, sign, publish JWKS, rotate, replace
+    key-rotation.ts       checks every day whether the signing key is due for rotation
     session.ts            browser session cookie for AuthWomp itself
     oidc.ts               /.well-known/openid-configuration, /jwks, and the
                           routes of the next three
@@ -401,14 +402,16 @@ the browser does not end it.
   characters. Apps see a new name at the person's next sign-in, or when they next refresh.
 - **Keys** are RS256 key pairs in SQLite. The first is created on first start. One
   signs at a time, and tokens name theirs by `kid`. `statusOfKeys` works out what
-  each key is for from the time it starts to sign, so no job has to run:
+  each key is for from the time it starts to sign:
   - `next` is published for a day before it signs, so every womp knows it by then.
   - `active` signs.
   - `retiring` stays published for a day after, until its last token has expired.
   - `retired` is kept only to recognize old sign-out hints.
 
-  A replaced key loses its private half at the next signature. An admin rotates the
-  key in `/admin`, or replaces every key at once after a leak. `deploy/README.md`
+  A replaced key loses its private half at the next signature. AuthWomp
+  checks at start and once a day whether the active key has signed for a year, and then
+  rotates it (`rotateWhenDue`). An admin can rotate it sooner in `/admin`, or replace
+  every key at once after a leak. `deploy/README.md`
   has the steps.
 
 ## Silent sign-in

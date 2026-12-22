@@ -31,6 +31,21 @@ export class SigningKeyStore {
       .run(key.kid, JSON.stringify(key.jwk), this.#db.timestamp(), key.signsFrom);
   }
 
+  /**
+   * Adds `key` and answers true, or answers false when a key that does not
+   * sign yet is there already. One statement, so that two processes cannot
+   * both add one.
+   */
+  addUnlessOneWaits(key: StoredSigningKey): boolean {
+    const { changes } = this.#db
+      .prepare(
+        `INSERT INTO signing_keys (kid, private_jwk, created_at, signs_from)
+         SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM signing_keys WHERE signs_from > ?)`,
+      )
+      .run(key.kid, JSON.stringify(key.jwk), this.#db.timestamp(), key.signsFrom, this.#db.now());
+    return changes === 1;
+  }
+
   /** Puts `jwk` in place of the stored one, to drop its private half. */
   replaceJwk(kid: string, jwk: RsaJwk): void {
     this.#db

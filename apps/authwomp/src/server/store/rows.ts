@@ -39,8 +39,18 @@ export const rsaJwkSchema = z.looseObject({
 export type RsaJwk = z.infer<typeof rsaJwkSchema>;
 
 export const signingKeyRowSchema: z.ZodType<StoredSigningKey, unknown> = z
-  .object({ kid: z.string(), private_jwk: jsonColumn(rsaJwkSchema), signs_from: z.number() })
-  .transform((row) => ({ kid: row.kid, jwk: row.private_jwk, signsFrom: row.signs_from }));
+  .object({
+    kid: z.string(),
+    private_jwk: jsonColumn(rsaJwkSchema),
+    created_at: z.string(),
+    signs_from: z.number(),
+  })
+  .transform((row) => ({
+    kid: row.kid,
+    jwk: row.private_jwk,
+    // A key from before keys could be rotated has 0 there, and signed from the day it was made.
+    signsFrom: row.signs_from || Date.parse(row.created_at),
+  }));
 
 export const userRowSchema: z.ZodType<User, unknown> = z
   .object({

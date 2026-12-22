@@ -170,7 +170,7 @@ export const ADDED_COLUMNS = [
   // Beside `scopes`, not in it, so that an older AuthWomp can still read these rows after a rollback.
   ['codes', 'womp_scopes', "TEXT NOT NULL DEFAULT '[]'"],
   ['refresh_tokens', 'womp_scopes', "TEXT NOT NULL DEFAULT '[]'"],
-  // The key made before keys could be replaced has signed all along.
+  // 0 marks a key made before keys could be rotated.
   ['signing_keys', 'signs_from', 'INTEGER NOT NULL DEFAULT 0'],
   ['access_tokens', 'code_hash', "TEXT NOT NULL DEFAULT ''"],
   ['email_templates', 'add_sender_to', 'TEXT REFERENCES user_groups (id) ON DELETE SET NULL'],

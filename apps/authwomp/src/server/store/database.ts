@@ -2,6 +2,9 @@ import type { StatementSync } from 'node:sqlite';
 import { DatabaseSync } from 'node:sqlite';
 import { ADDED_COLUMNS, ADDED_INDEXES, EXPIRING_TABLES, TABLES } from './tables.ts';
 
+/** How long to wait while another process writes to the file, before giving up. */
+const LOCK_TIMEOUT_MS = 5_000;
+
 /** The SQLite file, brought up to the current tables, and the clock its rows are dated by. */
 export class Database {
   /** Milliseconds since the epoch. */
@@ -10,7 +13,7 @@ export class Database {
 
   constructor(path: string, now: () => number) {
     this.now = now;
-    this.#sqlite = new DatabaseSync(path);
+    this.#sqlite = new DatabaseSync(path, { timeout: LOCK_TIMEOUT_MS });
     this.#sqlite.exec(TABLES);
     this.#addMissingColumns();
     this.#sqlite.exec(ADDED_INDEXES);
