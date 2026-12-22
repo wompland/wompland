@@ -6,6 +6,7 @@ import type {
   WompScope,
 } from '@wompland/domain';
 import type { OidcConfig } from './config.ts';
+import { publicHalf } from './own-secrets.ts';
 
 /** What AuthWomp's admin and the app menu see of a womp. */
 export interface AppDescription {
@@ -54,7 +55,10 @@ export class Declaration {
   }
 
   /** What the womp publishes about itself, or undefined when it does not say what it is. */
-  documentOf({ clientId, appUrl }: OidcConfig, redirectUri: string): ClientDocument | undefined {
+  documentOf(
+    { clientId, appUrl, clientKeys }: OidcConfig,
+    redirectUri: string,
+  ): ClientDocument | undefined {
     const { app, appScopes = [], keepsConnections = false } = this.#declared;
     if (app === undefined) return undefined;
     return {
@@ -67,6 +71,7 @@ export class Declaration {
         ' ',
       ),
       ...(app.api === undefined ? {} : { wompland_api: app.api }),
+      ...(clientKeys === undefined ? {} : { jwks: { keys: clientKeys.map(publicHalf) } }),
     };
   }
 

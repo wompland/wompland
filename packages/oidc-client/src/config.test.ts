@@ -27,10 +27,16 @@ describe('loadOidcConfig', () => {
   });
 
   it('names what is missing when only some variables are set', () => {
-    assert.throws(
-      () => loadOidcConfig({ ...complete, OIDC_CLIENT_SECRET: undefined }),
-      /OIDC_CLIENT_SECRET/,
-    );
+    assert.throws(() => loadOidcConfig({ ...complete, APP_URL: undefined }), /APP_URL/);
+  });
+
+  it('needs only the two addresses, and then names the womp by its document', () => {
+    const empty = { OIDC_CLIENT_ID: '', OIDC_CLIENT_SECRET: '', SESSION_SECRET: '' };
+    assert.deepEqual(loadOidcConfig({ ...complete, ...empty }), {
+      issuer: 'https://auth.example',
+      clientId: 'https://app.example/auth/client.json',
+      appUrl: 'https://app.example',
+    });
   });
 
   it('refuses a short session secret', () => {

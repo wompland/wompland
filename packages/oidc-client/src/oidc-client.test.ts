@@ -37,7 +37,7 @@ class FakeProvider {
   endSession = true;
   refreshToken: string | undefined = 'refresh-1';
   /** How the provider answers a recheck. */
-  recheck: 'allow' | 'refuse' | 'down' = 'allow';
+  recheck: 'allow' | 'refuse' | 'down' | 'unknown womp' = 'allow';
   rechecks = 0;
   /** When set, a recheck waits for it before it answers. */
   hold: Promise<void> | undefined;
@@ -96,6 +96,9 @@ class FakeProvider {
     this.rechecks++;
     await this.hold;
     if (this.recheck === 'down') return new Response('restarting', { status: 502 });
+    if (this.recheck === 'unknown womp') {
+      return Response.json({ error: 'invalid_client' }, { status: 401 });
+    }
     if (
       this.recheck === 'refuse' ||
       headers.get('authorization') !== `Basic ${btoa('app:app-secret')}` ||
@@ -247,6 +250,16 @@ describe('rechecking a sign-in', () => {
       [200, 200, 200],
     );
     assert.equal(provider.rechecks, 1);
+  });
+
+  it('signs nobody out while an admin replaces the secret or key of the womp', async () => {
+    provider.recheck = 'unknown womp';
+    pass(15 * MINUTE);
+    assert.equal((await secret()).status, 200);
+    provider.recheck = 'allow';
+    pass(MINUTE);
+    assert.equal((await secret()).status, 200);
+    assert.equal(provider.rechecks, 2);
   });
 
   it('waits a minute before asking a provider that gave no answer again', async () => {
