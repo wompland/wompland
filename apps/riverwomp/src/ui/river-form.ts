@@ -73,7 +73,7 @@ function riverForm({ values, errors }: RiverFormProps, action: string, submit: s
       {
         name: 'url',
         label: 'OPML list',
-        hint: 'The address of the list, such as https://example.com/blogroll.opml. Anyone can see it.',
+        hint: 'The address of the list, such as https://example.com/blogroll.opml. Anyone who can see the river can see it.',
       },
       (attributes) =>
         html`<input
@@ -117,11 +117,46 @@ function riverForm({ values, errors }: RiverFormProps, action: string, submit: s
 ${values.description}</textarea
         >`,
     )}
+    ${visibilityChoice(values.isPrivate)}
     <div class="flex gap-2">
       <button class="btn btn-primary" type="submit">${submit}</button>
       <a class="btn btn-ghost" href="/">Cancel</a>
     </div>
   </form>`;
+}
+
+function visibilityChoice(isPrivate: boolean): Html {
+  const option = (value: string, label: string, hint: string, checked: boolean) =>
+    html`<div class="flex gap-3">
+      <input
+        class="radio mt-0.5"
+        type="radio"
+        id="visibility-${value}"
+        name="visibility"
+        value="${value}"
+        aria-describedby="visibility-${value}-hint"
+        ${checked ? html`checked` : ''}
+      />
+      <div>
+        <label class="font-semibold" for="visibility-${value}">${label}</label>
+        <p class="text-label text-(--muted)" id="visibility-${value}-hint">${hint}</p>
+      </div>
+    </div>`;
+  return html`<fieldset class="flex flex-col gap-2">
+    <legend class="caps-label mb-1">Who can see it</legend>
+    ${option(
+      'public',
+      'Public',
+      'Anyone can see the river, its list and its feeds. It is on your public page.',
+      !isPrivate,
+    )}
+    ${option(
+      'private',
+      'Private',
+      'Only you can see it, when you are signed in. If it was public before, or someone else’s public river has the same list, others may already know its feeds.',
+      isPrivate,
+    )}
+  </fieldset>`;
 }
 
 /** A labeled control with its hint and error. `control` puts the attributes given on the control itself. */

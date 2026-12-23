@@ -62,6 +62,29 @@ OPML list. It can also use these, when their addresses are in `.env`:
 An admin of AuthWomp also has to allow it: in `/admin`, that womp needs its API set, and
 RiverWomp needs its scope. Until then the page says that it could not reach the womp.
 
+Other womps can also use RiverWomp. ReaderWomp makes private rivers for people, and these
+settings let RiverWomp say so by name:
+
+| Setting                | What it adds                                                             |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `READERWOMP_URL`       | A river that ReaderWomp made says "Private, used by ReaderWomp"          |
+| `READERWOMP_CLIENT_ID` | The same, for a ReaderWomp that AuthWomp gave a client id. Copy it there |
+
+ReaderWomp can do this once an admin has approved in `/admin` that RiverWomp offers its API, and
+then what ReaderWomp asks for.
+
+## Going back to an older version
+
+Versions up to 1.9.2 do not know private rivers. After going back to one of them:
+
+- Private rivers are gone from every page, also for their owners. They are all back after the next
+  upgrade. Do that within 30 days (`FEED_RETENTION_DAYS`): after that the old version deletes the
+  posts of feeds that only private rivers use, and the upgrade reads those feeds again.
+- Until then, someone who already knows the exact address of such a feed can get its stored posts
+  from `/getfeed` and `/getfeeditems`.
+- Someone can make a public river with the slug of a hidden one. After the upgrade the public one has
+  the address, and the owner gives one of them another slug.
+
 ## Backups
 
 `data/riverwomp.db` holds everyone's rivers and usernames, and the posts read

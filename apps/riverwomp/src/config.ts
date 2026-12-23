@@ -14,6 +14,13 @@ export interface ListWomp {
   scope: PersonScope;
 }
 
+/** A womp that may make rivers for people, by the name RiverWomp calls it. */
+export interface RiverMaker {
+  name: string;
+  /** Who its tokens say it is. */
+  clientId: string;
+}
+
 export interface Config {
   port: number;
   host: string;
@@ -22,6 +29,8 @@ export interface Config {
   signIn: OidcSettings | undefined;
   /** The womps whose lists the Add river page offers to the people who publish them. */
   listWomps: ListWomp[];
+  /** The womps that a river can say it was made by. Any other goes by its address. */
+  riverMakers: RiverMaker[];
   /** Whether to send traces and metrics. The OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
   telemetry: boolean;
   /** The origin of APP_URL, or null when push callbacks can't be reached. */
@@ -56,6 +65,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       ...listWomp('OpmlWomp', 'opmlwomp.titles.read', baseUrl(env, 'OPMLWOMP_URL')),
       ...listWomp('TubeWomp', 'tubewomp.titles.read', baseUrl(env, 'TUBEWOMP_URL')),
     ],
+    riverMakers: riverMakers(env),
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
     publicUrl: reachableOrigin(baseUrl(env, 'APP_URL')),
     userAgent: `RiverWomp/${manifest.version} (+https://river.wompland.com)`,
@@ -114,6 +124,13 @@ function baseUrl(env: NodeJS.ProcessEnv, key: string): string | undefined {
 /** None when the womp's URL is not set. */
 function listWomp(name: string, scope: PersonScope, url: string | undefined): ListWomp[] {
   return url === undefined ? [] : [{ name, url, scope }];
+}
+
+/** ReaderWomp's client id is the address of its document, unless AuthWomp gave it another. */
+function riverMakers(env: NodeJS.ProcessEnv): RiverMaker[] {
+  const url = baseUrl(env, 'READERWOMP_URL');
+  const clientId = env.READERWOMP_CLIENT_ID || (url && `${url}/auth/client.json`);
+  return clientId ? [{ name: 'ReaderWomp', clientId }] : [];
 }
 
 /** Push needs a callback the internet can reach, so localhost counts as unset. */

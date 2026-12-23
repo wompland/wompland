@@ -8,7 +8,10 @@ export const FAILURES_TO_REPORT = 5;
 /** What a list or include stores when it answered 410 Gone. */
 export const LIST_GONE_ERROR = 'HTTP 410';
 
-/** What River knows to be wrong with addresses, whoever follows them. */
+/**
+ * What River knows to be wrong with addresses that public rivers use. It answers anyone, so an
+ * address that only private rivers use is as unknown to it as one that River does not have.
+ */
 export class ProblemRepository {
   private readonly db: Database;
 
@@ -22,15 +25,16 @@ export class ProblemRepository {
     return [...this.feedProblems(asked), ...this.listProblems(asked)];
   }
 
+  /** A feed that no list names is not polled, so its last failures say nothing about today. */
   private feedProblems(asked: string): Problem[] {
     return this.db
       .all(
         `SELECT asked.value AS url, alias.feed_url AS moved_to, f.gone_at, f.error_string,
-                f.ct_consecutive_errors, f.failing_since,
-                EXISTS (SELECT 1 FROM list_feeds lf WHERE lf.feed_url = f.feed_url) AS is_polled
+                f.ct_consecutive_errors, f.failing_since
          FROM json_each(?) asked
-         LEFT JOIN feed_aliases alias ON alias.alias_url = asked.value
-         JOIN feeds f ON f.feed_url = coalesce(alias.feed_url, asked.value)`,
+         LEFT JOIN feed_aliases alias ON alias.alias_url = asked.value AND alias.is_public
+         JOIN feeds f ON f.feed_url = coalesce(alias.feed_url, asked.value)
+         WHERE f.feed_url IN (SELECT feed_url FROM list_feeds JOIN rivers USING (opml_url))`,
         asked,
       )
       .flatMap(problemsOfFeed);
@@ -41,10 +45,11 @@ export class ProblemRepository {
     const newestFirst = this.db.all(
       `SELECT * FROM (
          SELECT include_url AS url, when_checked, error_string, ct_consecutive_errors, failing_since
-         FROM list_includes
+         FROM list_includes WHERE opml_url IN (SELECT opml_url FROM rivers)
          UNION ALL
          SELECT opml_url, when_checked, error_string, ct_consecutive_errors, failing_since
-         FROM lists WHERE when_checked IS NOT NULL
+         FROM lists
+         WHERE when_checked IS NOT NULL AND opml_url IN (SELECT opml_url FROM rivers)
        )
        WHERE url IN (SELECT value FROM json_each(?))
        ORDER BY when_checked DESC, ct_consecutive_errors`,
@@ -56,7 +61,6 @@ export class ProblemRepository {
   }
 }
 
-/** A feed that no list names is not polled, so its last failures say nothing about today. */
 function problemsOfFeed(row: Row): Problem[] {
   const url = row.url as string;
   if (row.gone_at !== null) {
@@ -66,7 +70,7 @@ function problemsOfFeed(row: Row): Problem[] {
   const isMove = movedTo !== null && movedTo !== decodedFeedUrl(url);
   return [
     ...(isMove ? [{ url, readAs: 'feed', kind: 'moved', movedTo } as const] : []),
-    ...(row.is_polled === 1 ? failing({ url, readAs: 'feed' }, row) : []),
+    ...failing({ url, readAs: 'feed' }, row),
   ];
 }
 

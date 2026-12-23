@@ -72,6 +72,7 @@ export function blogrollPage(hosted: HostedRiver): Html {
  * default to the server they come from, so the elements need only the list.
  */
 export function embedPage(hosted: HostedRiver): Html {
+  if (hosted.river.isPrivate) return privateEmbedPage(hosted);
   const head = html`<script type="module" src="${assetUrl('copy-code.js')}"></script>`;
   return pageLayout(
     { title: `${hosted.river.title}: embed`, head },
@@ -101,6 +102,17 @@ export function embedPage(hosted: HostedRiver): Html {
           </p>
         </section>
       </div>`,
+  );
+}
+
+function privateEmbedPage(hosted: HostedRiver): Html {
+  return pageLayout(
+    { title: `${hosted.river.title}: embed` },
+    html`${riverHeader('embed', hosted)}
+      <p>
+        A private river cannot be shown on another page, because only you can see it. To embed it,
+        make it public first, on <a class="link link-primary" href="/">your rivers</a>.
+      </p>`,
   );
 }
 
@@ -150,7 +162,12 @@ function hostedPage(
 
 function riverHeader(view: View, { river, owner }: HostedRiver): Html {
   return html`<p class="text-small mb-4">
-      <a class="link" href="${personPath(owner)}">Rivers by ${owner}</a>
+      ${
+        river.isPrivate
+          ? html`<a class="link" href="/">Your rivers</a>
+              <span class="ml-2 font-semibold">Private, only you can see it</span>`
+          : html`<a class="link" href="${personPath(owner)}">Rivers by ${owner}</a>`
+      }
     </p>
     <h1 class="text-h2 md:text-h1 font-bold tracking-tight">${river.title}</h1>
     ${river.description ? html`<p class="mt-3">${river.description}</p>` : ''}

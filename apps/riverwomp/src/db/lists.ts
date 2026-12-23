@@ -2,6 +2,7 @@ import type { IsoDate, ListFolder, ListMember, OpmlEntry } from '../types.ts';
 import { nullableString, type Database, type Row } from './database.ts';
 import type { FeedAliasRepository } from './feed-aliases.ts';
 import { storedError } from '../parse/limits.ts';
+import { ANYONE, type VisibilityRepository } from './visibility.ts';
 
 export interface ListRow {
   opmlUrl: string;
@@ -43,10 +44,12 @@ const UNCHANGED: MemberChange = { joined: [], left: [], created: 0 };
 export class ListRepository {
   private readonly db: Database;
   private readonly aliases: FeedAliasRepository;
+  private readonly visibility: VisibilityRepository;
 
-  constructor(db: Database, aliases: FeedAliasRepository) {
+  constructor(db: Database, aliases: FeedAliasRepository, visibility: VisibilityRepository) {
     this.db = db;
     this.aliases = aliases;
+    this.visibility = visibility;
   }
 
   /**
@@ -179,6 +182,7 @@ export class ListRepository {
    * moved is kept under its new URL, once, however many of its URLs the list names.
    */
   updateMembers(opmlUrl: string, named: ListMember[], now: IsoDate): MemberChange {
+    if (this.isPublic(opmlUrl)) this.aliases.publish(named.map((outline) => outline.xmlUrl));
     const outlines = this.canonicalOutlines(named);
     const before = this.members(opmlUrl);
     if (sameMembers(before, outlines)) return UNCHANGED;
@@ -212,9 +216,11 @@ export class ListRepository {
   private writeMembers(opmlUrl: string, outlines: ListMember[], now: IsoDate): number {
     this.stampMembersListed(opmlUrl, now);
     this.db.run('DELETE FROM list_feeds WHERE opml_url = ?', opmlUrl);
+    const isPublic = this.isPublic(opmlUrl);
     let created = 0;
     outlines.forEach((outline, position) => {
-      if (this.ensureFeed(outline, now)) created++;
+      if (this.ensureFeed(isPublic ? outline : { xmlUrl: outline.xmlUrl, title: '' }, now))
+        created++;
       this.linkFeed(opmlUrl, outline, position);
     });
     return created;
@@ -250,7 +256,14 @@ export class ListRepository {
     );
   }
 
-  /** Returns true when the feed was not tracked before. */
+  private isPublic(opmlUrl: string): boolean {
+    return this.visibility.maySeeList(opmlUrl, ANYONE);
+  }
+
+  /**
+   * Returns true when the feed was not tracked before. The row is everyone's, so what only a
+   * private list says about the feed stays out of it.
+   */
   private ensureFeed(outline: ListMember, now: IsoDate): boolean {
     const inserted = this.db.run(
       `INSERT OR IGNORE INTO feeds

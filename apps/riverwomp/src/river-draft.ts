@@ -8,6 +8,8 @@ export interface RiverDraft {
   slug: string;
   title: string | null;
   description: string | null;
+  /** Whether only its owner may see it. */
+  isPrivate: boolean;
 }
 
 /** The most characters each field of the river form may hold. */
@@ -16,7 +18,7 @@ export const RIVER_FIELD_LIMITS = { url: 2048, slug: 60, title: 200, description
 export type RiverField = keyof typeof RIVER_FIELD_LIMITS;
 
 /** The river form's fields as the person typed them. */
-export type RiverForm = Record<RiverField, string>;
+export type RiverForm = Record<RiverField, string> & Pick<RiverDraft, 'isPrivate'>;
 
 /** What is wrong with each field that is. */
 export type RiverFormErrors = Partial<Record<RiverField, string>>;
@@ -49,7 +51,7 @@ const formSchema = z
       })
       .refine(
         hasNoCredentials,
-        'Leave the username and password out of the address. River pages show it to everyone.',
+        'Leave the username and password out of the address. River pages show it.',
       ),
     slug: z
       .string()
@@ -61,13 +63,14 @@ const formSchema = z
       ),
     title: optionalText('title'),
     description: optionalText('description'),
+    isPrivate: z.boolean(),
   })
-  .transform(({ url, slug, title, description }, ctx): RiverDraft => {
+  .transform(({ url, slug, title, description, isPrivate }, ctx): RiverDraft => {
     const chosen = slug || slugFromUrl(new URL(url));
     if (chosen === '') {
       ctx.addIssue({ code: 'custom', path: ['slug'], message: 'Enter a slug for this address.' });
     }
-    return { opmlUrl: url, slug: chosen, title, description };
+    return { opmlUrl: url, slug: chosen, title, description, isPrivate };
   });
 
 /** A blank slug becomes one made from the URL, and a blank title or description none. */
@@ -95,6 +98,7 @@ export function formForPublishedList({ url, slug, title }: PublishedOpmlList): R
     slug: slugFromText(slug.replace(/\.opml$/i, '')),
     title: title.trim().slice(0, RIVER_FIELD_LIMITS.title),
     description: '',
+    isPrivate: false,
   };
 }
 

@@ -1,4 +1,5 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { every } from 'hono/combine';
 import { cors } from 'hono/cors';
 
 import type { River } from '../db/store.ts';
@@ -20,6 +21,7 @@ import { blogrollCsp, embedCsp, pageCsp, riverCsp, setPageHeaders } from './csp.
 import { askedFolder, folderChoice, type FolderChoice } from './folder.ts';
 import { serverOrigin, type ServerOrigin } from './origin.ts';
 import { shownRiver } from './shown-river.ts';
+import { seenBy } from './viewer.ts';
 
 /**
  * How long readers may remember a redirect. They could keep one forever, but
@@ -55,11 +57,12 @@ interface HostedPage {
 const letThrough: MiddlewareHandler = (_c, next) => next();
 
 /**
- * Everyone's rivers, at `/r/<username>/<slug>/`, open to anyone. The owner's id and
- * earlier usernames redirect to the current one. An address that shows nothing is a
- * 404 whether or not it names a person, so ids reveal nothing. Each page is the same
- * for everyone, but a person's browser opening one may first sign in silently, so
- * its header shows who they are.
+ * Everyone's rivers, at `/r/<username>/<slug>/`. A public one is open to anyone. A private
+ * one is there for its owner, and for anyone else it is like one that does not exist. The
+ * owner's id and earlier usernames redirect to the current one. An address that shows
+ * nothing is a 404 whether or not it names a person, so ids reveal nothing. Each page is
+ * the same for everyone who may see it, but a person's browser opening one may first sign in
+ * silently, so its header shows who they are and their private rivers open.
  */
 export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
   const { store } = deps;
@@ -76,7 +79,7 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
   const findPerson: MiddlewareHandler<PublicEnv> = async (c, next) => {
     const name = c.req.param('owner') ?? '';
     const ownerId = usernames.ownerNamed(name);
-    const rivers = store.rivers.listFor(ownerId);
+    const rivers = store.rivers.listFor(ownerId).filter((river) => !river.isPrivate);
     if (rivers.length === 0) return notFound(c);
     const owner = usernames.publicNameOf(ownerId);
     if (name !== owner) return moved(c, personPath(owner));
@@ -84,19 +87,39 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
     await next();
   };
 
+  const riverAt = (c: Context): River | undefined =>
+    store.rivers.findBySlug(
+      usernames.ownerNamed(c.req.param('owner') ?? ''),
+      c.req.param('slug') ?? '',
+    );
+
   /** `file` is what follows the river's path, so a redirect leads to the same one. */
   const findRiver =
     (file: string, missing: (c: Context) => Reply = notFound): MiddlewareHandler<PublicEnv> =>
     async (c, next) => {
-      const name = c.req.param('owner') ?? '';
-      const ownerId = usernames.ownerNamed(name);
-      const river = store.rivers.findBySlug(ownerId, c.req.param('slug') ?? '');
-      if (!river) return missing(c);
-      const owner = usernames.publicNameOf(ownerId);
-      if (name !== owner) return moved(c, riverPath(owner, river.slug) + file);
-      c.set('found', { river, owner });
+      const river = riverAt(c);
+      const seen = await seenBy(c, deps, (viewer) =>
+        river && store.visibility.maySeeRiver(river, viewer) ? river : undefined,
+      );
+      if (!seen) return missing(c);
+      const owner = usernames.publicNameOf(seen.shown.owner);
+      if (c.req.param('owner') !== owner) {
+        return moved(c, riverPath(owner, seen.shown.slug) + file);
+      }
+      c.set('found', { river: seen.shown, owner });
       await next();
     };
+
+  /**
+   * Finds the river of a page. When there is none that anyone may see, the person may own a
+   * private one there, so their browser signs in first. It does so for a river that does not
+   * exist too, since going to sign in would otherwise say that there is a private one.
+   */
+  const findPage = (file: string): MiddlewareHandler<PublicEnv> => {
+    const signInFirst: MiddlewareHandler = (c, next) =>
+      riverAt(c)?.isPrivate === false ? next() : signInSilently(c, next);
+    return every(signInFirst, findRiver(file)) as MiddlewareHandler<PublicEnv>;
+  };
 
   const chooseFolder: MiddlewareHandler<PublicEnv> = async (c, next) => {
     const { river } = c.var.found;
@@ -149,17 +172,17 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
     })
     .get('/r/:owner', findPerson, personWithoutSlash)
     .get('/r/:owner/', findPerson, signInSilently, person)
-    .get('/r/:owner/:slug', findRiver(''), riverWithoutSlash)
-    .get('/r/:owner/:slug/', findRiver(''), chooseFolder, signInSilently, showRiver)
+    .get('/r/:owner/:slug', findPage(''), riverWithoutSlash)
+    .get('/r/:owner/:slug/', findPage(''), chooseFolder, signInSilently, showRiver)
     .get(
       '/r/:owner/:slug/blogroll',
-      findRiver('blogroll'),
+      findPage('blogroll'),
       signInSilently,
       page({ csp: blogrollCsp, render: blogrollPage }),
     )
     .get(
       '/r/:owner/:slug/embed',
-      findRiver('embed'),
+      findPage('embed'),
       signInSilently,
       page({ csp: embedCsp, render: embedPage }),
     )

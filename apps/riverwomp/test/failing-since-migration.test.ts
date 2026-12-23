@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { MIGRATIONS } from '../src/db/schema.ts';
 import { openStore, type Store } from '../src/db/store.ts';
+import { follow } from './support/follow.ts';
 
 const LIST = 'https://lists.example/subscriptions.opml';
 const INCLUDE = 'https://inc.example/inc.opml';
@@ -37,6 +38,7 @@ const problems = () => store.problems.forUrls([LIST, INCLUDE, FAILING]);
 /** A database as the release before this one left it, with everything in it failing. */
 function openUpgraded(): void {
   store = openStore(path);
+  follow(store, [LIST]);
   store.lists.sync([LIST], day(1));
   const outlines = [FAILING, GONE].map((xmlUrl) => ({ xmlUrl, title: 'F' }));
   store.lists.recordFetched(LIST, { head: {}, outlines }, day(1));

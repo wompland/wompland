@@ -23,15 +23,25 @@ const ICON_SERVICE = 'https://icons.duckduckgo.com/ip3/';
 /** A name on the public web, not an IP address or a bare name such as `localhost`. */
 const PUBLIC_NAME = /\.[a-z][a-z0-9-]*$/i;
 
+/** Where to look for an icon. */
+export interface IconSearch {
+  site: Site;
+  /** Whether the icon service may learn that someone here reads this site. */
+  mayAskService: boolean;
+}
+
 /**
  * Asks the site first, so the icon service learns only of sites that keep no icon at
- * the usual place. Of the 457 sites in the lists under `test/fixtures`, each had an
- * icon for 273, and together they had one for 345.
+ * the usual place, and only when a public list has them. Of the 457 sites in the lists
+ * under `test/fixtures`, each had an icon for 273, and together they had one for 345.
  */
-export async function findIcon(site: Site, icons: IconFetch): Promise<IconAnswer> {
+export async function findIcon(
+  { site, mayAskService }: IconSearch,
+  icons: IconFetch,
+): Promise<IconAnswer> {
   const own = await askFor(`${site}/favicon.ico`, icons);
   const { hostname } = new URL(site);
-  if (own.kind === 'image' || !PUBLIC_NAME.test(hostname)) return own;
+  if (own.kind === 'image' || !mayAskService || !PUBLIC_NAME.test(hostname)) return own;
   const known = await askFor(`${ICON_SERVICE}${hostname}.ico`, icons);
   // A site in trouble may still have the icon it had, so the service alone cannot say it has none.
   return known.kind === 'none' ? own : known;

@@ -11,7 +11,7 @@ const FOUND = { kind: 'image', image: PNG_ICON };
 type Answer = { status: number; body?: string | Buffer } | Error;
 
 /** What the finder says when each address answers so, and the addresses it asked. */
-async function find(answers: Record<string, Answer>, site = SITE) {
+async function find(answers: Record<string, Answer>, site = SITE, mayAskService = true) {
   const asked: string[] = [];
   const outbound = vi.fn(async (url: string) => {
     asked.push(url);
@@ -21,7 +21,8 @@ async function find(answers: Record<string, Answer>, site = SITE) {
     return new Response(answer.body as BodyInit, { status: answer.status });
   });
   const stop = new AbortController().signal;
-  return { answer: await findIcon(site, { outbound, userAgent: 'River', stop }), asked };
+  const answer = await findIcon({ site, mayAskService }, { outbound, userAgent: 'River', stop });
+  return { answer, asked };
 }
 
 const ok = (body: string | Buffer) => ({ status: 200, body });
@@ -51,6 +52,12 @@ describe('findIcon', () => {
     const { answer, asked } = await find({ [OWN]: own, [SERVICE]: ok(PNG) });
     expect(answer).toEqual(FOUND);
     expect(asked).toEqual([OWN, SERVICE]);
+  });
+
+  it('asks only the site itself when the icon service may not learn of it', async () => {
+    const { answer, asked } = await find({ [OWN]: { status: 404 } }, SITE, false);
+    expect(answer).toEqual({ kind: 'none' });
+    expect(asked).toEqual([OWN]);
   });
 
   it('says a site has none when the icon service knows none either', async () => {
@@ -91,7 +98,9 @@ describe('a slow address', () => {
       init?.signal?.aborted ? Promise.reject(new Error('aborted')) : new Promise<never>(() => {}),
     );
     const stop = new AbortController().signal;
-    expect(await findIcon(SITE, { outbound, userAgent: 'River', stop })).toEqual({
+    expect(
+      await findIcon({ site: SITE, mayAskService: true }, { outbound, userAgent: 'River', stop }),
+    ).toEqual({
       kind: 'failed',
     });
   });

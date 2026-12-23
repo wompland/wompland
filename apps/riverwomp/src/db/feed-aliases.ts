@@ -32,12 +32,35 @@ export class FeedAliasRepository {
    */
   move(from: string, to: string, served: ReadonlySet<string>): string {
     return this.db.transaction(() => {
+      const isPublic = this.isOnPublicList(from);
       const target = this.moveTarget(from, to);
       this.keepOnlyServed(from, served);
       this.rekeyOrMerge(from, target);
-      this.db.run('INSERT INTO feed_aliases (alias_url, feed_url) VALUES (?, ?)', from, target);
+      this.db.run(
+        'INSERT INTO feed_aliases (alias_url, feed_url, is_public) VALUES (?, ?, ?)',
+        from,
+        target,
+        Number(isPublic),
+      );
       return target;
     });
+  }
+
+  /** A public list names these URLs, so where the feeds moved is no secret any more. */
+  publish(urls: string[]): void {
+    this.db.run(
+      `UPDATE feed_aliases SET is_public = 1
+       WHERE is_public = 0 AND alias_url IN (SELECT value FROM json_each(?))`,
+      JSON.stringify(urls),
+    );
+  }
+
+  private isOnPublicList(feedUrl: string): boolean {
+    const row = this.db.get(
+      `SELECT 1 FROM list_feeds JOIN rivers USING (opml_url) WHERE feed_url = ? LIMIT 1`,
+      feedUrl,
+    );
+    return row !== undefined;
   }
 
   /** `to`'s feed, unless that is `from`: then the feed moved back, and `to` is no alias. */

@@ -6,7 +6,7 @@ The examples use `https://river.wompland.com`. If you run your own RiverWomp, us
 
 ## Before you start
 
-RiverWomp serves a list to these elements once someone follows it. Sign in at https://river.wompland.com, choose **Add river**, and give the list's URL exactly as you will write it in the `opml` attribute. The list works for as long as at least one person has a river for it. For any other list, the server answers 403, and the element shows the message "This server does not serve that OPML list." or its [fallback content](#show-fallback-content).
+RiverWomp serves a list to these elements once someone follows it. Sign in at https://river.wompland.com, choose **Add river**, and give the list's URL exactly as you will write it in the `opml` attribute. The list works for as long as at least one person has a public river for it. A private river cannot be embedded. For any other list, the server answers 403, and the element shows the message "This server does not serve that OPML list." or its [fallback content](#show-fallback-content).
 
 ## Add the elements
 

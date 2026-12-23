@@ -5,8 +5,7 @@ import type { DueIcon, Store } from '../db/store.ts';
 import type { Clock } from '../poll/clock.ts';
 import { jitter } from '../poll/schedule.ts';
 import { DAY, HOUR } from '../time.ts';
-import { findIcon, type IconAnswer, type IconFetch } from './find-icon.ts';
-import type { Site } from './site.ts';
+import { findIcon, type IconAnswer, type IconFetch, type IconSearch } from './find-icon.ts';
 
 const TICK_MS = 15_000;
 /** With one site at a time, this keeps a server that has just been upgraded calm. */
@@ -20,7 +19,7 @@ export interface IconKeeperDeps {
   clock: Clock;
   log: (message: string) => void;
   /** How to look for a site's icon. Defaults to `findIcon`. */
-  find?: (site: Site, icons: IconFetch) => Promise<IconAnswer>;
+  find?: (search: IconSearch, icons: IconFetch) => Promise<IconAnswer>;
 }
 
 /**
@@ -68,13 +67,16 @@ export class IconKeeper {
     }
   }
 
-  private async check({ site, failures }: DueIcon): Promise<void> {
+  private async check({ site, failures, isPublic }: DueIcon): Promise<void> {
     const { store, config, clock } = this.deps;
-    const answer = await this.find(site, {
-      outbound: outboundFetchFor(config),
-      userAgent: config.userAgent,
-      stop: this.stopping.signal,
-    });
+    const answer = await this.find(
+      { site, mayAskService: isPublic },
+      {
+        outbound: outboundFetchFor(config),
+        userAgent: config.userAgent,
+        stop: this.stopping.signal,
+      },
+    );
     if (this.stopping.signal.aborted) return;
     store.icons.record(site, answer, clock.iso(jitter(delayAfter(answer, failures))));
   }

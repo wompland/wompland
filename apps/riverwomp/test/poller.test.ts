@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { openStore, type Store } from '../src/db/store.ts';
 import { Clock } from '../src/poll/clock.ts';
-import { ownerId } from '../src/owner.ts';
+import { LOCAL_OWNER, ownerId } from '../src/owner.ts';
 import { Poller } from '../src/poll/poller.ts';
 import type { FeedRecord } from '../src/types.ts';
 import { closeConnections } from './support/close-connections.ts';
@@ -527,6 +527,27 @@ describe('a feed that moved permanently', () => {
     expect(membersOf('/list.opml')).toEqual([A(), B()]);
     expect(store.feedAliases.canonical(A())).toBe(A());
     expect(store.feeds.get(A())?.errorString).not.toBeNull();
+  });
+});
+
+describe('a private river', () => {
+  const RSS_2 = RSS.replace('One', 'Two');
+
+  it('announces a feed to open pages only while a public river has it', async () => {
+    await feedsChecked();
+    await poller.stop();
+    const announced = startPoller();
+    const river = store.rivers.listFor(LOCAL_OWNER)[0]!;
+    store.rivers.update(LOCAL_OWNER, river.id, { ...river, isPrivate: true });
+    replies.set('/a.xml', { status: 200, body: RSS_2 });
+    await poller.checkFeed(list('/a.xml'));
+    expect(store.items.forFeed(list('/a.xml'), 1)[0]?.title).toBe('Two');
+    expect(announced).toEqual([]);
+
+    store.rivers.update(LOCAL_OWNER, river.id, { ...river, isPrivate: false });
+    replies.set('/a.xml', { status: 200, body: RSS });
+    await poller.checkFeed(list('/a.xml'));
+    expect(announced).toEqual([list('/a.xml')]);
   });
 });
 

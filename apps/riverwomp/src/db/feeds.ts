@@ -2,6 +2,7 @@ import type { FeedPush, FeedRecord, IsoDate, ParsedFeed } from '../types.ts';
 import { nullableString, type Database, type Row } from './database.ts';
 import type { ItemRepository, ItemWindow } from './items.ts';
 import { storedError } from '../parse/limits.ts';
+import { ANYONE, VISIBLE_LISTS, type Viewer } from './visibility.ts';
 
 export interface FeedPollState {
   feedUrl: string;
@@ -49,18 +50,18 @@ export class FeedRepository {
       .map(toFeedRecord);
   }
 
-  /** Any tracked feed, listed or not. */
-  get(feedUrl: string): FeedRecord | undefined {
+  /**
+   * Any tracked feed, listed or not. What an outline calls it comes only from a list the
+   * viewer may see. Whether they may see the feed is for `VisibilityRepository` to say.
+   */
+  get(feedUrl: string, viewer: Viewer = ANYONE): FeedRecord | undefined {
     const row =
-      this.db.get(`${SELECT_WITH_OUTLINE} WHERE f.feed_url = ? LIMIT 1`, feedUrl) ??
-      this.db.get('SELECT * FROM feeds WHERE feed_url = ?', feedUrl);
+      this.db.get(
+        `${SELECT_WITH_OUTLINE} WHERE f.feed_url = ? AND lf.opml_url IN (${VISIBLE_LISTS}) LIMIT 1`,
+        feedUrl,
+        viewer ?? null,
+      ) ?? this.db.get('SELECT * FROM feeds WHERE feed_url = ?', feedUrl);
     return row && toFeedRecord(row);
-  }
-
-  isListed(feedUrl: string): boolean {
-    return (
-      this.db.get('SELECT 1 FROM list_feeds WHERE feed_url = ? LIMIT 1', feedUrl) !== undefined
-    );
   }
 
   /** Listed feeds that are not gone and whose next check has come, soonest first. */

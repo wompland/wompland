@@ -359,4 +359,32 @@ export const MIGRATIONS: readonly string[] = [
     image BLOB
   );
   `,
+  `
+  -- The rivers only their owner may see. They have a table of their own, so that a version
+  -- from before them, which shows every row of rivers to anyone, does not know them.
+  -- made_by is the client id of the womp that made a river, or null for its owner.
+  ALTER TABLE rivers ADD COLUMN made_by TEXT;
+  CREATE TABLE private_rivers (
+    id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    opml_url TEXT NOT NULL,
+    title TEXT,
+    description TEXT,
+    created_at TEXT NOT NULL,
+    made_by TEXT,
+    UNIQUE (owner, slug)
+  );
+  CREATE INDEX private_rivers_by_opml_url ON private_rivers (opml_url);
+  CREATE VIEW all_rivers AS
+    SELECT id, owner, slug, opml_url, title, description, created_at, made_by,
+           0 AS is_private, rowid AS position
+    FROM rivers
+    UNION ALL
+    SELECT id, owner, slug, opml_url, title, description, created_at, made_by, 1, rowid
+    FROM private_rivers;
+  -- 1 when a public list named the address that moved. Until then only the lists of
+  -- private rivers did, and where it went is for their owners alone.
+  ALTER TABLE feed_aliases ADD COLUMN is_public INTEGER NOT NULL DEFAULT 1;
+  `,
 ];

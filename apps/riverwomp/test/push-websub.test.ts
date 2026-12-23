@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   callbackPath,
@@ -8,6 +8,7 @@ import {
   HOUR,
   iso,
   LIST,
+  listFeeds,
   PUBLIC_URL,
   pushContent,
   remote,
@@ -275,6 +276,7 @@ describe('WebSub', () => {
 describe('a renewal pass that overlaps other work', () => {
   const LATER = 'https://zz.example/feed.xml';
   const LAST = 'https://zzz.example/feed.xml';
+  beforeEach(() => listFeeds(FEED, LATER, LAST));
 
   /** A row the hub never confirmed. The pass takes `FEED`, `LATER`, then `LAST`. */
   function storeUnconfirmed(resourceUrl: string) {

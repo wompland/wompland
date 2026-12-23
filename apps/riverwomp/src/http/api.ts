@@ -2,17 +2,20 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
+import type { Viewer } from '../db/store.ts';
 import { withoutNullish } from '../records.ts';
 import type { AppDeps } from './app.ts';
 import { askedFolder } from './folder.ts';
 import { riverView, sectionRiver } from './river.ts';
+import { seenBy } from './viewer.ts';
 
 const DEFAULT_MAX_ITEMS = 20;
 const MAX_ITEMS_CAP = 100;
 
 /**
  * The read-only FeedLand calls that blogroll.js and riverviewer.js make, and River's
- * own river for `<river-river>`.
+ * own river for `<river-river>`. A list or feed that only private rivers use is there for
+ * their owners, and for anyone else it is like one that RiverWomp does not have.
  */
 export function apiRoutes(deps: AppDeps): Hono {
   const api = new Hono();
@@ -31,31 +34,49 @@ export function apiRoutes(deps: AppDeps): Hono {
   // FeedLand's api.js asks for `getriver` instead when the list URL doesn't end in
   // ".opml", adding a screenname and sign-in params, which mean nothing here.
   api.get('/getriver', riverEndpoint);
-  api.get('/getfeed', feedEndpoint(deps, getFeed));
-  api.get('/getfeeditems', feedEndpoint(deps, getFeedItems));
+  api.get(
+    '/getfeed',
+    feedEndpoint(deps, 500, (c, feedUrl, viewer) => {
+      const feed = deps.store.feeds.get(feedUrl, viewer);
+      if (!feed) throw new Error(`The feed ${feedUrl} is on a list and not stored`);
+      return sendJson(c, withoutNullish(feed));
+    }),
+  );
+  api.get(
+    '/getfeeditems',
+    feedEndpoint(deps, 404, (c, feedUrl) =>
+      sendJson(c, deps.store.items.forFeed(feedUrl, parseMaxItems(c.req.query('maxItems')))),
+    ),
+  );
   return api;
 }
 
 type Handler = (c: Context) => Promise<Response> | Response;
 
 function listEndpoint(deps: AppDeps, answer: (c: Context, opmlUrl: string) => Response): Handler {
-  return (c) => {
+  return async (c) => {
     const url = c.req.query('url');
     if (!url) return sendError(c, 400, 'The url parameter is required.');
-    if (!deps.store.lists.get(url))
-      return sendError(c, 403, 'This server does not serve that OPML list.');
+    const { visibility } = deps.store;
+    const seen = await seenBy(c, deps, (viewer) => visibility.maySeeList(url, viewer) || undefined);
+    if (!seen) return sendError(c, 403, 'This server does not serve that OPML list.');
     return answer(c, url);
   };
 }
 
 function feedEndpoint(
   deps: AppDeps,
-  handle: (deps: AppDeps, c: Context, feedUrl: string) => Response,
+  /** What to answer about a feed that is not there: FeedLand's two calls differ. */
+  missing: 404 | 500,
+  handle: (c: Context, feedUrl: string, viewer: Viewer) => Response,
 ): Handler {
-  return (c) => {
+  return async (c) => {
     const url = c.req.query('url');
     if (!url) return sendError(c, 400, 'The url parameter is required.');
-    return handle(deps, c, deps.store.feedAliases.canonical(url));
+    const { visibility } = deps.store;
+    const seen = await seenBy(c, deps, (viewer) => visibility.visibleFeed(url, viewer));
+    if (!seen) return sendError(c, missing, 'The feed is not in the database.');
+    return handle(c, seen.shown, seen.viewer);
   };
 }
 
@@ -90,18 +111,6 @@ export function riverBody(deps: AppDeps, opmlUrl: string) {
     feeds: sectionRiver(riverItems(deps, opmlUrl)),
     metadata: { cachekey: opmlUrl, feedUrlList: deps.store.lists.feedUrls(opmlUrl) },
   };
-}
-
-function getFeed(deps: AppDeps, c: Context, feedUrl: string): Response {
-  const feed = deps.store.feeds.get(feedUrl);
-  // FeedLand answers an unknown feed with exactly this 500.
-  if (!feed) return sendError(c, 500, 'The feed is not in the database.');
-  return sendJson(c, withoutNullish(feed));
-}
-
-function getFeedItems(deps: AppDeps, c: Context, feedUrl: string): Response {
-  if (!deps.store.feeds.get(feedUrl)) return sendError(c, 404, 'The feed is not in the database.');
-  return sendJson(c, deps.store.items.forFeed(feedUrl, parseMaxItems(c.req.query('maxItems'))));
 }
 
 function parseMaxItems(raw: string | undefined): number {

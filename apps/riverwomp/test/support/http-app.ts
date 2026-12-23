@@ -23,12 +23,14 @@ export function seed() {
     slug: 'example',
     title: 'Example <list>',
     description: 'Ours',
+    isPrivate: false,
   });
   store.rivers.create(LOCAL_OWNER, {
     opmlUrl: OTHER,
     slug: 'other',
     title: null,
     description: null,
+    isPrivate: false,
   });
   store.lists.sync(store.rivers.opmlUrls(), '2026-11-01T00:00:00.000Z');
   store.lists.recordFetched(

@@ -12,6 +12,7 @@ const draft = (slug: string, opmlUrl = `https://${slug}.example/list.opml`): Riv
   slug,
   title: null,
   description: null,
+  isPrivate: false,
 });
 
 let store: Store;

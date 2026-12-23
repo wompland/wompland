@@ -8,6 +8,7 @@ const form = (fields: Partial<RiverForm>): RiverForm => ({
   slug: '',
   title: '',
   description: '',
+  isPrivate: false,
   ...fields,
 });
 
@@ -26,7 +27,13 @@ describe('parseRiverForm', () => {
   it('trims every field, and reads a blank title or description as none', () => {
     expect(
       draftOf({ url: ` ${LIST} `, slug: ' news ', title: ' News ', description: '  ' }),
-    ).toEqual({ opmlUrl: LIST, slug: 'news', title: 'News', description: null });
+    ).toEqual({
+      opmlUrl: LIST,
+      slug: 'news',
+      title: 'News',
+      description: null,
+      isPrivate: false,
+    });
   });
 
   it.each([

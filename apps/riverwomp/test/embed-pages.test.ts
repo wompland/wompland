@@ -22,6 +22,7 @@ function appWithAwkwardRiver(config = openConfig({})) {
     slug: 'awkward',
     title: 'Awkward',
     description: null,
+    isPrivate: false,
   });
   return setup({ store, config }).app;
 }

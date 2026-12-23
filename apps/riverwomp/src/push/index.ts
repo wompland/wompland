@@ -27,7 +27,8 @@ export interface Push {
   routes: Hono;
   /**
    * After each successful OPML fetch, a 304 included. Registers or renews rssCloud from
-   * the head's `source:cloud`. Makes no request while the registration is fresh.
+   * the head's `source:cloud`. Makes no request while the registration is fresh, or for a
+   * list or feed that only private rivers use: a hub is a stranger, and would learn of it.
    */
   syncList(opmlUrl: string, head: Record<string, string>): Promise<void>;
   /** After each successful feed fetch, a 304 included. Prefers WebSub (hub and self) over rssCloud (`<cloud>`). */
@@ -79,6 +80,7 @@ export function createPush(deps: PushDeps): Push {
   };
   const registrar = createRegistrar(callbacks, deps.config);
   const wantedBy = feedWants(deps.log);
+  const { visibility } = deps.store;
   const run = async (label: string, operation: (r: Registrar) => Promise<void>) => {
     if (!registrar) return;
     try {
@@ -89,8 +91,10 @@ export function createPush(deps: PushDeps): Push {
   };
   return {
     routes: new Hono().route('/', rssCloudRoutes(callbacks)).route('/', webSubRoutes(callbacks)),
-    syncList: (url, head) => run(url, (r) => r.sync(url, desiredForList(url, head))),
-    syncFeed: (url, feed) => run(url, (r) => r.sync(url, wantedBy(url, feed))),
+    syncList: (url, head) =>
+      run(url, (r) => r.sync(url, visibility.isPublic(url) ? desiredForList(url, head) : null)),
+    syncFeed: (url, feed) =>
+      run(url, (r) => r.sync(url, visibility.isPublic(url) ? wantedBy(url, feed) : null)),
     drop: (url) => run(url, (r) => r.drop(url)),
     renewDue: () => run('renewal', (r) => r.renewDue()),
   };

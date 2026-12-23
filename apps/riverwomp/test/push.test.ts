@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { MAX_ERROR_LENGTH } from '../src/parse/limits.ts';
+import { LOCAL_OWNER } from '../src/owner.ts';
 import { MAX_REPLY_BYTES } from '../src/push/http.ts';
 
 import {
@@ -9,6 +10,7 @@ import {
   iso,
   LIST,
   FEED,
+  listFeeds,
   listHead,
   remote,
   restart,
@@ -55,6 +57,21 @@ describe('rssCloud registration', () => {
     expect(world.store.subscriptions.isLive(FEED, iso(0))).toBe(true);
   });
 
+  it('registers nothing for a list and feed that only a private river uses, and lets go of those it had', async () => {
+    await world.push.syncList(LIST, listHead());
+    await world.push.syncFeed(FEED, cloudFeed('http-post'));
+    const [river] = world.store.rivers.listFor(LOCAL_OWNER);
+    world.store.rivers.update(LOCAL_OWNER, river!.id, { ...river!, isPrivate: true });
+    remote.cloud = [];
+    world.clock = START + 25 * HOUR;
+
+    await world.push.syncList(LIST, listHead());
+    await world.push.syncFeed(FEED, cloudFeed('http-post'));
+
+    expect(remote.cloud).toEqual([]);
+    expect(world.store.subscriptions.all()).toEqual([]);
+  });
+
   it('stores nothing and logs once for a cloud protocol it does not speak', async () => {
     await world.push.syncFeed(FEED, cloudFeed('xml-rpc'));
     await world.push.syncFeed(FEED, cloudFeed('xml-rpc'));
@@ -65,9 +82,10 @@ describe('rssCloud registration', () => {
   });
 
   it('remembers at most a thousand feeds it logged, so many new feeds cannot grow it', async () => {
-    for (let n = 0; n <= 1_000; n++)
-      await world.push.syncFeed(`https://f${n}.example/feed.xml`, cloudFeed('xml-rpc'));
-    await world.push.syncFeed('https://f0.example/feed.xml', cloudFeed('xml-rpc'));
+    const feeds = Array.from({ length: 1_001 }, (_, n) => `https://f${n}.example/feed.xml`);
+    listFeeds(...feeds);
+    for (const url of [...feeds, 'https://f0.example/feed.xml'])
+      await world.push.syncFeed(url, cloudFeed('xml-rpc'));
 
     const f0 = world.logged.filter((line) => line.includes('https://f0.example/'));
     expect(f0).toHaveLength(2);

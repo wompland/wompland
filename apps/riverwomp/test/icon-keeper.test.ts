@@ -7,6 +7,7 @@ import type { Site } from '../src/icons/site.ts';
 import { Clock } from '../src/poll/clock.ts';
 import type { OpmlOutline } from '../src/types.ts';
 import { openConfig } from './support/config.ts';
+import { follow } from './support/follow.ts';
 import { PNG_ICON } from './support/icons.ts';
 
 const LIST = 'https://lists.example/list.opml';
@@ -37,6 +38,7 @@ async function asksAfter(ms: number): Promise<boolean> {
 beforeEach(() => {
   now = Date.parse('2026-12-01T00:00:00.000Z');
   store = openStore(':memory:');
+  follow(store, [LIST]);
   store.lists.sync([LIST], iso());
   asked = [];
   answer = IMAGE;
@@ -45,7 +47,7 @@ beforeEach(() => {
     config: openConfig(),
     clock: new Clock(() => new Date(now)),
     log: (message) => expect.unreachable(message),
-    find: async (site) => {
+    find: async ({ site }) => {
       asked.push(site);
       return answer;
     },

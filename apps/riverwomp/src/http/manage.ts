@@ -26,12 +26,20 @@ import type { Html } from '../ui/layout.ts';
 import { deleteRiverPage, messagePage, ownRiversPage, type OwnRiver } from '../ui/rivers.ts';
 import type { AppDeps } from './app.ts';
 import { pageCsp, setPageHeaders } from './csp.ts';
+import { makerName } from './maker-name.ts';
 import { serverOrigin } from './origin.ts';
 import { shownRiver } from './shown-river.ts';
 
 /** The environment of the pages where a person manages their rivers. */
 export interface ManageEnv {
   Variables: { owner: OwnerId };
+}
+
+/** What a form is for. */
+interface Submission {
+  isPrivate: boolean;
+  save: (draft: RiverDraft) => void;
+  again: (form: RiverFormProps) => Html | Promise<Html>;
 }
 
 /** Many times the longest form the fields allow. */
@@ -48,14 +56,11 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
 
   /**
    * Saves the form with `save`, or else shows it again with what is wrong. A river that
-   * names a new list, or stops naming one, changes what the poller fetches.
+   * names a new list, or stops naming one, changes what the poller fetches. `isPrivate` is
+   * for a form that does not say.
    */
-  async function submit(
-    c: Context,
-    save: (draft: RiverDraft) => void,
-    again: (form: RiverFormProps) => Html | Promise<Html>,
-  ): Promise<Response> {
-    const values = formValues(await c.req.parseBody());
+  async function submit(c: Context, { isPrivate, save, again }: Submission): Promise<Response> {
+    const values = formValues(await c.req.parseBody(), isPrivate);
     const parsed = parseRiverForm(values);
     if (parsed.kind === 'invalid')
       return page(c, await again({ values, errors: parsed.errors }), 400);
@@ -115,30 +120,33 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
     return page(c, ownRiversPage(store.usernames.publicNameOf(owner), rivers, new Date()));
   });
   routes.get('/rivers/new', async (c) =>
-    page(c, newRiverPage({ values: formValues(c.req.query()), errors: {} }, await offers(c))),
+    page(
+      c,
+      newRiverPage({ values: formValues(c.req.query(), false), errors: {} }, await offers(c)),
+    ),
   );
   routes.post('/rivers', (c) =>
-    submit(
-      c,
-      (draft) => void store.rivers.create(c.var.owner, draft),
-      async (form) => newRiverPage(form, await offers(c)),
-    ),
+    submit(c, {
+      isPrivate: false,
+      save: (draft) => void store.rivers.create(c.var.owner, draft),
+      again: async (form) => newRiverPage(form, await offers(c)),
+    }),
   );
   routes.get('/rivers/:id/edit', (c) => {
     const river = store.rivers.getOwned(c.var.owner, c.req.param('id'));
     return page(c, editRiverPage({ values: valuesOf(river), errors: {} }, river.id));
   });
   routes.post('/rivers/:id', (c) => {
-    const { id } = store.rivers.getOwned(c.var.owner, c.req.param('id'));
-    return submit(
-      c,
-      (draft) => store.rivers.update(c.var.owner, id, draft),
-      (form) => editRiverPage(form, id),
-    );
+    const { id, isPrivate } = store.rivers.getOwned(c.var.owner, c.req.param('id'));
+    return submit(c, {
+      isPrivate,
+      save: (draft) => store.rivers.update(c.var.owner, id, draft),
+      again: (form) => editRiverPage(form, id),
+    });
   });
   routes.get('/rivers/:id/delete', (c) => {
     const river = store.rivers.getOwned(c.var.owner, c.req.param('id'));
-    return page(c, deleteRiverPage(shownRiver(store, river), river.id));
+    return page(c, deleteRiverPage(ownRiver(deps, river)));
   });
   routes.post('/rivers/:id/delete', (c) => {
     store.rivers.delete(c.var.owner, c.req.param('id'));
@@ -149,26 +157,28 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
   return routes;
 }
 
-/** A field that is missing, repeated or a file reads as blank. */
-function formValues(form: Record<string, unknown>): RiverForm {
+/** A field that is missing, repeated or a file reads as blank, or for the visibility as `isPrivate`. */
+function formValues(form: Record<string, unknown>, isPrivate: boolean): RiverForm {
   const text = (name: string) => (typeof form[name] === 'string' ? form[name] : '');
   return {
     url: text('url'),
     slug: text('slug'),
     title: text('title'),
     description: text('description'),
+    isPrivate: isPrivate ? text('visibility') !== 'public' : text('visibility') === 'private',
   };
 }
 
-function valuesOf({ opmlUrl, slug, title, description }: River): RiverForm {
-  return { url: opmlUrl, slug, title: title ?? '', description: description ?? '' };
+function valuesOf({ opmlUrl, slug, title, description, isPrivate }: River): RiverForm {
+  return { url: opmlUrl, slug, title: title ?? '', description: description ?? '', isPrivate };
 }
 
-function ownRiver({ store }: AppDeps, river: River): OwnRiver {
+function ownRiver({ store, config }: AppDeps, river: River): OwnRiver {
   const list = store.lists.get(river.opmlUrl);
   return {
     ...shownRiver(store, river),
     id: river.id,
+    madeBy: makerName(config, river),
     feedCount: store.lists.feedUrls(river.opmlUrl).length,
     whenChecked: list?.whenChecked ?? null,
     error: list?.errorString ?? null,

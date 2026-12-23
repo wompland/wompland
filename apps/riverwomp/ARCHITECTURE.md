@@ -1,13 +1,13 @@
 # RiverWomp architecture
 
 RiverWomp reads feeds and shows their newest posts first. A **river** is one
-person's page for one OPML list. People manage their rivers behind sign-in, and
-everything a river shows is public.
+person's page for one OPML list. People manage their rivers behind sign-in. A
+river is public unless its owner makes it private.
 
 ## Who follows what
 
-The `rivers` table is the only record of who follows which OPML URL. The
-poller's `lists` table is derived from it: a list exists while at least one
+The `rivers` table, and `private_rivers` beside it, are the only record of who
+follows which OPML URL. The poller's `lists` table is derived from it: a list exists while at least one
 river names its URL. Two people with the same URL share one list, its feeds and
 their posts, so the list is fetched once and stays until the last of them
 deletes their river.
@@ -15,6 +15,54 @@ deletes their river.
 `Poller.syncLists()` keeps the two in step. It runs at startup and after every
 change to a river. A list that is new is fetched at once, and the others keep
 their schedule.
+
+## Who may see it
+
+A private river is there for its owner and for the womps that act for them with a token
+from AuthWomp. For anyone else, it, its list and its feeds are like ones that do not exist:
+every route gives the same answer for both.
+
+`src/db/visibility.ts` is the one place that decides. It answers for a viewer, who is a
+person or `ANYONE`:
+
+- **A river** is seen by everyone when it is public, and else by its owner.
+- **A list** is seen by whoever sees a river of it, so one that a public and a private river
+  share is public.
+- **A feed** is seen by whoever sees a list it is on. An old address of a feed that moved is
+  public once a public list has named it.
+
+`seenBy` in `src/http/viewer.ts` puts this in front of a route. It looks as anyone first, so
+public answers are the same for everyone and may be cached, and only then finds out who asks.
+An answer that needed that is marked `private`, and pages of other sites cannot read it.
+
+`test/private-routes.test.ts` asks every route in the app's own route table about a private
+river, as three kinds of strangers, and fails for a route it does not know how to ask.
+
+What else keeps private rivers private:
+
+- **Nobody outside is told.** Hubs and rssCloud servers get no registration for a list or feed
+  that only private rivers use, and lose the one they had when a river turns private. Such
+  feeds are found by polling, so their posts can be half an hour late. The icon service is not
+  asked about their sites.
+- **The websocket goes to everyone,** so it says nothing about such feeds, and a private river's
+  blogroll does not update live.
+- **`feeds` is shared by everyone,** so what only a private list calls a feed stays in
+  `list_feeds`.
+- **Logs** name the lists and feeds that are checked, to the operator only. Request logs leave
+  out the query.
+
+Anyone who knows the address of a list can make a river of it, and then sees what RiverWomp has
+read from it, also when someone else's private river had it first.
+
+Private rivers have their own table because versions up to 1.9.2 show every row of `rivers` to
+anyone. After going back to one of those, private rivers are hidden from their owners too, and the
+next upgrade brings them back.
+
+### Rivers that another womp made
+
+[docs/API.md](docs/API.md) describes the API at `/api/rivers`. `src/http/rivers-api.ts` holds its
+routes. `made_by` keeps the client id of the womp, and `src/http/maker-name.ts` decides what to
+call it.
 
 ## What a river shows
 
@@ -74,7 +122,9 @@ RiverWomp read it, in `readAs`.
 
 The call needs no sign-in. For a feed it gives what `/getfeed` gives, and when
 the failure began. For a list it also gives the error of its last check, which
-no other call does, to anyone who has the list's address.
+no other call does, to anyone who has the list's address. It knows only the
+addresses that public rivers use, also when the owner of a private one looks at the list in
+OpmlWomp, because the call cannot tell who asks.
 
 ## Feed icons
 
@@ -85,8 +135,8 @@ is the origin of the page the feed names, or of the feed when it names none (`si
 `IconKeeper` makes the table match the feeds on the lists and asks for what is due: one
 site at a time, at most ten in 15 seconds, apart from the feed checks. After an upgrade a
 few hundred sites take about ten minutes. It asks the site for `/favicon.ico`, and
-DuckDuckGo's icon service only when the site has none there. So the service hears from the
-server, never from a visitor, and only of some sites.
+DuckDuckGo's icon service only when the site has none there and a public list has one of its
+feeds. So the service hears from the server, never from a visitor, and only of some sites.
 
 - An icon is asked for again after 30 days, and a site without one after 7.
 - A failure keeps the icon there is, and is tried again after an hour, then more rarely, up
@@ -95,20 +145,21 @@ server, never from a visitor, and only of some sites.
 - Only PNG, ICO, GIF, JPEG and WebP up to 200 KB are kept, judged by their bytes.
 
 `GET /api/icon?url=<feed URL>` answers 200 with the image, 204 when the site has none, 202
-when RiverWomp does not know yet, and 404 for a feed that is on no list.
-`src/http/icons.ts` is the one place that decides who may see an icon. The elements show a
-neutral icon for anything but an image.
+when RiverWomp does not know yet, and 404 for a feed that is on no list the caller may see. A
+womp asks for a person's private ones with a token. The elements show a neutral icon for
+anything but an image.
 
 ## Addresses
 
 | Path                                      | What it serves                                           |
 | ----------------------------------------- | -------------------------------------------------------- |
 | `/`, `/rivers/*`                          | Your rivers, and the forms that change them              |
-| `/r/<username>/`                          | A person's rivers                                        |
+| `/r/<username>/`                          | A person's public rivers                                 |
 | `/r/<username>/<slug>/`                   | The river page, or one folder of it with `?folder=`      |
 | `/api/river?url=`                         | What the river page's element shows, also per folder     |
 | `/api/icon?url=`                          | The icon of a feed's site, for a feed on a list          |
 | `POST /api/problems`                      | What is wrong with the feeds and lists at given URLs     |
+| `/api/rivers/*`                           | The API for other womps: `docs/API.md`                   |
 | `/r/<username>/<slug>/blogroll`           | Its feeds, by which was updated last                     |
 | `/r/<username>/<slug>/embed`              | The markup that puts its blogroll or river on a site     |
 | `/r/<username>/<slug>/river.json`         | The same body as `/getriverfromopml` for its list        |
@@ -120,7 +171,7 @@ neutral icon for anything but an image.
 
 Rivers belong to the AuthWomp account id, never to the username. RiverWomp
 learns the username from each signed-in request, and an old one redirects to
-the same page under the new one. An unknown name and a person without rivers
+the same page under the new one. An unknown name and a person without public rivers
 both give a 404, so the pages never confirm that an account exists.
 
 `createApp` registers the public routes first, then sign-in, then the pages
@@ -133,10 +184,11 @@ makes one round trip to AuthWomp with `prompt=none`. Visitors AuthWomp does
 not know see the homepage until they sign in there, and crawlers always get it with a 200. Page loads
 that reach sign-in are redirected, and so are the embed guide and the public
 pages that show a river, a blogroll, its embed snippets or a person's rivers,
-once they know the river or person exists. Their JSON, the API, the assets and
-a 404 never are, and neither is a page loaded in a frame.
+once they know the river or person exists. A page of a river that is not there is redirected
+too, because it may be the person's own private one, and only going to sign in for those that
+exist would give them away. Their JSON, the API, the assets and any other 404 never are, and neither is a page loaded in a frame.
 
-Public pages are the same for everyone, so caches and embeds can share them.
+Pages are the same for everyone who may see them, so caches and embeds can share them.
 Every page but the homepage has both the app menu and a "Sign in" link in its
 header, and `src/client/app-menu.ts` shows the one that fits, from
 `/auth/me`.

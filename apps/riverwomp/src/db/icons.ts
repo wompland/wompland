@@ -11,6 +11,8 @@ export interface DueIcon {
   site: Site;
   /** How many checks in a row have failed. */
   failures: number;
+  /** Whether a public list has a feed of this site. */
+  isPublic: boolean;
 }
 
 /** One icon for each site of the feeds on the lists. */
@@ -37,7 +39,7 @@ export class IconRepository {
 
   /** Makes the table hold just the sites of listed feeds. A site that is new is due at once. */
   syncSites(now: IsoDate): void {
-    const sites = JSON.stringify([...this.listedSites()]);
+    const sites = JSON.stringify([...this.sitesOn('SELECT opml_url FROM lists')]);
     this.db.transaction(() => {
       this.db.run(
         'DELETE FROM site_icons WHERE site NOT IN (SELECT value FROM json_each(?))',
@@ -54,6 +56,7 @@ export class IconRepository {
 
   /** The sites to ask for an icon, longest due first. */
   due(now: IsoDate, limit: number): DueIcon[] {
+    const publicSites = this.sitesOn('SELECT opml_url FROM rivers');
     return this.db
       .all(
         `SELECT site, failures FROM site_icons WHERE next_check_at <= ?
@@ -61,7 +64,10 @@ export class IconRepository {
         now,
         limit,
       )
-      .map((row) => ({ site: row.site as string, failures: row.failures as number }));
+      .map((row) => {
+        const site = row.site as string;
+        return { site, failures: row.failures as number, isPublic: publicSites.has(site) };
+      });
   }
 
   /** A failure keeps what was known. */
@@ -85,10 +91,11 @@ export class IconRepository {
     );
   }
 
-  private listedSites(): Set<Site> {
+  /** The sites of the feeds on the lists that a query selects. */
+  private sitesOn(lists: string): Set<Site> {
     const feeds = this.db.all(
       `SELECT feed_url, html_url FROM feeds
-       WHERE EXISTS (SELECT 1 FROM list_feeds lf WHERE lf.feed_url = feeds.feed_url)`,
+       WHERE feed_url IN (SELECT feed_url FROM list_feeds WHERE opml_url IN (${lists}))`,
     );
     return new Set(feeds.map(siteOfRow).filter((site) => site !== undefined));
   }
