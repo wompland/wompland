@@ -33,12 +33,15 @@ function main(): void {
     log: logInfo,
     onNotify: (url) => untraced(() => poller.notify(url)),
   });
+  const signIn = createSignIn(config);
   const http = createApp({
     store,
     config,
     push,
     syncLists: () => untraced(() => poller.syncLists()),
-    signIn: createSignIn(config),
+    readList: (address) => untraced(() => poller.readList(address)),
+    listChanged: (address) => untraced(() => poller.listChanged(address)),
+    signIn,
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   const clock = new Clock();
@@ -46,6 +49,10 @@ function main(): void {
     store,
     config,
     push,
+    askOpmlWomp:
+      config.opmlWompOrigin === undefined
+        ? undefined
+        : signIn?.destination(config.opmlWompOrigin).asApp('opmlwomp.shared-lists.read'),
     clock,
     log: logInfo,
     onFeedUpdated: http.broadcast,

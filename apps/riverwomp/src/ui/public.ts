@@ -8,6 +8,7 @@ import { personPath } from '../river-path.ts';
 import { folderMenu } from './folder-menu.ts';
 import { GUIDE_PATH } from './guide.ts';
 import { assetUrl, pageLayout, type Html } from './layout.ts';
+import { readingProblem } from './rivers.ts';
 
 /** Everything one person follows. */
 export function personPage(name: string, rivers: ShownRiver[]): Html {
@@ -171,6 +172,7 @@ function riverHeader(view: View, { river, owner }: HostedRiver): Html {
     </p>
     <h1 class="text-h2 md:text-h1 font-bold tracking-tight">${river.title}</h1>
     ${river.description ? html`<p class="mt-3">${river.description}</p>` : ''}
+    ${river.isPrivate ? html`<div class="mt-3">${readingProblem(river.reading)}</div>` : ''}
     <nav
       aria-label="This river"
       class="border-base-content text-small mt-4 mb-6 flex flex-wrap gap-x-6 gap-y-2 border-b-2 pb-3"

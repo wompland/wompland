@@ -29,6 +29,8 @@ export type IncludeCheck =
     }
   | { url: string; kind: 'not-modified' }
   | { url: string; kind: 'error'; message: string }
+  /** It is not there for RiverWomp any more, so its last good copy is not kept. */
+  | { url: string; kind: 'missing'; message: string }
   /** The refresh ran out of time for it, which says nothing about the document. */
   | { url: string; kind: 'unread'; message: string };
 
@@ -53,7 +55,20 @@ export class IncludeRepository {
     if (check.kind === 'fetched') this.recordFetched(key, check, now);
     else if (check.kind === 'not-modified') this.recordNotModified(key, now);
     else if (check.kind === 'unread') this.recordUnread(key, { message: check.message, now });
-    else this.recordError(key, { message: check.message, now });
+    else {
+      if (check.kind === 'missing') this.forgetCopy(key);
+      this.recordError(key, { message: check.message, now });
+    }
+  }
+
+  private forgetCopy(key: IncludeKey): void {
+    this.db.run(
+      `UPDATE list_includes SET opml_json = NULL, etag = NULL, last_modified = NULL,
+         when_fetched = NULL
+       WHERE opml_url = ? AND include_url = ?`,
+      key.opmlUrl,
+      key.includeUrl,
+    );
   }
 
   private recordFetched(

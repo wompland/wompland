@@ -11,6 +11,7 @@ const responseSchema = z.object({
       title: z.string(),
       slug: z.string(),
       url: z.url({ protocol: /^https?$/ }).transform((url) => url as Url),
+      private: z.boolean().exactOptional(),
     }),
   ),
 });

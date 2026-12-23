@@ -53,6 +53,7 @@ const BODIES: Record<string, (asked: Asked) => RequestInit> = {
   'POST /api/problems': ({ url }) => json({ urls: [url] }),
   // With a good address it makes the caller a river of their own: see rivers-api.test.ts.
   'POST /api/rivers': ({ url }) => json({ title: url }),
+  'POST /api/list-changes': ({ url }) => json({ url }),
   'POST /rivers': ({ url }) => form({ url, slug: 'mine' }),
   'POST /rivers/:id': ({ url }) => form({ url, slug: 'mine' }),
   'POST /rivers/:id/delete': () => form({}),

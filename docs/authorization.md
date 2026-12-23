@@ -359,7 +359,16 @@ These details matter:
   token, so OpmlWomp answers an app at the list's old address directly, for a public list too.
 - **The owner can open the address** in a browser where they are signed in to OpmlWomp. That
   answer has no `Wompland-Owner`.
-- **A list's includes are fetched without the token**, even from OpmlWomp's origin.
+- **A list's includes are fetched without the token**, even from OpmlWomp's origin, because
+  whoever wrote the list chose them. So a private list that another list includes is not read.
+- **RiverWomp asks without a token first.** Only when OpmlWomp itself answers 404 does it ask
+  again with its token, so public lists need no token and never wait for one. A list that it knows
+  to be private is asked for with the token first.
+- **A 404 from OpmlWomp ends what RiverWomp shows of a list**, for everyone. Its owner reads why on
+  the river's page. The stored posts stay for 30 days, so the river is back at once when the list is
+  shared again. When OpmlWomp or AuthWomp fails in another way, the river keeps what it has.
+- **`GET /shared/opml-lists` marks a private list with `private: true`**, so RiverWomp makes a
+  private river of it from the start.
 
 ### Telling an app that a list changed
 
@@ -379,8 +388,9 @@ list again, for one of these reasons:
 - It was shared with the app, or no longer is.
 - It was made private or public, or deleted.
 
-RiverWomp accepts only addresses on the origin that belongs to the calling app. It answers 204 at
-once, also for a list that nobody follows there, and then fetches the list itself. What it gets
+RiverWomp accepts only addresses on the origin of its own `OPMLWOMP_URL`. Which app calls does not
+matter, since an admin approves the scope for OpmlWomp alone. It answers 204 at once, also for a list
+that nobody follows there, and then fetches the list itself, at most once in 5 seconds. What it gets
 decides: a 404 means that it may no longer read the list.
 
 OpmlWomp sends a notice for every change to a list that is shared with the app, public or private.
@@ -524,7 +534,8 @@ sign-in`. The line is written for each old token.
    says that it cannot reach the destination until it is approved. Nobody has to sign in again.
 3. For private lists: RiverWomp with private rivers (#129) and OpmlWomp with private
    lists (#128), in any order, then RiverWomp with #130. Until then, a private list
-   shared with RiverWomp answers it 404, which reveals nothing.
+   shared with RiverWomp answers it 404, which reveals nothing. The steps in `/admin` are in
+   [RiverWomp's deploy README](../apps/riverwomp/deploy/README.md#reading-private-lists).
 
 ## Third-party apps later
 

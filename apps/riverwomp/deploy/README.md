@@ -54,13 +54,34 @@ Do this once, before the first deploy.
 RiverWomp needs only AuthWomp. Without other womps, people type the address of any
 OPML list. It can also use these, when their addresses are in `.env`:
 
-| Setting        | Womp     | What it adds                                                           |
-| -------------- | -------- | ---------------------------------------------------------------------- |
-| `OPMLWOMP_URL` | OpmlWomp | The Add river page offers the lists that the person has in OpmlWomp    |
-| `TUBEWOMP_URL` | TubeWomp | The Add river page offers the OPML lists that they publish in TubeWomp |
+| Setting        | Womp     | What it adds                                                                                                        |
+| -------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `OPMLWOMP_URL` | OpmlWomp | The Add river page offers the lists that the person has in OpmlWomp, and private lists can be shared with RiverWomp |
+| `TUBEWOMP_URL` | TubeWomp | The Add river page offers the OPML lists that they publish in TubeWomp                                              |
 
 An admin of AuthWomp also has to allow it: in `/admin`, that womp needs its API set, and
 RiverWomp needs its scope. Until then the page says that it could not reach the womp.
+
+### Reading private lists
+
+RiverWomp can follow a person's private OpmlWomp list, for that person only. It sends its own token
+for this only to `OPMLWOMP_URL`, so that must be exactly OpmlWomp's `APP_URL`. OpmlWomp has to be
+1.6.0 or later. Do these steps in this order. Until they are done, private lists are not found and
+everything else works as before.
+
+1. Deploy this RiverWomp.
+2. Open RiverWomp in `/admin` and approve that it offers its API, and that it reads the lists shared
+   with it (`opmlwomp.shared-lists.read`).
+3. Give OpmlWomp RiverWomp's client id, as
+   [its README](../../opmlwomp/deploy/README.md) says. Its lists then have **Let RiverWomp read it**.
+4. Open OpmlWomp in `/admin` and approve that it tells RiverWomp of changes
+   (`riverwomp.lists.notify`). Without this RiverWomp finds them by itself, within 5 minutes
+   (`OPML_TTL_MINUTES`).
+
+A list that OpmlWomp answers with 404 is now gone from its rivers at once. Older versions kept
+showing the last copy.
+
+### Womps that use RiverWomp
 
 Other womps can also use RiverWomp. ReaderWomp makes private rivers for people, and these
 settings let RiverWomp say so by name:
@@ -75,13 +96,16 @@ then what ReaderWomp asks for.
 
 ## Going back to an older version
 
-Versions up to 1.9.2 do not know private rivers. After going back to one of them:
+Versions up to 1.10.0 do not know private rivers or private lists. After going back to one of them:
 
 - Private rivers are gone from every page, also for their owners. They are all back after the next
   upgrade. Do that within 30 days (`FEED_RETENTION_DAYS`): after that the old version deletes the
   posts of feeds that only private rivers use, and the upgrade reads those feeds again.
 - Until then, someone who already knows the exact address of such a feed can get its stored posts
   from `/getfeed` and `/getfeeditems`.
+- The same goes for the feeds of private lists. The lists themselves stay hidden: the older version
+  has no token for them, and deletes its copies when it starts.
+- After the upgrade a river of a private list is back within 5 minutes, when RiverWomp next checks it.
 - Someone can make a public river with the slug of a hidden one. After the upgrade the public one has
   the address, and the owner gives one of them another slug.
 

@@ -1,3 +1,5 @@
+import type { FetchWithToken } from '@wompland/oidc-client';
+
 import type { Config } from '../config.ts';
 import type { Store } from '../db/store.ts';
 import type { FetchLimits } from '../fetch.ts';
@@ -13,6 +15,8 @@ export interface PollContext {
   /** A feed gained new or changed items. The websocket broadcasts it as `updatedFeed`. */
   onFeedUpdated: (feed: FeedRecord) => void;
   push: Push;
+  /** Asks OpmlWomp for a list with RiverWomp's own token. Undefined without OpmlWomp or sign-in. */
+  askOpmlWomp?: FetchWithToken | undefined;
   clock: Clock;
   log: (msg: string) => void;
 }

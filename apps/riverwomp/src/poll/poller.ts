@@ -11,6 +11,8 @@ const RENEW_CHECK_MS = 5 * MINUTE;
 const DUE_BATCH_PER_SLOT = 4;
 /** Push notifications are unauthenticated, so one resource is fetched at most this often. */
 const NOTIFY_COOLDOWN_MS = MINUTE;
+/** A womp that says a list changed is trusted, but one import can change a list hundreds of times. */
+const NOTICE_COOLDOWN_MS = 5_000;
 /** A swept guid is forgotten once its feed has stopped carrying it for this long. */
 const TOMBSTONE_RETENTION_MS = 365 * DAY;
 
@@ -25,6 +27,8 @@ export class Poller {
   private readonly lists: ListRefresher;
   private readonly feeds: FeedChecker;
   private readonly timers: NodeJS.Timeout[] = [];
+  /** The lists that are read again soon because their womp said that they changed. */
+  private readonly changed = new Map<string, NodeJS.Timeout>();
   private readonly stopping = new AbortController();
 
   constructor(ctx: PollContext) {
@@ -52,6 +56,30 @@ export class Poller {
         store.lists.checkNoSoonerThan(opmlUrl, clock.iso(NOTIFY_COOLDOWN_MS));
       }
     });
+  }
+
+  /**
+   * Reads a list now, however lately it was read, for someone who has just begun to follow it
+   * or to share it. A reading under way may have begun before that, so another one follows it,
+   * unless it is the first one.
+   */
+  async readList(address: string): Promise<void> {
+    const isFirst = this.ctx.store.lists.get(address)?.whenChecked === null;
+    if (!isFirst) await this.limiter.settled(`list:${address}`);
+    await this.refreshList(address);
+  }
+
+  /** The womp that has this list says that it changed, or who may read it. */
+  listChanged(address: string): void {
+    const list = this.ctx.store.lists.get(address);
+    if (!list || this.changed.has(address)) return;
+    const readAt = list.whenChecked === null ? 0 : Date.parse(list.whenChecked);
+    const wait = Math.max(0, readAt + NOTICE_COOLDOWN_MS - this.ctx.clock.nowMs());
+    const readAgain = () => {
+      this.changed.delete(address);
+      void this.readList(address);
+    };
+    this.changed.set(address, setTimeout(readAgain, wait));
   }
 
   /** A feed that moved is checked at the URL it moved to. */
@@ -99,6 +127,7 @@ export class Poller {
    */
   async stop(): Promise<void> {
     this.timers.forEach(clearInterval);
+    for (const timer of this.changed.values()) clearTimeout(timer);
     this.limiter.close();
     this.stopping.abort();
     await this.limiter.drain();

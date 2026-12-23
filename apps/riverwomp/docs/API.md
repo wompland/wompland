@@ -49,9 +49,29 @@ it is, and the answer is that river. With several, it is the oldest.
 
 - `title` and `description` are for a new river only. Without them it shows the list's own.
 - Its slug is made from the title, or else from the address.
-- RiverWomp reads the list right after it answers. Until then the title is the list's address, unless
-  one was given.
-- No request makes a river public. The person does that on RiverWomp's own page.
+- RiverWomp reads the list before it answers, unless that takes more than 5 seconds. Until it is read,
+  the title is the list's address, unless one was given.
+- No request makes a river public. The person does that on RiverWomp's own page, except for a river of
+  their own private list, which is always private.
+
+## Whether RiverWomp can read the list
+
+`list` says how the latest reading went. `POST` makes the river in every case, and the river starts
+to work when the list can be read.
+
+| `list.state` | What it means                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `read`       | The river shows the list                                                                 |
+| `unread`     | RiverWomp has not read it yet. Ask again soon                                            |
+| `not-found`  | OpmlWomp has no list there that RiverWomp may read for this person. The river shows none |
+| `failed`     | Something else went wrong. The river shows what it had, and RiverWomp tries again        |
+
+`not-found` and `failed` have a `message` for the person. `not-found` is the same for a list that does
+not exist, one that is not shared with RiverWomp, and someone else's private one.
+
+To make a river of a private list, first share it with RiverWomp through OpmlWomp's API, then send
+`POST /api/rivers`. The answer already has the list read. For a river that was made earlier, send the
+same request again: it reads the list again unless its `state` is `read`.
 
 ## Removing a river
 

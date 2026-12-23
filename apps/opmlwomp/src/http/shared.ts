@@ -23,10 +23,11 @@ export function sharedRoutes(deps: AppDeps, signIn: SignIn): Hono {
     const lists = store.lists
       .listFor(owner)
       .filter(mayName)
-      .map(({ title, slug }): PublishedOpmlList => ({
+      .map(({ title, slug, isPrivate }): PublishedOpmlList => ({
         title,
         slug,
         url: (serverOrigin(c, config) + listPath(publicName, slug)) as Url,
+        ...(isPrivate && { private: true }),
       }));
     return c.json({ lists });
   });

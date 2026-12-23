@@ -20,6 +20,9 @@ export const SECRET = {
   /** Where `SHARED_FEED` was when only the private river had it. */
   oldShared: 'https://secret.example/shared.xml?key=s7',
   failing: 'https://secret.example/failing.xml?key=s8',
+  /** Ada's private list in OpmlWomp, which RiverWomp reads with its own token. */
+  privateList: 'https://secret.example/l/ada/private.opml?key=s9',
+  privateFeed: 'https://secret.example/private.xml?key=s10',
 };
 export const SHARED_FEED = 'https://open.example/feed.xml';
 export const PUBLIC_LIST = 'https://open.example/list.opml';
@@ -62,11 +65,15 @@ export function seedPrivateRiver(): { store: Store; riverId: string } {
     ...draft('mine', SECRET.list, true),
     description: `${CANARY} notes`,
   });
+  store.rivers.create(ada, draft('own', SECRET.privateList, true));
   store.lists.sync(store.rivers.opmlUrls(), ago(2));
   store.icons.syncSites(ago(2));
   fillList(store, SECRET.list, CANARY, [SECRET.oldFeed, SECRET.oldShared, SECRET.failing]);
   store.feedAliases.move(SECRET.oldFeed, SECRET.feed, new Set([SECRET.oldFeed]));
   store.feedAliases.move(SECRET.oldShared, SHARED_FEED, new Set());
+  const { copy } = store.keepPrivateFor(ada, SECRET.privateList, ago(2));
+  if (copy === undefined) throw new Error('Ada has a river of it');
+  fillList(store, copy.key, CANARY, [SECRET.privateFeed]);
   fillList(store, PUBLIC_LIST, 'open', [SHARED_FEED]);
   for (let n = 0; n < 5; n++) {
     const failure = { now: ago(1), nextCheckAt: ago(0), message: `${CANARY} error` };

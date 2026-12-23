@@ -2,9 +2,17 @@ import { OidcClient, withOwnSecrets } from '@wompland/oidc-client';
 
 import type { Config } from '../config.ts';
 
-/** Signs people in with AuthWomp, and asks to see their lists at the other womps. Undefined when it is off. */
+/**
+ * Signs people in with AuthWomp, and asks to see their lists at the other womps and to read the
+ * private ones that are shared with RiverWomp. Undefined when it is off.
+ */
 export function createSignIn(
-  { signIn, listWomps, dbPath }: Pick<Config, 'signIn' | 'listWomps' | 'dbPath'>,
+  {
+    signIn,
+    listWomps,
+    opmlWompOrigin,
+    dbPath,
+  }: Pick<Config, 'signIn' | 'listWomps' | 'opmlWompOrigin' | 'dbPath'>,
   fetchFn: typeof fetch = fetch,
 ): OidcClient | undefined {
   if (!signIn) return undefined;
@@ -14,6 +22,7 @@ export function createSignIn(
     silentSignIn: true,
     app: { name: 'RiverWomp', logoPath: '/favicon.svg', api: 'riverwomp' },
     wompScopes: listWomps.map(({ scope }) => scope),
+    appScopes: opmlWompOrigin === undefined ? [] : ['opmlwomp.shared-lists.read'],
     fetch: fetchFn,
   });
 }
