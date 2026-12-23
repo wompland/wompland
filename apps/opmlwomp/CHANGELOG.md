@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.6.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.5.2...opmlwomp-v1.6.0) (2026-12-23)
+
+
+### Features
+
+* **opmlwomp:** keep a list private, and choose which womps may read it ([d3ddd64](https://github.com/wompland/wompland/commit/d3ddd645d160c783fe19d8564c6df7fee77724e0))
+* **opmlwomp:** keep a list private, and choose which womps may read it ([23db75e](https://github.com/wompland/wompland/commit/23db75e02f00091afa98dbc463ca7e66433fcdd4))
+* **opmlwomp:** let other womps read and change your lists for you ([80573cf](https://github.com/wompland/wompland/commit/80573cfacc055c8ce5dc4726d828e10785466bfe))
+* **opmlwomp:** let other womps read and change your lists for you ([9aa1283](https://github.com/wompland/wompland/commit/9aa128367098fdbef217044b4839cae9c4247332))
+
 ## [1.5.2](https://github.com/wompland/wompland/compare/opmlwomp-v1.5.1...opmlwomp-v1.5.2) (2026-12-23)
 
 

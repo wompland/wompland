@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.0](https://github.com/wompland/wompland/compare/riverwomp-v1.9.2...riverwomp-v1.10.0) (2026-12-23)
+
+
+### Features
+
+* **riverwomp:** keep feed icons here, so no page tells who reads what ([f363bbd](https://github.com/wompland/wompland/commit/f363bbd769aac7cfdabf0af63a76f814a0e6cc01))
+* **riverwomp:** keep feed icons here, so no page tells who reads what ([aff7203](https://github.com/wompland/wompland/commit/aff7203c3b6fb9a00e646630a37072ec74539226))
+
 ## [1.9.2](https://github.com/wompland/wompland/compare/riverwomp-v1.9.1...riverwomp-v1.9.2) (2026-12-23)
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.0](https://github.com/wompland/wompland/compare/authwomp-v1.11.2...authwomp-v1.12.0) (2026-12-23)
+
+
+### Features
+
+* **authwomp:** let an admin allow apps to read and change lists and rivers ([c99d12c](https://github.com/wompland/wompland/commit/c99d12cc9e0d4bb47a144390b26aa0e5fe3449aa))
+* **authwomp:** let an admin allow apps to read and change lists and rivers ([0cc6b55](https://github.com/wompland/wompland/commit/0cc6b552763df5dbde5a8382ce635135c6d58e15))
+
 ## [1.11.2](https://github.com/wompland/wompland/compare/authwomp-v1.11.1...authwomp-v1.11.2) (2026-12-23)
 
 

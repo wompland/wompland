@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.14.3](https://github.com/wompland/wompland/compare/tubewomp-v1.14.2...tubewomp-v1.14.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **tubewomp:** offer all of a person's OPML lists when one is empty ([db3850e](https://github.com/wompland/wompland/commit/db3850ee19e1aefb09728ff9742098a4bfe83efe))
+* **tubewomp:** offer all of a person's OPML lists when one is empty ([e63870a](https://github.com/wompland/wompland/commit/e63870a887b1b87e2971248fb0b2ffc40783c243))
+
 ## [1.14.2](https://github.com/wompland/wompland/compare/tubewomp-v1.14.1...tubewomp-v1.14.2) (2026-12-23)
 
 
