@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.13.0](https://github.com/wompland/wompland/compare/riverwomp-v1.12.0...riverwomp-v1.13.0) (2026-12-23)
+
+
+### Features
+
+* link ReaderWomp and OpmlWomp lists to each other ([dfc113c](https://github.com/wompland/wompland/commit/dfc113c5c19b1cbb341a4b440ffd2e1fd8c86183))
+* **riverwomp:** tell OpmlWomp which of a person's lists have rivers ([ce5cb1b](https://github.com/wompland/wompland/commit/ce5cb1bc263fed1d9b54c1a4bb83d6d46e0f59a2))
+
 ## [1.12.0](https://github.com/wompland/wompland/compare/riverwomp-v1.11.0...riverwomp-v1.12.0) (2026-12-23)
 
 

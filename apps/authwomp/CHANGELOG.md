@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.13.0](https://github.com/wompland/wompland/compare/authwomp-v1.12.0...authwomp-v1.13.0) (2026-12-23)
+
+
+### Features
+
+* **authwomp:** let OpmlWomp ask which lists RiverWomp and ReaderWomp use ([a23c015](https://github.com/wompland/wompland/commit/a23c015924762bf05c20d72fc1350964f5b30252))
+* link ReaderWomp and OpmlWomp lists to each other ([dfc113c](https://github.com/wompland/wompland/commit/dfc113c5c19b1cbb341a4b440ffd2e1fd8c86183))
+
 ## [1.12.0](https://github.com/wompland/wompland/compare/authwomp-v1.11.2...authwomp-v1.12.0) (2026-12-23)
 
 

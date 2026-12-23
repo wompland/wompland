@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/wompland/wompland/compare/homepage-v0.6.0...homepage-v0.7.0) (2026-12-23)
+
+
+### Features
+
+* **homepage:** lead people in the beta to OpmlWomp and ReaderWomp too ([0b3f26f](https://github.com/wompland/wompland/commit/0b3f26fe5ed26b071420c3aa83762a16ea649fea))
+
 ## [0.6.0](https://github.com/wompland/wompland/compare/homepage-v0.5.0...homepage-v0.6.0) (2026-12-23)
 
 

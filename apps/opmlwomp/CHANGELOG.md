@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.8.0...opmlwomp-v1.9.0) (2026-12-23)
+
+
+### Features
+
+* link ReaderWomp and OpmlWomp lists to each other ([dfc113c](https://github.com/wompland/wompland/commit/dfc113c5c19b1cbb341a4b440ffd2e1fd8c86183))
+* **opmlwomp:** link a list to the rivers and the reader that use it ([7624690](https://github.com/wompland/wompland/commit/76246906548513541473f9894436f4aa1bfb0702))
+
 ## [1.8.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.7.0...opmlwomp-v1.8.0) (2026-12-23)
 
 
