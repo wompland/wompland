@@ -64,6 +64,8 @@ export interface PublishedOpmlList {
   /** Unique among the person's published documents, and fit for a URL. */
   slug: string;
   url: Url;
+  /** Whether only its owner and the womps it is shared with can read it. Left out, it is public. */
+  private?: boolean;
 }
 
 /** One of a person's lists at OpmlWomp, in its API. See apps/opmlwomp/docs/API.md. */
@@ -188,13 +190,28 @@ export interface RiverSummary {
   url: Url;
   /** The address of the OPML list it shows. */
   listUrl: string;
-  /** Whether only its owner and the womps acting for them can see it. */
+  /** Whether only its owner and the womps acting for them can see it. A river of a private list is. */
   private: boolean;
+  /** How RiverWomp last read the list. */
+  list: RiverListReading;
   /** The womp that made it, or null when the person did. */
   madeBy: { name: string } | null;
   /** Whether the womp that asks may remove it: it made it, and the river is still private. */
   removable: boolean;
 }
+
+/** Whether RiverWomp can read a river's list, and in `message` why not, in words for the person. */
+export type RiverListReading =
+  | { state: 'read' }
+  /** RiverWomp has not read it yet. */
+  | { state: 'unread' }
+  /**
+   * OpmlWomp has no list there that RiverWomp may read for this person: it does not exist, or it
+   * is private and not shared with RiverWomp, or it is someone else's. Its posts are not shown.
+   */
+  | { state: 'not-found'; message: string }
+  /** Something else went wrong, which may pass. What RiverWomp read before is still shown. */
+  | { state: 'failed'; message: string };
 
 export interface NewRiver {
   /** The address of an OPML list. */
