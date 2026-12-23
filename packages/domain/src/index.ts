@@ -77,6 +77,17 @@ export interface OpmlListSummary {
   /** When the list or anything in it last changed, in ISO 8601. */
   updatedAt: string;
   feedCount: number;
+  /** Whether its address answers only its owner and the womps in `sharedWith`. */
+  private: boolean;
+  /** The womps that may read it while it is private. They stay when it is made public. */
+  sharedWith: SharedWithWomp[];
+}
+
+/** A womp that the owner of a list lets read it. */
+export interface SharedWithWomp {
+  name: string;
+  /** Its address, which names it when a list is shared. */
+  url: Url;
 }
 
 /** A list with everything in it, each part by title. */
@@ -114,6 +125,14 @@ export interface NewOpmlList {
   title: string;
   /** Made from the title when it is left out. */
   slug?: string;
+  /** A list is public when this is left out. */
+  private?: boolean;
+}
+
+/** Asks OpmlWomp to let another womp read a list, also while it is private. */
+export interface NewOpmlListShare {
+  /** The address of that womp, such as `https://river.wompland.com`. */
+  url: string;
 }
 
 export interface NewOpmlListFeed {
@@ -152,10 +171,22 @@ export interface OpmlListRefusal {
     | 'nothing-found'
     /** The address is the list's own. */
     | 'includes-itself'
+    /** OpmlWomp cannot share lists with the womp at that address. */
+    | 'unknown-womp'
     | 'too-large'
     | 'failed';
   /** In words for the person. */
   message: string;
+}
+
+/**
+ * Tells a womp that a list it may read has changed, or that it may now read it or no longer
+ * may. It says nothing of what changed: the womp asks for the list again. OpmlWomp sends it to
+ * RiverWomp's `POST /api/list-changes`. See docs/authorization.md.
+ */
+export interface ListChangeNotice {
+  /** The list's address. */
+  url: Url;
 }
 
 /**
