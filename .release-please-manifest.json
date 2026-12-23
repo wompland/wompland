@@ -3,12 +3,12 @@
   "apps/tubewomp": "1.14.3",
   "apps/riverwomp": "1.11.0",
   "apps/opmlwomp": "1.7.0",
-  "apps/readerwomp": "1.0.0",
+  "apps/readerwomp": "1.1.0",
   "packages/domain": "1.6.0",
   "packages/oidc-client": "0.12.0",
   "packages/outbound": "1.0.0",
   "packages/rsscloud": "1.0.0",
   "packages/telemetry": "0.3.2",
   "sites/branding": "0.4.0",
-  "sites/homepage": "0.5.0"
+  "sites/homepage": "0.6.0"
 }

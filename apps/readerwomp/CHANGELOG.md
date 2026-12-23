@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0](https://github.com/wompland/wompland/compare/readerwomp-v1.0.0...readerwomp-v1.1.0) (2026-12-23)
+
+
+### Features
+
+* **readerwomp:** add, move, rename and remove feeds on the web ([f616056](https://github.com/wompland/wompland/commit/f616056770aaef1c97a8a5cecf96d1edab38b14a))
+* **readerwomp:** find posts that are missing, with a script that reads the original feeds ([adca54c](https://github.com/wompland/wompland/commit/adca54cee3a8dac152af95e37f59e2df23a9885d))
+* **readerwomp:** read your feeds in NetNewsWire, with an app password ([6aa35ed](https://github.com/wompland/wompland/commit/6aa35ed8ee484e1c9a3508333f9dcb48678ac90b))
+
 ## 1.0.0 (2026-12-23)
 
 
