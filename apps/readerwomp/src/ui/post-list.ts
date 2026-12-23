@@ -72,7 +72,7 @@ function row(post: Post, props: PostListProps): Html {
           name="post"
           value="${isOpen ? '' : id}"
           data-toggle
-          aria-expanded="${isOpen}"
+          aria-expanded="${String(isOpen)}"
           aria-controls="${content}"
         >
           <span class="sr-only unread-only">Unread: </span>${titleOf(post)}
@@ -107,7 +107,7 @@ function mark({ name, post, what, isOn }: MarkProps): Html {
     name="${name}"
     value="${post}"
     data-mark="${what}"
-    aria-pressed="${isOn}"
+    aria-pressed="${String(isOn)}"
     aria-label="${what === 'read' ? 'Read' : 'Starred'}"
   >
     ${what === 'read' ? html`<span class="read-dot"></span>` : symbol('star')}

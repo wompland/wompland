@@ -65,13 +65,13 @@ interface FolderEntryProps {
 
 function folderEntry(shown: ShownList, { folder, feeds, id }: FolderEntryProps): Html {
   const { title, unread } = folder;
-  const isOpen = isShown(shown, { kind: 'folder', title }) || feeds.some(isFeedOf(shown));
+  const isOpen = feeds.some(isFeedOf(shown));
   return html`<li data-folder="${title}">
     <div class="side-folder">
       <button
         class="folder-toggle"
         type="button"
-        aria-expanded="${isOpen}"
+        aria-expanded="${String(isOpen)}"
         aria-controls="${id}"
         aria-label="Feeds in ${title}"
       >
@@ -84,7 +84,7 @@ function folderEntry(shown: ShownList, { folder, feeds, id }: FolderEntryProps):
         count: html`<span data-unread="folder">${unreadCount(unread)}</span>`,
       })}
     </div>
-    <ul id="${id}" role="list" ${isOpen ? '' : 'hidden'}>
+    <ul id="${id}" role="list">
       ${feeds.map((feed) => feedEntry(shown, feed))}
     </ul>
   </li>`;

@@ -10,6 +10,7 @@ import type {
   PostPageRequest,
   PostScope,
   PostSelection,
+  PostState,
 } from '../posts.ts';
 import type { Database, Row } from './database.ts';
 
@@ -87,6 +88,18 @@ export class PostRepository {
         person,
       )
       .map(toPost);
+  }
+
+  /** What the person did with those of `ids` that they have. */
+  states(person: PersonId, ids: number[]): PostState[] {
+    return this.db
+      .all(
+        `SELECT posts.id, read_at, starred_at
+         FROM json_each(?) AS asked CROSS JOIN posts ON posts.id = asked.value WHERE person = ?`,
+        JSON.stringify(ids),
+        person,
+      )
+      .map(toPostState);
   }
 
   /** When the newest post arrived, or 1970 when there is none. */
@@ -204,7 +217,7 @@ function allOf(conditions: Condition[]): Condition {
 
 function toPost(row: Row): Post {
   return {
-    id: row.id as number,
+    ...toPostState(row),
     feedId: row.feed_id as number,
     title: row.title as string | null,
     author: row.author as string | null,
@@ -214,6 +227,12 @@ function toPost(row: Row): Post {
       row.enclosure === null ? null : (JSON.parse(row.enclosure as string) as PostEnclosure),
     publishedAt: new Date(row.published_at as number),
     receivedAt: new Date(row.received_at as number),
+  };
+}
+
+function toPostState(row: Row): PostState {
+  return {
+    id: row.id as number,
     isRead: row.read_at !== null,
     isStarred: row.starred_at !== null,
   };

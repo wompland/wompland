@@ -1,6 +1,6 @@
 import type { Store } from './db/store.ts';
 import type { PersonId } from './person.ts';
-import type { FollowedFeed, FollowedFolder, Subscriptions } from './posts.ts';
+import type { FollowedFeed, FollowedFolder, PostSelection, Subscriptions } from './posts.ts';
 
 /** The feeds and folders a person follows, as they were at the last sync, with their unread posts. */
 export function subscriptionsOf(
@@ -13,6 +13,18 @@ export function subscriptionsOf(
     folders: foldersOf(feeds, syncs.list(person)?.folders ?? []),
     unread: feeds.reduce((sum, { unread }) => sum + unread, 0),
   };
+}
+
+/** How many unread posts the heading of a list says it has. Among starred posts that says nothing. */
+export function unreadIn(
+  { view, scope }: PostSelection,
+  { feeds, folders, unread }: Subscriptions,
+): number {
+  if (view === 'starred') return 0;
+  if (scope.kind === 'feed') return feeds.find(({ id }) => id === scope.feedId)?.unread ?? 0;
+  if (scope.kind === 'folder')
+    return folders.find(({ title }) => title === scope.title)?.unread ?? 0;
+  return unread;
 }
 
 function foldersOf(

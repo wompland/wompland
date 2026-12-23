@@ -135,12 +135,19 @@
 .folder-toggle[aria-expanded='true'] .symbol {
   transform: rotate(90deg);
 }
+.side-folder:has([aria-expanded='false']) + ul {
+  display: none;
+}
 .side-folder + ul .side-link {
   padding-left: var(--touch);
 }
 @media (scripting: none) {
   .folder-toggle {
     visibility: hidden;
+  }
+  /* Nothing can open a folder then. */
+  .side-folder:has([aria-expanded='false']) + ul {
+    display: block;
   }
 }
 

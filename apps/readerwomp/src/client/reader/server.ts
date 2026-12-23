@@ -32,11 +32,35 @@ export function markupFrom(markup: string): DocumentFragment {
   return document.importNode(template.content, true);
 }
 
-export async function countNewPosts(list: string, since: string): Promise<number> {
-  const query = new URLSearchParams(list);
-  query.set('since', since);
-  const response = await ask(`/new-posts?${query.toString()}`);
-  return ((await response.json()) as { count: number }).count;
+export interface PostState {
+  id: number;
+  isRead: boolean;
+  isStarred: boolean;
+}
+
+export interface UnreadCounts {
+  all: number;
+  /** In the list that the page shows. */
+  shown: number;
+  feeds: { id: number; unread: number }[];
+  folders: { title: string; unread: number }[];
+}
+
+export interface Updates {
+  newPosts: number;
+  posts: PostState[];
+  unread: UnreadCounts;
+}
+
+/** What is new in a list since a moment, and how the posts on the page are now. */
+export async function fetchUpdates(shown: {
+  list: string;
+  since: string;
+  posts: number[];
+}): Promise<Updates> {
+  const headers = { 'Content-Type': 'application/json' };
+  const response = await ask('/updates', { method: 'POST', headers, body: JSON.stringify(shown) });
+  return (await response.json()) as Updates;
 }
 
 const FIELDS = {

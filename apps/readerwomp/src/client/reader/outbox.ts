@@ -27,6 +27,8 @@ const LONGEST_WAIT_MS = 60_000;
  */
 export class Outbox {
   readonly #deps: OutboxDeps;
+  /** How many marks were added since the page was loaded. */
+  added = 0;
   #isSending = false;
   #failures = 0;
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -42,6 +44,7 @@ export class Outbox {
   }
 
   add(mark: Mark): void {
+    this.added++;
     this.#store([...this.waiting().filter((other) => !isAboutTheSame(other, mark)), mark]);
     void this.send();
   }
