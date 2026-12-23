@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.0](https://github.com/wompland/wompland/compare/domain-v1.4.0...domain-v1.5.0) (2026-12-23)
+
+
+### Features
+
+* **authwomp:** let an admin allow apps to read and change lists and rivers ([c99d12c](https://github.com/wompland/wompland/commit/c99d12cc9e0d4bb47a144390b26aa0e5fe3449aa))
+* **domain:** describe OpmlWomp's API for reading and changing lists ([ba7756d](https://github.com/wompland/wompland/commit/ba7756db2f5c9837421bd425ede23c0829af2258))
+* **domain:** describe private lists, sharing them and the notice of a change ([f2ba93b](https://github.com/wompland/wompland/commit/f2ba93b18b4cb16c53b4a76fc3550c6d0c2e99b3))
+* **domain:** name the scopes for reading and changing lists and rivers ([2294ef4](https://github.com/wompland/wompland/commit/2294ef4c891c68368a45101ace2d7efb71c34545))
+* **opmlwomp:** keep a list private, and choose which womps may read it ([d3ddd64](https://github.com/wompland/wompland/commit/d3ddd645d160c783fe19d8564c6df7fee77724e0))
+* **opmlwomp:** let other womps read and change your lists for you ([80573cf](https://github.com/wompland/wompland/commit/80573cfacc055c8ce5dc4726d828e10785466bfe))
+
 ## [1.4.0](https://github.com/wompland/wompland/compare/domain-v1.3.0...domain-v1.4.0) (2026-12-22)
 
 
