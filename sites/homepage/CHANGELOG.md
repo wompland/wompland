@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/wompland/wompland/compare/homepage-v0.5.0...homepage-v0.6.0) (2026-12-23)
+
+
+### Features
+
+* **homepage:** add ReaderWomp ([a4ff5f6](https://github.com/wompland/wompland/commit/a4ff5f6e57e57a2b5171e21496bb4786982b716d))
+
 ## [0.5.0](https://github.com/wompland/wompland/compare/homepage-v0.4.0...homepage-v0.5.0) (2026-12-19)
 
 
