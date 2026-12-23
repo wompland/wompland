@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
 import { FeedIcons } from '../src/feed-icons.ts';
+import { Following } from '../src/following.ts';
 import { createApp } from '../src/http/app.ts';
 import { OpmlLists } from '../src/opml-lists.ts';
 import { Rivers } from '../src/rivers.ts';
@@ -16,14 +17,23 @@ let app: ReturnType<typeof createApp>;
 beforeEach(() => {
   lab = new Lab();
   const rivers = new Rivers(lab.riverWomp);
+  const opmlLists = new OpmlLists(lab.opmlWomp);
   app = createApp({
     store: lab.store,
     config: {
       signIn: { issuer: 'https://auth.example', clientId: 'reader', appUrl: APP_URL },
       opmlWompUrl: 'https://opml.example',
+      riverWompUrl: 'https://river.example',
     },
     signIn: headerSignIn,
-    opmlLists: new OpmlLists(lab.opmlWomp),
+    opmlLists,
+    following: new Following({
+      store: lab.store,
+      opmlLists,
+      rivers,
+      riverWompUrl: 'https://river.example',
+      clock: () => lab.now,
+    }),
     syncs: lab.syncs,
     icons: new FeedIcons(rivers, () => lab.now),
   });

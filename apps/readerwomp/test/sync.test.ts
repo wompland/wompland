@@ -179,10 +179,10 @@ describe('syncing', () => {
     lab.read('one');
     lab.store.setups.unlinkList(ADA);
     lab.store.setups.linkList(ADA, 'list');
-    lab.store.setups.keepRiver(ADA, 'other');
+    lab.followLongAgo('other');
     await lab.sync();
     assert.equal(lab.state().riverWomp?.problem, 'no-such-river');
-    lab.store.setups.keepRiver(ADA, 'river');
+    lab.followLongAgo('river');
     await lab.sync();
     assert.deepEqual(lab.guids('unread'), ['two']);
     assert.deepEqual(lab.guids('all').length, 2);
@@ -503,8 +503,20 @@ describe('the schedule', () => {
     }
   });
 
+  it('syncs much more often while the first posts of a list are on their way', async () => {
+    lab.store.setups.keepRiver(ADA, { id: 'river', isOurs: true }, lab.now);
+    lab.pass({ minutes: 1 });
+    assert.equal(await asked(), true);
+    lab.pass({ minutes: 1 });
+    assert.equal(await asked(), true);
+    lab.pass({ minutes: 9 });
+    assert.equal(await asked(), true);
+    lab.pass({ minutes: 1 });
+    assert.equal(await asked(), false);
+  });
+
   it('does not wait with another list or river', async () => {
-    lab.store.setups.keepRiver(ADA, 'other');
+    lab.followLongAgo('other');
     assert.equal(await asked(), true);
     assert.equal(await asked(), false);
   });

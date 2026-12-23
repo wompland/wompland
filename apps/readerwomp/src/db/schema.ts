@@ -118,4 +118,10 @@ export const MIGRATIONS = [
     PRIMARY KEY (feed_id, guid)
   ) STRICT, WITHOUT ROWID;
   `,
+  `
+  -- Whether ReaderWomp made the river and may remove it. One that a person had before is theirs.
+  ALTER TABLE linked_lists ADD COLUMN is_river_ours INTEGER NOT NULL DEFAULT 0;
+  -- When RiverWomp was asked to follow the list, in milliseconds since 1970.
+  ALTER TABLE linked_lists ADD COLUMN followed_at INTEGER;
+  `,
 ];

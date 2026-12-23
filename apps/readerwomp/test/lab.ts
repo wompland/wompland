@@ -10,6 +10,7 @@ import { FakeRiverWomp } from './fake-river-womp.ts';
 import { FakeOpmlWomp, listFeed, type StoredList } from './support.ts';
 
 export const ADA = personId('ada');
+const PUBLIC = { private: false, sharedWith: [] };
 export const EVERYTHING = { kind: 'everything' } as const;
 
 /** Ada's reader on a clock that a test moves, with an OpmlWomp and a RiverWomp of its own. */
@@ -24,14 +25,19 @@ export class Lab {
 
   constructor(path = ':memory:') {
     this.#path = path;
-    this.list = { id: 'list', title: 'Blogs', updatedAt: '', folders: [], feeds: [] };
+    this.list = { id: 'list', title: 'Blogs', updatedAt: '', folders: [], feeds: [], ...PUBLIC };
     this.changeList({});
     this.opmlWomp.lists.ada = [this.list];
     this.store = new Store(path);
     this.syncs = this.#newSyncs();
     this.connect();
     this.store.setups.linkList(ADA, 'list');
-    this.store.setups.keepRiver(ADA, 'river');
+    this.followLongAgo('river');
+  }
+
+  /** Has the river with this id read the list, for so long that its first posts came long ago. */
+  followLongAgo(id: string): void {
+    this.store.setups.keepRiver(ADA, { id, isOurs: true }, new Date(0));
   }
 
   connect(): void {

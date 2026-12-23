@@ -40,34 +40,64 @@ Do this once, before the first deploy.
 
 5. **Deploy.** Run `scripts/deploy-app` with the release tag.
 
-6. **Add ReaderWomp to AuthWomp.** At https://auth.wompland.com/admin, choose **Add an
+6. **Get the other womps ready.** Do all of [What the other womps need](#what-the-other-womps-need).
+
+7. **Add ReaderWomp to AuthWomp.** At https://auth.wompland.com/admin, choose **Add an
    app**. Type the name ReaderWomp and the address `https://reader.wompland.com`, and choose
    who may use it: a new app is open only to admins. AuthWomp then shows what ReaderWomp
-   asks for. Check it and choose **Approve**. Nobody can sign in before that.
+   asks for: to use OpmlWomp and RiverWomp for people, and to keep connections. Check it and choose
+   **Approve**. Nobody can sign in before that.
 
    If AuthWomp shows a client id and secret instead, it could not read
    `https://reader.wompland.com/auth/client.json`. Delete the app, fix that and add it again.
 
+   If the page says that OpmlWomp or RiverWomp is not set up here, its API is not approved yet, or
+   its address in ReaderWomp's `.env` is not its own `APP_URL`.
+
+8. **Try it.** Sign in at https://reader.wompland.com, connect, and make a list. It is private, so
+   this tries every setting below. You land in the reader, which says that your list has no feeds
+   yet. Add one in OpmlWomp, and its posts come within a few minutes.
+
 ## What the other womps need
 
-People can sign in to ReaderWomp as soon as it is approved. Before they can connect it, each of
-these is needed. ReaderWomp's setup page names what is missing.
+ReaderWomp needs AuthWomp 1.12.0, OpmlWomp 1.6.0 and a RiverWomp after 1.10.0, or later ones. Do
+these steps in this order. Each womp has to be approved before the next one can ask for its API.
 
-1. An AuthWomp and an OpmlWomp that know the scopes ReaderWomp asks for. ReaderWomp's
-   page in `/admin` names the ones that this AuthWomp does not know.
-2. OpmlWomp and RiverWomp approved in `/admin` with their APIs, at the same addresses as in
-   ReaderWomp's `.env`.
-3. ReaderWomp's scopes, and that it may keep connections, approved in `/admin`.
+1. **RiverWomp.** Deploy it with `OPMLWOMP_URL` in its `.env`. Open RiverWomp in `/admin` and approve
+   that it offers its API, and that it reads the lists shared with it
+   (`opmlwomp.shared-lists.read`). If that page says that OpmlWomp is not set up here, open OpmlWomp
+   in `/admin` first, and approve that it offers its API.
+
+2. **OpmlWomp.** Copy the client id from RiverWomp's page in `/admin` to `RIVERWOMP_CLIENT_ID` in
+   `/opt/stacks/opmlwomp/.env`. `RIVERWOMP_URL` has to be there too. Run `docker compose up -d` in
+   that folder. Then open OpmlWomp in `/admin` and approve that it tells RiverWomp of changes
+   (`riverwomp.lists.notify`). Without that, RiverWomp finds changes a few minutes later.
+
+3. **RiverWomp again.** Put `READERWOMP_URL=https://reader.wompland.com` in
+   `/opt/stacks/riverwomp/.env` and run `docker compose up -d` in that folder. RiverWomp then says
+   which rivers ReaderWomp made. Fill in `READERWOMP_CLIENT_ID` only if AuthWomp gave ReaderWomp a
+   client id and secret.
+
+Whoever uses ReaderWomp also needs access to OpmlWomp and RiverWomp in `/admin`.
+
+ReaderWomp says what is missing:
+
+| It says                                         | Do this                                                        |
+| ----------------------------------------------- | -------------------------------------------------------------- |
+| AuthWomp does not let ReaderWomp do this yet    | Approve it on ReaderWomp's page in `/admin`                    |
+| OpmlWomp does not know RiverWomp                | Step 2                                                         |
+| RiverWomp follows your list, but cannot read it | Step 1, and compare the client id in step 2 with the one there |
+| RiverWomp can't give posts yet                  | Deploy a newer RiverWomp. The posts then come by themselves    |
 
 A connection has only what was approved when the person agreed to it. After you approve more,
-each person chooses **Connect again** in ReaderWomp's settings.
+each person chooses **Connect again** in ReaderWomp's settings, which says so.
 
 ## Backups
 
 `data/readerwomp.db` holds which list each person reads, their connections, and their posts with
 what they read and starred. The lists themselves are in OpmlWomp. web01's daily DigitalOcean
-backups include it. Without it, each person connects again and chooses their list again, and what
-they read and starred is lost. RiverWomp has only the posts of the last 30 days.
+backups include it. Without it, each person connects again and chooses their list again, which finds
+the same river in RiverWomp, and what they read and starred is lost. RiverWomp has only the posts of the last 30 days.
 
 A post takes about 4.5 KB with 3 KB of text, so 100,000 posts take about 450 MB. The file does not
 get smaller when posts are deleted. New posts use the room.

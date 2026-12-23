@@ -14,8 +14,15 @@ export interface Setup {
   connection?: Connection;
   /** OpmlWomp's id of the list they read. */
   listId?: string;
-  /** RiverWomp's id of the river that reads that list. */
-  riverId?: string;
+  /** The river that reads that list. */
+  river?: LinkedRiver;
+}
+
+/** A person's river at RiverWomp that reads their list. */
+export interface LinkedRiver {
+  id: string;
+  /** Whether ReaderWomp made it and may remove it. The person can have had one before. */
+  isOurs: boolean;
 }
 
 /** Setup's steps, in order. One is done when its fact is there, so a step can always be run again. */
@@ -26,6 +33,7 @@ const STEPS = [
       LIST_SCOPES.every((scope) => connection?.scopes.includes(scope)),
   },
   { name: 'choose-list', isDone: ({ listId }: Setup) => listId !== undefined },
+  { name: 'follow-list', isDone: ({ river }: Setup) => river !== undefined },
 ] as const;
 
 export type SetupStep = (typeof STEPS)[number]['name'];

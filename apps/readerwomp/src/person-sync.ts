@@ -166,8 +166,8 @@ export class PersonSync {
     if (this.isStopping()) throw new SyncOvertaken();
     const { store } = this.deps;
     store.transaction(() => {
-      const { listId, riverId } = store.setups.of(this.link.person);
-      if (listId !== this.link.listId || riverId !== this.link.riverId) throw new SyncOvertaken();
+      const { listId, river } = store.setups.of(this.link.person);
+      if (listId !== this.link.listId || river?.id !== this.link.riverId) throw new SyncOvertaken();
       work();
     });
   }

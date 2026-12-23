@@ -1,4 +1,4 @@
-import type { OpmlListFeed, OpmlListFolder, PersonScope, Url } from '@wompland/domain';
+import type { NewOpmlList, OpmlListFeed, OpmlListFolder, PersonScope, Url } from '@wompland/domain';
 import { TokenRefusedError, type FetchWithToken, type Grant } from '@wompland/oidc-client';
 import { Hono } from 'hono';
 import type { OidcEnv } from '@wompland/oidc-client';
@@ -20,6 +20,10 @@ export const headerSignIn: SignIn = {
 export interface StoredList {
   id: string;
   title: string;
+  /** A list is public without it. */
+  private?: boolean;
+  /** The addresses of the womps that may read it while it is private. */
+  sharedWith?: string[];
   updatedAt?: string;
   folders?: OpmlListFolder[];
   feeds?: OpmlListFeed[];
@@ -40,6 +44,8 @@ export class FakeOpmlWomp {
   refusal: string | undefined;
   /** What OpmlWomp answers everything with, when set. */
   failure: Response | undefined;
+  /** The womps in its settings, which are the ones that a list can be shared with. */
+  sharingWomps = ['https://river.example'];
 
   readonly forPerson = (grant: Grant, scope: PersonScope): FetchWithToken => {
     const person = grant.refreshToken.replace('connection of ', '');
@@ -48,9 +54,16 @@ export class FakeOpmlWomp {
         return Promise.reject(new TokenRefusedError(this.refusal, 'refused'));
       }
       if (this.failure !== undefined) return Promise.resolve(this.failure.clone());
-      const needed = method === 'GET' ? 'opmlwomp.lists.read' : 'opmlwomp.lists.write';
-      if (scope !== needed) return Promise.resolve(refused(403, 'insufficient_scope'));
+      const sharedId = /^\/api\/lists\/([^/]+)\/shares$/.exec(path)?.[1];
+      const change = sharedId === undefined ? 'opmlwomp.lists.write' : 'opmlwomp.lists.share';
+      if (scope !== (method === 'GET' ? 'opmlwomp.lists.read' : change)) {
+        return Promise.resolve(refused(403, 'insufficient_scope'));
+      }
       const lists = (this.lists[person] ??= []);
+      if (sharedId !== undefined) {
+        const list = lists.find(({ id }) => id === sharedId);
+        return Promise.resolve(this.#share(list, body));
+      }
       if (method === 'POST') return Promise.resolve(this.#create(lists, body));
       if (path === '/api/lists') return Promise.resolve(Response.json({ lists: lists.map(shown) }));
       const list = lists.find(({ id }) => path === `/api/lists/${id}`);
@@ -60,14 +73,32 @@ export class FakeOpmlWomp {
     };
   };
 
+  /** Whether the womp at `wompUrl` gets the list at the address `listUrl`. */
+  isReadableFor(wompUrl: string, listUrl: string): boolean {
+    const list = Object.values(this.lists)
+      .flat()
+      .find((one) => shown(one).url === listUrl);
+    if (list === undefined) return false;
+    return !list.private || (list.sharedWith ?? []).includes(wompUrl);
+  }
+
+  #share(list: StoredList | undefined, body: string): Response {
+    const { url } = JSON.parse(body) as { url: string };
+    if (list === undefined) return refused(404, 'no-such-list');
+    if (!this.sharingWomps.includes(url)) return refused(422, 'unknown-womp');
+    list.sharedWith = [...new Set([...(list.sharedWith ?? []), url])];
+    return Response.json({ name: 'RiverWomp', url }, { status: 201 });
+  }
+
   #create(lists: StoredList[], body: string): Response {
-    const { title } = JSON.parse(body) as { title: string };
+    const { title, private: isPrivate = false } = JSON.parse(body) as NewOpmlList;
     const slug = slugOf(title);
     if (slug === '') return refused(400, 'invalid-request');
     const existing = lists.find((list) => slugOf(list.title) === slug);
-    if (existing?.title === title) return Response.json(shown(existing));
+    if (existing?.title === title && Boolean(existing.private) === isPrivate)
+      return Response.json(shown(existing));
     if (existing !== undefined) return refused(409, 'taken');
-    const list = { id: `list-${slug}`, title };
+    const list = { id: `list-${slug}`, title, private: isPrivate };
     lists.push(list);
     return Response.json(shown(list), { status: 201 });
   }
@@ -78,12 +109,22 @@ const slugOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]/g, '');
 const refused = (status: number, error: string) =>
   Response.json({ error, message: 'No' }, { status });
 
-const shown = ({ id, title, updatedAt, folders = [], feeds }: StoredList) => ({
+const shown = ({
+  id,
+  title,
+  updatedAt,
+  folders = [],
+  feeds,
+  sharedWith = [],
+  ...list
+}: StoredList) => ({
   id,
   title,
   folders,
   feeds: feeds ?? [],
   includes: [],
+  private: list.private ?? false,
+  sharedWith: sharedWith.map((url) => ({ name: 'RiverWomp', url })),
   slug: slugOf(title),
   url: `https://opml.example/l/${id}.opml`,
   updatedAt: updatedAt ?? '2026-12-01T00:00:00.000Z',
