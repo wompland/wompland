@@ -320,20 +320,21 @@ describe('private lists for other womps', () => {
     call<OpmlListContents & OpmlListRefusal>('POST', '/api/lists', 'opmlwomp.lists.write', body);
   const shareWith = (id: string, url: string, scope = 'opmlwomp.lists.share') =>
     call<OpmlListRefusal>('POST', `/api/lists/${id}/shares`, scope, { url });
-  const titles = async () => {
+  const named = async () => {
     const { body } = await call<{ lists: PublishedOpmlList[] }>(
       'GET',
       '/shared/opml-lists',
       'opmlwomp.titles.read',
     );
-    return body.lists.map(({ title }) => title);
+    return body.lists.map(({ title, private: isPrivate }) => [title, isPrivate]);
   };
 
-  it('are named only to a womp that a list is shared with', async () => {
+  it('are named only to a womp that a list is shared with, and marked as private', async () => {
+    assert.deepEqual(await named(), [['Blogs', undefined]]);
     await post(`${blogs}/private`);
-    assert.deepEqual(await titles(), []);
+    assert.deepEqual(await named(), []);
     await share();
-    assert.deepEqual(await titles(), ['Blogs']);
+    assert.deepEqual(await named(), [['Blogs', true]]);
   });
 
   it('can be made and shared, and say who reads them', async () => {

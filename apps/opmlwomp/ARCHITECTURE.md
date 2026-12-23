@@ -122,7 +122,7 @@ slug meanwhile, that one has the address until one of them gets another slug.
 to, as TubeWomp's does. RiverWomp asks it to offer the lists as rivers. The asking
 womp sends a token that AuthWomp made for OpmlWomp, with the scope
 `opmlwomp.titles.read`. OpmlWomp checks it against AuthWomp's published keys. It names a private
-list only to a womp that the list is shared with.
+list only to a womp that the list is shared with, and marks it with `private: true`.
 
 ## Changing lists from other womps
 
