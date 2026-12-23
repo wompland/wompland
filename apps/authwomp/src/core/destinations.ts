@@ -43,6 +43,11 @@ const MEANINGS: Record<PersonScope, ScopeMeaning & { kind: 'person' }> &
     kind: 'person',
     allows: 'See the names and addresses of the OPML lists you publish',
   },
+  'riverwomp.list-uses.read': {
+    destination: 'riverwomp',
+    kind: 'person',
+    allows: 'See which of your OpmlWomp lists you have rivers of',
+  },
   'riverwomp.rivers.read': {
     destination: 'riverwomp',
     kind: 'person',
@@ -52,6 +57,11 @@ const MEANINGS: Record<PersonScope, ScopeMeaning & { kind: 'person' }> &
     destination: 'riverwomp',
     kind: 'person',
     allows: 'Create private rivers, and remove them',
+  },
+  'readerwomp.list-uses.read': {
+    destination: 'readerwomp',
+    kind: 'person',
+    allows: 'See which of your OpmlWomp lists you read',
   },
   'riverwomp.lists.notify': {
     destination: 'riverwomp',
@@ -64,6 +74,7 @@ export const DESTINATION_LABELS: Record<DestinationName, string> = {
   opmlwomp: 'OpmlWomp',
   tubewomp: 'TubeWomp',
   riverwomp: 'RiverWomp',
+  readerwomp: 'ReaderWomp',
 };
 
 export function isWompScope(name: string): name is WompScope {

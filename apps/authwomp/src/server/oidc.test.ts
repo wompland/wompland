@@ -39,8 +39,10 @@ describe('discovery', () => {
       'opmlwomp.lists.share',
       'opmlwomp.shared-lists.read',
       'tubewomp.titles.read',
+      'riverwomp.list-uses.read',
       'riverwomp.rivers.read',
       'riverwomp.rivers.write',
+      'readerwomp.list-uses.read',
       'riverwomp.lists.notify',
     ]);
     assert.ok((body['claims_supported'] as string[]).includes('groups'));
