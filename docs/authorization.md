@@ -210,7 +210,9 @@ therefore never hold a scope that is meant for a person.
   access.
 - **No scope makes a private list or river public.** That stays on the womp's own page.
 - **ReaderWomp and AuthWomp are not destinations.** Nothing calls ReaderWomp with a
-  token. App passwords for NetNewsWire belong to ReaderWomp and stay there.
+  token. App passwords for NetNewsWire belong to ReaderWomp and stay there. They stop
+  when AuthWomp refuses the person's connection, which ReaderWomp finds out within about
+  10 minutes. See [its architecture](../apps/readerwomp/ARCHITECTURE.md#when-someone-loses-access).
 
 AuthWomp knows all of them, also those whose issue is not built yet. Such a scope does
 nothing: `/admin` offers it only for a womp that has an API here and an app that asks for
