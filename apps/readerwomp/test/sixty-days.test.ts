@@ -160,6 +160,17 @@ class Simulation {
       if (post === undefined && this.#remembered.has(guid)) continue; // `#check` judges it.
       assert.equal(post?.contentHtml, contentHtml, `${guid} is missing or old`);
     }
+    this.#checkCleanUp([...contents.keys()]);
+  }
+
+  /** A post that Ada is done with goes after 30 days, once RiverWomp does not have it. */
+  #checkCleanUp(kept: string[]): void {
+    const offered = new Set([...this.lab.riverWomp.posts.values()].map(({ guid }) => guid));
+    const overdue = kept.filter((guid) => {
+      const remembered = this.#remembered.get(guid);
+      return remembered && !offered.has(guid) && this.#isDoneWith(remembered);
+    });
+    assert.deepEqual(overdue, [], 'These posts were not cleaned up');
   }
 
   async #crashAtRequest(number: number): Promise<void> {
@@ -271,11 +282,14 @@ class Simulation {
   }
 
   #mayBeGone(guid: string, remembered: Remembered, offered: SyncedPost | undefined): void {
-    const longAgo = this.lab.now.getTime() - 30 * DAY_MS;
-    const { isRead, isStarred, receivedAt, readAt } = remembered;
-    const mayBe = isRead && !isStarred && receivedAt < longAgo && readAt < longAgo;
     const isOffered = offered !== undefined && !this.#everAway.has(offered.feedId);
-    assert.ok(mayBe && !isOffered, `${guid} is lost: ${JSON.stringify(remembered)}`);
+    const mayBe = this.#isDoneWith(remembered) && !isOffered;
+    assert.ok(mayBe, `${guid} is lost: ${JSON.stringify(remembered)}`);
+  }
+
+  #isDoneWith({ isRead, isStarred, receivedAt, readAt }: Remembered): boolean {
+    const longAgo = this.lab.now.getTime() - 30 * DAY_MS;
+    return isRead && !isStarred && receivedAt < longAgo && readAt < longAgo;
   }
 
   #publish(feed: RiverFeed, daysAgo: number): void {
