@@ -1,5 +1,5 @@
 import { serveStatic } from '@hono/node-server/serve-static';
-import type { OidcClient, OidcEnv, SignedInUser } from '@wompland/oidc-client';
+import type { Destination, OidcClient, OidcEnv, SignedInUser } from '@wompland/oidc-client';
 import type { Url } from '@wompland/domain';
 import type { RssCloud } from '@wompland/rsscloud';
 import { log, requestSpans } from '@wompland/telemetry';
@@ -23,8 +23,14 @@ import { sharedRoutes } from './shared.ts';
 /** The part of the sign-in client the app uses. */
 export type SignIn = Pick<
   OidcClient,
-  'routes' | 'requireUser' | 'signedIn' | 'requirePersonToken' | 'requireAppToken' | 'connectsWomps'
->;
+  | 'routes'
+  | 'requireUser'
+  | 'signedIn'
+  | 'requirePersonToken'
+  | 'requireAppToken'
+  | 'connectsWomps'
+  | 'signInGrant'
+> & { destination: (address: string) => Pick<Destination, 'forPerson'> };
 
 /** What is wrong with the feeds and lists at these addresses, as far as is known. */
 export type FindProblems = (urls: Url[]) => Promise<Problem[]>;

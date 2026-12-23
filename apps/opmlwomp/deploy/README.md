@@ -51,12 +51,18 @@ Do this once, before the first deploy.
 
 ## Other womps
 
-OpmlWomp needs only AuthWomp. It can also use this womp, when it is in `.env`:
+OpmlWomp needs only AuthWomp. It can also use these womps, when they are in `.env`:
 
-| Setting               | Womp      | What it adds                                                                    |
-| --------------------- | --------- | ------------------------------------------------------------------------------- |
-| `RIVERWOMP_URL`       | RiverWomp | A list's page says which of its feeds RiverWomp finds broken                    |
-| `RIVERWOMP_CLIENT_ID` | RiverWomp | People can let RiverWomp read their private lists. It needs `RIVERWOMP_URL` too |
+| Setting               | Womp       | What it adds                                                                                         |
+| --------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
+| `RIVERWOMP_URL`       | RiverWomp  | A list's page says which of its feeds RiverWomp finds broken, and links to the person's rivers of it |
+| `READERWOMP_URL`      | ReaderWomp | A list's page links to ReaderWomp for a person who reads the list there                              |
+| `RIVERWOMP_CLIENT_ID` | RiverWomp  | People can let RiverWomp read their private lists. It needs `RIVERWOMP_URL` too                      |
+
+To link lists to the rivers and the reader that use them, AuthWomp has to know the scopes first, so
+deploy in this order: AuthWomp, then RiverWomp and ReaderWomp, then OpmlWomp. In `/admin`, approve that
+ReaderWomp offers its API, and then what OpmlWomp asks for: `riverwomp.list-uses.read` and
+`readerwomp.list-uses.read`. Until then the page has no links, and OpmlWomp logs why.
 
 To let people share private lists with RiverWomp:
 

@@ -140,7 +140,7 @@ export class ListEditor {
 
   /** Adds what the list lacks of an OPML document, and leaves out the list itself. */
   importOpml(list: List, opml: OpmlList, origin: string): AddOutcome {
-    const includes = opml.includes.filter((other) => !this.#isAt(list, other, origin));
+    const includes = opml.includes.filter((other) => !this.isAt(list, other.url, origin));
     return this.#announceOutcome(list, this.#lists.importOpml(list, { ...opml, includes }));
   }
 
@@ -185,24 +185,24 @@ export class ListEditor {
     this.#announceIf(this.#lists.deleteFolder(list, id), list);
   }
 
-  #addOne(list: List, feed: Feed, folder: FolderChoice | undefined): Addition {
-    return { kind: 'feed', feedUrl: feed.feedUrl, outcome: this.addFeeds(list, [feed], folder) };
-  }
-
-  #include(list: List, other: OpmlInclude, origin: string): AddOutcome {
-    if (this.#isAt(list, other, origin)) throw new IncludesItselfError();
-    return this.#announceOutcome(list, this.#lists.include(list, other));
-  }
-
-  /** Whether the list is published at that address, under any name its owner has held. */
-  #isAt(list: List, { url }: OpmlInclude, origin: string): boolean {
-    const { host, pathname } = new URL(url);
+  /** Whether the list is published at `address`, under any name its owner has held. */
+  isAt(list: List, address: Url, origin: string): boolean {
+    const { host, pathname } = new URL(address);
     const named = parseListPath(pathname);
     return (
       host === new URL(origin).host &&
       named?.slug === list.slug &&
       this.#usernames.ownerNamed(named.name) === list.owner
     );
+  }
+
+  #addOne(list: List, feed: Feed, folder: FolderChoice | undefined): Addition {
+    return { kind: 'feed', feedUrl: feed.feedUrl, outcome: this.addFeeds(list, [feed], folder) };
+  }
+
+  #include(list: List, other: OpmlInclude, origin: string): AddOutcome {
+    if (this.isAt(list, other.url, origin)) throw new IncludesItselfError();
+    return this.#announceOutcome(list, this.#lists.include(list, other));
   }
 
   #announceOutcome(list: List, outcome: AddOutcome): AddOutcome {

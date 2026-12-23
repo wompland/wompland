@@ -16,6 +16,7 @@ import { newFolderForm } from './folder-form.ts';
 import { folderOptions } from './folder-options.ts';
 import { formField } from './form-field.ts';
 import { assetUrl, pageLayout, type Html } from './layout.ts';
+import { listUses, type ShownListUse } from './list-uses.ts';
 import {
   attentionNote,
   feedAnchor,
@@ -33,6 +34,8 @@ export interface ShownList {
   address: string;
   contents: ListContents;
   problems: ListProblems;
+  /** Where the person uses the list in other womps. */
+  uses: ShownListUse[];
   /** The womps the list can be shared with. */
   womps: SharingWomp[];
   /** Those of them that may read it. */
@@ -76,7 +79,8 @@ export function listPage(shown: ShownList, state: ListPageState): Html {
           <a class="btn btn-sm btn-outline btn-error" href="/lists/${list.id}/delete">Delete</a>
         </div>
       </div>
-      ${publishedAddress(address)} ${visibilitySection(shown)} ${outcomeNotice(state.outcome)}
+      ${publishedAddress(address)} ${listUses(shown.uses)} ${visibilitySection(shown)}
+      ${outcomeNotice(state.outcome)}
       ${attentionNote(
         feeds.filter((feed) => problems.ofFeed(feed).length > 0),
         includes.filter((include) => problems.ofInclude(include).length > 0),

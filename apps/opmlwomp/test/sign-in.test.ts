@@ -24,6 +24,7 @@ it('asks AuthWomp for what OpmlWomp needs, and nothing more', async () => {
     },
     dbPath: newDatabase(),
     sharingWomps: [],
+    listUsingWomps: [],
   });
   const response = await signIn?.routes.request('/auth/client.json');
   const { jwks: _, ...document } = (await response?.json()) as ClientDocument;
@@ -45,6 +46,7 @@ it('needs only two addresses, and stays the same womp after a restart', async ()
     signIn: { issuer, clientId, appUrl: APP_URL },
     dbPath: newDatabase(),
     sharingWomps: [],
+    listUsingWomps: [],
   };
   const read = async () => {
     const response = await createSignIn(config)?.routes.request('/auth/client.json');
@@ -56,20 +58,25 @@ it('needs only two addresses, and stays the same womp after a restart', async ()
   assert.deepEqual(await read(), document);
 });
 
-it('asks to tell RiverWomp of changes only when RiverWomp is in the settings', async () => {
-  const { sharingWomps } = loadConfig({
+it('asks to tell RiverWomp of changes, and where lists are used, when those womps are in the settings', async () => {
+  const { sharingWomps, listUsingWomps } = loadConfig({
     OPMLWOMP_OPEN: '1',
     RIVERWOMP_URL: 'https://river.wompland.com',
     RIVERWOMP_CLIENT_ID: 'riverwomp',
+    READERWOMP_URL: 'https://reader.wompland.com',
   });
   const signIn = createSignIn({
     signIn: { issuer: 'https://auth.wompland.com', clientId: 'opmlwomp', appUrl: APP_URL },
     dbPath: newDatabase(),
     sharingWomps,
+    listUsingWomps,
   });
   const response = await signIn?.routes.request('/auth/client.json');
   const { scope } = (await response?.json()) as ClientDocument;
-  assert.equal(scope, 'openid profile email riverwomp.lists.notify');
+  assert.equal(
+    scope,
+    'openid profile email riverwomp.list-uses.read readerwomp.list-uses.read riverwomp.lists.notify',
+  );
 });
 
 it('refuses RiverWomp’s client id without its address', () => {
