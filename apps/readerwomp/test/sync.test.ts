@@ -275,6 +275,20 @@ describe('a read post', () => {
     assert.deepEqual(lab.guids('all').sort(), ['one', 'only there']);
     assert.deepEqual(lab.guids('unread'), ['only there']);
   });
+
+  it('stays read and starred when only its copy in the feed that goes was', async () => {
+    const other = lab.addFeed('https://other.example/feed');
+    for (const feed of [blog, other]) river().publish(feed, 'two');
+    await lab.sync();
+    const newest = lab.subscriptions().feeds.reduce((a, b) => (a.id > b.id ? a : b));
+    const [copy] = lab.posts('all', { kind: 'feed', feedId: newest.id });
+    lab.store.posts.setRead(ADA, [copy!.id], true, lab.now);
+    lab.store.posts.setStarred(ADA, [copy!.id], true, lab.now);
+    river().dropFeed(other);
+    blog.formerUrls.push(other.url);
+    await lab.sync();
+    assert.deepEqual([lab.guids('unread'), lab.guids('starred')], [[], ['two']]);
+  });
 });
 
 describe('the cleanup', () => {

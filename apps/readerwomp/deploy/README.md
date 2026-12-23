@@ -107,6 +107,41 @@ minutes.
 **Going back to a version without this** stops the apps, which get errors and keep what they have.
 The app passwords stay in the database, and work again with the newer version.
 
+## Checking that no post is missing
+
+A script reads the original feeds and compares them with the posts in ReaderWomp. Run it while
+ReaderWomp runs:
+
+```sh
+cd /opt/stacks/readerwomp
+docker compose exec readerwomp node src/compare-feeds.ts
+```
+
+When several people use ReaderWomp, the script lists their account ids and stops. Run it again with one of
+them at the end. In AuthWomp's `/admin`, each person's page shows their account id.
+
+The script prints totals, and then each post that is missing or extra under its feed, with the reason
+when that is known. It ends with one of these exit codes:
+
+| Exit code | Meaning                                                                     |
+| --------- | --------------------------------------------------------------------------- |
+| 0         | Nothing is missing or extra in the feeds that could be read                 |
+| 1         | At least one post is missing or extra                                       |
+| 2         | Nothing was compared, such as before the first sync. The last line says why |
+
+- **Normal differences** are only counted. Examples are posts older than the 30 days that RiverWomp keeps,
+  and posts that left the feed when newer ones came. A post from the 6 hours before the last sync
+  can still be on its way, so run the script again after 6 hours when it counts some.
+- **A missing post** under a feed that RiverWomp cannot read comes when RiverWomp can read the feed again.
+  Any other one is worth a look.
+- **An extra post** is usually one that its author deleted. ReaderWomp keeps those.
+- **Feeds that could not be read** are listed and do not change the exit code. Some sites refuse the
+  script or are away for a while.
+
+The script changes nothing in the database. It asks each site for one feed at a time, and 2 sites at
+once. Its output has titles of someone's feeds and posts, so treat it as private. It has no addresses
+of feeds, because those can hold a key.
+
 ## Backups
 
 `data/readerwomp.db` holds which list each person reads, their connections, and their posts with

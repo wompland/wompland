@@ -132,14 +132,15 @@ export default tseslint.config(
       'apps/{riverwomp,opmlwomp,readerwomp}/src/**/*.ts',
       'packages/*/src/**/*.ts',
     ],
-    // The log itself, the development mailer, whose sign-in links must not be sent anywhere, and a
-    // command that answers whoever runs it.
+    // The log itself, the development mailer, whose sign-in links must not be sent anywhere, and
+    // commands that answer whoever runs them.
     ignores: [
       '**/*.test.ts',
       'apps/{riverwomp,opmlwomp,readerwomp}/src/client/**',
       'packages/telemetry/src/log.ts',
       'apps/authwomp/src/server/mail/console.ts',
       'packages/oidc-client/src/change-key.ts',
+      'apps/readerwomp/src/compare-feeds.ts',
     ],
     rules: {
       'no-restricted-globals': [

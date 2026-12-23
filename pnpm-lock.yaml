@@ -354,6 +354,9 @@ importers:
       '@wompland/oidc-client':
         specifier: workspace:*
         version: link:../../packages/oidc-client
+      '@wompland/outbound':
+        specifier: workspace:*
+        version: link:../../packages/outbound
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry

@@ -26,7 +26,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: port(env.PORT || '8793'),
     host: env.HOST ?? '0.0.0.0',
-    dbPath: resolve(env.READERWOMP_DB || 'data/readerwomp.db'),
+    dbPath: databasePath(env),
     trustProxy: env.READERWOMP_TRUST_PROXY === '1',
     signIn,
     opmlWompUrl: wompOrigin(env, 'OPMLWOMP_URL'),
@@ -34,6 +34,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
   };
 }
+
+export const databasePath = (env: NodeJS.ProcessEnv): string =>
+  resolve(env.READERWOMP_DB || 'data/readerwomp.db');
 
 function port(text: string): number {
   const value = Number(text);
