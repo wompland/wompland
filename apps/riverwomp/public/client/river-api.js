@@ -140,6 +140,7 @@ export class ServerBody {
 /**
  * @typedef {object} RiverSection
  * @property {string} feedUrl
+ * @property {string} iconUrl  where the server has the feed's icon, if it has one
  * @property {RiverFeed} feed
  * @property {RiverItem[]} items
  */
@@ -158,20 +159,22 @@ export async function fetchRiver(server, opmlUrl, signal, folder = '') {
   if (!isRecord(body) || !Array.isArray(body.sections)) return [];
   const feeds = isRecord(body.feeds) ? body.feeds : {};
   return body.sections
-    .map((section) => parseSection(section, feeds))
+    .map((section) => parseSection(section, feeds, server))
     .filter((section) => section !== null);
 }
 
 /**
  * @param {unknown} raw
  * @param {Record<string, unknown>} feeds
+ * @param {string} server
  * @returns {RiverSection | null}
  */
-function parseSection(raw, feeds) {
+function parseSection(raw, feeds, server) {
   if (!isRecord(raw) || typeof raw.feedUrl !== 'string') return null;
   const items = Array.isArray(raw.items) ? raw.items.map(parseItem) : [];
   return {
     feedUrl: raw.feedUrl,
+    iconUrl: endpoint(server, 'api/icon', { url: raw.feedUrl }).href,
     feed: parseFeed(feeds[raw.feedUrl]),
     items: items.filter((item) => item !== null),
   };

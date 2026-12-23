@@ -3,6 +3,7 @@ import type { IsoDate, ListMember } from '../types.ts';
 import { Database } from './database.ts';
 import { FeedAliasRepository } from './feed-aliases.ts';
 import { FeedRepository } from './feeds.ts';
+import { IconRepository } from './icons.ts';
 import { IncludeRepository, type IncludeCheck } from './includes.ts';
 import { ItemRepository } from './items.ts';
 import { ListRepository, type FetchedList, type MemberChange } from './lists.ts';
@@ -13,6 +14,7 @@ import { SubscriptionRepository } from './subscriptions.ts';
 import { UsernameRepository } from './usernames.ts';
 
 export type { FeedPollState } from './feeds.ts';
+export type { DueIcon, FeedIcon } from './icons.ts';
 export type { FolderSummary, ListRow, MemberChange } from './lists.ts';
 export type { River } from './rivers.ts';
 
@@ -49,6 +51,7 @@ export class Store {
   readonly subscriptions: SubscriptionRepository;
   readonly settings: SettingsRepository;
   readonly problems: ProblemRepository;
+  readonly icons: IconRepository;
   private readonly db: Database;
 
   constructor(path: string) {
@@ -63,6 +66,7 @@ export class Store {
     this.subscriptions = new SubscriptionRepository(this.db);
     this.settings = new SettingsRepository(this.db);
     this.problems = new ProblemRepository(this.db);
+    this.icons = new IconRepository(this.db);
     this.renderStaleBodies();
   }
 

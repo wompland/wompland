@@ -76,6 +76,29 @@ The call needs no sign-in. For a feed it gives what `/getfeed` gives, and when
 the failure began. For a list it also gives the error of its last check, which
 no other call does, to anyone who has the list's address.
 
+## Feed icons
+
+RiverWomp fetches the icons of feeds and serves them itself, so no page tells another
+service what its visitor reads. `site_icons` holds one icon for each site. A feed's site
+is the origin of the page the feed names, or of the feed when it names none (`siteOf`).
+
+`IconKeeper` makes the table match the feeds on the lists and asks for what is due: one
+site at a time, at most ten in 15 seconds, apart from the feed checks. After an upgrade a
+few hundred sites take about ten minutes. It asks the site for `/favicon.ico`, and
+DuckDuckGo's icon service only when the site has none there. So the service hears from the
+server, never from a visitor, and only of some sites.
+
+- An icon is asked for again after 30 days, and a site without one after 7.
+- A failure keeps the icon there is, and is tried again after an hour, then more rarely, up
+  to a day.
+- Icons go with the last listed feed of their site.
+- Only PNG, ICO, GIF, JPEG and WebP up to 200 KB are kept, judged by their bytes.
+
+`GET /api/icon?url=<feed URL>` answers 200 with the image, 204 when the site has none, 202
+when RiverWomp does not know yet, and 404 for a feed that is on no list.
+`src/http/icons.ts` is the one place that decides who may see an icon. The elements show a
+neutral icon for anything but an image.
+
 ## Addresses
 
 | Path                                      | What it serves                                           |
@@ -84,6 +107,7 @@ no other call does, to anyone who has the list's address.
 | `/r/<username>/`                          | A person's rivers                                        |
 | `/r/<username>/<slug>/`                   | The river page, or one folder of it with `?folder=`      |
 | `/api/river?url=`                         | What the river page's element shows, also per folder     |
+| `/api/icon?url=`                          | The icon of a feed's site, for a feed on a list          |
 | `POST /api/problems`                      | What is wrong with the feeds and lists at given URLs     |
 | `/r/<username>/<slug>/blogroll`           | Its feeds, by which was updated last                     |
 | `/r/<username>/<slug>/embed`              | The markup that puts its blogroll or river on a site     |
@@ -126,6 +150,7 @@ header, and `src/client/app-menu.ts` shows the one that fits, from
 - `src/push`: rssCloud and WebSub subscriptions, when `APP_URL` is reachable.
 - `@wompland/outbound` is the only way to fetch an address that a person or a
   feed supplied. It refuses private networks.
+- `src/icons`: finds the icon of each feed's site and keeps it.
 - `src/opml-lists.ts`: asks OpmlWomp and TubeWomp for a person's lists, at addresses
   from RiverWomp's own settings. `@wompland/oidc-client` gets a token for each womp and
   sends it only there.
