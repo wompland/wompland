@@ -39,6 +39,7 @@ beforeEach(() => {
           authorization_endpoint: `${ISSUER}/authorize`,
           token_endpoint: `${ISSUER}/token`,
           jwks_uri: `${ISSUER}/jwks`,
+          scopes_supported: ['opmlwomp.titles.read', 'tubewomp.titles.read'],
         }),
       ),
   );

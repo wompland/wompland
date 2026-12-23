@@ -1,4 +1,4 @@
-import { TokenRefusedError } from '@wompland/oidc-client';
+import { NoWompTokensError, TokenRefusedError } from '@wompland/oidc-client';
 import { describeNetworkError } from '@wompland/outbound';
 
 import { readAnswer, requestHeaders, type FetchRequest } from '../fetch.ts';
@@ -66,6 +66,8 @@ export class OpmlWomp {
       if (response.status === 404) return { kind: 'missing' };
       return { kind: 'failed', message: `HTTP ${response.status}` };
     } catch (error) {
+      // No list can be shared with RiverWomp here, so what everyone gets is all there is.
+      if (error instanceof NoWompTokensError) return { kind: 'public' };
       if (error instanceof TokenRefusedError) return { kind: 'refused' };
       return { kind: 'failed', message: describeNetworkError(error) };
     }
