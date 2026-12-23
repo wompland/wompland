@@ -2,8 +2,8 @@
 
 Wompland is a pnpm monorepo. `packages/` holds TypeScript building blocks,
 published as `@wompland/*`. `apps/` holds the products built from them, called
-womps, such as `tubewomp`, `riverwomp`, `opmlwomp` and `authwomp`. `sites/` holds the static websites,
-such as `homepage` (wompland.com). Sites are not womps.
+womps, such as `tubewomp`, `riverwomp`, `opmlwomp`, `readerwomp` and `authwomp`. `sites/` holds the
+static websites, such as `homepage` (wompland.com). Sites are not womps.
 
 ## Philosophy
 
@@ -69,7 +69,8 @@ links into `packages/`. Copy `apps/authwomp/Dockerfile`.
 
 Each package and app tests itself. `tests/womps` runs the apps together, each in its own
 process with its own settings, as someone who hosts them does. Everything is open source, so
-every womp must work with only AuthWomp and no other womp.
+every womp must work with only AuthWomp and no other womp. ReaderWomp is the exception: it is
+built on OpmlWomp and RiverWomp, and does not start without their addresses.
 
 ## Commits
 

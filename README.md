@@ -5,7 +5,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 ## Layout
 
 - `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
-- `apps/`: womps such as `tubewomp`, `riverwomp`, `opmlwomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
+- `apps/`: womps such as `tubewomp`, `riverwomp`, `opmlwomp`, `readerwomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
 - `docs/`: designs that several womps share, such as [how they authorize calls to each other](docs/authorization.md) and [how they register with AuthWomp](docs/app-registration.md).
 
 ## Requirements
@@ -30,6 +30,9 @@ pnpm --filter riverwomp start  # server, serving the built assets
 pnpm --filter opmlwomp dev     # server on :8791, open to anyone, rebuilding its styles and scripts
 pnpm --filter opmlwomp build   # build the styles and scripts into apps/opmlwomp/dist
 pnpm --filter opmlwomp start   # server, serving the built assets
+pnpm --filter readerwomp dev   # server on :8793, with the settings in apps/readerwomp/.env, rebuilding its styles and script
+pnpm --filter readerwomp build # build the styles and script into apps/readerwomp/dist
+pnpm --filter readerwomp start # server, serving the built assets
 pnpm --filter authwomp dev     # server on :8788, rebuilding its styles and passkey script
 pnpm --filter authwomp build   # build the styles and passkey script into apps/authwomp/dist
 pnpm --filter authwomp start   # server, serving the built assets
@@ -82,6 +85,18 @@ and `APP_URL` variables as TubeWomp. Add it to AuthWomp on its own. It also read
 `data/opmlwomp.db`), and the `OTEL_*` variables, as AuthWomp does. Set
 `RIVERWOMP_URL` to RiverWomp's origin, such as `https://river.wompland.com`, and
 a list's page then says which of its feeds RiverWomp finds broken.
+
+## ReaderWomp
+
+ReaderWomp is a feed reader built on OpmlWomp, which keeps the list of feeds, and RiverWomp,
+which gathers their posts. So far a person can sign in, connect it and choose a list; it does
+not show posts yet. `apps/readerwomp/ARCHITECTURE.md` describes the design.
+
+It has no use without the three other womps, so it always needs `OIDC_ISSUER` and `APP_URL`, as
+TubeWomp does, and `OPMLWOMP_URL` and `RIVERWOMP_URL`, the addresses of the other two as in
+AuthWomp's `/admin`. Add it to AuthWomp and approve it there. It also reads `PORT` (default
+8793), `READERWOMP_DB` (default `data/readerwomp.db`), and the `OTEL_*` variables, as AuthWomp
+does.
 
 ## AuthWomp
 
