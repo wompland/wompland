@@ -32,12 +32,12 @@ export function AppMenu() {
         className="fixed inset-auto top-18 right-4 max-h-[calc(100vh-6rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto border-2 border-base-content bg-base-100 text-base-content"
       >
         {apps.state === 'loaded' && apps.data.length > 0 && (
-          <ul className="grid grid-cols-3 gap-1 border-b-2 border-base-content p-3">
+          <ul className="grid grid-cols-3 gap-1 border-b-2 border-base-content p-2">
             {apps.data.map((app) => (
               <li key={app.url}>
                 <a
                   href={app.url}
-                  className="flex flex-col items-center gap-2 px-1 py-3 text-center text-small hover:bg-base-200"
+                  className="flex flex-col items-center gap-2 py-3 text-center text-small hover:bg-base-200"
                 >
                   <AppLogo app={app} />
                   <span className="max-w-full break-words">{app.name}</span>
