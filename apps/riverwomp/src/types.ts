@@ -72,7 +72,11 @@ export interface ParsedItem {
   link?: string;
   /** Sanitized HTML. */
   description?: string;
+  /** The full text, likewise, when the description is not it. River's own pages do not show it. */
+  content?: string;
   pubDate?: IsoDate;
+  /** Who wrote it, as plain text on one line. It is not HTML-safe. */
+  author?: string;
   enclosure?: Enclosure;
   /**
    * The link and enclosure with numeric references such as `&#038;` left as written,

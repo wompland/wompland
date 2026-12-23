@@ -14,13 +14,14 @@ export function readJsonFeed(body: string): RawFeed {
   );
   const version = childText(feed, 'version') ?? '';
   if (!version.startsWith('https://jsonfeed.org/version/')) throw new Error('not a JSON Feed');
+  const feedAuthors = authorsOf(feed);
   return {
     title: childText(feed, 'title'),
     link: childText(feed, 'home_page_url'),
     description: childText(feed, 'description'),
     hub: webSubHub(child(feed, 'hubs')),
     self: childText(feed, 'feed_url'),
-    items: list(child(feed, 'items')).map(readItem),
+    items: list(child(feed, 'items')).map((item) => readItem(item, feedAuthors)),
   };
 }
 
@@ -29,14 +30,18 @@ function webSubHub(hubs: unknown): string | undefined {
   return childText(hub, 'url');
 }
 
-function readItem(item: unknown): RawItem {
+function readItem(item: unknown, feedAuthors: string[]): RawItem {
+  const authors = authorsOf(item);
+  const texts = itemTexts(item);
   const attachment = list(child(item, 'attachments'))[0];
   return {
     id: childText(item, 'id'),
     title: childText(item, 'title'),
     link: childText(item, 'url') ?? childText(item, 'external_url'),
-    html: itemHtml(item),
+    html: texts.find((text) => text !== undefined),
+    texts,
     date: childText(item, 'date_published') ?? childText(item, 'date_modified'),
+    authors: authors.length > 0 ? authors : feedAuthors,
     enclosure: toEnclosure(
       childText(attachment, 'url'),
       childText(attachment, 'mime_type'),
@@ -45,10 +50,18 @@ function readItem(item: unknown): RawItem {
   };
 }
 
-function itemHtml(item: unknown): string | undefined {
-  return (
-    childText(item, 'content_html') ??
-    textToHtml(childText(item, 'content_text')) ??
-    childText(item, 'summary')
-  );
+/** `authors` came with version 1.1, in place of `author`. */
+function authorsOf(node: unknown): string[] {
+  const authors = child(node, 'authors') ?? child(node, 'author');
+  return list(authors)
+    .map((author) => childText(author, 'name'))
+    .filter((name) => name !== undefined);
+}
+
+function itemTexts(item: unknown): (string | undefined)[] {
+  return [
+    childText(item, 'content_html'),
+    textToHtml(childText(item, 'content_text')),
+    childText(item, 'summary'),
+  ];
 }

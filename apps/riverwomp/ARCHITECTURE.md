@@ -129,6 +129,41 @@ link, so it keeps numeric references such as `&#038;` as the feed wrote them,
 while links have them decoded. Decoding a guid would bring stored posts back
 as new.
 
+## How another womp copies the posts
+
+ReaderWomp copies every post of a person's river, a page at a time.
+[docs/API.md](docs/API.md#copying-the-posts-of-a-river) says how. `src/db/changes.ts` decides what
+comes next.
+
+**Everything has a number.** The table `changes` counts up by one for each change, whatever the clock
+does. `items.change_id` is the last change to a post that a reader can see, `list_feeds.joined` is the
+one that put a feed on a list, and `removed_items` has one for each removed post. A post is read in
+the order of the later of the first two. So whatever happens while a womp reads gets a place after
+everything it has read, and a feed that joins a list brings all its posts, and its removals, there. A
+cursor holds the numbers that were reached. It has the same size however many feeds join.
+
+**Triggers in the database give the numbers**, not the code that writes. No writer can forget it, and
+that includes an older version that runs on the database after a rollback.
+
+**A feed has an id of its own**, because its key is its URL, which changes when it moves. When it
+moves to a feed that RiverWomp already has, that one's id stays, and the posts it brings count as
+changed.
+
+**A removal is remembered for 30 days** (`REMOVAL_RETENTION_MS`). `changes.removals_forgotten_to` is the
+last one that was forgotten. A cursor from before it is refused, and so is one from after `latest`,
+which a backup that was put back can cause. Then the reader starts again.
+
+**Authors** are stored as plain text (`src/parse/author.ts`). They are not part of a post's
+`content_hash`. When a feed names the author of a post that RiverWomp already has, the post goes to those
+who copy it, and is not marked as updated on the river's own pages.
+
+**Full texts** are for who copies the posts. The river's own pages, its JSON and the FeedLand calls
+show `description`, which is an excerpt in most WordPress feeds. When the feed has a fuller text, such
+as `content:encoded` in RSS, `items.content` has it, sanitized and within the same limits. It is null
+when the description is all there is. Like an author, it does not count as an update of the post. A
+version from before `content` changes the description alone, and then a trigger removes the full text
+it belonged to.
+
 ## What is broken
 
 `POST /api/problems` takes `{"urls": [...]}` and answers with the problems of

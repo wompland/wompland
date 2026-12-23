@@ -71,6 +71,13 @@ export function text(node: unknown): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
+/** The text of each of these elements that has any. */
+export function texts(nodes: unknown): string[] {
+  return list(nodes)
+    .map(text)
+    .filter((value) => value !== undefined);
+}
+
 /** An attribute value exactly as written, undefined when absent or empty. */
 export function attr(node: unknown, name: string): string | undefined {
   const value = child(node, `@_${name}`);

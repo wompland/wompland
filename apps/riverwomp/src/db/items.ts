@@ -1,10 +1,17 @@
+import type { SyncedPost } from '@wompland/domain';
 import { log } from '@wompland/telemetry';
 
 import { renderItem } from '../render/item-body.ts';
 import type { IsoDate, ItemRecord, ParsedItem } from '../types.ts';
 import type { Database, Row } from './database.ts';
 import { feedWindow, listWindow, selectFeedLandItems } from './feedland-items.ts';
-import { contentHash, enclosureJson, outlineJson, toBodySource } from './item-record.ts';
+import {
+  contentHash,
+  enclosureJson,
+  outlineJson,
+  toBodySource,
+  toSyncedPost,
+} from './item-record.ts';
 import { selectRiverRows, type RiverRow } from './river-rows.ts';
 
 type UpsertOutcome = 'added' | 'updated' | 'unchanged';
@@ -73,6 +80,16 @@ export class ItemRepository {
   /** The newest items from the list's feeds, newest first, within FEEDLAND_CONTENT_BYTES. */
   forRiver(opmlUrl: string, max: number): ItemRecord[] {
     return selectFeedLandItems(this.db, listWindow({ opmlUrl, max }));
+  }
+
+  /** An item as other womps get it. */
+  synced(id: number): SyncedPost {
+    const row = this.db.get(
+      `SELECT i.*, f.id AS feed_id FROM items i JOIN feeds f USING (feed_url) WHERE i.id = ?`,
+      id,
+    );
+    if (row === undefined) throw new Error(`No item ${id}`);
+    return toSyncedPost(row);
   }
 
   /** `forRiver` as `<river-river>` shows it, or only the items of one folder's feeds. */
@@ -146,13 +163,15 @@ export class ItemRepository {
       item.guid,
     );
     const stamp = { now, hash: contentHash(item) };
-    if (row?.content_hash === stamp.hash) return 'unchanged';
     if (row === undefined) {
       this.insert(feedUrl, item, stamp);
       return 'added';
     }
-    this.update(row.id as number, item, stamp);
-    return 'updated';
+    const isChanged = row.content_hash !== stamp.hash;
+    if (isChanged) this.update(row.id as number, item, stamp);
+    // Alone these are not an update, because River's own pages do not show them.
+    this.setCopied(row.id as number, item);
+    return isChanged ? 'updated' : 'unchanged';
   }
 
   private insert(
@@ -163,8 +182,9 @@ export class ItemRepository {
     const { body, description } = renderItem(item);
     this.db.run(
       `INSERT INTO items (feed_url, guid, title, link, description, pub_date, when_received,
-         when_updated, enclosure_json, markdowntext, outline_json, content_hash, body_html)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         when_updated, enclosure_json, markdowntext, outline_json, content_hash, body_html, author,
+         content)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       feedUrl,
       item.guid,
       item.title ?? null,
@@ -178,6 +198,8 @@ export class ItemRepository {
       outlineJson(item),
       stamp.hash,
       body,
+      item.author ?? null,
+      item.content ?? null,
     );
   }
 
@@ -197,6 +219,17 @@ export class ItemRepository {
       stamp.now,
       stamp.hash,
       body,
+      id,
+    );
+  }
+
+  /** Stores what only the womps that copy posts get. */
+  private setCopied(id: number, { author, content }: ParsedItem): void {
+    this.db.run(
+      `UPDATE items SET author = ?1, content = ?2
+       WHERE id = ?3 AND (author IS NOT ?1 OR content IS NOT ?2)`,
+      author ?? null,
+      content ?? null,
       id,
     );
   }

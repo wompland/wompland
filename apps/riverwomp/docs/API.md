@@ -1,6 +1,7 @@
 # RiverWomp's API
 
-Another womp makes, reads and removes a person's rivers here, for that person. The types of
+Another womp makes, reads and removes a person's rivers here, and copies their posts, for that
+person. The types of
 every request and answer are in `@wompland/domain`, under the names given below.
 
 ## Calling it
@@ -20,12 +21,14 @@ const river = (await response.json()) as RiverSummary;
 `GET` needs the scope `riverwomp.rivers.read`. Everything else needs `riverwomp.rivers.write`.
 Neither includes the other. Bodies are JSON, up to 64 KB. No answer may be cached.
 
-| Request                  | Body       | Answer                       |
-| ------------------------ | ---------- | ---------------------------- |
-| `GET /api/rivers`        |            | `{ rivers: RiverSummary[] }` |
-| `POST /api/rivers`       | `NewRiver` | `RiverSummary`               |
-| `GET /api/rivers/:id`    |            | `RiverSummary`               |
-| `DELETE /api/rivers/:id` |            | 204                          |
+| Request                     | Body       | Answer                       |
+| --------------------------- | ---------- | ---------------------------- |
+| `GET /api/rivers`           |            | `{ rivers: RiverSummary[] }` |
+| `POST /api/rivers`          | `NewRiver` | `RiverSummary`               |
+| `GET /api/rivers/:id`       |            | `RiverSummary`               |
+| `DELETE /api/rivers/:id`    |            | 204                          |
+| `GET /api/rivers/:id/feeds` |            | `RiverFeeds`                 |
+| `GET /api/rivers/:id/posts` |            | `RiverPostPage`              |
 
 A river's `id` never changes. Its `url` changes with its slug and with its owner's username, so
 store the id. `url` is a page for the person: a private river's page opens only when they are
@@ -82,6 +85,63 @@ gives it another list.
 Every request can be sent again. Removing a river that is gone answers 204, and so does one that
 belongs to someone else, which stays.
 
+## The feeds of a river
+
+`GET /api/rivers/:id/feeds` gives every feed of the river's list now, with those of the lists that it
+includes.
+
+- `checkedAt` is null while RiverWomp has not read the list yet. `error` says why it cannot read the
+  list now, and `feeds` are then those of the last good reading.
+- A feed's `id` never changes. When a feed moves with a permanent redirect, `url` is its new address
+  and `formerUrls` has the earlier ones, which the list may still name. An earlier address that only
+  someone else's private list named is left out.
+- When a feed moves to one that RiverWomp already has, the two become that one.
+- `folders` has each folder that the feed is in. `includedFrom` is the address of the included list
+  that brings the feed there, or null when the river's own list names it.
+- No two feeds have the same `url`.
+
+## Copying the posts of a river
+
+`GET /api/rivers/:id/posts?after=<cursor>&limit=<1 to 500>` gives the posts in pages, those that
+changed first before those that changed last. The limit is 200 when none is given. A page is about
+4 MB at most, so it can have fewer posts than the limit.
+
+1. Ask without `after`. That starts from the beginning, with everything RiverWomp has.
+2. Store the page's `posts` and take note of `removed`, together with its `cursor`.
+3. Ask again with that cursor as `after`: at once while `more` is true, and later when it is false.
+
+This misses nothing, also when posts arrive or change while you read: they come on a later page. A
+post can come more than once, so store it by its feed's id and its `guid`. RiverWomp gives a post
+another `id` when it removed the post and meets it again.
+
+- **A changed post comes again** when its title, author, link, content, enclosure or publication date
+  changed.
+- **A feed that is new to the list brings the posts RiverWomp already has**, however old they are.
+- **When a feed moves, its posts keep their ids.**
+- `removed` has the ids of posts that RiverWomp no longer has. The posts of a feed that left the list
+  are not in it. See that in the river's feeds.
+- When a feed comes back to the list, its posts come again, and so do the removals of the last 30
+  days.
+
+RiverWomp remembers removals for 30 days. A cursor from before one that it forgot gets 410 with
+`cursor-too-old`, and so does a cursor of another list. Start again without a cursor then. What you
+have and do not get by the last page is no longer in RiverWomp.
+
+### Text and HTML
+
+Titles and authors, of posts, feeds and folders, are plain text. RiverWomp takes markup out of them and
+decodes entities once. Show them as text, and escape them when you put them in HTML. `contentHtml`
+is HTML, and RiverWomp has sanitized it.
+
+`contentHtml` is the full text when the feed gives it: `content:encoded` in RSS, `content` in Atom, and
+`content_html` or `content_text` in JSON Feed. Otherwise it is the description or summary, so it can be an
+excerpt. RiverWomp's own pages and public JSON show the description of an RSS post. A text of more than
+131,072 characters comes without its markup, cut to that length.
+
+`author` has the names that the feed gives, in one line. In RSS that is `dc:creator` before `author`.
+In Atom and JSON Feed, a post without an author has the feed's. An email address is left out, unless
+the feed gives nothing else about an author. `author` is null when the feed names none.
+
 ## Whose name it shows
 
 RiverWomp shows the person which womp made a river, such as **Private, used by ReaderWomp**, and
@@ -101,13 +161,14 @@ the site has none, 202 when RiverWomp does not know yet, and 404 for any other f
 The body is a `RiverRefusal`: `error`, a word for the code, and `message`, a sentence for the
 person.
 
-| Status | `error`           | When                                                                  |
-| ------ | ----------------- | --------------------------------------------------------------------- |
-| 400    | `invalid-request` | A field is missing or wrong, such as an address with a password in it |
-| 404    | `no-such-river`   | It does not exist, or belongs to someone else                         |
-| 409    | `not-removable`   | The womp did not make the river, or it is not private any more        |
-| 413    | `too-large`       | The body is over 64 KB                                                |
-| 500    | `failed`          | RiverWomp is at fault                                                 |
+| Status | `error`           | When                                                                                            |
+| ------ | ----------------- | ----------------------------------------------------------------------------------------------- |
+| 400    | `invalid-request` | A field is missing or wrong, such as an address with a password in it, or a limit over 500      |
+| 404    | `no-such-river`   | It does not exist, or belongs to someone else                                                   |
+| 409    | `not-removable`   | The womp did not make the river, or it is not private any more                                  |
+| 410    | `cursor-too-old`  | Start again without a cursor. See [Copying the posts of a river](#copying-the-posts-of-a-river) |
+| 413    | `too-large`       | The body is over 64 KB                                                                          |
+| 500    | `failed`          | RiverWomp is at fault                                                                           |
 
 A token that is not good answers 401, one without the scope 403, and 503 means that RiverWomp cannot
 check tokens now. These have a body of another form. See

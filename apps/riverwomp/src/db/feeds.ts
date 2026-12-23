@@ -25,6 +25,12 @@ export interface FetchedFeedMeta extends ItemWindow, CheckOutcome {
   lastModified?: string;
 }
 
+/** A feed as other womps know it. */
+export interface SyncedFeed extends FeedRecord {
+  /** Stays the same when the feed moves. */
+  id: number;
+}
+
 /** What a feed shows, once it answered 410 Gone, in place of its last error. */
 const GONE_ERROR = 'Gone (HTTP 410): no longer polled';
 
@@ -48,6 +54,23 @@ export class FeedRepository {
     return this.db
       .all(`${SELECT_WITH_OUTLINE} WHERE lf.opml_url = ? ORDER BY lf.position`, opmlUrl)
       .map(toFeedRecord);
+  }
+
+  /**
+   * The list's feeds with the ids that other womps know them by. A list can write one address in
+   * two ways, which River keeps as two feeds. Other womps get only the older of them.
+   */
+  syncedFor(opmlUrl: string): SyncedFeed[] {
+    const feeds = new Map<string, SyncedFeed>();
+    for (const row of this.db.all(
+      `${SELECT_WITH_OUTLINE} WHERE lf.opml_url = ? ORDER BY f.id`,
+      opmlUrl,
+    )) {
+      const feed = { ...toFeedRecord(row), id: row.id as number };
+      const address = new URL(feed.feedUrl).href;
+      if (!feeds.has(address)) feeds.set(address, feed);
+    }
+    return [...feeds.values()];
   }
 
   /**

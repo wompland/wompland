@@ -259,7 +259,13 @@ export class ListRepository {
 
   private writeMembers(opmlUrl: string, outlines: ListMember[], now: IsoDate): number {
     this.stampMembersListed(opmlUrl, now);
-    this.db.run('DELETE FROM list_feeds WHERE opml_url = ?', opmlUrl);
+    // The rows of the feeds that stay are kept, with the change that put each on the list.
+    this.db.run(
+      `DELETE FROM list_feeds WHERE opml_url = ?
+       AND feed_url NOT IN (SELECT value FROM json_each(?))`,
+      opmlUrl,
+      JSON.stringify(outlines.map(({ xmlUrl }) => xmlUrl)),
+    );
     const isPublic = this.isPublic(opmlUrl);
     let created = 0;
     outlines.forEach((outline, position) => {
@@ -327,7 +333,10 @@ export class ListRepository {
   private linkFeed(opmlUrl: string, outline: ListMember, position: number): void {
     this.db.run(
       `INSERT INTO list_feeds (opml_url, feed_url, position, title, html_url, description, folders_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (opml_url, feed_url) DO UPDATE SET position = excluded.position,
+         title = excluded.title, html_url = excluded.html_url,
+         description = excluded.description, folders_json = excluded.folders_json`,
       opmlUrl,
       outline.xmlUrl,
       position,

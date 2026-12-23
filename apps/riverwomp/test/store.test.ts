@@ -115,6 +115,7 @@ describe('store', () => {
         itemsBefore: '2026-11-01T00:00:00.000Z',
         feedsBefore,
         tombstonesBefore: '2025-12-10T00:00:00.000Z',
+        removalsBefore: '2025-12-10T00:00:00.000Z',
       }).feeds;
     expect(sweepFeeds('2026-11-05T00:00:00.000Z')).toBe(0);
     expect(store.feeds.get(B)).toBeDefined();
@@ -130,6 +131,7 @@ describe('store', () => {
         itemsBefore: '2026-11-01T00:00:00.000Z',
         feedsBefore,
         tombstonesBefore: '2025-12-20T00:00:00.000Z',
+        removalsBefore: '2025-12-20T00:00:00.000Z',
       }).feeds;
     expect(sweepFeeds('2026-12-10T00:00:00.000Z')).toBe(0);
     expect(sweepFeeds('2026-12-16T00:00:00.000Z')).toBe(2);
@@ -153,6 +155,7 @@ describe('store', () => {
         itemsBefore: '2026-11-01T00:00:00.000Z',
         feedsBefore: '2026-11-06T00:00:00.000Z',
         tombstonesBefore: '2025-12-03T00:00:00.000Z',
+        removalsBefore: '2025-12-03T00:00:00.000Z',
       }),
     ).toEqual({
       items: 0,
@@ -165,6 +168,7 @@ describe('store', () => {
         itemsBefore: '2026-11-03T00:00:00.000Z',
         feedsBefore: '2026-11-03T00:00:00.000Z',
         tombstonesBefore: '2025-12-03T00:00:00.000Z',
+        removalsBefore: '2025-12-03T00:00:00.000Z',
       }),
     ).toEqual({
       items: 1,
@@ -323,6 +327,7 @@ describe('swept items', () => {
       itemsBefore: '2026-11-03T00:00:00.000Z',
       feedsBefore: '2026-01-01T00:00:00.000Z',
       tombstonesBefore,
+      removalsBefore: tombstonesBefore,
     });
   const undated: ParsedFeed = { items: [{ guid: 'undated', title: 'No date' }] };
 

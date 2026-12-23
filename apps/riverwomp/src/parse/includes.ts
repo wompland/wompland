@@ -1,3 +1,5 @@
+import type { Url } from '@wompland/domain';
+
 import type { ListFolder, ListMember, OpmlEntry, OpmlOutline, ParsedOpml } from '../types.ts';
 import { folderTitle } from './folder-title.ts';
 
@@ -20,6 +22,15 @@ export interface FlatList {
   /** Includes read, in the order they were read. */
   included: string[];
   skipped: { url: string; reason: SkipReason }[];
+  /** The folders each feed URL is in, and what put it there. */
+  places: Map<string, FeedPlace[]>;
+}
+
+/** A folder of the list that a feed is in. */
+export interface FeedPlace {
+  title: string;
+  /** The list's own include that brings the feed there, or null when the list names it itself. */
+  includedFrom: Url | null;
 }
 
 /**
@@ -43,10 +54,15 @@ interface Folder extends ListFolder {
   documents: Set<string>;
 }
 
-/** Where a document's entries go: below this many includes, and into this folder. */
+/** Where a document's entries go: below this many includes, and what the list's own include says. */
 interface Place {
   depth: number;
-  folder?: Folder;
+  included?: { folder: Folder; from: Url };
+}
+
+interface Membership {
+  folder: Folder;
+  includedFrom: Url | null;
 }
 
 type Feed = Extract<OpmlEntry, { kind: 'feed' }>;
@@ -58,7 +74,7 @@ class Walk {
   private readonly listUrl: string;
   private readonly documents = new Map<string, ParsedOpml | null>();
   private readonly folders = new Map<string, Folder>();
-  private readonly feeds = new Map<string, { outline: OpmlOutline; folders: Set<Folder> }>();
+  private readonly feeds = new Map<string, { outline: OpmlOutline; memberships: Membership[] }>();
   private readonly skipped: FlatList['skipped'] = [];
   private followed = 0;
 
@@ -70,26 +86,32 @@ class Walk {
   async entries(entries: OpmlEntry[], place: Place): Promise<void> {
     for (const entry of entries) {
       if (entry.kind === 'include') await this.include(entry, place);
-      else this.feed(entry, place.folder);
+      else this.feed(entry, place);
     }
   }
 
   result(): FlatList {
     return {
-      outlines: [...this.feeds.values()].map(({ outline, folders }) => member(outline, folders)),
+      outlines: [...this.feeds.values()].map(member),
       included: [...this.documents.keys()],
       skipped: this.skipped,
+      places: new Map(
+        [...this.feeds].map(([url, { memberships }]) => [url, memberships.map(placeOf)]),
+      ),
     };
   }
 
-  private feed({ outline, folder: title }: Feed, within: Folder | undefined): void {
-    const feed = this.feeds.get(outline.xmlUrl) ?? { outline, folders: new Set() };
+  private feed({ outline, folder: title }: Feed, { included }: Place): void {
+    const feed = this.feeds.get(outline.xmlUrl) ?? { outline, memberships: [] };
     this.feeds.set(outline.xmlUrl, feed);
-    if (within) feed.folders.add(within);
-    else if (title !== undefined) feed.folders.add(this.folderTitled(title));
+    if (included) {
+      feed.memberships.push({ folder: included.folder, includedFrom: included.from });
+    } else if (title !== undefined) {
+      feed.memberships.push({ folder: this.folderTitled(title), includedFrom: null });
+    }
   }
 
-  private async include(include: Include, { depth, folder }: Place): Promise<void> {
+  private async include(include: Include, { depth, included }: Place): Promise<void> {
     const { url } = include;
     const reason = this.skipReason(url, depth);
     if (reason) {
@@ -97,14 +119,16 @@ class Walk {
       return;
     }
     const document = await this.document(url);
-    const into = folder ?? this.folderTitled(include.folder ?? titleOf(url, document));
+    const into = included?.folder ?? this.folderTitled(include.folder ?? titleOf(url, document));
     if (into.documents.has(url)) {
       this.skipped.push({ url, reason: 'already included' });
       return;
     }
     into.documents.add(url);
     this.followed++;
-    if (document) await this.entries(document.entries, { depth: depth + 1, folder: into });
+    if (!document) return;
+    const from = included?.from ?? (url as Url);
+    await this.entries(document.entries, { depth: depth + 1, included: { folder: into, from } });
   }
 
   private skipReason(url: string, depth: number): SkipReason | undefined {
@@ -137,7 +161,14 @@ class Walk {
 const titleOf = (url: string, document: ParsedOpml | null): string =>
   folderTitle(document?.head.title) ?? new URL(url).hostname;
 
-function member(outline: OpmlOutline, folders: Set<Folder>): ListMember {
+const placeOf = ({ folder, includedFrom }: Membership): FeedPlace => ({
+  title: folder.title,
+  includedFrom,
+});
+
+function member(feed: { outline: OpmlOutline; memberships: Membership[] }): ListMember {
+  const { outline, memberships } = feed;
+  const folders = new Set(memberships.map(({ folder }) => folder));
   if (folders.size === 0) return outline;
   return { ...outline, folders: [...folders].map(({ title, position }) => ({ title, position })) };
 }

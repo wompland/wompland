@@ -2,6 +2,7 @@ import { LIST_NO_LONGER_SHARED, LIST_NOT_FOUND } from '../list-reading.ts';
 import type { OwnerId } from '../owner.ts';
 import { RENDER_VERSION } from '../render/item-body.ts';
 import type { IsoDate, ListMember } from '../types.ts';
+import { ChangeRepository } from './changes.ts';
 import { Database } from './database.ts';
 import { FeedAliasRepository } from './feed-aliases.ts';
 import { FeedRepository } from './feeds.ts';
@@ -17,6 +18,7 @@ import { SubscriptionRepository } from './subscriptions.ts';
 import { UsernameRepository } from './usernames.ts';
 import { VisibilityRepository } from './visibility.ts';
 
+export type { ReadingPoint } from './changes.ts';
 export type { FeedPollState } from './feeds.ts';
 export type { DueIcon, FeedIcon } from './icons.ts';
 export type { FolderSummary, ListRow, MemberChange } from './lists.ts';
@@ -51,6 +53,8 @@ export interface SweepTimes {
   feedsBefore: IsoDate;
   /** Swept guids no fetch has seen since this are forgotten. */
   tombstonesBefore: IsoDate;
+  /** Items deleted before this are not told of any more. */
+  removalsBefore: IsoDate;
 }
 
 export class Store {
@@ -62,6 +66,7 @@ export class Store {
   readonly feeds: FeedRepository;
   readonly feedAliases: FeedAliasRepository;
   readonly items: ItemRepository;
+  readonly changes: ChangeRepository;
   readonly subscriptions: SubscriptionRepository;
   readonly settings: SettingsRepository;
   readonly problems: ProblemRepository;
@@ -83,6 +88,7 @@ export class Store {
     });
     this.includes = new IncludeRepository(this.db);
     this.items = new ItemRepository(this.db);
+    this.changes = new ChangeRepository(this.db);
     this.feeds = new FeedRepository(this.db, this.items);
     this.subscriptions = new SubscriptionRepository(this.db);
     this.settings = new SettingsRepository(this.db);
@@ -91,12 +97,16 @@ export class Store {
     this.renderStaleBodies();
   }
 
-  /** Deletes expired items, long-unlisted feeds and their push rows, and stale tombstones. */
+  /**
+   * Deletes expired items, long-unlisted feeds and their push rows, stale tombstones, and what
+   * is known of items that were deleted long ago.
+   */
   sweep(at: SweepTimes): { items: number; feeds: number } {
     return this.db.transaction(() => {
       const items = this.items.deletePublishedBefore(at.itemsBefore, at.now);
       this.items.forgetSweptBefore(at.tombstonesBefore);
       const feeds = this.feeds.deleteUnlistedBefore(at.feedsBefore);
+      this.changes.forgetRemovalsBefore(at.removalsBefore);
       this.subscriptions.deleteOrphans();
       return { items, feeds };
     });

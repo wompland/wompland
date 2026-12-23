@@ -15,6 +15,8 @@ const NOTIFY_COOLDOWN_MS = MINUTE;
 const NOTICE_COOLDOWN_MS = 5_000;
 /** A swept guid is forgotten once its feed has stopped carrying it for this long. */
 const TOMBSTONE_RETENTION_MS = 365 * DAY;
+/** A womp that copies posts and was away for longer reads them all again. */
+const REMOVAL_RETENTION_MS = 30 * DAY;
 
 /**
  * Decides when lists and feeds are fetched: on a timer, on push notifications, and
@@ -178,6 +180,7 @@ export class Poller {
       itemsBefore: clock.iso(-config.itemTtlMs),
       feedsBefore: clock.iso(-config.feedRetentionMs),
       tombstonesBefore: clock.iso(-TOMBSTONE_RETENTION_MS),
+      removalsBefore: clock.iso(-REMOVAL_RETENTION_MS),
     });
     if (removed.items || removed.feeds) {
       log(`sweep: deleted ${removed.items} items, ${removed.feeds} feeds`);

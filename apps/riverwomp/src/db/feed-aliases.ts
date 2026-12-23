@@ -46,6 +46,21 @@ export class FeedAliasRepository {
     });
   }
 
+  /** The URLs that the feeds of a list had before, and whether anyone may know that they did. */
+  formerUrls(opmlUrl: string): { url: string; feedUrl: string; isPublic: boolean }[] {
+    return this.db
+      .all(
+        `SELECT alias_url, feed_url, is_public FROM feed_aliases JOIN list_feeds USING (feed_url)
+         WHERE opml_url = ? ORDER BY alias_url`,
+        opmlUrl,
+      )
+      .map((row) => ({
+        url: row.alias_url as string,
+        feedUrl: row.feed_url as string,
+        isPublic: row.is_public === 1,
+      }));
+  }
+
   /** A public list names these URLs, so where the feeds moved is no secret any more. */
   publish(urls: string[]): void {
     this.db.run(

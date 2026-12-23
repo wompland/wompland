@@ -4,7 +4,7 @@ import { decodeXml } from './html.ts';
 import { pushLinks } from './links.ts';
 import type { RawFeed, RawItem } from './normalize.ts';
 import { readOutline } from './outline.ts';
-import { attr, child, childText, list, text } from './xml.ts';
+import { attr, child, childText, list, text, texts } from './xml.ts';
 
 const CLOUD_PROTOCOLS: readonly string[] = ['http-post', 'xml-rpc', 'soap'];
 /**
@@ -56,11 +56,19 @@ function readItem(item: unknown): RawItem {
     title: childText(item, 'title'),
     link: childText(item, 'link') ?? permalinkGuid(item),
     html: firstText(item, ['description', 'content:encoded']),
+    texts: [childText(item, 'content:encoded'), childText(item, 'description')],
     date: firstText(item, ['pubDate', 'dc:date']),
+    authors: itemAuthors(item),
     enclosure: rssEnclosure(item) ?? mediaImage(item),
     markdown: rawText(child(item, 'source:markdown')),
     outline: readOutline(child(item, 'source:outline')),
   };
+}
+
+/** `<dc:creator>` is a name. `<author>` is an email address, with or without one. */
+function itemAuthors(item: unknown): string[] {
+  const creators = texts(child(item, 'dc:creator'));
+  return creators.length > 0 ? creators : texts(child(item, 'author'));
 }
 
 function rawText(node: unknown): string | undefined {
