@@ -61,7 +61,8 @@ In this order, in `@wompland/oidc-client`, so that no womp writes its own checks
    form is ignored.
 2. `typ` is `at+jwt` and `alg` is `RS256`. Both are fixed in code, never taken from
    the token. An ID token fails here.
-3. `kid` is present and names a published key, and the signature is right.
+3. `kid` is present and names a published key, and the signature is right. (Only an ID token of
+   another sign-in server may leave it out, when that server has one signing key.)
 4. `iss` is the configured `OIDC_ISSUER`.
 5. `aud` is a string equal to the receiver's own `APP_URL`. A list is refused.
 6. `exp` has not passed and `iat` is not in the future, give or take 5 seconds.

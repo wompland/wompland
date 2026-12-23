@@ -246,8 +246,8 @@ their addresses it does not start, and says which one is missing.
 ## With another sign-in server
 
 A womp can use a server that is not AuthWomp, such as one a person already runs for their
-other apps. #161 closes the gaps that remain. It has low priority, but the other steps must
-not make it harder.
+other apps. What the server must support is in the
+[README of `@wompland/oidc-client`](../packages/oidc-client/README.md#with-another-sign-in-server).
 
 | With any OpenID Connect server       | Only with AuthWomp                   |
 | ------------------------------------ | ------------------------------------ |
@@ -262,14 +262,15 @@ not make it harder.
 - **The server's discovery document says what it can do.** A womp asks only for womp scopes
   listed in `scopes_supported`, since some servers refuse a sign-in that asks for others.
   When there are none, the womp makes no calls to other womps, and its pages do not
-  mention them. There is no setting for this.
+  mention them. There is no setting for this. ReaderWomp is nothing without other womps, so
+  its pages then say only that it cannot work there.
 - **That server decides who gets in.** A womp lets in everyone the server signs in. With a
   public one, that is everybody with an account there. The guide for each womp must say
   so.
 - **Data belongs to the account id of one server.** Changing to another server gives each
   person a new id, so they start with nothing. Moving data between accounts is not part
   of this.
-- A server without usernames works. Public addresses then hold the account id.
+- **A server without usernames works.** Public addresses then hold the account id.
 
 Another server could in principle issue tokens for calls between womps. It would need our
 scopes, `resource` and RFC 9068 tokens. We do not promise that, and do not test it.
