@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.2](https://github.com/wompland/wompland/compare/tubewomp-v1.14.1...tubewomp-v1.14.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **tubewomp:** sign people in once they sign in at AuthWomp ([abd21dc](https://github.com/wompland/wompland/commit/abd21dc28a0d583543683105a7598a3a4e0692f3))
+
 ## [1.14.1](https://github.com/wompland/wompland/compare/tubewomp-v1.14.0...tubewomp-v1.14.1) (2026-12-22)
 
 
