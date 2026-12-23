@@ -15,14 +15,15 @@ const { lists } = (await (await read('/api/lists')).json()) as {
 };
 ```
 
-`GET` needs the scope `opmlwomp.lists.read`. Everything else needs `opmlwomp.lists.write`.
-Neither includes the other. Bodies are JSON, up to 64 KB. No answer may be cached.
+`GET` needs the scope `opmlwomp.lists.read`. Sharing needs `opmlwomp.lists.share`, and everything
+else `opmlwomp.lists.write`. None includes another. Bodies are JSON, up to 64 KB. No answer may be cached.
 
 | Request                                   | Body                  | Answer                         |
 | ----------------------------------------- | --------------------- | ------------------------------ |
 | `GET /api/lists`                          |                       | `{ lists: OpmlListSummary[] }` |
 | `POST /api/lists`                         | `NewOpmlList`         | `OpmlListContents`             |
 | `GET /api/lists/:id`                      |                       | `OpmlListContents`             |
+| `POST /api/lists/:id/shares`              | `NewOpmlListShare`    | `SharedWithWomp`               |
 | `POST /api/lists/:id/feeds`               | `NewOpmlListFeed`     | `OpmlListAddition`             |
 | `PATCH /api/lists/:id/feeds/:feedId`      | `OpmlListFeedChanges` | `OpmlListFeed`                 |
 | `DELETE /api/lists/:id/feeds/:feedId`     |                       | 204                            |
@@ -38,6 +39,26 @@ the same body.
 Lists, feeds, folders and included lists each have an id that never changes. A rename or a move
 keeps it. A feed that is removed and added again gets a new one. A list's `url` changes with its
 slug and with its owner's username, so store the id.
+
+## Private lists
+
+`private` says whether a list is private, and `sharedWith` which womps may read it while it is. To
+make a private list, send `"private": true` with its title. No request makes an existing list public
+or private. Only its owner does that, on OpmlWomp's page.
+
+```http
+POST /api/lists/6f1c.../shares
+
+{ "url": "https://river.wompland.com" }
+```
+
+This lets the womp at that address read the list. The answer is 201, or 200 when that womp could
+already. OpmlWomp can share only with womps in its settings, and answers `unknown-womp` for any
+other. A share of a public list counts once the list is private. Only the owner ends a share, on
+OpmlWomp's page.
+
+The womp then reads the list at its `url`, as
+[docs/authorization.md](../../../docs/authorization.md#an-app-reading-a-private-list) describes.
 
 ## Adding a feed
 
@@ -73,7 +94,8 @@ feed that was in the list in no folder, and that is now in the one asked for.
 - Deleting a folder keeps its feeds in the list, in no folder.
 - Every request can be sent again. Deleting what is gone answers 204. Creating a folder with a title
   that the list has gives that folder. Creating a list with the title and slug of one that the
-  person has gives that list.
+  person has gives that list, when both are public or both are private. Otherwise the answer is
+  `taken`, so a womp never fills a public list that it takes for a private one.
 - A request that changes nothing does not tell the readers of the list.
 
 Included lists can only be read and added here. Their feeds are not in the answer: fetch them from
@@ -93,6 +115,7 @@ person.
 | 413    | `too-large`                                      | The body is over 64 KB                                               |
 | 422    | `nothing-found`                                  | No feed was found at the address, or it could not be reached         |
 | 422    | `includes-itself`                                | The address is that of the list itself                               |
+| 422    | `unknown-womp`                                   | OpmlWomp cannot share lists with the womp at that address            |
 | 500    | `failed`                                         | OpmlWomp is at fault                                                 |
 
 A token that is not good answers 401, one without the scope 403, and 503 means that OpmlWomp cannot

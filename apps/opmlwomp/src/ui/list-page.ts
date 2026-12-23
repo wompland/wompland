@@ -10,6 +10,7 @@ import type {
   ListedInclude,
 } from '../db/lists.ts';
 import type { FoundFeed } from '../discover/discover.ts';
+import type { SharingWomp } from '../sharing.ts';
 import { countContents, countFeeds } from './counts.ts';
 import { newFolderForm } from './folder-form.ts';
 import { folderOptions } from './folder-options.ts';
@@ -24,6 +25,7 @@ import {
   type ListProblems,
 } from './problems.ts';
 import type { TitleForm } from './title-field.ts';
+import { visibilitySection } from './visibility.ts';
 
 export interface ShownList {
   list: List;
@@ -31,6 +33,10 @@ export interface ShownList {
   address: string;
   contents: ListContents;
   problems: ListProblems;
+  /** The womps the list can be shared with. */
+  womps: SharingWomp[];
+  /** Those of them that may read it. */
+  readers: SharingWomp[];
 }
 
 /** What came of the person's last step on the page. */
@@ -70,7 +76,7 @@ export function listPage(shown: ShownList, state: ListPageState): Html {
           <a class="btn btn-sm btn-outline btn-error" href="/lists/${list.id}/delete">Delete</a>
         </div>
       </div>
-      ${publishedAddress(address)} ${outcomeNotice(state.outcome)}
+      ${publishedAddress(address)} ${visibilitySection(shown)} ${outcomeNotice(state.outcome)}
       ${attentionNote(
         feeds.filter((feed) => problems.ofFeed(feed).length > 0),
         includes.filter((include) => problems.ofInclude(include).length > 0),
@@ -92,7 +98,7 @@ export function listPage(shown: ShownList, state: ListPageState): Html {
 }
 
 function publishedAddress(address: string): Html {
-  return html`<p class="text-small mb-8 flex flex-wrap items-center gap-x-4 gap-y-2">
+  return html`<p class="text-small mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
     <a class="link min-w-0 font-mono" href="${address}">${address}</a>
     <button
       class="btn btn-sm btn-outline border-base-content"

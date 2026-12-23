@@ -11,6 +11,8 @@ import type { Database, Row } from './database.ts';
 export interface List extends ListDraft {
   id: string;
   owner: OwnerId;
+  /** Whether its address answers only its owner and the womps it is shared with. */
+  isPrivate: boolean;
   createdAt: Date;
   /** When the list or any feed in it last changed. */
   updatedAt: Date;
@@ -83,7 +85,7 @@ export class ListRepository {
       .all(
         `SELECT lists.*, (SELECT count(*) FROM subscriptions WHERE list_id = lists.id) AS feed_count,
                 (SELECT count(*) FROM includes WHERE list_id = lists.id) AS include_count
-         FROM lists WHERE owner = ? ORDER BY title COLLATE NOCASE, created_at`,
+         FROM lists WHERE account = ? ORDER BY title COLLATE NOCASE, created_at`,
         owner,
       )
       .map((row) => ({
@@ -94,25 +96,35 @@ export class ListRepository {
   }
 
   getOwned(owner: OwnerId, id: string): List {
-    const row = this.db.get('SELECT * FROM lists WHERE id = ? AND owner = ?', id, owner);
+    const row = this.db.get('SELECT * FROM lists WHERE id = ? AND account = ?', id, owner);
     if (!row) throw new NotFoundError('list', id);
     return toList(row);
   }
 
+  /**
+   * The person can have a public and a private list with one slug, after a version that does not
+   * know private lists let them make the public one. The public one then has the address.
+   */
   findBySlug(owner: OwnerId, slug: string): List | undefined {
-    const row = this.db.get('SELECT * FROM lists WHERE owner = ? AND slug = ?', owner, slug);
+    const row = this.db.get(
+      'SELECT * FROM lists WHERE account = ? AND slug = ? ORDER BY private_owner IS NOT NULL',
+      owner,
+      slug,
+    );
     return row && toList(row);
   }
 
   /** Returns the new list's id. */
-  create(owner: OwnerId, { title, slug }: ListDraft): string {
+  create(owner: OwnerId, { title, slug }: ListDraft, { isPrivate = false } = {}): string {
     this.assertSlugFree(owner, slug);
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
     this.db.run(
-      'INSERT INTO lists (id, owner, slug, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      `INSERT INTO lists (id, owner, private_owner, slug, title, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       id,
-      owner,
+      isPrivate ? crypto.randomUUID() : owner,
+      isPrivate ? owner : null,
       slug,
       title,
       now,
@@ -129,6 +141,46 @@ export class ListRepository {
 
   delete(list: List): void {
     this.db.run('DELETE FROM lists WHERE id = ?', list.id);
+  }
+
+  /** Changes nothing else about the list, whom it is shared with included. */
+  setPrivate(list: List, isPrivate: boolean): void {
+    this.assertSlugFree(list.owner, list.slug, list.id);
+    this.db.run(
+      'UPDATE lists SET owner = ?, private_owner = ? WHERE id = ?',
+      isPrivate ? crypto.randomUUID() : list.owner,
+      isPrivate ? list.owner : null,
+      list.id,
+    );
+  }
+
+  /** Lets the womp with this client id read the list while it is private. Says whether that is new. */
+  share(list: List, clientId: string): boolean {
+    const added = this.db.run(
+      'INSERT INTO list_shares (list_id, client_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+      list.id,
+      clientId,
+    );
+    return added > 0;
+  }
+
+  /** Says whether the list was shared with the womp. */
+  stopSharing(list: List, clientId: string): boolean {
+    const removed = this.db.run(
+      'DELETE FROM list_shares WHERE list_id = ? AND client_id = ?',
+      list.id,
+      clientId,
+    );
+    return removed > 0;
+  }
+
+  isSharedWith(list: List, clientId: string): boolean {
+    const row = this.db.get(
+      'SELECT 1 FROM list_shares WHERE list_id = ? AND client_id = ?',
+      list.id,
+      clientId,
+    );
+    return row !== undefined;
   }
 
   /** Everything in the list by title, the order it is published in. */
@@ -418,8 +470,15 @@ export class ListRepository {
     this.db.run('UPDATE lists SET updated_at = ? WHERE id = ?', new Date().toISOString(), list.id);
   }
 
-  private assertSlugFree(owner: OwnerId, slug: string): void {
-    if (this.findBySlug(owner, slug)) {
+  /** `exceptId` is the list that has the slug already. */
+  private assertSlugFree(owner: OwnerId, slug: string, exceptId = ''): void {
+    const taken = this.db.get(
+      'SELECT 1 FROM lists WHERE account = ? AND slug = ? AND id <> ?',
+      owner,
+      slug,
+      exceptId,
+    );
+    if (taken) {
       throw new ConflictError(`You already have a list with the slug "${slug}".`);
     }
   }
@@ -437,7 +496,8 @@ type ItemOutcome = 'added' | 'filed' | 'included' | 'kept';
 function toList(row: Row): List {
   return {
     id: row.id as string,
-    owner: ownerId(row.owner as string),
+    owner: ownerId(row.account as string),
+    isPrivate: row.private_owner !== null,
     slug: row.slug as string,
     title: row.title as string,
     createdAt: new Date(row.created_at as string),

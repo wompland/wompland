@@ -12,15 +12,19 @@ import type { Store } from '../db/store.ts';
 import type { Discover } from '../list-editor.ts';
 import { LOCAL_OWNER, ownerId, type OwnerId } from '../owner.ts';
 import type { Problem } from '../problems.ts';
+import type { NotifyWomp } from '../sharing.ts';
 import { homePage } from '../ui/home.ts';
 import { listApiRoutes } from './list-api.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
-import { publishedRoutes } from './published.ts';
+import { OWNER_HEADER, publishedRoutes } from './published.ts';
 import { sharedRoutes } from './shared.ts';
 
 /** The part of the sign-in client the app uses. */
-export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn' | 'requirePersonToken'>;
+export type SignIn = Pick<
+  OidcClient,
+  'routes' | 'requireUser' | 'signedIn' | 'requirePersonToken' | 'requireAppToken'
+>;
 
 /** What is wrong with the feeds and lists at these addresses, as far as is known. */
 export type FindProblems = (urls: Url[]) => Promise<Problem[]>;
@@ -35,6 +39,8 @@ export interface AppDeps {
   signIn?: SignIn | undefined;
   /** Tells readers when a published list changes. Without it, they find out when they next poll. */
   rssCloud?: RssCloud | undefined;
+  /** Tells a womp that a list it may read has changed. Without it, the womp finds out when it next polls. */
+  notifyWomp?: NotifyWomp | undefined;
   /** The built style sheet, scripts and brand files, served at /. */
   assetsDir?: string | undefined;
 }
@@ -47,9 +53,17 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.use(requestSpans());
   app.get('/healthz', (c) => c.text('ok'));
   // The 304 keeps the CORS header, so a cross-origin caller revalidating by hand can read it,
-  // and the Link header, so a reader that has the list still finds its hub.
+  // the Link header, so a reader that has the list still finds its hub, and the owner of a
+  // private list, which a womp has to check each time.
   app.use(
-    etag({ retainedHeaders: [...RETAINED_304_HEADERS, 'access-control-allow-origin', 'link'] }),
+    etag({
+      retainedHeaders: [
+        ...RETAINED_304_HEADERS,
+        'access-control-allow-origin',
+        'link',
+        OWNER_HEADER,
+      ],
+    }),
   );
   app.route('/', publishedRoutes(deps));
   if (assetsDir !== undefined) app.use(serveStatic({ root: assetsDir }));

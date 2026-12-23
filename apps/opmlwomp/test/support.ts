@@ -7,8 +7,8 @@ import type { SignIn } from '../src/http/app.ts';
 
 /**
  * Sign-in is tested in @wompland/oidc-client. Here the `x-person` header says who is
- * asking, as `<account id> <username> <confirmed at>`, and a womp's token is
- * `Bearer <scopes> for <account id>`.
+ * asking, as `<account id> <username> <confirmed at>`. A womp's token is
+ * `Bearer <scopes> for <account id>`, and one of its own is `Bearer <scopes> from <client id>`.
  */
 export const headerSignIn: SignIn = {
   routes: new Hono<OidcEnv>().get('/auth/login', (c) => c.text('Sign in')),
@@ -23,6 +23,13 @@ export const headerSignIn: SignIn = {
     if (!token?.startsWith('Bearer ') || sub === undefined) return c.text('No', 401);
     if (!token.split(' ').includes(scope)) return c.text('Not that', 403);
     c.set('caller', { sub, clientId: 'riverwomp' });
+    return next();
+  },
+  requireAppToken: (scope) => async (c, next) => {
+    const [token, clientId] = (c.req.header('authorization') ?? '').split(' from ');
+    if (!token?.startsWith('Bearer ') || clientId === undefined) return c.text('No', 401);
+    if (!token.split(' ').includes(scope)) return c.text('Not that', 403);
+    c.set('caller', { clientId });
     return next();
   },
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),

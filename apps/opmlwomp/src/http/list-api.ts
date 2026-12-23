@@ -1,6 +1,7 @@
 import type {
   NewOpmlList,
   NewOpmlListFeed,
+  NewOpmlListShare,
   OpmlListAddition,
   OpmlListContents,
   OpmlListFeed,
@@ -9,6 +10,7 @@ import type {
   OpmlListInclude,
   OpmlListRefusal,
   OpmlListSummary,
+  SharedWithWomp,
   Url,
 } from '@wompland/domain';
 import type { PersonCallerEnv } from '@wompland/oidc-client';
@@ -37,6 +39,7 @@ import {
   type Addition,
 } from '../list-editor.ts';
 import { ownerId } from '../owner.ts';
+import { wompsReading } from '../sharing.ts';
 import type { AppDeps, SignIn } from './app.ts';
 import { serverOrigin } from './origin.ts';
 
@@ -45,7 +48,9 @@ const MAX_BODY_BYTES = 64 * 1024;
 const newList: z.ZodType<NewOpmlList> = z.object({
   title: z.string(),
   slug: z.string().exactOptional(),
+  private: z.boolean().exactOptional(),
 });
+const newShare: z.ZodType<NewOpmlListShare> = z.object({ url: z.string() });
 const folderChoice = z.union([
   z.strictObject({ id: z.string() }),
   z.strictObject({ title: z.string() }),
@@ -63,6 +68,13 @@ const folderTitle = z.object({ title: z.string() });
 /** The request says something the API does not take. The message says what. */
 class InvalidRequestError extends Error {}
 
+/** OpmlWomp cannot share lists with the womp that the request names. */
+class UnknownWompError extends Error {
+  constructor() {
+    super('OpmlWomp cannot share lists with the app at that address.');
+  }
+}
+
 type ApiContext = Context<PersonCallerEnv>;
 
 /**
@@ -75,6 +87,7 @@ export function listApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCallerE
   const editor = new ListEditor(deps);
   const mayRead = signIn.requirePersonToken('opmlwomp.lists.read');
   const mayWrite = signIn.requirePersonToken('opmlwomp.lists.write');
+  const mayShare = signIn.requirePersonToken('opmlwomp.lists.share');
 
   const callerOf = (c: ApiContext) => ownerId(c.var.caller.sub);
   const ownList = (c: ApiContext) => lists.getOwned(callerOf(c), c.req.param('id') ?? '');
@@ -85,6 +98,8 @@ export function listApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCallerE
     url: (serverOrigin(c, config) + editor.pathOf(list)) as Url,
     updatedAt: list.updatedAt.toISOString(),
     feedCount: list.feedCount,
+    private: list.isPrivate,
+    sharedWith: wompsReading(list, deps).map(sharedWomp),
   });
   const contentsOf = (c: ApiContext, list: List): OpmlListContents => {
     const { subscriptions, folders, includes } = lists.contentsOf(list);
@@ -149,18 +164,31 @@ export function listApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCallerE
     c.json({ lists: lists.listFor(callerOf(c)).map((list) => summaryOf(c, list)) }),
   );
   routes.post('/', mayWrite, async (c) => {
-    const { title, slug = '' } = await bodyOf(c, newList);
+    const { title, slug = '', private: isPrivate = false } = await bodyOf(c, newList);
     const parsed = parseListForm({ title, slug });
     if (parsed.kind === 'invalid') {
       throw new InvalidRequestError(Object.values(parsed.errors).join(' '));
     }
     const owner = callerOf(c);
     const existing = lists.findBySlug(owner, parsed.draft.slug);
-    if (existing?.title === parsed.draft.title) return c.json(contentsOf(c, existing));
-    const id = lists.create(owner, parsed.draft);
+    // A womp that asked for a private list must not go on to fill a public one.
+    if (existing?.title === parsed.draft.title && existing.isPrivate === isPrivate) {
+      return c.json(contentsOf(c, existing));
+    }
+    const id = lists.create(owner, parsed.draft, { isPrivate });
     return c.json(contentsOf(c, lists.getOwned(owner, id)), 201);
   });
   routes.get('/:id', mayRead, (c) => c.json(contentsOf(c, ownList(c))));
+
+  routes.post('/:id/shares', mayShare, async (c) => {
+    const { url } = await bodyOf(c, newShare);
+    const list = ownList(c);
+    const origin = URL.parse(url)?.origin;
+    const womp = config.sharingWomps.find((one) => one.url === origin);
+    if (womp === undefined) throw new UnknownWompError();
+    const isNew = editor.share(list, womp);
+    return c.json(sharedWomp(womp), isNew ? 201 : 200);
+  });
 
   routes.post('/:id/feeds', mayWrite, async (c) => {
     const wanted = await bodyOf(c, newFeed);
@@ -232,6 +260,8 @@ function sharedFeed({
   };
 }
 
+const sharedWomp = ({ name, url }: SharedWithWomp): SharedWithWomp => ({ name, url });
+
 const sharedInclude = ({ id, title, url }: ListedInclude): OpmlListInclude => ({ id, title, url });
 
 const folderOf = ({ folderId }: ListedFeed) => (folderId === undefined ? null : { id: folderId });
@@ -269,6 +299,9 @@ function refusalOf(
   }
   if (error instanceof DiscoveryError) {
     return { status: 422, refusal: refusal('nothing-found', message) };
+  }
+  if (error instanceof UnknownWompError) {
+    return { status: 422, refusal: refusal('unknown-womp', message) };
   }
   if (error instanceof IncludesItselfError) {
     return { status: 422, refusal: refusal('includes-itself', message) };

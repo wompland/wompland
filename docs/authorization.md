@@ -348,15 +348,42 @@ These details matter:
   account id in a `Wompland-Owner` header, only to an app the list is shared with. A
   river shows a private list only when the river belongs to that same account. For
   anyone else the list is "not found".
+  The header comes only with a private list. A public one has none, also when it is shared
+  with the app, and any river may show it. A 304 has the header too.
 - **Private answers are never cached by others.** They carry
   `Cache-Control: private, no-store` and `Vary: Authorization`.
 - **A renamed owner does not break it.** RiverWomp will not follow a redirect with its
-  token, so OpmlWomp answers an app at the list's old address directly.
+  token, so OpmlWomp answers an app at the list's old address directly, for a public list too.
+- **The owner can open the address** in a browser where they are signed in to OpmlWomp. That
+  answer has no `Wompland-Owner`.
 - **A list's includes are fetched without the token**, even from OpmlWomp's origin.
 
-When the list changes, OpmlWomp calls RiverWomp with `riverwomp.lists.notify` and the
-list's address. RiverWomp accepts only addresses on the origin that belongs to the
-calling app, and then fetches the list itself. The call carries no content.
+### Telling an app that a list changed
+
+OpmlWomp calls RiverWomp with its own token for `riverwomp.lists.notify`:
+
+```http
+POST /api/list-changes
+Content-Type: application/json
+
+{ "url": "https://opml.wompland.com/l/ada/blogs.opml" }
+```
+
+The body is a `ListChangeNotice` in `@wompland/domain`. It says only that this app should ask for the
+list again, for one of these reasons:
+
+- The list, or something in it, changed.
+- It was shared with the app, or no longer is.
+- It was made private or public, or deleted.
+
+RiverWomp accepts only addresses on the origin that belongs to the calling app. It answers 204 at
+once, also for a list that nobody follows there, and then fetches the list itself. What it gets
+decides: a 404 means that it may no longer read the list.
+
+OpmlWomp sends a notice for every change to a list that is shared with the app, public or private.
+Several can come close together. It does not wait for the answer, logs a failure and does not try
+again, so an app must go on polling. The address is the current one. An app that follows the list at
+an old username or slug finds out when it polls.
 
 ### How womps name each other
 
@@ -365,7 +392,8 @@ that gives access to an app also gets that app's client id, such as
 `RIVERWOMP_CLIENT_ID` in OpmlWomp's settings. It uses the two to show the app's name,
 to compare with the token's `client_id`, and to know where to send notices. When
 ReaderWomp shares a list, it names RiverWomp by its address, and OpmlWomp looks up the
-client id. An app that is not in the settings cannot be given access.
+client id. An app that is not in the settings cannot be given access, and one that is taken
+out of them loses it.
 
 ## Calling another womp
 

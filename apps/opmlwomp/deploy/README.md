@@ -51,12 +51,30 @@ Do this once, before the first deploy.
 
 ## Other womps
 
-OpmlWomp needs only AuthWomp. It can also use this womp, when its address is in
-`.env`:
+OpmlWomp needs only AuthWomp. It can also use this womp, when it is in `.env`:
 
-| Setting         | Womp      | What it adds                                                 |
-| --------------- | --------- | ------------------------------------------------------------ |
-| `RIVERWOMP_URL` | RiverWomp | A list's page says which of its feeds RiverWomp finds broken |
+| Setting               | Womp      | What it adds                                                                    |
+| --------------------- | --------- | ------------------------------------------------------------------------------- |
+| `RIVERWOMP_URL`       | RiverWomp | A list's page says which of its feeds RiverWomp finds broken                    |
+| `RIVERWOMP_CLIENT_ID` | RiverWomp | People can let RiverWomp read their private lists. It needs `RIVERWOMP_URL` too |
+
+To let people share private lists with RiverWomp:
+
+1. Copy RiverWomp's client id from its page in AuthWomp's `/admin` to `RIVERWOMP_CLIENT_ID`, and run
+   `docker compose up -d` in `/opt/stacks/opmlwomp`. For a RiverWomp that was not given a client id,
+   it is `https://river.wompland.com/auth/client.json`.
+2. In `/admin`, approve what OpmlWomp then asks for, which is to tell RiverWomp that a list changed.
+   Until then RiverWomp finds changes when it polls.
+3. In `/admin`, approve RiverWomp's request to read the lists that are shared with it. RiverWomp asks
+   for that from the version that can read private lists.
+
+## Going back to an older version
+
+Private lists stay hidden in versions that do not know them, from 1.5.2 back. Their owners do not
+see them there either. They are all back after the next upgrade, with whom they are shared.
+
+Meanwhile someone can make a public list with the slug of a hidden one. After the upgrade the public
+one has the address, and the private one keeps its feeds. Its owner gives one of them another slug.
 
 ## Backups
 

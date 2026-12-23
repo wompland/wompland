@@ -13,6 +13,7 @@ import { createApp, type FindProblems } from './http/app.ts';
 import { createSignIn } from './http/sign-in.ts';
 import type { Discover } from './list-editor.ts';
 import { fetchProblems } from './problems.ts';
+import { wompNotifier } from './sharing.ts';
 
 /** Below compose's `stop_grace_period`, so the store closes before SIGKILL. */
 const TELEMETRY_DEADLINE_MS = 5_000;
@@ -30,13 +31,15 @@ function main(): void {
     : undefined;
   mkdirSync(dirname(config.dbPath), { recursive: true });
   const store = new Store(config.dbPath);
+  const signIn = createSignIn(config);
   const app = createApp({
     store,
     config,
     discover: discoverer(config),
     findProblems: problemFinder(config),
-    signIn: createSignIn(config),
+    signIn,
     rssCloud: rssCloudFor(config.publicOrigin, config.userAgent),
+    notifyWomp: signIn && wompNotifier(signIn, config.sharingWomps),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, () =>

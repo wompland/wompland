@@ -1,6 +1,7 @@
 import type { FolderChoice, Url } from '@wompland/domain';
 import type { RssCloud } from '@wompland/rsscloud';
 
+import type { Config } from './config.ts';
 import type {
   AddOutcome,
   List,
@@ -15,6 +16,7 @@ import type { Discovery, FoundFeed } from './discover/discover.ts';
 import type { ListDraft } from './list-draft.ts';
 import { listPath, parseListPath } from './list-path.ts';
 import type { OpmlInclude, OpmlList } from './opml/opml-list.ts';
+import { wompsReading, type NotifyWomp, type SharingWomp } from './sharing.ts';
 import { cleanTitle, type Feed } from './subscription.ts';
 import { webUrl } from './web-url.ts';
 
@@ -49,25 +51,32 @@ export type Addition =
 
 export interface ListEditorDeps {
   store: Store;
+  config: Pick<Config, 'sharingWomps'>;
   discover: Discover;
   rssCloud?: RssCloud | undefined;
+  notifyWomp?: NotifyWomp | undefined;
 }
 
 /**
  * Changes a person's lists, whether they ask on a page or through another womp, so both go by
- * the same rules. Readers of a list are told of each change to it.
+ * the same rules. Readers of a list are told of each change to it. Only the womps that a private
+ * list is shared with hear of it.
  */
 export class ListEditor {
   readonly #lists: ListRepository;
   readonly #usernames: UsernameRepository;
   readonly #discover: Discover;
   readonly #rssCloud: RssCloud | undefined;
+  readonly #notifyWomp: NotifyWomp | undefined;
+  readonly #readersOf: (list: List) => SharingWomp[];
 
-  constructor({ store, discover, rssCloud }: ListEditorDeps) {
+  constructor({ store, config, discover, rssCloud, notifyWomp }: ListEditorDeps) {
     this.#lists = store.lists;
     this.#usernames = store.usernames;
     this.#discover = discover;
     this.#rssCloud = rssCloud;
+    this.#notifyWomp = notifyWomp;
+    this.#readersOf = (list) => wompsReading(list, { store, config });
   }
 
   /** Where the list is published. */
@@ -77,7 +86,31 @@ export class ListEditor {
 
   update(list: List, draft: ListDraft): void {
     this.#lists.update(list, draft);
-    this.#announce({ ...list, ...draft });
+    this.#announce(list);
+  }
+
+  delete(list: List): void {
+    const readers = this.#readersOf(list);
+    this.#lists.delete(list);
+    this.#notify(readers, list);
+  }
+
+  /** The womps it is shared with stay the same. */
+  setPrivate(list: List, isPrivate: boolean): void {
+    if (list.isPrivate === isPrivate) return;
+    this.#lists.setPrivate(list, isPrivate);
+    this.#announce(list);
+  }
+
+  /** Lets the womp read the list while it is private. Says whether it could not before. */
+  share(list: List, womp: SharingWomp): boolean {
+    const isNew = this.#lists.share(list, womp.clientId);
+    if (isNew) this.#notify([womp], list);
+    return isNew;
+  }
+
+  stopSharing(list: List, womp: SharingWomp): void {
+    if (this.#lists.stopSharing(list, womp.clientId)) this.#notify([womp], list);
   }
 
   /** Adds the feed or the list behind an address. `origin` is where lists are published. */
@@ -181,8 +214,16 @@ export class ListEditor {
     if (changed) this.#announce(list);
   }
 
-  #announce(list: List): void {
-    this.#rssCloud?.announceChange(this.pathOf(list));
+  /** Reads the list again, because it may have been renamed or made private since `changed` was read. */
+  #announce(changed: List): void {
+    const list = this.#lists.getOwned(changed.owner, changed.id);
+    // The server has a public log, which would show the address of a private list.
+    if (!list.isPrivate) this.#rssCloud?.announceChange(this.pathOf(list));
+    this.#notify(this.#readersOf(list), list);
+  }
+
+  #notify(womps: SharingWomp[], list: List): void {
+    for (const womp of womps) this.#notifyWomp?.(womp, this.pathOf(list));
   }
 }
 
