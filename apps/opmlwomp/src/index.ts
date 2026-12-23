@@ -9,8 +9,9 @@ import { loadConfig, type Config } from './config.ts';
 import { Store } from './db/store.ts';
 import { discover } from './discover/discover.ts';
 import { documentLoader } from './discover/document.ts';
-import { createApp, type Discover, type FindProblems } from './http/app.ts';
+import { createApp, type FindProblems } from './http/app.ts';
 import { createSignIn } from './http/sign-in.ts';
+import type { Discover } from './list-editor.ts';
 import { fetchProblems } from './problems.ts';
 
 /** Below compose's `stop_grace_period`, so the store closes before SIGKILL. */

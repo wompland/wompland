@@ -1,4 +1,4 @@
-import type { Url } from '@wompland/domain';
+import type { FolderChoice, Url } from '@wompland/domain';
 
 import { ConflictError, NotFoundError } from '../errors.ts';
 import type { ListDraft } from '../list-draft.ts';
@@ -95,7 +95,7 @@ export class ListRepository {
 
   getOwned(owner: OwnerId, id: string): List {
     const row = this.db.get('SELECT * FROM lists WHERE id = ? AND owner = ?', id, owner);
-    if (!row) throw new NotFoundError(`No list with id ${id}`);
+    if (!row) throw new NotFoundError('list', id);
     return toList(row);
   }
 
@@ -152,28 +152,48 @@ export class ListRepository {
       id,
       list.id,
     );
-    if (!row) throw new NotFoundError(`No feed with id ${id}`);
+    if (!row) throw new NotFoundError('feed', id);
     return toFeed(row);
+  }
+
+  findFeed(list: List, feedUrl: Url): ListedFeed | undefined {
+    const row = this.db.get(
+      'SELECT * FROM subscriptions WHERE list_id = ? AND feed_url = ?',
+      list.id,
+      feedUrl,
+    );
+    return row && toFeed(row);
   }
 
   getFolder(list: List, id: string): ListedFolder {
     const folder = this.contentsOf(list).folders.find((one) => one.id === id);
-    if (!folder) throw new NotFoundError(`No folder with id ${id}`);
+    if (!folder) throw new NotFoundError('folder', id);
     return folder;
   }
 
   getInclude(list: List, id: string): ListedInclude {
     const row = this.db.get('SELECT * FROM includes WHERE id = ? AND list_id = ?', id, list.id);
-    if (!row) throw new NotFoundError(`No included list with id ${id}`);
+    if (!row) throw new NotFoundError('include', id);
     return toInclude(row);
+  }
+
+  findInclude(list: List, url: Url): ListedInclude | undefined {
+    const row = this.db.get('SELECT * FROM includes WHERE list_id = ? AND url = ?', list.id, url);
+    return row && toInclude(row);
   }
 
   /**
    * Adds the feeds that the list lacks to the folder, if one is given, all or none. One
-   * that the list has in no folder moves there.
+   * that the list has in no folder moves there, and one in another folder stays.
    */
-  addFeeds(list: List, feeds: Feed[], folder?: ListedFolder): AddOutcome {
-    return this.fill(list, () => feeds.map((feed) => this.addFeed(list, feed, folder?.id)));
+  addFeeds(list: List, feeds: Feed[], folder?: FolderChoice): AddOutcome {
+    return this.fill(list, () => {
+      if (folder !== undefined && !('id' in folder)) {
+        return this.importFolders(list, [{ title: folder.title, subscriptions: feeds }]);
+      }
+      const folderId = this.folderIdFor(list, folder);
+      return feeds.map((feed) => this.addFeed(list, feed, folderId));
+    });
   }
 
   /** Includes the other list, unless the list already does. */
@@ -193,22 +213,32 @@ export class ListRepository {
     ]);
   }
 
-  updateFeed(list: List, feed: ListedFeed, title: string, folder?: ListedFolder): void {
-    this.db.run(
-      'UPDATE subscriptions SET title = ?, folder_id = ? WHERE id = ?',
-      title,
-      folder?.id ?? null,
-      feed.id,
-    );
-    this.touch(list);
+  /** Without a folder, the feed is then in none. */
+  updateFeed(
+    list: List,
+    feed: ListedFeed,
+    { title, folder }: { title: string; folder?: FolderChoice | undefined },
+  ): boolean {
+    return this.change(list, () => {
+      const folderId = this.folderIdFor(list, folder);
+      this.db.run(
+        `UPDATE subscriptions SET title = ?, folder_id = ?
+         WHERE id = ? AND (title <> ? OR folder_id IS NOT ?)`,
+        title,
+        folderId,
+        feed.id,
+        title,
+        folderId,
+      );
+    });
   }
 
   /**
    * Gives the feed its new address, and leaves the rest of it as it is. When the list
    * already has a feed there, that one stays, and gains the folder it lacks.
    */
-  updateFeedUrl(list: List, feed: ListedFeed, feedUrl: Url): void {
-    this.db.transaction(() => {
+  updateFeedUrl(list: List, feed: ListedFeed, feedUrl: Url): boolean {
+    return this.change(list, () => {
       const updated = this.db.run(
         'UPDATE OR IGNORE subscriptions SET feed_url = ? WHERE id = ?',
         feedUrl,
@@ -218,44 +248,50 @@ export class ListRepository {
         this.db.run('DELETE FROM subscriptions WHERE id = ?', feed.id);
         this.addFeed(list, { ...feed, feedUrl }, feed.folderId);
       }
-      this.touch(list);
     });
   }
 
-  removeFeed(list: List, feed: ListedFeed): void {
-    this.db.run('DELETE FROM subscriptions WHERE id = ?', feed.id);
-    this.touch(list);
+  removeFeed(list: List, id: string): boolean {
+    return this.change(list, () =>
+      this.db.run('DELETE FROM subscriptions WHERE id = ? AND list_id = ?', id, list.id),
+    );
   }
 
-  renameInclude(list: List, include: ListedInclude, title: string): void {
-    this.db.run('UPDATE includes SET title = ? WHERE id = ?', title, include.id);
-    this.touch(list);
+  renameInclude(list: List, include: ListedInclude, title: string): boolean {
+    return this.change(list, () =>
+      this.db.run(
+        'UPDATE includes SET title = ? WHERE id = ? AND title <> ?',
+        title,
+        include.id,
+        title,
+      ),
+    );
   }
 
-  removeInclude(list: List, include: ListedInclude): void {
-    this.db.run('DELETE FROM includes WHERE id = ?', include.id);
-    this.touch(list);
+  removeInclude(list: List, id: string): boolean {
+    return this.change(list, () =>
+      this.db.run('DELETE FROM includes WHERE id = ? AND list_id = ?', id, list.id),
+    );
   }
 
   createFolder(list: List, title: string): void {
     this.assertFolderTitleFree(list, title);
-    this.db.transaction(() => {
-      this.insertFolder(list, title);
-      this.assertNotOverfull(list);
-      this.touch(list);
-    });
+    this.change(list, () => this.insertFolder(list, title));
   }
 
-  renameFolder(list: List, folder: ListedFolder, title: string): void {
-    if (title !== folder.title) this.assertFolderTitleFree(list, title);
-    this.db.run('UPDATE folders SET title = ? WHERE id = ?', title, folder.id);
-    this.touch(list);
+  renameFolder(list: List, folder: ListedFolder, title: string): boolean {
+    if (title === folder.title) return false;
+    this.assertFolderTitleFree(list, title);
+    return this.change(list, () =>
+      this.db.run('UPDATE folders SET title = ? WHERE id = ?', title, folder.id),
+    );
   }
 
   /** The feeds in the folder stay in the list. */
-  deleteFolder(list: List, folder: ListedFolder): void {
-    this.db.run('DELETE FROM folders WHERE id = ?', folder.id);
-    this.touch(list);
+  deleteFolder(list: List, id: string): boolean {
+    return this.change(list, () =>
+      this.db.run('DELETE FROM folders WHERE id = ? AND list_id = ?', id, list.id),
+    );
   }
 
   private feedsOf(list: List): ListedFeed[] {
@@ -267,22 +303,24 @@ export class ListRepository {
       .map(toFeed);
   }
 
-  /** Runs `work`, which adds feeds or includes lists, unless they overfill the list. */
-  private fill(list: List, work: () => ItemOutcome[]): AddOutcome {
+  /** Runs `work` on what is in the list, all or none of it, and says whether that changed anything. */
+  private change(list: List, work: () => unknown): boolean {
     return this.db.transaction(() => {
       const changesBefore = this.db.totalChanges();
-      const outcomes = work();
+      work();
       this.assertNotOverfull(list);
       const changed = this.db.totalChanges() > changesBefore;
       if (changed) this.touch(list);
-      const count = (wanted: ItemOutcome) => outcomes.filter((one) => one === wanted).length;
-      return {
-        added: count('added'),
-        filed: count('filed'),
-        included: count('included'),
-        changed,
-      };
+      return changed;
     });
+  }
+
+  /** Runs `work`, which adds feeds or includes lists. */
+  private fill(list: List, work: () => ItemOutcome[]): AddOutcome {
+    let outcomes: ItemOutcome[] = [];
+    const changed = this.change(list, () => (outcomes = work()));
+    const count = (wanted: ItemOutcome) => outcomes.filter((one) => one === wanted).length;
+    return { added: count('added'), filed: count('filed'), included: count('included'), changed };
   }
 
   /** Adds a feed, or gives the one the list has the folder and the description it lacks. */
@@ -336,6 +374,13 @@ export class ListRepository {
         : undefined;
       return subscriptions.map((feed) => this.addFeed(list, feed, folderId));
     });
+  }
+
+  /** The id of the folder a person chose, which this makes when they chose a title that is new. */
+  private folderIdFor(list: List, choice: FolderChoice | undefined): string | null {
+    if (choice === undefined) return null;
+    if ('id' in choice) return this.getFolder(list, choice.id).id;
+    return this.folderIdOf(list, choice.title) ?? this.insertFolder(list, choice.title);
   }
 
   private folderIdOf(list: List, title: string): string | undefined {

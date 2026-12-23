@@ -95,6 +95,19 @@ to, as TubeWomp's does. RiverWomp asks it to offer the lists as rivers. The aski
 womp sends a token that AuthWomp made for OpmlWomp, with the scope
 `opmlwomp.titles.read`. OpmlWomp checks it against AuthWomp's published keys.
 
+## Changing lists from other womps
+
+`/api/lists` lets a womp such as ReaderWomp read and change a person's lists for them.
+[docs/API.md](docs/API.md) describes it. `src/http/list-api.ts` holds its routes, and
+`src/http/manage.ts` those of the pages. Both change lists only through `src/list-editor.ts`,
+so they share its rules, and readers of a list are told of each change either way. The limits
+are in `src/db/lists.ts`.
+
+Reading needs `opmlwomp.lists.read` and writing `opmlwomp.lists.write`. No scope lets a womp
+delete a list or change its title or address. An admin of AuthWomp approves the womp that asks.
+Until then, and with an AuthWomp from before these scopes, no womp gets a token for them, and
+the rest of OpmlWomp works as it did.
+
 ## Broken feeds
 
 The owner's page of a list says which of its feeds and included lists need attention. It
@@ -119,7 +132,7 @@ says nothing of what is broken.
 
 Each list names the rssCloud server at rpc.rsscloud.io in its `source:cloud`, so a
 reader such as RiverWomp can ask it for news of the list. Every change to a list
-or to what is in it pings that server through `@wompland/rsscloud`, which fetches the
+or to what is in it, also one through the API, pings that server through `@wompland/rsscloud`, which fetches the
 list and tells its readers. The page does not wait for the ping, and a failed one is logged
 and not retried, since readers still poll. A server that the internet cannot reach,
 as in development, names no cloud and sends no pings.

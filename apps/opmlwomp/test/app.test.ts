@@ -6,53 +6,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, it } from 'node:test';
 
 import type { Url } from '@wompland/domain';
-import type { OidcEnv } from '@wompland/oidc-client';
-import { Hono } from 'hono';
 
 import { loadConfig } from '../src/config.ts';
 import { MAX_FEEDS, MAX_FOLDERS, MAX_INCLUDES } from '../src/db/lists.ts';
 import { MIGRATIONS } from '../src/db/schema.ts';
 import { Store } from '../src/db/store.ts';
 import { DiscoveryError, type Discovery, type FoundFeed } from '../src/discover/discover.ts';
-import { createApp, type SignIn } from '../src/http/app.ts';
+import { createApp } from '../src/http/app.ts';
 import { readOpml } from '../src/opml/read-opml.ts';
 import { ownerId } from '../src/owner.ts';
 import type { Problem } from '../src/problems.ts';
+import { feed, headerSignIn, listAt } from './support.ts';
 
 const ORIGIN = 'http://localhost';
-
-/**
- * Sign-in is tested in @wompland/oidc-client. Here the `x-person` header says who is
- * asking, as `<account id> <username> <confirmed at>`.
- */
-const headerSignIn: SignIn = {
-  routes: new Hono<OidcEnv>().get('/auth/login', (c) => c.text('Sign in')),
-  requireUser: async (c, next) => {
-    const [sub, username, confirmedAt] = (c.req.header('x-person') ?? '').split(' ');
-    if (!sub) return c.redirect('/auth/login');
-    c.set('user', { sub, confirmedAt: Number(confirmedAt ?? 0), ...(username && { username }) });
-    await next();
-  },
-  requirePersonToken: (scope) => async (c, next) => {
-    const [token, sub] = (c.req.header('authorization') ?? '').split(' for ');
-    if (token !== `Bearer ${scope}` || sub === undefined) return c.text('No', 401);
-    c.set('caller', { sub, clientId: 'riverwomp' });
-    return next();
-  },
-  signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
-};
-
-const feed = (name: string): FoundFeed => ({
-  format: 'RSS',
-  title: `${name} & co`,
-  feedUrl: `https://${name}.example/rss` as Url,
-  siteUrl: `https://${name}.example/` as Url,
-});
-
-const listAt = (url: string, title = 'V & co'): Discovery => ({
-  kind: 'list',
-  include: { title, url: url as Url },
-});
 
 let store: Store;
 /** The feeds behind any address, unless there is a list. */
@@ -711,7 +677,7 @@ describe('sharing lists with other womps', () => {
 
   it('refuses without a good token', async () => {
     assert.equal((await ask()).status, 401);
-    assert.equal((await ask('Bearer opmlwomp.lists.read for 1')).status, 401);
+    assert.equal((await ask('Bearer opmlwomp.lists.read for 1')).status, 403);
   });
 });
 

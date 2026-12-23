@@ -9,10 +9,11 @@ import { HTTPException } from 'hono/http-exception';
 
 import type { Config } from '../config.ts';
 import type { Store } from '../db/store.ts';
-import type { Discovery } from '../discover/discover.ts';
+import type { Discover } from '../list-editor.ts';
 import { LOCAL_OWNER, ownerId, type OwnerId } from '../owner.ts';
 import type { Problem } from '../problems.ts';
 import { homePage } from '../ui/home.ts';
+import { listApiRoutes } from './list-api.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 import { publishedRoutes } from './published.ts';
@@ -20,9 +21,6 @@ import { sharedRoutes } from './shared.ts';
 
 /** The part of the sign-in client the app uses. */
 export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn' | 'requirePersonToken'>;
-
-/** What is behind an address a person typed, or a `DiscoveryError`. */
-export type Discover = (address: string) => Promise<Discovery>;
 
 /** What is wrong with the feeds and lists at these addresses, as far as is known. */
 export type FindProblems = (urls: Url[]) => Promise<Problem[]>;
@@ -58,6 +56,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   // Everything above answers first, so it stays public.
   if (signIn !== undefined) {
     app.route('/', sharedRoutes(deps, signIn));
+    app.route('/api/lists', listApiRoutes(deps, signIn));
     app.route('/', signIn.routes);
     app.get('/', homepage(signIn, config.userAgent));
     app.use(signIn.requireUser);

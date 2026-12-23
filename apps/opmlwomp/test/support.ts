@@ -1,0 +1,41 @@
+import type { Url } from '@wompland/domain';
+import type { OidcEnv } from '@wompland/oidc-client';
+import { Hono } from 'hono';
+
+import type { Discovery, FoundFeed } from '../src/discover/discover.ts';
+import type { SignIn } from '../src/http/app.ts';
+
+/**
+ * Sign-in is tested in @wompland/oidc-client. Here the `x-person` header says who is
+ * asking, as `<account id> <username> <confirmed at>`, and a womp's token is
+ * `Bearer <scopes> for <account id>`.
+ */
+export const headerSignIn: SignIn = {
+  routes: new Hono<OidcEnv>().get('/auth/login', (c) => c.text('Sign in')),
+  requireUser: async (c, next) => {
+    const [sub, username, confirmedAt] = (c.req.header('x-person') ?? '').split(' ');
+    if (!sub) return c.redirect('/auth/login');
+    c.set('user', { sub, confirmedAt: Number(confirmedAt ?? 0), ...(username && { username }) });
+    await next();
+  },
+  requirePersonToken: (scope) => async (c, next) => {
+    const [token, sub] = (c.req.header('authorization') ?? '').split(' for ');
+    if (!token?.startsWith('Bearer ') || sub === undefined) return c.text('No', 401);
+    if (!token.split(' ').includes(scope)) return c.text('Not that', 403);
+    c.set('caller', { sub, clientId: 'riverwomp' });
+    return next();
+  },
+  signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
+};
+
+export const feed = (name: string): FoundFeed => ({
+  format: 'RSS',
+  title: `${name} & co`,
+  feedUrl: `https://${name}.example/rss` as Url,
+  siteUrl: `https://${name}.example/` as Url,
+});
+
+export const listAt = (url: string, title = 'V & co'): Discovery => ({
+  kind: 'list',
+  include: { title, url: url as Url },
+});
