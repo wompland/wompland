@@ -11,6 +11,7 @@ import { parseListForm, type ListDraft, type ListForm } from '../list-draft.ts';
 import { BlankTitleError, IncludesItselfError, ListEditor } from '../list-editor.ts';
 import { NotOpmlError, readOpml } from '../opml/read-opml.ts';
 import type { OwnerId } from '../owner.ts';
+import { wompsReading } from '../sharing.ts';
 import { cleanTitle, parseSubscription, type Feed } from '../subscription.ts';
 import { editFeedPage } from '../ui/feed-form.ts';
 import { deleteFolderPage, editFolderPage } from '../ui/folder-form.ts';
@@ -21,6 +22,7 @@ import { listPage, type ListPageState } from '../ui/list-page.ts';
 import { ListProblems } from '../ui/problems.ts';
 import { deleteListPage, messagePage, ownListsPage } from '../ui/lists.ts';
 import type { TitleForm } from '../ui/title-field.ts';
+import { makePrivatePage, makePublicPage } from '../ui/visibility.ts';
 import { webUrl } from '../web-url.ts';
 import type { AppDeps } from './app.ts';
 import { serverOrigin } from './origin.ts';
@@ -60,11 +62,17 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
   };
   const addressOf = (c: Context, list: List) => serverOrigin(c, config) + editor.pathOf(list);
 
+  /** Asking about the feeds of a list tells RiverWomp what is in it. */
+  const riverWompMayRead = (list: List) =>
+    !list.isPrivate || wompsReading(list, deps).some(({ url }) => url === config.riverWompOrigin);
+
   /** The page works without them, so a failure to learn them is only logged. */
-  async function problemsIn({ subscriptions, folders, includes }: ListContents) {
+  async function problemsIn(list: List, { subscriptions, folders, includes }: ListContents) {
     const feeds = [...subscriptions, ...folders.flatMap((folder) => folder.subscriptions)];
     const urls = [...feeds.map(({ feedUrl }) => feedUrl), ...includes.map(({ url }) => url)];
-    if (findProblems === undefined || urls.length === 0) return new ListProblems([]);
+    if (findProblems === undefined || urls.length === 0 || !riverWompMayRead(list)) {
+      return new ListProblems([]);
+    }
     try {
       return new ListProblems(await findProblems(urls));
     } catch (error) {
@@ -79,10 +87,20 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
     { status = 200, ...state }: ListPageState & { status?: 200 | 400 | 409 } = {},
   ): Promise<Response> {
     const contents = lists.contentsOf(list);
-    const problems = await problemsIn(contents);
+    const problems = await problemsIn(list, contents);
     return page(
       c,
-      listPage({ list, address: addressOf(c, list), contents, problems }, state),
+      listPage(
+        {
+          list,
+          address: addressOf(c, list),
+          contents,
+          problems,
+          womps: config.sharingWomps,
+          readers: wompsReading(list, deps),
+        },
+        state,
+      ),
       status,
     );
   }
@@ -185,12 +203,40 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
     return page(c, deleteListPage(list, addressOf(c, list)));
   });
   routes.post('/lists/:id/delete', (c) => {
-    lists.delete(ownList(c));
+    editor.delete(ownList(c));
     return c.redirect('/', 303);
+  });
+  routes.get('/lists/:id/:visibility{private|public}', (c) => {
+    const list = ownList(c);
+    const shown = { list, address: addressOf(c, list), readers: wompsReading(list, deps) };
+    const isPrivate = c.req.param('visibility') === 'private';
+    return page(c, isPrivate ? makePrivatePage(shown) : makePublicPage(shown));
+  });
+  routes.post('/lists/:id/:visibility{private|public}', (c) => {
+    const list = ownList(c);
+    try {
+      editor.setPrivate(list, c.req.param('visibility') === 'private');
+    } catch (error) {
+      if (!(error instanceof ConflictError)) throw error;
+      const advice = 'Give one of them another slug first.';
+      return page(c, messagePage('Nothing changed', `${error.message} ${advice}`), 409);
+    }
+    return c.redirect(`/lists/${list.id}`, 303);
+  });
+  /** Does nothing for a womp that is not in the settings, which the page does not offer. */
+  routes.post('/lists/:id/:change{share|stop-sharing}', async (c) => {
+    const form = await c.req.parseBody();
+    const list = ownList(c);
+    const womp = config.sharingWomps.find(({ url }) => url === text(form, 'womp'));
+    if (womp !== undefined) {
+      if (c.req.param('change') === 'share') editor.share(list, womp);
+      else editor.stopSharing(list, womp);
+    }
+    return c.redirect(`/lists/${list.id}`, 303);
   });
 
   // These answer a form with the list page, so reloading its address shows the list.
-  routes.get('/lists/:id/:form{find|feeds|folders|import}', (c) =>
+  routes.get('/lists/:id/:form{find|feeds|folders|import|share|stop-sharing}', (c) =>
     c.redirect(`/lists/${ownList(c).id}`),
   );
 

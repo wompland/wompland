@@ -47,4 +47,19 @@ export const MIGRATIONS = [
   ALTER TABLE subscriptions ADD COLUMN description TEXT;
   CREATE INDEX subscriptions_by_folder ON subscriptions (folder_id);
   `,
+  // A version from before private lists serves whatever `owner` has at a slug. While a list is
+  // private, `owner` is therefore a random id that nobody has or knows, and `private_owner` the
+  // account it belongs to. `account` is that account either way.
+  `
+  ALTER TABLE lists ADD COLUMN private_owner TEXT;
+  ALTER TABLE lists ADD COLUMN account TEXT
+    GENERATED ALWAYS AS (coalesce(private_owner, owner)) VIRTUAL;
+  CREATE INDEX lists_by_account ON lists (account, slug);
+
+  CREATE TABLE list_shares (
+    list_id TEXT NOT NULL REFERENCES lists (id) ON DELETE CASCADE,
+    client_id TEXT NOT NULL,
+    PRIMARY KEY (list_id, client_id)
+  ) STRICT;
+  `,
 ];

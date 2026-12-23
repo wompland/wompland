@@ -2,7 +2,8 @@
 
 OpmlWomp manages OPML subscription lists. A person signs in, makes lists, and adds
 feeds to them by pasting any address. Each list is published as OPML at
-`/l/<username>/<slug>.opml`, where a feed reader such as RiverWomp can follow it.
+`/l/<username>/<slug>.opml`, where a feed reader such as RiverWomp can follow it. A person can
+keep a list private.
 
 ## Finding feeds
 
@@ -81,19 +82,47 @@ that it reads from OpmlWomp lacks the feeds of the included lists.
 Lists belong to the AuthWomp account id, never to the username. OpmlWomp remembers
 the usernames each account has held, so a list's address moves with a rename and
 the old one redirects. Someone else's list answers 404, so its id reveals nothing.
-Published lists are open to anyone who has the address.
+Public lists are open to anyone who has the address.
 
 Someone already signed in to AuthWomp is signed in when they open OpmlWomp, through
 the client's silent sign-in. Anyone else sees the homepage, and is
 signed in there once they sign in to AuthWomp. Signing out of AuthWomp or of
 any womp signs them out here too.
 
+## Private lists
+
+A private list has the same address as a public one. Only two kinds of requests get it there: from
+a browser where its owner is signed in to OpmlWomp, and from a womp that the owner shares it with,
+with that womp's own token. `src/http/published.ts` answers everyone else exactly as for a list that
+does not exist, also at an old username, which does not redirect.
+
+- Its answers are `private, no-store`, and name no cloud or hub.
+- A womp gets the owner's account id in `Wompland-Owner`. The header is there only for a private
+  list, so it also says that the list is private.
+- A token that is not good gets 401 at the address of any list.
+
+**Sharing.** `list_shares` holds the client ids of the womps that may read each list. They come from
+the settings: `RIVERWOMP_CLIENT_ID` with `RIVERWOMP_URL`. A womp that leaves the settings no longer
+reads private lists, though its shares are kept. Shares also stay while a list is public, and then
+change nothing.
+
+**What a public list shows of a private one.** A list that includes one which was made private later
+goes on naming its title and address. OpmlWomp cannot add a private list by its address, because it
+reads that address like anyone else.
+
+**Going back to an older version.** Versions up to 1.5.2 serve every list that they find under an
+account. So while a list is private, `lists.owner` holds a random id that is written nowhere else,
+and `private_owner` the account. The older version then finds no such list, for anyone. Nothing is
+lost, and the list is there again after an upgrade. If the person made a public list with the same
+slug meanwhile, that one has the address until one of them gets another slug.
+
 ## Sharing lists with other womps
 
 `GET /shared/opml-lists` gives a person's lists to another womp they are signed in
 to, as TubeWomp's does. RiverWomp asks it to offer the lists as rivers. The asking
 womp sends a token that AuthWomp made for OpmlWomp, with the scope
-`opmlwomp.titles.read`. OpmlWomp checks it against AuthWomp's published keys.
+`opmlwomp.titles.read`. OpmlWomp checks it against AuthWomp's published keys. It names a private
+list only to a womp that the list is shared with.
 
 ## Changing lists from other womps
 
@@ -114,7 +143,8 @@ The owner's page of a list says which of its feeds and included lists need atten
 asks RiverWomp, which reads feeds all day, through `POST /api/problems` at
 `RIVERWOMP_URL`. RiverWomp answers for every address it knows, whether or not anyone
 follows this list there, and it decides when a failure has lasted long enough to report.
-OpmlWomp stores none of it.
+OpmlWomp stores none of it. The question says what is in the list, so for a private list OpmlWomp
+asks only when the list is shared with RiverWomp.
 
 - An included list is marked only when its own file cannot be read. Problems with its
   feeds show on the page of the list that holds them.
@@ -142,6 +172,14 @@ WebSub hub. The one ping reaches both kinds of reader.
 
 The rssCloud server has a public log, so the address of a list that changes is no
 longer known only to the people its owner gave it to.
+
+A private list is not announced there. Making a list public announces it, and making it private
+does not.
+
+OpmlWomp also tells each womp that a list is shared with, through `src/sharing.ts`, with the call
+that [docs/authorization.md](../../docs/authorization.md#telling-an-app-that-a-list-changed)
+describes. It does so when the list changes, is switched between public and private, or is deleted,
+and when the share starts or ends. The page does not wait for that call either.
 
 Readers that follow a list at an old username are not told of changes, because pings
 name the current address. They still find them when they poll.

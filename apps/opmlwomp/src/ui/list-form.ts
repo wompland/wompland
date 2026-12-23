@@ -55,7 +55,7 @@ function listForm(
     ${formField({
       name: 'slug',
       label: 'Slug',
-      hint: 'The end of the list’s address: lowercase letters, digits and dashes. Leave it empty to make one from the title. If you change it later, the old address stops working. Anyone with the address can read the list.',
+      hint: 'The end of the list’s address: lowercase letters, digits and dashes. Leave it empty to make one from the title. If you change it later, the old address stops working. Anyone with the address can read the list, unless you make it private on its page.',
       error: errors.slug,
       control: (attributes) =>
         html`<input

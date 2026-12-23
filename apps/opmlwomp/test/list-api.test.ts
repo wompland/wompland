@@ -137,6 +137,8 @@ describe('reading lists through the API', () => {
           slug: 'blogs',
           url: `${ORIGIN}/l/ann/blogs.opml`,
           feedCount: 1,
+          private: false,
+          sharedWith: [],
         },
       ],
     );

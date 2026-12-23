@@ -6,12 +6,14 @@ import type { Config } from '../config.ts';
 export function createSignIn({
   signIn,
   dbPath,
-}: Pick<Config, 'signIn' | 'dbPath'>): OidcClient | undefined {
+  sharingWomps,
+}: Pick<Config, 'signIn' | 'dbPath' | 'sharingWomps'>): OidcClient | undefined {
   if (!signIn) return undefined;
   return new OidcClient({
     config: withOwnSecrets(signIn, `${dbPath}.sign-in.json`),
     cookiePrefix: 'opmlwomp',
     silentSignIn: true,
     app: { name: 'OpmlWomp', logoPath: '/favicon.svg', api: 'opmlwomp' },
+    appScopes: sharingWomps.length === 0 ? [] : ['riverwomp.lists.notify'],
   });
 }

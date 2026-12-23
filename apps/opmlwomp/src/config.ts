@@ -1,7 +1,9 @@
 import { resolve } from 'node:path';
+import type { Url } from '@wompland/domain';
 import { loadOidcConfig, type OidcSettings } from '@wompland/oidc-client';
 
 import manifest from '../package.json' with { type: 'json' };
+import type { SharingWomp } from './sharing.ts';
 
 export interface Config {
   port: number;
@@ -13,6 +15,8 @@ export interface Config {
   publicOrigin: string | undefined;
   /** RiverWomp's origin, from RIVERWOMP_URL. When set, a list's page says which of its feeds are broken. */
   riverWompOrigin: string | undefined;
+  /** The womps that people can share a private list with. */
+  sharingWomps: SharingWomp[];
   /** Whether to send traces and metrics. The OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
   telemetry: boolean;
   userAgent: string;
@@ -28,6 +32,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     signIn: loadSignIn(env),
     publicOrigin: origin(env, 'APP_URL'),
     riverWompOrigin: origin(env, 'RIVERWOMP_URL'),
+    sharingWomps: sharingWomps(env),
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
     userAgent: `OpmlWomp/${manifest.version} (+https://opml.wompland.com)`,
     allowPrivateNetworks: env.ALLOW_PRIVATE_NETWORKS === 'true',
@@ -51,6 +56,15 @@ function origin(env: NodeJS.ProcessEnv, key: 'APP_URL' | 'RIVERWOMP_URL'): strin
     throw new Error(`${key} must be an http(s) URL, got "${text}"`);
   }
   return url.origin;
+}
+
+/** RiverWomp, when its client id is set, because that is how a list knows who asks for it. */
+function sharingWomps(env: NodeJS.ProcessEnv): SharingWomp[] {
+  const clientId = env.RIVERWOMP_CLIENT_ID;
+  if (!clientId) return [];
+  const url = origin(env, 'RIVERWOMP_URL');
+  if (url === undefined) throw new Error('RIVERWOMP_CLIENT_ID needs RIVERWOMP_URL too');
+  return [{ name: 'RiverWomp', url: url as Url, clientId }];
 }
 
 function loadSignIn(env: NodeJS.ProcessEnv): OidcSettings | undefined {
