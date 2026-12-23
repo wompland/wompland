@@ -123,11 +123,13 @@ The rules:
   made without `silentSignIn: true`.
 
 - Before going, the womp sets the `<prefix>_stay_signed_out` cookie for five
-  minutes, which stops another attempt. A browser that drops cookies comes
-  back to a "Sign-in expired" page instead of looping.
-- Signing out sets the same cookie until the browser closes, so the womp
-  does not sign the person straight back in, even if AuthWomp kept its own
-  session. Any sign-in clears it, so signing out and back in works.
+  minutes, which stops another attempt while AuthWomp does not answer. A browser
+  that drops cookies comes back to a "Sign-in expired" page instead of looping.
+- When AuthWomp answers that nobody is signed in, the cookie lasts 10 more seconds.
+  So someone who signs in at AuthWomp is signed in at the womp too, soon after.
+- Signing out ends AuthWomp's session, so the womp does not sign the person
+  straight back in. When AuthWomp cannot be reached to do that, the womp sets the
+  same cookie until the browser closes. Any sign-in clears it.
 
 AuthWomp must support `prompt=none`. One that ignores it shows its sign-in
 page to every visitor.

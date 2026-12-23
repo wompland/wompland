@@ -106,7 +106,7 @@ Someone already signed in to AuthWomp is signed in when they open RiverWomp,
 with no "Sign in" click, through the client's silent sign-in. Signing out of
 AuthWomp or of any womp signs them out here too. To sign someone in, their browser
 makes one round trip to AuthWomp with `prompt=none`. Visitors AuthWomp does
-not know see the homepage, and crawlers always get it with a 200. Page loads
+not know see the homepage until they sign in there, and crawlers always get it with a 200. Page loads
 that reach sign-in are redirected, and so are the embed guide and the public
 pages that show a river, a blogroll, its embed snippets or a person's rivers,
 once they know the river or person exists. Their JSON, the API, the assets and

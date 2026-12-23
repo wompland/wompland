@@ -84,7 +84,8 @@ the old one redirects. Someone else's list answers 404, so its id reveals nothin
 Published lists are open to anyone who has the address.
 
 Someone already signed in to AuthWomp is signed in when they open OpmlWomp, through
-the client's silent sign-in. Anyone else sees the homepage. Signing out of AuthWomp or of
+the client's silent sign-in. Anyone else sees the homepage, and is
+signed in there once they sign in to AuthWomp. Signing out of AuthWomp or of
 any womp signs them out here too.
 
 ## Sharing lists with other womps

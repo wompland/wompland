@@ -601,8 +601,8 @@ describe('silent sign-in', () => {
   /** What a browser sends when the person opens a page. */
   const NAVIGATION = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
   let silent: Hono<OidcEnv>;
-  /** The cookies this browser holds, by name. */
-  let jar: Map<string, string>;
+  /** The cookies this browser holds, by name, and when it forgets them. */
+  let jar: Map<string, { value: string; until: number }>;
 
   beforeEach(() => {
     const client = new OidcClient({
@@ -626,13 +626,19 @@ describe('silent sign-in', () => {
 
   /** A request from this browser, which keeps the cookies it is given. */
   async function browse(path: string, init: RequestInit = {}): Promise<Response> {
-    const cookie = [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
+    const cookie = [...jar]
+      .filter(([, { until }]) => until > now.getTime())
+      .map(([name, { value }]) => `${name}=${value}`)
+      .join('; ');
     const headers = { ...NAVIGATION, ...(cookie && { cookie }), ...init.headers };
     const response = await silent.request(path, { ...init, headers });
     for (const set of response.headers.getSetCookie()) {
       const [name = '', value = ''] = (set.split(';')[0] ?? '').split('=');
       if (value === '') jar.delete(name);
-      else jar.set(name, value);
+      else {
+        const maxAge = Number(/Max-Age=(\d+)/.exec(set)?.[1] ?? Infinity);
+        jar.set(name, { value, until: now.getTime() + maxAge * 1000 });
+      }
     }
     return response;
   }
@@ -680,20 +686,28 @@ describe('silent sign-in', () => {
     assert.equal(await (await browse('/')).text(), 'landing');
   });
 
-  it('tries again once the browser forgets the attempt', async () => {
+  it('asks again 10 seconds after the answer, so that signing in at the provider carries over', async () => {
     await answerAs(await browse('/'), { error: 'login_required' });
+    pass(9);
     assert.equal((await browse('/')).status, 200);
-    // The browser forgets the cookie when its Max-Age runs out.
-    jar.delete('app_stay_signed_out');
+    pass(1);
+    await answerAs(await browse('/'), { code: 'the-code' });
+    assert.equal(await (await browse('/')).text(), 'home');
+  });
+
+  it('waits five minutes for a provider that does not answer', async () => {
+    await browse('/');
+    pass(5 * MINUTE - 1);
+    assert.equal((await browse('/')).status, 200);
+    pass(1);
     assert.equal((await browse('/')).status, 302);
   });
 
-  it('lets the browser forget the attempt after five minutes', async () => {
+  it('never loops when the way to the provider and back is slow', async () => {
     const response = await browse('/');
-    const cookie = response.headers
-      .getSetCookie()
-      .find((c) => c.startsWith('app_stay_signed_out='));
-    assert.match(cookie ?? '', /Max-Age=300/);
+    pass(MINUTE);
+    await answerAs(response, { error: 'login_required' });
+    assert.equal((await browse('/')).status, 200);
   });
 
   it('never loops for a browser that keeps no cookies', async () => {
@@ -791,26 +805,37 @@ describe('silent sign-in', () => {
   });
 
   describe('after signing out', () => {
-    beforeEach(async () => {
-      await answerAs(await browse('/'), { code: 'the-code' });
-      await browse('/auth/logout', {
+    const signOut = () =>
+      browse('/auth/logout', {
         method: 'POST',
         headers: { origin: APP_URL, 'content-type': 'application/x-www-form-urlencoded' },
       });
-    });
 
-    it('does not sign the person straight back in while the browser stays open', async () => {
-      const response = await browse('/');
-      assert.equal(response.status, 200);
-      assert.equal(await response.text(), 'landing');
-    });
-
-    it('keeps the person signed out until the browser closes, not for a set time', async () => {
+    it('stays signed out until the browser closes when the provider cannot sign people out', async () => {
+      provider.endSession = false;
+      await answerAs(await browse('/'), { code: 'the-code' });
+      await signOut();
       pass(DAY);
-      assert.equal((await browse('/')).status, 200);
+      assert.equal(await (await browse('/')).text(), 'landing');
+    });
+
+    it('signs the person in again once they signed in at the provider', async () => {
+      await answerAs(await browse('/'), { code: 'the-code' });
+      await signOut();
+      await answerAs(await browse('/'), { code: 'the-code' });
+      assert.equal(await (await browse('/')).text(), 'home');
+    });
+
+    it('shows the page signed out while the provider does not know them', async () => {
+      await answerAs(await browse('/'), { code: 'the-code' });
+      await signOut();
+      await answerAs(await browse('/'), { error: 'login_required' });
+      assert.equal(await (await browse('/')).text(), 'landing');
     });
 
     it('signs in again when the person asks, and then silently again after the session ends', async () => {
+      await answerAs(await browse('/'), { code: 'the-code' });
+      await signOut();
       const login = await browse('/auth/login?return_to=%2F');
       const callback = await answerAs(login, { code: 'the-code' });
       assert.equal(callback.headers.get('location'), '/');

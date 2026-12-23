@@ -16,6 +16,7 @@ import {
 interface Tokens {
   access_token: string;
   refresh_token: string;
+  id_token: string;
 }
 
 let t: TestApp;
@@ -106,6 +107,17 @@ describe('signing out of AuthWomp', () => {
     const code = await codeFor(river, laptop);
     await signOut(laptop);
     assert.equal((await redeem(river, code)).status, 400);
+  });
+
+  it('reaches the other womps when the womp was opened with an earlier session', async () => {
+    const [atRiver, atTube] = [await signInTo(river, laptop), await signInTo(tube, laptop)];
+    const query = new URLSearchParams({
+      id_token_hint: atRiver.id_token,
+      post_logout_redirect_uri: REDIRECT_URI,
+    });
+    const response = await t.app.request(`/end-session?${query.toString()}`);
+    assert.equal(response.headers.get('location'), REDIRECT_URI);
+    assert.equal(await goesOn(tube, atTube), false);
   });
 
   it('happens too when the person signs out of one womp', async () => {

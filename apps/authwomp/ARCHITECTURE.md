@@ -402,7 +402,8 @@ the browser does not end it.
 - **Signing out** of AuthWomp, at `/logout` or `/end-session`, ends the codes and tokens
   that apps got from that session. A womp then hears no at its next check, seconds later.
   The person and `auth_time` tell which tokens those are, so other browsers stay signed
-  in. Connections continue.
+  in. The hint of `/end-session` names such a sign-in too, which counts when the app was
+  opened with an earlier session. Connections continue.
 - **End session** (`/end-session`, RP-Initiated Logout 1.0) signs a person
   out of AuthWomp for an app, and so out of every app. It takes `id_token_hint`, `client_id`,
   `post_logout_redirect_uri` and `state`. When the hint is an ID token

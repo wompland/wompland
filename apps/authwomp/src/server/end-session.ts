@@ -3,11 +3,21 @@ import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import { z } from 'zod';
 import { isPostLogoutRedirect } from '../core/client.ts';
+import type { ClientId, UserId } from '../core/ids.ts';
 import type { EndSessionRequest } from '../ui/end-session.ts';
 import { confirmSignOutPage } from '../ui/end-session.ts';
 import { messagePage } from '../ui/layout.ts';
 import type { AppDeps } from './app.ts';
 import type { Sessions } from './session.ts';
+import type { Session } from './store/sessions.ts';
+
+/** What an app's ID token says about the person signing out. */
+interface SignOutHint {
+  userId: UserId;
+  clientId: ClientId;
+  /** The sign-in to AuthWomp that the app was opened with, when the token says when that was. */
+  signIn?: Session;
+}
 
 const requestSchema = z.object({
   id_token_hint: z.string().optional(),
@@ -32,6 +42,8 @@ export function endSessionRoutes(deps: AppDeps, sessions: Sessions): Hono {
     const request = { ...toRequest(params), clientId: params.client_id ?? hint?.clientId };
     const destination = afterSignOut(deps, request);
     if (destination === undefined) return invalidLink(c);
+    // The app may have been opened with an earlier session than the one this browser has now.
+    if (hint?.signIn !== undefined) deps.store.grants.revokeSignIn(hint.signIn);
     const session = sessions.current(c);
     if (session === undefined) return c.redirect(destination);
     if (hint?.userId !== session.user.id) {
@@ -82,13 +94,17 @@ function afterSignOut(deps: AppDeps, request: EndSessionRequest): string | undef
 async function hintFrom(
   deps: AppDeps,
   params: z.infer<typeof requestSchema>,
-): Promise<{ userId: string; clientId: string } | undefined> {
+): Promise<SignOutHint | undefined> {
   if (params.id_token_hint === undefined) return undefined;
   const claims = await deps.signingKeys.claimsOfOwnIdToken(params.id_token_hint);
   if (claims?.iss !== deps.issuer || typeof claims.sub !== 'string') return undefined;
   if (typeof claims.aud !== 'string') return undefined;
   if (params.client_id !== undefined && params.client_id !== claims.aud) return undefined;
-  return { userId: claims.sub, clientId: claims.aud };
+  const hint = { userId: claims.sub as UserId, clientId: claims.aud as ClientId };
+  const authTime = claims['auth_time'];
+  return typeof authTime === 'number'
+    ? { ...hint, signIn: { userId: hint.userId, authTime } }
+    : hint;
 }
 
 function invalidLink(c: Context): Response | Promise<Response> {
