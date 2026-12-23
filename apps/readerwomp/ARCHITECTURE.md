@@ -206,6 +206,20 @@ with that. An answer that fails, a list that is gone and a list that RiverWomp c
 no feeds and no posts. A RiverWomp from before its posts API (#131) counts as one that cannot give
 posts yet, and not as a lost river. `syncs` also says which womp fails, why and since when, and the pages show it.
 
+### Comparing with the original feeds
+
+`src/compare-feeds.ts` is a script for the operator that finds posts that got lost on the way. See
+[deploy/README.md](deploy/README.md#checking-that-no-post-is-missing). It opens the database read-only.
+
+- **It reads feeds with a small reader of its own**, `src/comparison/feed-items.ts`, and not with
+  RiverWomp's parser. A post that RiverWomp's parser overlooks would be missing on both sides otherwise. The
+  reader has to make the same guid from an item as RiverWomp: its id, else its address. A test in
+  `tests/womps` compares the two with a real RiverWomp.
+- **An item without an id and an address** is found by its date, because RiverWomp makes its guid from
+  its cleaned text.
+- **`src/comparison/compare.ts` says which differences are normal**, and why. A post that only ReaderWomp
+  has is extra when the feed still has an older one that ReaderWomp has too.
+
 ## The web reader
 
 A sidebar of folders and feeds stands beside one list of rows, and a post opens in its row. On a

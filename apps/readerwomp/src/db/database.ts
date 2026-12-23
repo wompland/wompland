@@ -8,12 +8,14 @@ export type Row = Record<string, SQLInputValue>;
 export class Database {
   private readonly db: DatabaseSync;
 
-  constructor(path: string) {
-    this.db = new DatabaseSync(path);
+  /** One that is only read is taken as it is, also while ReaderWomp writes to it. */
+  constructor(path: string, { readOnly = false } = {}) {
+    this.db = new DatabaseSync(path, { readOnly });
+    this.db.exec('PRAGMA busy_timeout = 5000');
+    if (readOnly) return;
     this.db.exec('PRAGMA journal_mode = WAL');
     this.db.exec('PRAGMA synchronous = NORMAL');
     this.db.exec('PRAGMA foreign_keys = ON');
-    this.db.exec('PRAGMA busy_timeout = 5000');
     this.migrate();
   }
 
