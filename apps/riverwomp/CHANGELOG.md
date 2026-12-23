@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.11.0](https://github.com/wompland/wompland/compare/riverwomp-v1.10.0...riverwomp-v1.11.0) (2026-12-23)
+
+
+### Features
+
+* **riverwomp:** follow your own private OpmlWomp list ([768ebde](https://github.com/wompland/wompland/commit/768ebde78cb411bf011f9ff1c6ccb662c4993b47))
+* **riverwomp:** keep a river to yourself, or have another womp make one ([8e2041c](https://github.com/wompland/wompland/commit/8e2041cd4b10135580ee6a2471e77c4177c97695))
+* **riverwomp:** let another womp copy every post of a river ([3b73cdc](https://github.com/wompland/wompland/commit/3b73cdc2c11488c34ff033034b2d5f9c0e911ae2))
+
+
+### Bug Fixes
+
+* **riverwomp:** give the full text of a post to a womp that copies it ([6bd8be1](https://github.com/wompland/wompland/commit/6bd8be1939378c4d378d7d140c309ebb4fc1a384))
+
 ## [1.10.0](https://github.com/wompland/wompland/compare/riverwomp-v1.9.2...riverwomp-v1.10.0) (2026-12-23)
 
 

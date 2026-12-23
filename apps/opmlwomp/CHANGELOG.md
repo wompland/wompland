@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.6.0...opmlwomp-v1.7.0) (2026-12-23)
+
+
+### Features
+
+* **opmlwomp:** tell RiverWomp which of a person's lists are private ([c4c7d29](https://github.com/wompland/wompland/commit/c4c7d2919df1d4122baf3cb94e6bf028e5456974))
+
 ## [1.6.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.5.2...opmlwomp-v1.6.0) (2026-12-23)
 
 
