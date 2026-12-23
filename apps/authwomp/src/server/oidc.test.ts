@@ -34,8 +34,14 @@ describe('discovery', () => {
       'groups',
       'offline_access',
       'opmlwomp.titles.read',
+      'opmlwomp.lists.read',
+      'opmlwomp.lists.write',
+      'opmlwomp.lists.share',
       'opmlwomp.shared-lists.read',
       'tubewomp.titles.read',
+      'riverwomp.rivers.read',
+      'riverwomp.rivers.write',
+      'riverwomp.lists.notify',
     ]);
     assert.ok((body['claims_supported'] as string[]).includes('groups'));
     assert.deepEqual(body['id_token_signing_alg_values_supported'], ['RS256']);

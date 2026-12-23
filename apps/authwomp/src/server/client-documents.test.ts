@@ -174,6 +174,19 @@ describe('adding an app by its address', () => {
     assert.deepEqual(reload(opml).api, { destination: 'opmlwomp', address: OPML });
   });
 
+  it('offers what RiverWomp allows only once RiverWomp has an API here', async () => {
+    const river = await addRiverWomp();
+    const opml = typedApp('OpmlWomp', OPML);
+    publish(OPML, opml, { scope: 'openid riverwomp.lists.notify' });
+    await post(`/admin/clients/${opml.id}/address`, { address: OPML });
+    assert.match(await pageOf(opml), /RiverWomp is not set up here/);
+    publish(RIVER, river, { wompland_api: 'riverwomp' });
+    await approve(river, await pageOf(river));
+    assert.deepEqual(reload(river).api, { destination: 'riverwomp', address: RIVER });
+    await approve(opml, await pageOf(opml));
+    assert.deepEqual(reload(opml).mayAskFor, ['riverwomp.lists.notify']);
+  });
+
   const refusals: [string, Record<string, string>, RegExp][] = [
     ['no address', { address: '' }, /Address is missing/],
     ['an address with a path', { address: `${RIVER}/app` }, /nothing after/],
