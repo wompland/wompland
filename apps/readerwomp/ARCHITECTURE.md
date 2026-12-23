@@ -1,9 +1,10 @@
 # ReaderWomp architecture
 
 ReaderWomp is a feed reader built on two other womps. OpmlWomp keeps the list of feeds a person
-follows, and RiverWomp gathers their posts. Today a person can sign in, connect ReaderWomp and
-choose a list. #133 to #136 add the posts, the web reader, the API for apps such as
-NetNewsWire, and editing.
+follows, and RiverWomp gathers their posts. ReaderWomp keeps a copy of each person's posts, with
+what they read and starred. Today a person can sign in, connect ReaderWomp and choose a list, and
+their posts are synced once a river reads that list. #134 to #136 add the web reader, the API for
+apps such as NetNewsWire, and editing.
 
 ## Signing in and connecting
 
@@ -42,7 +43,8 @@ nothing can disagree with the facts. A step that failed is run again from its st
   tabs, cannot swap the list.
 
 A new step goes in that list with its own fact. Sharing a private list with RiverWomp and
-having RiverWomp follow it will be the next two.
+having RiverWomp follow it will be the next two. The second fills in `linked_lists.river_id`, the
+id of the river that reads the list. Nothing is synced while that is empty.
 
 Unlinking forgets the list here and keeps the connection. ReaderWomp never deletes a list, and
 OpmlWomp's API has no way to.
@@ -56,6 +58,94 @@ OpmlWomp is away, the pages say so and settings goes on working.
 
 A list that ReaderWomp creates is public, as every list in OpmlWomp is until it has private
 ones (#128). The form says so.
+
+## Posts
+
+The web reader and the API for apps use the same core, so both always show the same thing. It is
+`store.posts` (lists, ids, marking), `subscriptionsOf` (feeds and folders with their counts) and
+`Syncs` (refresh). `src/posts.ts` has its types.
+
+- **Posts belong to a person.** Two people with the same feed each have a copy. Sharing the text
+  would save some disk for the few people on one server, and cost a count of who still needs it.
+- **A post's id** is a whole number below 2^53. It never changes and is never used again, because
+  an app that has a post never asks for it again.
+- **A feed's number** is ReaderWomp's own, given when the feed is first seen in the list, also
+  before RiverWomp knows the feed. It belongs to the feed's addresses. Rows in `feeds` are never
+  deleted, so a feed that comes back has its old number.
+- **Lists are in the order of publication**, and “up to a moment” is about arrival. Each page of
+  posts says when the newest post arrived (`until`). “Mark all read” up to there leaves alone what
+  came later, whatever its date. Arrivals always go up, also when the clock does not.
+- Marking passes over ids that are not there, so an app can send old ones.
+
+### What starts as unread
+
+When a feed is new to a person, its posts of the last 3 days are unread, and older ones are read.
+Someone who comes from another reader with a few hundred feeds has seen most of 30 days of posts.
+All unread would be thousands of posts, and all read would look as if nothing works. The older
+ones are under “All”. Everything that comes more than a day after a feed's first post is unread,
+even if the feed dates it long ago. `UNREAD_BACKLOG_DAYS` in `src/db/synced-posts.ts` changes this.
+
+### What is deleted
+
+A post is deleted when all of this is true: it is read, it is not starred, it came more than 30
+days ago, it was read more than 30 days ago, and RiverWomp no longer offers it. This runs only
+at the end of a sync that reached the last page, when that last point is known.
+
+`forgotten_posts` keeps the feed and guid of each deleted post for good. RiverWomp can meet an old
+post again and offer it as new, and it must not come back as unread. That is about 1 MB a year
+for 50 posts a day.
+
+When a feed leaves the list, its posts leave every list but the starred one. Nothing is deleted
+for 30 days, so a feed that comes back in that time has everything as it was. After that its
+unread posts are deleted. Read posts follow the rule above, and starred ones stay.
+
+Unlinking a list deletes no posts. Linking the same list again brings them back as they were.
+
+## Syncing
+
+`src/syncs.ts` syncs everyone who has a river every 5 minutes, one person after the other, also
+while they are away. A refused connection is tried once an hour until the person connects again.
+A second request for the same person waits for the sync that is running.
+
+`src/person-sync.ts` does one sync:
+
+1. Read the list from OpmlWomp, and then the river's feeds from RiverWomp. Join them.
+2. Read pages of posts after the stored cursor, up to 100 pages.
+3. At the last page, clean up.
+
+Each page is stored in one transaction with the cursor after it. A crash loses at most the page
+that was on its way, and storing a page twice changes nothing. A post is known by its feed and
+guid, not by RiverWomp's id. When RiverWomp answers that the cursor is too old, reading starts
+from the beginning, and posts that were not seen by the end are no longer offered.
+
+A page can have posts of a feed that is not known yet. Then the feeds are read again. A feed that
+is still missing has left the list, and its posts are skipped: RiverWomp delivers them again when
+the feed is back. While RiverWomp cannot read the list, the page waits for the next sync instead.
+
+### Joining the list and the river
+
+`src/joined-feeds.ts` joins them by address:
+
+| Question                                | Who says it                                           |
+| --------------------------------------- | ----------------------------------------------------- |
+| Which feeds and folders the person has  | OpmlWomp's list                                       |
+| Which feeds the included lists bring    | RiverWomp, which reads those lists                    |
+| Where a feed is now, and what is broken | RiverWomp                                             |
+| The title of a feed                     | OpmlWomp, or RiverWomp for a feed of an included list |
+
+- A feed that moved is found by its former addresses. When two feeds in the list turn out to be
+  one, they become one here, and a post that both had is read or starred if either copy was.
+- A feed that only RiverWomp has is stored out of sight. The list may have just lost it, or just
+  got it, and RiverWomp delivers its posts only once.
+- A list that names a feed's new address before RiverWomp has said that the feed moved seems to
+  have a new feed. The two become one at the next answer of RiverWomp.
+- Two folders with the same title, one from an included list, are one folder.
+
+### While a womp is away
+
+`syncs` keeps the last good answer of each womp. While one is away, the other one's news is joined
+with that. An answer that fails, a list that is gone and a list that RiverWomp cannot read change
+no feeds and no posts. `syncs` also says which womp fails, why and since when, and the pages show it.
 
 ## Without the other womps
 
@@ -71,4 +161,7 @@ addresses, and says which one is missing. Tokens go only to those two origins.
 
 ## Storage
 
-One SQLite file, through `node:sqlite`. `src/db/schema.ts` holds the migrations.
+One SQLite file, through `node:sqlite`. `src/db/schema.ts` holds the migrations. The text of a
+post is in a table of its own, because SQLite writes a whole row again to mark it read. With
+100,000 posts of 3 KB for a person, the file grows by about 450 MB, and each list, count and page
+of ids takes a few milliseconds on a laptop.

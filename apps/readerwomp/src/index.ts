@@ -8,6 +8,8 @@ import { Store } from './db/store.ts';
 import { createApp } from './http/app.ts';
 import { createSignIn } from './http/sign-in.ts';
 import { OpmlLists } from './opml-lists.ts';
+import { Rivers } from './rivers.ts';
+import { Syncs } from './syncs.ts';
 
 /** Below compose's `stop_grace_period`, so the store closes before SIGKILL. */
 const TELEMETRY_DEADLINE_MS = 5_000;
@@ -23,18 +25,24 @@ function main(): void {
   mkdirSync(dirname(config.dbPath), { recursive: true });
   const store = new Store(config.dbPath);
   const signIn = createSignIn(config, store);
+  const opmlLists = new OpmlLists(signIn.destination(config.opmlWompUrl));
+  const rivers = new Rivers(signIn.destination(config.riverWompUrl));
+  const syncs = new Syncs({ store, opmlLists, rivers, clock: () => new Date() });
   const app = createApp({
     store,
     config,
     signIn,
-    opmlLists: new OpmlLists(signIn.destination(config.opmlWompUrl)),
+    opmlLists,
+    syncs,
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, () =>
     log.info(listeningMessage(config)),
   );
+  syncs.start();
   onShutdown(async () => {
     server.close();
+    syncs.stop();
     store.close();
     if (stopTelemetry) await Promise.race([stopTelemetry(), delay(TELEMETRY_DEADLINE_MS)]);
   });

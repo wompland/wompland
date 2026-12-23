@@ -14,10 +14,11 @@ export class SetupRepository {
 
   of(person: PersonId): Setup {
     const connection = this.db.get('SELECT * FROM connections WHERE person = ?', person);
-    const list = this.db.get('SELECT list_id FROM linked_lists WHERE person = ?', person);
+    const list = this.db.get('SELECT list_id, river_id FROM linked_lists WHERE person = ?', person);
     return {
       ...(connection && { connection: toConnection(connection) }),
       ...(list && { listId: list.list_id as string }),
+      ...(typeof list?.river_id === 'string' && { riverId: list.river_id }),
     };
   }
 
@@ -43,6 +44,18 @@ export class SetupRepository {
       listId,
       new Date().toISOString(),
     );
+  }
+
+  /** Everyone with a list that a river reads, so that their posts can be synced. */
+  peopleWithRivers(): PersonId[] {
+    return this.db
+      .all('SELECT person FROM linked_lists WHERE river_id IS NOT NULL ORDER BY linked_at')
+      .map(({ person }) => person as PersonId);
+  }
+
+  /** Says which river reads the linked list. */
+  keepRiver(person: PersonId, riverId: string): void {
+    this.db.run('UPDATE linked_lists SET river_id = ? WHERE person = ?', riverId, person);
   }
 
   unlinkList(person: PersonId): void {

@@ -1,11 +1,16 @@
-import type { NewOpmlList, OpmlListRefusal, OpmlListSummary, Url } from '@wompland/domain';
-import {
-  TokenRefusedError,
-  type Destination,
-  type Grant,
-  type WompRequest,
-} from '@wompland/oidc-client';
+import type {
+  NewOpmlList,
+  OpmlListContents,
+  OpmlListFeed,
+  OpmlListRefusal,
+  OpmlListSummary,
+  Url,
+} from '@wompland/domain';
+import type { Destination, Grant, WompRequest } from '@wompland/oidc-client';
 import { z } from 'zod';
+
+import { suppliedAddress, webAddress } from './web-address.ts';
+import { problemOfFailedCall, type WompProblem } from './womp-problem.ts';
 
 /** A person waits for these answers. Each is a lookup in OpmlWomp's own database. */
 const TIMEOUT_MS = 8_000;
@@ -13,16 +18,21 @@ const TIMEOUT_MS = 8_000;
 /** What ReaderWomp uses of a list. */
 export type ListSummary = Pick<OpmlListSummary, 'id' | 'title' | 'url' | 'feedCount'>;
 
+/** What ReaderWomp uses of a list's contents. Included lists are read by RiverWomp. */
+export interface ListContents extends Pick<OpmlListContents, 'updatedAt' | 'folders'> {
+  feeds: ListFeed[];
+}
+
+interface ListFeed extends Pick<OpmlListFeed, 'id' | 'title' | 'feedUrl' | 'folderId'> {
+  siteUrl: Url | null;
+}
+
 /**
- * Why OpmlWomp did not do what it was asked:
- * - `disconnected`: the connection is over, so the person has to connect again.
- * - `not-allowed`: an admin of AuthWomp has not approved this, or no longer does.
+ * Why OpmlWomp did not do what it was asked, besides what can be wrong with any womp:
  * - `no-such-list`: the list is gone, or is not theirs.
  * - `title-taken`, `title-refused`: a new list needs another name.
- * - `unavailable`: OpmlWomp or AuthWomp gave no answer that ReaderWomp can use.
  */
-export type ListsProblem =
-  'disconnected' | 'not-allowed' | 'no-such-list' | 'title-taken' | 'title-refused' | 'unavailable';
+export type ListsProblem = WompProblem | 'no-such-list' | 'title-taken' | 'title-refused';
 
 export class ListsError extends Error {
   readonly problem: ListsProblem;
@@ -36,11 +46,24 @@ export class ListsError extends Error {
 const listSchema: z.ZodType<ListSummary> = z.object({
   id: z.string(),
   title: z.string(),
-  // The pages link to it, so it must not be a script.
-  url: z.url({ protocol: /^https?$/ }).transform((url) => url as Url),
+  url: webAddress,
   feedCount: z.number(),
 });
 const listsSchema = z.object({ lists: z.array(listSchema) });
+/** ReaderWomp stores a list in this form too, and reads it back with this schema. */
+export const listContentsSchema: z.ZodType<ListContents> = z.object({
+  updatedAt: z.iso.datetime(),
+  folders: z.array(z.object({ id: z.string(), title: z.string() })),
+  feeds: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      feedUrl: webAddress,
+      siteUrl: suppliedAddress,
+      folderId: z.string().nullable(),
+    }),
+  ),
+});
 const refusalSchema = z.object({ error: z.string() });
 
 /** People's lists in OpmlWomp, through its API. apps/opmlwomp/docs/API.md describes it. */
@@ -58,6 +81,11 @@ export class OpmlLists {
 
   get(grant: Grant, id: string): Promise<ListSummary> {
     return this.ask(grant, { path: `/api/lists/${encodeURIComponent(id)}`, answer: listSchema });
+  }
+
+  contents(grant: Grant, id: string): Promise<ListContents> {
+    const path = `/api/lists/${encodeURIComponent(id)}`;
+    return this.ask(grant, { path, answer: listContentsSchema });
   }
 
   /** Gives the list that has this title already when there is one, so it can be asked again. */
@@ -85,8 +113,9 @@ export class OpmlLists {
       );
     } catch (error) {
       if (error instanceof ListsError) throw error;
-      const problem = error instanceof TokenRefusedError ? tokenProblem(error) : 'unavailable';
-      throw new ListsError(problem, `Could not ask OpmlWomp for ${path}`, { cause: error });
+      throw new ListsError(problemOfFailedCall(error), `Could not ask OpmlWomp for ${path}`, {
+        cause: error,
+      });
     }
   }
 }
@@ -105,14 +134,6 @@ function postOf(creates: NewOpmlList | undefined): WompRequest {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(creates),
   };
-}
-
-/** What AuthWomp answers when the app or the person may not have the token. The rest is a failure. */
-const NOT_ALLOWED = ['invalid_scope', 'invalid_target', 'unauthorized_client'];
-
-function tokenProblem({ code }: TokenRefusedError): ListsProblem {
-  if (code === 'invalid_grant') return 'disconnected';
-  return NOT_ALLOWED.includes(code) ? 'not-allowed' : 'unavailable';
 }
 
 const PROBLEM_OF: Partial<Record<OpmlListRefusal['error'], ListsProblem>> = {

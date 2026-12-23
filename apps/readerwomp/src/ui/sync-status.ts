@@ -1,0 +1,64 @@
+import { html } from 'hono/html';
+
+import type { SyncState } from '../db/syncs.ts';
+import type { ListsProblem } from '../opml-lists.ts';
+import type { Subscriptions } from '../posts.ts';
+import { DAY_MS, HOUR_MS, MINUTE_MS } from '../time.ts';
+import { count, countFeeds } from './counts.ts';
+import type { Html } from './layout.ts';
+import { listsProblemText, notice, riverProblemText } from './notices.ts';
+
+export interface SyncStatusProps {
+  state: SyncState;
+  subscriptions: Subscriptions;
+  /** Why RiverWomp cannot read the person's list, as it puts it. */
+  riverListError: string | null;
+  now: Date;
+}
+
+/** What ReaderWomp has stored, how fresh that is, and which of the two other womps is failing. */
+export function syncStatus({ state, subscriptions, riverListError, now }: SyncStatusProps): Html {
+  const { opmlWomp, riverWomp, finishedAt } = state;
+  const { feeds, unread } = subscriptions;
+  return html`${opmlWomp && failure({ womp: 'OpmlWomp', why: listsProblemText(opmlWomp.problem) }, ago(opmlWomp.since, now))}
+    ${riverWomp && failure({ womp: 'RiverWomp', why: riverProblemText(riverWomp.problem) }, ago(riverWomp.since, now))}
+    ${riverListError !== null && notice(html`RiverWomp cannot read your list now: ${riverListError}`)}
+    <p class="mb-2">
+      ReaderWomp has ${countFeeds(feeds.length)} and ${count(unread, 'unread post')} for you.
+    </p>
+    <p class="text-small mb-5 text-(--muted)">
+      ${
+        finishedAt === undefined
+          ? 'It is getting your posts for the first time.'
+          : html`It last had everything from RiverWomp ${ago(finishedAt, now)}.`
+      }
+    </p>`;
+}
+
+/** Why the list cannot be read now, unless the sync's status on the same page says it already. */
+export function listProblem(
+  problem: ListsProblem,
+  sync: SyncStatusProps | undefined,
+): Html | undefined {
+  return sync?.state.opmlWomp === undefined ? notice(listsProblemText(problem)) : undefined;
+}
+
+const STILL_THERE = {
+  OpmlWomp: 'You still have your feeds and folders as they were.',
+  RiverWomp: 'You can still read the posts that came before.',
+};
+
+function failure({ womp, why }: { womp: keyof typeof STILL_THERE; why: string }, when: string) {
+  return notice(
+    html`<p class="font-semibold">${womp} stopped working for ReaderWomp ${when}.</p>
+      <p>${why} ${STILL_THERE[womp]}</p>`,
+  );
+}
+
+function ago(then: Date, now: Date): string {
+  const ms = now.getTime() - then.getTime();
+  if (ms < MINUTE_MS) return 'just now';
+  if (ms < HOUR_MS) return `${count(Math.floor(ms / MINUTE_MS), 'minute')} ago`;
+  if (ms < DAY_MS) return `${count(Math.floor(ms / HOUR_MS), 'hour')} ago`;
+  return `${count(Math.floor(ms / DAY_MS), 'day')} ago`;
+}
