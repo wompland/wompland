@@ -84,14 +84,14 @@ lets anyone manage the lists, for local use. Sign-in uses the same `OIDC_ISSUER`
 and `APP_URL` variables as TubeWomp. Add it to AuthWomp on its own. It also reads `PORT` (default 8791), `OPMLWOMP_DB` (default
 `data/opmlwomp.db`), and the `OTEL_*` variables, as AuthWomp does. Set
 `RIVERWOMP_URL` to RiverWomp's origin, such as `https://river.wompland.com`, and
-a list's page then says which of its feeds RiverWomp finds broken.
+a list's page then says which of its feeds RiverWomp finds broken and links to the person's
+rivers of it. With `READERWOMP_URL`, it links to ReaderWomp for a person who reads the list there.
 
 ## ReaderWomp
 
 ReaderWomp is a feed reader built on OpmlWomp, which keeps the list of feeds, and RiverWomp,
 which gathers their posts. A person signs in, connects it, chooses a list or makes a private one, and
-reads its posts and changes the list on the web, or in NetNewsWire with an app password from
-ReaderWomp's settings. `apps/readerwomp/ARCHITECTURE.md` describes the design.
+reads its posts on the web, or in NetNewsWire with an app password from ReaderWomp's settings. `apps/readerwomp/ARCHITECTURE.md` describes the design.
 
 It has no use without the three other womps, so it always needs `OIDC_ISSUER` and `APP_URL`, as
 TubeWomp does, and `OPMLWOMP_URL` and `RIVERWOMP_URL`, the addresses of the other two as in
