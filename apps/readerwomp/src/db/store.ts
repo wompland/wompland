@@ -1,3 +1,4 @@
+import { AppPasswordRepository } from './app-passwords.ts';
 import { Database } from './database.ts';
 import { FeedRepository } from './feeds.ts';
 import { PostRepository } from './posts.ts';
@@ -11,6 +12,7 @@ export class Store {
   readonly feeds: FeedRepository;
   readonly syncedPosts: SyncedPostRepository;
   readonly posts: PostRepository;
+  readonly appPasswords: AppPasswordRepository;
   private readonly db: Database;
 
   constructor(path: string) {
@@ -20,6 +22,7 @@ export class Store {
     this.feeds = new FeedRepository(this.db);
     this.syncedPosts = new SyncedPostRepository(this.db);
     this.posts = new PostRepository(this.db);
+    this.appPasswords = new AppPasswordRepository(this.db);
   }
 
   /** Keeps everything `work` changes, or nothing when it throws. */

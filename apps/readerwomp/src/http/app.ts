@@ -1,21 +1,26 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { OidcClient, OidcEnv } from '@wompland/oidc-client';
 import { log, requestSpans } from '@wompland/telemetry';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 
+import type { AppAccess } from '../app-access.ts';
 import type { Config } from '../config.ts';
 import type { Store } from '../db/store.ts';
 import type { FeedIcons } from '../feed-icons.ts';
 import type { Following } from '../following.ts';
+import { GOOGLE_READER_PATH, googleReaderRoutes } from '../google-reader/routes.ts';
+import type { ListEditing } from '../list-editing.ts';
 import type { OpmlLists } from '../opml-lists.ts';
 import type { Syncs } from '../syncs.ts';
+import type { Clock } from '../time.ts';
 import { homePage } from '../ui/home.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 import { personRoutes } from './person-routes.ts';
 import { readerRoutes } from './reader-routes.ts';
+import { SignInLimit } from './sign-in-limit.ts';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
@@ -30,6 +35,11 @@ export interface AppDeps {
   following: Pick<Following, 'start' | 'end'>;
   syncs: Pick<Syncs, 'sync'>;
   icons: FeedIcons;
+  access: AppAccess;
+  editing: ListEditing;
+  /** Where a request came from, to limit wrong passwords. */
+  addressOf: (c: Context) => string;
+  clock: Clock;
   /** The built style sheet, script and brand files, served at /. */
   assetsDir?: string | undefined;
 }
@@ -40,6 +50,11 @@ export function createApp(deps: AppDeps): Hono<OidcEnv> {
   app.use(requestSpans());
   app.get('/healthz', (c) => c.text('ok'));
   if (assetsDir !== undefined) app.use(serveStatic({ root: assetsDir }));
+  // Apps have a password and no session. This is before sign-in, which sends browsers to AuthWomp.
+  app.route(
+    GOOGLE_READER_PATH,
+    googleReaderRoutes({ ...deps, signInLimit: new SignInLimit(deps.clock) }),
+  );
   // Everything above answers first, so it stays public.
   app.route('/', signIn.routes);
   app.get('/', homepage(signIn));

@@ -108,7 +108,8 @@ export class SyncRepository {
 
   opmlWompAnswered(person: PersonId): void {
     this.db.run(
-      'UPDATE syncs SET list_problem = NULL, list_failing_since = NULL WHERE person = ?',
+      `UPDATE syncs SET list_problem = NULL, list_failing_since = NULL, refused_at = NULL
+       WHERE person = ?`,
       person,
     );
   }
@@ -121,6 +122,7 @@ export class SyncRepository {
       now.getTime(),
       person,
     );
+    this.noteRefusal(person, problem, now);
   }
 
   riverWompAnswered(person: PersonId): void {
@@ -138,6 +140,23 @@ export class SyncRepository {
       now.getTime(),
       person,
     );
+    this.noteRefusal(person, problem, now);
+  }
+
+  /**
+   * Whether AuthWomp has refused the person's connection and not accepted it since. They may no
+   * longer use ReaderWomp, or they ended the connection. AuthWomp does not say which.
+   */
+  isRefused(person: PersonId): boolean {
+    const sql = 'SELECT 1 FROM syncs WHERE person = ? AND refused_at IS NOT NULL';
+    return this.db.get(sql, person) !== undefined;
+  }
+
+  /** Whether OpmlWomp has said what is in this list, so that no feeds means that it has none. */
+  hasContents({ person, listId, riverId }: Link): boolean {
+    const sql = `SELECT 1 FROM syncs
+      WHERE person = ? AND list_id = ? AND river_id = ? AND list_json IS NOT NULL`;
+    return this.db.get(sql, person, listId, riverId) !== undefined;
   }
 
   progress(person: PersonId): Progress {
@@ -169,6 +188,15 @@ export class SyncRepository {
   startFromTheBeginning(person: PersonId): void {
     this.db.run(
       'UPDATE syncs SET cursor = NULL, pass = pass + 1, is_whole_pass = 1 WHERE person = ?',
+      person,
+    );
+  }
+
+  private noteRefusal(person: PersonId, problem: ListsProblem | RiverProblem, now: Date): void {
+    if (problem !== 'disconnected') return;
+    this.db.run(
+      'UPDATE syncs SET refused_at = coalesce(refused_at, ?) WHERE person = ?',
+      now.getTime(),
       person,
     );
   }

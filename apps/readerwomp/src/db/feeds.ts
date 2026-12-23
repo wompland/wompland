@@ -1,3 +1,5 @@
+import type { Url } from '@wompland/domain';
+
 import { isFollowed, type JoinedFeed } from '../joined-feeds.ts';
 import type { PersonId } from '../person.ts';
 import { DAY_MS } from '../time.ts';
@@ -34,6 +36,12 @@ export class FeedRepository {
         if (!kept.has(id)) this.setFollowed(id, false, now);
       }
     });
+  }
+
+  /** The number of the feed that is or was at an address. */
+  idAt(person: PersonId, url: Url): number | undefined {
+    const sql = 'SELECT feed_id FROM feed_addresses WHERE person = ? AND url = ?';
+    return this.db.get(sql, person, url)?.feed_id as number | undefined;
   }
 
   /** The feeds that a river has, by RiverWomp's id for them. */

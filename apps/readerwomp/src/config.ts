@@ -5,6 +5,8 @@ export interface Config {
   port: number;
   host: string;
   dbPath: string;
+  /** Whether a reverse proxy adds the client's address to `X-Forwarded-For`. */
+  trustProxy: boolean;
   /** Sign-in with AuthWomp. */
   signIn: OidcSettings;
   /** OpmlWomp's origin, which keeps the lists. */
@@ -25,6 +27,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: port(env.PORT || '8793'),
     host: env.HOST ?? '0.0.0.0',
     dbPath: resolve(env.READERWOMP_DB || 'data/readerwomp.db'),
+    trustProxy: env.READERWOMP_TRUST_PROXY === '1',
     signIn,
     opmlWompUrl: wompOrigin(env, 'OPMLWOMP_URL'),
     riverWompUrl: wompOrigin(env, 'RIVERWOMP_URL'),
