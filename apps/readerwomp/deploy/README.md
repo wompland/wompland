@@ -64,9 +64,13 @@ each person chooses **Connect again** in ReaderWomp's settings.
 
 ## Backups
 
-`data/readerwomp.db` holds which list each person reads, and their connections. The
-lists themselves are in OpmlWomp. web01's daily DigitalOcean backups include it. Without it,
-each person connects again and chooses their list again.
+`data/readerwomp.db` holds which list each person reads, their connections, and their posts with
+what they read and starred. The lists themselves are in OpmlWomp. web01's daily DigitalOcean
+backups include it. Without it, each person connects again and chooses their list again, and what
+they read and starred is lost. RiverWomp has only the posts of the last 30 days.
+
+A post takes about 4.5 KB with 3 KB of text, so 100,000 posts take about 450 MB. The file does not
+get smaller when posts are deleted. New posts use the room.
 
 `data/readerwomp.db.sign-in.json` holds ReaderWomp's key and session secret, so treat a copy
 of it like a password. Together with `data/readerwomp.db`, it lets someone use OpmlWomp and

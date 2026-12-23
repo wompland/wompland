@@ -1,4 +1,4 @@
-import type { PersonScope } from '@wompland/domain';
+import type { OpmlListFeed, OpmlListFolder, PersonScope, Url } from '@wompland/domain';
 import { TokenRefusedError, type FetchWithToken, type Grant } from '@wompland/oidc-client';
 import { Hono } from 'hono';
 import type { OidcEnv } from '@wompland/oidc-client';
@@ -17,9 +17,17 @@ export const headerSignIn: SignIn = {
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
 };
 
-interface StoredList {
+export interface StoredList {
   id: string;
   title: string;
+  updatedAt?: string;
+  folders?: OpmlListFolder[];
+  feeds?: OpmlListFeed[];
+}
+
+/** A feed at `url` as OpmlWomp has it in a list, in the folder with the id `folderId` if any. */
+export function listFeed(url: string, folderId: string | null = null): OpmlListFeed {
+  return { id: `list feed ${url}`, title: `Title of ${url}`, feedUrl: url as Url, folderId };
 }
 
 /**
@@ -70,11 +78,14 @@ const slugOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]/g, '');
 const refused = (status: number, error: string) =>
   Response.json({ error, message: 'No' }, { status });
 
-const shown = ({ id, title }: StoredList) => ({
+const shown = ({ id, title, updatedAt, folders = [], feeds }: StoredList) => ({
   id,
   title,
+  folders,
+  feeds: feeds ?? [],
+  includes: [],
   slug: slugOf(title),
   url: `https://opml.example/l/${id}.opml`,
-  updatedAt: '2026-12-01T00:00:00.000Z',
-  feedCount: 1,
+  updatedAt: updatedAt ?? '2026-12-01T00:00:00.000Z',
+  feedCount: feeds?.length ?? 1,
 });

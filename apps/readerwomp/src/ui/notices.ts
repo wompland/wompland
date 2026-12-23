@@ -2,6 +2,7 @@ import type { ConnectProblem } from '@wompland/oidc-client';
 import { html } from 'hono/html';
 
 import type { ListsProblem } from '../opml-lists.ts';
+import type { RiverProblem } from '../rivers.ts';
 import type { Html } from './layout.ts';
 
 /** Something the person should know before the rest of the page. */
@@ -52,4 +53,17 @@ const LISTS_PROBLEM_TEXT: Record<ListsProblem, string> = {
 
 export function listsProblemText(problem: ListsProblem): string {
   return LISTS_PROBLEM_TEXT[problem];
+}
+
+const RIVER_PROBLEM_TEXT: Record<RiverProblem, string> = {
+  disconnected: LISTS_PROBLEM_TEXT.disconnected,
+  'not-allowed':
+    'AuthWomp does not let ReaderWomp use RiverWomp for you. An admin of AuthWomp can allow that, for ReaderWomp and for your account.',
+  'no-such-river':
+    'RiverWomp does not have the river that reads your list, or it needs an update, by whoever runs it.',
+  unavailable: 'RiverWomp did not give an answer. ReaderWomp tries again every few minutes.',
+};
+
+export function riverProblemText(problem: RiverProblem): string {
+  return RIVER_PROBLEM_TEXT[problem];
 }

@@ -7,6 +7,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { Config } from '../config.ts';
 import type { Store } from '../db/store.ts';
 import type { OpmlLists } from '../opml-lists.ts';
+import type { Syncs } from '../syncs.ts';
 import { homePage } from '../ui/home.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 import { personRoutes } from './person-routes.ts';
@@ -19,6 +20,7 @@ export interface AppDeps {
   config: Pick<Config, 'signIn' | 'opmlWompUrl'>;
   signIn: SignIn;
   opmlLists: OpmlLists;
+  syncs: Pick<Syncs, 'sync'>;
   /** The built style sheet, script and brand files, served at /. */
   assetsDir?: string | undefined;
 }

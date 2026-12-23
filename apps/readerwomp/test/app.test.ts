@@ -7,17 +7,24 @@ import { createApp } from '../src/http/app.ts';
 import { OpmlLists } from '../src/opml-lists.ts';
 import { CONNECTION_SCOPES } from '../src/permissions.ts';
 import { personId } from '../src/person.ts';
-import { FakeOpmlWomp, headerSignIn } from './support.ts';
+import { Rivers } from '../src/rivers.ts';
+import { Syncs } from '../src/syncs.ts';
+import { FakeRiverWomp } from './fake-river-womp.ts';
+import { FakeOpmlWomp, headerSignIn, listFeed } from './support.ts';
 
 const APP_URL = 'https://reader.example';
+const clock = () => new Date();
 
 let store: Store;
 let opmlWomp: FakeOpmlWomp;
+let riverWomp: FakeRiverWomp;
 let app: ReturnType<typeof createApp>;
 
 beforeEach(() => {
   store = new Store(':memory:');
   opmlWomp = new FakeOpmlWomp();
+  riverWomp = new FakeRiverWomp(clock);
+  const opmlLists = new OpmlLists(opmlWomp);
   app = createApp({
     store,
     config: {
@@ -25,7 +32,8 @@ beforeEach(() => {
       opmlWompUrl: 'https://opml.example',
     },
     signIn: headerSignIn,
-    opmlLists: new OpmlLists(opmlWomp),
+    opmlLists,
+    syncs: new Syncs({ store, opmlLists, rivers: new Rivers(riverWomp), clock }),
   });
 });
 
@@ -237,5 +245,60 @@ describe('settings', () => {
     assert.match((await open('/settings', 'bob')).body, /not chosen a list[\s\S]*not connected/);
     await submit('/settings/unlink', {}, { person: 'bob' });
     assert.match((await open('/settings')).body, /Blogs/);
+  });
+});
+
+describe('posts', () => {
+  beforeEach(async () => {
+    connect('ada');
+    opmlWomp.lists.ada = [{ id: 'blogs', title: 'Blogs', feeds: [listFeed('https://a.example/')] }];
+    store.setups.linkList(personId('ada'), 'blogs');
+    store.setups.keepRiver(personId('ada'), 'river');
+    riverWomp.publish(riverWomp.addFeed('https://a.example/'), 'hello');
+    assert.equal((await submit('/refresh')).location, '/');
+  });
+
+  it('come with a refresh, and the pages say how many there are', async () => {
+    for (const path of ['/', '/settings']) {
+      assert.match((await open(path)).body, /has 1 feed and 1 unread post for you[\s\S]*just now/);
+    }
+  });
+
+  it('stay when RiverWomp breaks, and the pages say so and why', async () => {
+    riverWomp.failure = 502;
+    await submit('/refresh');
+    for (const path of ['/', '/settings']) {
+      const { body } = await open(path);
+      assert.match(
+        body,
+        /RiverWomp stopped working[\s\S]*did not give an answer[\s\S]*1 unread post/,
+      );
+      assert.doesNotMatch(body, /OpmlWomp stopped working/);
+    }
+    riverWomp.failure = undefined;
+    await submit('/refresh');
+    assert.doesNotMatch((await open('/')).body, /stopped working/);
+  });
+
+  it('stay when OpmlWomp breaks, and the pages say so and why', async () => {
+    opmlWomp.failure = new Response('', { status: 502 });
+    await submit('/refresh');
+    const { body } = await open('/');
+    assert.match(body, /OpmlWomp stopped working[\s\S]*did not give an answer[\s\S]*1 unread post/);
+    assert.doesNotMatch(body, /RiverWomp stopped working/);
+  });
+
+  it('pass on what RiverWomp says is wrong with the list', async () => {
+    riverWomp.error = 'The list is <private>';
+    await submit('/refresh');
+    assert.match((await open('/')).body, /cannot read your list now: The list is &lt;private&gt;/);
+  });
+
+  it('are not promised to someone without a river', async () => {
+    connect('bob');
+    opmlWomp.lists.bob = [{ id: 'mine', title: 'Mine' }];
+    store.setups.linkList(personId('bob'), 'mine');
+    assert.equal((await submit('/refresh', {}, { person: 'bob' })).location, '/');
+    assert.match((await open('/', 'bob')).body, /cannot do that yet/);
   });
 });

@@ -245,6 +245,75 @@ export interface ListChangeNotice {
 }
 
 /**
+ * What RiverWomp's API says about the feeds of one of a person's rivers. Every date in it is
+ * in ISO 8601.
+ */
+export interface RiverFeeds {
+  /** When RiverWomp last read the list. Null when it never has, and then `feeds` says nothing. */
+  checkedAt: string | null;
+  /** Why the list cannot be read now, in words for the person. */
+  error: string | null;
+  /** Every feed of the list, with those of the lists it includes. */
+  feeds: RiverFeed[];
+}
+
+export interface RiverFeed {
+  /** Stays the same when the feed moves by a permanent redirect. */
+  id: number;
+  /** Where it is now. */
+  url: Url;
+  /** Addresses it was known by. The list may still name one of them. */
+  formerUrls: Url[];
+  title: string;
+  siteUrl: Url | null;
+  folders: RiverFeedFolder[];
+  /** Why the feed cannot be read now. */
+  error: string | null;
+}
+
+/** A folder a feed is in. A feed that comes from an included list is always in at least one. */
+export interface RiverFeedFolder {
+  title: string;
+  /** The address of the included list that puts the feed here. Null when the list itself does. */
+  includedFrom: Url | null;
+}
+
+/** What was added, changed or dropped in a river since a cursor. */
+export interface RiverPostPage {
+  /** The oldest change first. */
+  posts: SyncedPost[];
+  /** The ids of posts RiverWomp no longer keeps. */
+  removed: number[];
+  /** Where the next page starts, also when there is no more now. */
+  cursor: string;
+  more: boolean;
+}
+
+/** A feed and a guid say which post it is. A post that RiverWomp deleted and met again has a new id. */
+export interface SyncedPost {
+  id: number;
+  feedId: number;
+  guid: string;
+  title: string | null;
+  author: string | null;
+  link: Url | null;
+  /** Sanitized by RiverWomp. */
+  contentHtml: string;
+  enclosure: PostEnclosure | null;
+  publishedAt: string;
+  /** When RiverWomp first had it. */
+  receivedAt: string;
+  updatedAt: string;
+}
+
+export interface PostEnclosure {
+  url: Url;
+  type: string | null;
+  /** In bytes. */
+  length: number | null;
+}
+
+/**
  * What a womp says about itself, for an admin of AuthWomp to approve. The names are those of
  * OAuth client metadata (RFC 7591). See docs/app-registration.md.
  */

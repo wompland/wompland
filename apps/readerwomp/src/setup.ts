@@ -14,6 +14,8 @@ export interface Setup {
   connection?: Connection;
   /** OpmlWomp's id of the list they read. */
   listId?: string;
+  /** RiverWomp's id of the river that reads that list. */
+  riverId?: string;
 }
 
 /** Setup's steps, in order. One is done when its fact is there, so a step can always be run again. */

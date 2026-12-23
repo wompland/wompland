@@ -5,7 +5,7 @@ import type { Connection } from '../setup.ts';
 import { countFeeds } from './counts.ts';
 import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
-import { listsProblemText, notice } from './notices.ts';
+import { listProblem, syncStatus, type SyncStatusProps } from './sync-status.ts';
 
 /** The linked list as OpmlWomp has it now, or why it could not be read. */
 export type ListState = ListSummary | { problem: ListsProblem };
@@ -13,6 +13,8 @@ export type ListState = ListSummary | { problem: ListsProblem };
 export interface SettingsProps {
   /** Undefined when no list is linked. */
   list: ListState | undefined;
+  /** Undefined while no river reads the list. */
+  sync: SyncStatusProps | undefined;
   connection: Connection | undefined;
   notice: Html | undefined;
   opmlWompUrl: string;
@@ -25,8 +27,9 @@ export function settingsPage(props: SettingsProps): Html {
     html`${pageHeading('Settings')} ${props.notice}
       <section class="border-base-content mb-8 border-2 p-6">
         <h2 class="text-h3 mb-3 font-bold">Your list</h2>
-        ${props.list === undefined ? noList() : linkedList(props.list, props.opmlWompUrl)}
+        ${props.list === undefined ? noList() : linkedList(props.list, props)}
       </section>
+      ${props.sync && posts(props.sync)}
       <section class="border-base-content border-2 p-6">
         <h2 class="text-h3 mb-3 font-bold">Connection</h2>
         ${connectionState(props)}
@@ -34,13 +37,20 @@ export function settingsPage(props: SettingsProps): Html {
   );
 }
 
+function posts(sync: SyncStatusProps): Html {
+  return html`<section class="border-base-content mb-8 border-2 p-6">
+    <h2 class="text-h3 mb-3 font-bold">Your posts</h2>
+    ${syncStatus(sync)}
+  </section>`;
+}
+
 function noList(): Html {
   return html`<p class="mb-5">You have not chosen a list yet.</p>
     <a class="btn btn-primary" href="/setup">Choose a list</a>`;
 }
 
-function linkedList(list: ListState, opmlWompUrl: string): Html {
-  return html`${'problem' in list ? notice(listsProblemText(list.problem)) : details(list, opmlWompUrl)}
+function linkedList(list: ListState, { sync, opmlWompUrl }: SettingsProps): Html {
+  return html`${'problem' in list ? listProblem(list.problem, sync) : details(list, opmlWompUrl)}
     <p class="mb-5" id="unlink-hint">
       When you unlink the list, ReaderWomp stops using it. The list and its feeds stay in OpmlWomp.
     </p>
