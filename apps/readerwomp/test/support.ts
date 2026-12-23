@@ -53,10 +53,16 @@ export class FakeOpmlWomp {
   refusal: string | undefined;
   /** What OpmlWomp answers everything with, when set. */
   failure: Response | undefined;
+  /** Whether it makes changes, and does not answer what only reads. */
+  isUnreadable = false;
   /** The womps in its settings, which are the ones that a list can be shared with. */
   sharingWomps = ['https://river.example'];
   /** Addresses where OpmlWomp finds no feed. */
   readonly emptyAddresses = new Set<string>();
+  /** Addresses of sites that have several feeds, with the addresses of those. */
+  readonly sites = new Map<string, string[]>();
+  /** Addresses of lists of feeds, which a list then includes. */
+  readonly listAddresses = new Set<string>();
   #lastId = 0;
 
   readonly forPerson = (grant: Grant, scope: PersonScope): FetchWithToken => {
@@ -66,6 +72,7 @@ export class FakeOpmlWomp {
         return Promise.reject(new TokenRefusedError(this.refusal, 'refused'));
       }
       if (this.failure !== undefined) return Promise.resolve(this.failure.clone());
+      if (this.isUnreadable && method === 'GET') return Promise.reject(new Error('timeout'));
       const sharedId = /^\/api\/lists\/([^/]+)\/shares$/.exec(path)?.[1];
       const change = sharedId === undefined ? 'opmlwomp.lists.write' : 'opmlwomp.lists.share';
       if (scope !== (method === 'GET' ? 'opmlwomp.lists.read' : change)) {
@@ -121,14 +128,25 @@ export class FakeOpmlWomp {
       const feed = feeds.find((one) => one.id === id);
       if (feed === undefined) return refused(404, 'no-such-feed');
       const { title, folder } = JSON.parse(body) as OpmlListFeedChanges;
+      if (title?.trim() === '') return refused(400, 'invalid-request');
       if (title !== undefined) feed.title = title;
       if (folder !== undefined) feed.folderId = folder && this.#folderFor(list, folder);
       return Response.json(feed);
     }
     const { address, folder } = JSON.parse(body) as NewOpmlListFeed;
     if (this.emptyAddresses.has(address)) return refused(422, 'nothing-found');
+    if (this.listAddresses.has(address)) return Response.json({ kind: 'include' }, { status: 201 });
+    const found = this.sites.get(address);
+    if (found !== undefined) {
+      const choices = found.map((feedUrl) => ({ title: `Title of ${feedUrl}`, feedUrl }));
+      return Response.json({ kind: 'choices', choices });
+    }
     const known = feeds.find(({ feedUrl }) => feedUrl === address);
-    if (known !== undefined) return Response.json({ kind: 'feed', outcome: 'kept', feed: known });
+    if (known !== undefined) {
+      const isFiled = known.folderId === null && folder !== undefined;
+      if (isFiled) known.folderId = this.#folderFor(list, folder);
+      return Response.json({ kind: 'feed', outcome: isFiled ? 'filed' : 'kept', feed: known });
+    }
     const feed = listFeed(address, folder ? this.#folderFor(list, folder) : null);
     feeds.push(feed);
     return Response.json({ kind: 'feed', outcome: 'added', feed }, { status: 201 });
@@ -142,6 +160,11 @@ export class FakeOpmlWomp {
       return new Response(null, { status: 204 });
     }
     const { title } = JSON.parse(body) as { title: string };
+    if (title.trim() === '') return refused(400, 'invalid-request');
+    if (method === 'POST') {
+      this.#folderFor(list, { title });
+      return Response.json(folders.find((folder) => folder.title === title));
+    }
     if (folders.some((folder) => folder.title === title)) return refused(409, 'taken');
     const folder = folders.find((one) => one.id === id);
     if (folder === undefined) return refused(404, 'no-such-folder');
@@ -182,7 +205,7 @@ interface Edit {
 const slugOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const refused = (status: number, error: string) =>
-  Response.json({ error, message: 'No' }, { status });
+  Response.json({ error, message: `OpmlWomp says ${error}` }, { status });
 
 const shown = ({
   id,

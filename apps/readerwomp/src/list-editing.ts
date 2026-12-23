@@ -1,14 +1,8 @@
-import type { FolderChoice, Url } from '@wompland/domain';
+import type { FolderChoice, Subscription } from '@wompland/domain';
 
 import type { Store } from './db/store.ts';
 import { normalized } from './joined-feeds.ts';
-import {
-  EditRefusedError,
-  ListsError,
-  type Addition,
-  type OpmlLists,
-  type OwnList,
-} from './opml-lists.ts';
+import { EditRefusedError, ListsError, type OpmlLists, type OwnList } from './opml-lists.ts';
 import type { ImportedFeed } from './opml-import.ts';
 import type { PersonId } from './person.ts';
 import type { FollowedFeed } from './posts.ts';
@@ -21,7 +15,7 @@ export interface ListEditingDeps {
   store: Pick<Store, 'setups' | 'syncs' | 'feeds' | 'posts'>;
   opmlLists: Pick<
     OpmlLists,
-    'addFeed' | 'changeFeed' | 'removeFeed' | 'renameFolder' | 'removeFolder'
+    'addFeed' | 'changeFeed' | 'removeFeed' | 'addFolder' | 'renameFolder' | 'removeFolder'
   >;
   syncs: Pick<Syncs, 'syncList'>;
 }
@@ -32,10 +26,31 @@ export interface FeedChanges {
   folder?: string | null;
 }
 
+/** What came of adding an address. The number of a feed is ReaderWomp's own. */
+export type Added =
+  /** `filed` is a feed the list had in no folder, and now has in one. `kept` changed nothing. */
+  | { kind: 'feed'; id: number; outcome: 'added' | 'filed' | 'kept' }
+  /** It is a list of feeds, which the person's list now includes. */
+  | { kind: 'include' }
+  /** Nothing was added, because there are several feeds. */
+  | { kind: 'choices'; choices: Pick<Subscription, 'title' | 'feedUrl'>[] };
+
+/** OpmlWomp made a change, and ReaderWomp could not read the list after it, so it shows the old one. */
+export class UnreadChangeError extends Error {
+  /** How many feeds of an import OpmlWomp could not find. */
+  readonly refused: number;
+
+  constructor(refused = 0) {
+    super('The list was changed, but could not be read after that');
+    this.refused = refused;
+  }
+}
+
 /**
  * Changes the list that a person linked. OpmlWomp makes each change, and ReaderWomp then reads the
  * list again, so that it shows at once. When OpmlWomp does not make it, nothing changes here, and
- * the call fails with an `EditRefusedError` or a `ListsError`.
+ * the call fails with an `EditRefusedError` or a `ListsError`. An `UnreadChangeError` is for a change
+ * that was made.
  */
 export class ListEditing {
   private readonly deps: ListEditingDeps;
@@ -44,14 +59,19 @@ export class ListEditing {
     this.deps = deps;
   }
 
-  /** Gives ReaderWomp's number of the feed found at `address`, also when the list had it. */
-  async addFeed(person: PersonId, address: string): Promise<number> {
-    const added = await this.edit(person, (list) => this.deps.opmlLists.addFeed(list, address));
-    const { feedUrl } = feedOf(added);
-    const id = this.deps.store.feeds.idAt(person, normalized(feedUrl));
-    // OpmlWomp has it, but could not be read again. Adding it once more changes nothing there.
-    if (id === undefined) throw new ListsError('unavailable', 'The new feed is not in the list');
-    return id;
+  /** Adds what is at `address`. A feed that is already in another folder stays there. */
+  async add(person: PersonId, address: string, folder?: string): Promise<Added> {
+    const choice = folder === undefined ? undefined : { title: folder };
+    const { result: added, isRead } = await this.editAndRead(person, (list) =>
+      this.deps.opmlLists.addFeed(list, address, choice),
+    );
+    if (added.kind === 'choices') return added;
+    const isKept = added.kind === 'feed' && added.outcome === 'kept';
+    if (!isRead && !isKept) throw new UnreadChangeError();
+    if (added.kind === 'include') return added;
+    const id = this.deps.store.feeds.idAt(person, normalized(added.feed.feedUrl));
+    if (id === undefined) throw new UnreadChangeError();
+    return { kind: 'feed', id, outcome: added.outcome };
   }
 
   async changeFeed(person: PersonId, feedId: number, changes: FeedChanges): Promise<void> {
@@ -83,6 +103,10 @@ export class ListEditing {
     await this.edit(person, (list) => this.deps.opmlLists.removeFeed(list, id));
   }
 
+  async addFolder(person: PersonId, title: string): Promise<void> {
+    await this.edit(person, (list) => this.deps.opmlLists.addFolder(list, title));
+  }
+
   async renameFolder(person: PersonId, title: string, newTitle: string): Promise<void> {
     this.refuseIncludedFolder(person, title);
     const id = this.ownFolderId(person, title);
@@ -102,7 +126,7 @@ export class ListEditing {
    * Adds many feeds, and leaves out the ones that OpmlWomp cannot find. Gives how many those are.
    * What was added stays when OpmlWomp stops answering on the way, so it can be sent again.
    */
-  importFeeds(person: PersonId, feeds: ImportedFeed[]): Promise<number> {
+  async importFeeds(person: PersonId, feeds: ImportedFeed[]): Promise<number> {
     const waiting = [...feeds];
     let refused = 0;
     const work = async (list: OwnList) => {
@@ -115,10 +139,11 @@ export class ListEditing {
         }
       }
     };
-    return this.edit(person, async (list) => {
-      await Promise.all(Array.from({ length: IMPORTS_AT_ONCE }, () => work(list)));
-      return refused;
-    });
+    const { isRead } = await this.editAndRead(person, (list) =>
+      Promise.all(Array.from({ length: IMPORTS_AT_ONCE }, () => work(list))),
+    );
+    if (!isRead && refused < feeds.length) throw new UnreadChangeError(refused);
+    return refused;
   }
 
   private async importFeed(list: OwnList, { url, title, folder }: ImportedFeed): Promise<void> {
@@ -131,18 +156,29 @@ export class ListEditing {
     }
   }
 
-  private async edit<T>(person: PersonId, work: (list: OwnList) => Promise<T>): Promise<T> {
+  private async edit(person: PersonId, work: (list: OwnList) => Promise<void>): Promise<void> {
+    const { isRead } = await this.editAndRead(person, work);
+    if (!isRead) throw new UnreadChangeError();
+  }
+
+  /** `isRead` is whether the list here is the one after the change. */
+  private async editAndRead<T>(
+    person: PersonId,
+    work: (list: OwnList) => Promise<T>,
+  ): Promise<{ result: T; isRead: boolean }> {
     const { store, syncs } = this.deps;
     const { connection, listId } = store.setups.of(person);
     if (connection === undefined || listId === undefined) {
       throw new ListsError('disconnected', 'There is no list to change');
     }
+    let result: T;
     try {
-      return await work({ grant: connection, listId });
+      result = await work({ grant: connection, listId });
     } finally {
       // Also after a failure, because the answer to a change that was made can be lost.
       await syncs.syncList(person);
     }
+    return { result, isRead: store.syncs.state(person).opmlWomp === undefined };
   }
 
   private feed(person: PersonId, feedId: number): FollowedFeed | undefined {
@@ -172,15 +208,4 @@ const INCLUDED =
 function ownIdOf({ listFeedId }: FollowedFeed): string {
   if (listFeedId === null) throw new EditRefusedError(INCLUDED);
   return listFeedId;
-}
-
-function feedOf(added: Addition): { feedUrl: Url } {
-  switch (added.kind) {
-    case 'feed':
-      return added.feed;
-    case 'include':
-      throw new EditRefusedError('That address is a list of feeds. Your list now includes it.');
-    case 'choices':
-      throw new EditRefusedError('That address has several feeds. Add one of them by its address.');
-  }
 }

@@ -9,12 +9,10 @@ import { symbol } from './symbols.ts';
 export interface SidebarProps {
   shown: ShownList;
   subscriptions: Subscriptions;
-  /** Where the person changes their feeds. */
-  listUrl: string;
 }
 
 /** Everything a person can read, with what is unread. On a phone the toolbar's button opens it. */
-export function sidebar({ shown, subscriptions, listUrl }: SidebarProps): Html {
+export function sidebar({ shown, subscriptions }: SidebarProps): Html {
   const { feeds, folders, unread } = subscriptions;
   const loose = feeds.filter((feed) => feed.folders.length === 0);
   const starred: ShownList = { ...shown, view: 'starred', scope: { kind: 'everything' } };
@@ -41,7 +39,7 @@ export function sidebar({ shown, subscriptions, listUrl }: SidebarProps): Html {
       ${loose.map((feed) => feedEntry(shown, feed))}
     </ul>
     <div class="side-foot">
-      <a class="side-link" href="${listUrl}">
+      <a class="side-link" href="/subscriptions">
         ${symbol('settings')}<span class="side-title">Manage subscriptions</span>
       </a>
       <button class="side-link" type="button" data-show-shortcuts hidden>

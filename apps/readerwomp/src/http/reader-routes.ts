@@ -78,7 +78,6 @@ export function readerRoutes({ store, config, syncs, icons }: AppDeps): Hono<Oid
       list: postList(posts, person, shown),
       titleOfFeed: titlesOfFeeds(person, sync.subscriptions),
       calendar: new Calendar(timeZone, new Date()),
-      listUrl: `${config.opmlWompUrl}/lists/${setup.listId}`,
       markedRead: markedReadAt(person, c.req.query('marked')),
     });
     return Promise.resolve(send(c, page));

@@ -3,8 +3,8 @@ import { defineConfig } from 'vite';
 
 /**
  * Builds the browser assets the server-rendered pages link to: one style sheet, the
- * app menu's script and the reader's, under stable names in dist/assets, plus the brand files from
- * src/public at the root of dist.
+ * scripts of the app menu, the reader and the subscriptions, under stable names in dist/assets, plus
+ * the brand files from src/public at the root of dist.
  */
 export default defineConfig({
   root: 'src/client',
@@ -20,6 +20,7 @@ export default defineConfig({
         styles: 'src/client/styles.css',
         'app-menu': 'src/client/app-menu.ts',
         reader: 'src/client/reader/main.ts',
+        subscriptions: 'src/client/subscriptions.ts',
       },
       output: {
         entryFileNames: 'assets/[name].js',

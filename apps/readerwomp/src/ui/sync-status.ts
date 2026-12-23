@@ -55,9 +55,27 @@ function opmlWompProblem({ problem, since }: NonNullable<SyncState['opmlWomp']>,
   if (problem !== 'no-such-list') {
     return failure({ womp: 'OpmlWomp', why, whatToDo: connectAgain(problem) }, ago(since, now));
   }
-  const settings = html`<a class="link" href="/settings">Unlink it in settings</a>`;
-  return notice(html`${why} ${settings}, and choose another one. ${STILL_THERE.OpmlWomp}`);
+  return notice(html`${why} ${chooseAnother()} ${STILL_THERE.OpmlWomp}`);
 }
+
+const chooseAnother = () =>
+  html`<a class="link" href="/settings">Unlink it in settings</a>, and choose another one.`;
+
+/** Why a change to the list did not go through. */
+export function notSaved(problem: ListsProblem): Html {
+  const why = problem === 'unavailable' ? NO_ANSWER : listsProblemText(problem);
+  return notice(
+    html`<p class="font-semibold">This is not saved.</p>
+      <p>
+        ${why}
+        ${problem === 'no-such-list' ? chooseAnother() : connectAgain(problem, '/subscriptions')}
+      </p>`,
+  );
+}
+
+/** A change that was made can show later, because only the answer to it was lost. */
+const NO_ANSWER =
+  'OpmlWomp did not give an answer. Try again in a moment, which does no harm. If OpmlWomp made the change after all, it shows here within a few minutes.';
 
 function riverWompProblem(
   { problem, since }: NonNullable<SyncState['riverWomp']>,
@@ -94,9 +112,13 @@ function followAgain(label: string): Html {
 }
 
 /** For a problem that connecting again can solve. */
-function connectAgain(problem: ListsProblem | RiverProblem): Html | undefined {
+function connectAgain(
+  problem: ListsProblem | RiverProblem,
+  returnTo: '/' | '/subscriptions' = '/',
+): Html | undefined {
   if (problem !== 'disconnected' && problem !== 'not-allowed') return undefined;
-  return html`<a class="link" href="/auth/connect?return_to=%2F">Connect again</a>`;
+  const path = `/auth/connect?return_to=${encodeURIComponent(returnTo)}`;
+  return html`<a class="link" href="${path}">Connect again</a>`;
 }
 
 /** Why the list cannot be read now, unless the sync's status on the same page says it already. */
