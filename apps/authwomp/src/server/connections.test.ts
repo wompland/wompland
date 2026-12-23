@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import type { Client } from '../core/client.ts';
+import { personScopesIn } from '../core/destinations.ts';
 import type { ClientSettings } from './store/clients.ts';
 import type { SignedIn, TestApp } from './testing.ts';
 import {
@@ -190,6 +191,41 @@ describe('the connect page', () => {
     assert.equal(answer.get('error'), 'consent_required');
     const attributes = { result: 'consent_required', client_id: reader.id };
     assert.equal(await t.counted('authwomp.silent_sign_ins', attributes), 1);
+  });
+});
+
+describe('the connect page of an app that manages lists and rivers', () => {
+  const RIVER = 'https://river.example';
+  const ASKED =
+    'opmlwomp.lists.read opmlwomp.lists.write opmlwomp.lists.share riverwomp.rivers.read riverwomp.rivers.write';
+  const scope = `openid offline_access ${ASKED}`;
+
+  beforeEach(() => {
+    registerClient(t, 'confidential', {
+      name: 'RiverWomp',
+      api: { destination: 'riverwomp', address: RIVER },
+    });
+    change(reader, { mayAskFor: personScopesIn(ASKED) });
+  });
+
+  it('says in plain words what it may do at each womp', async () => {
+    const page = await (await visit(authorizeUrl({ scope }))).text();
+    const lines = [...page.matchAll(/<(?:dt|li)[^>]*>([^<\s][^<]*)</g)].map(([, line]) => line);
+    assert.deepEqual(lines, [
+      'In OpmlWomp',
+      'Read your lists, private ones included',
+      'Create lists, and change their feeds and folders',
+      'Let another womp read one of your private lists',
+      'In RiverWomp',
+      'Read your rivers and their posts and icons, private ones included',
+      'Create private rivers, and remove them',
+    ]);
+  });
+
+  it('gets it a token for RiverWomp with only the scopes of RiverWomp', async () => {
+    const { status, body } = await useConnection(await connect(scope), RIVER);
+    assert.equal(status, 200);
+    assert.equal(body['scope'], 'riverwomp.rivers.read riverwomp.rivers.write');
   });
 });
 

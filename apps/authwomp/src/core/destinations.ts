@@ -18,6 +18,21 @@ const MEANINGS: Record<PersonScope, ScopeMeaning & { kind: 'person' }> &
     kind: 'person',
     allows: 'See the names and addresses of your lists',
   },
+  'opmlwomp.lists.read': {
+    destination: 'opmlwomp',
+    kind: 'person',
+    allows: 'Read your lists, private ones included',
+  },
+  'opmlwomp.lists.write': {
+    destination: 'opmlwomp',
+    kind: 'person',
+    allows: 'Create lists, and change their feeds and folders',
+  },
+  'opmlwomp.lists.share': {
+    destination: 'opmlwomp',
+    kind: 'person',
+    allows: 'Let another womp read one of your private lists',
+  },
   'opmlwomp.shared-lists.read': {
     destination: 'opmlwomp',
     kind: 'app',
@@ -28,11 +43,27 @@ const MEANINGS: Record<PersonScope, ScopeMeaning & { kind: 'person' }> &
     kind: 'person',
     allows: 'See the names and addresses of the OPML lists you publish',
   },
+  'riverwomp.rivers.read': {
+    destination: 'riverwomp',
+    kind: 'person',
+    allows: 'Read your rivers and their posts and icons, private ones included',
+  },
+  'riverwomp.rivers.write': {
+    destination: 'riverwomp',
+    kind: 'person',
+    allows: 'Create private rivers, and remove them',
+  },
+  'riverwomp.lists.notify': {
+    destination: 'riverwomp',
+    kind: 'app',
+    allows: 'Say that a list changed',
+  },
 };
 
 export const DESTINATION_LABELS: Record<DestinationName, string> = {
   opmlwomp: 'OpmlWomp',
   tubewomp: 'TubeWomp',
+  riverwomp: 'RiverWomp',
 };
 
 export function isWompScope(name: string): name is WompScope {
