@@ -47,6 +47,18 @@ describe('OPML serialization', () => {
     assert.deepEqual(parseOpml(serializeOpml(list)), list);
   });
 
+  it('reads back a list with no subscriptions', () => {
+    const empty: OpmlSubscriptionList = { title: 'Empty', subscriptions: [] };
+    assert.deepEqual(parseOpml(serializeOpml(empty)), empty);
+  });
+
+  it('refuses a document with no body', () => {
+    assert.throws(
+      () => parseOpml('<opml version="2.0"><head><title>L</title></head></opml>'),
+      /Expected a <body> element/,
+    );
+  });
+
   it('reads nested outlines as one flat list', () => {
     assert.deepEqual(parseOpml(fixture('subscriptions.opml')), {
       title: 'Shared list',

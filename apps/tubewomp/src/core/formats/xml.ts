@@ -35,6 +35,8 @@ export function buildXml(root: XmlNode): string {
 /** The child element `name` of `node`, or an error that names the missing element. */
 export function childElement(node: XmlNode, name: string): XmlNode {
   const child = node[name];
+  // The parser gives an element with nothing in it, such as `<body/>`, as an empty string.
+  if (child === '') return {};
   if (typeof child !== 'object' || child === null || Array.isArray(child)) {
     throw new Error(`Expected a <${name}> element`);
   }
