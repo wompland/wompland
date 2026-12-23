@@ -17,12 +17,10 @@ export interface SyncStatusProps {
 }
 
 /** What ReaderWomp has stored, how fresh that is, and which of the two other womps is failing. */
-export function syncStatus({ state, subscriptions, riverListError, now }: SyncStatusProps): Html {
-  const { opmlWomp, riverWomp, finishedAt } = state;
-  const { feeds, unread } = subscriptions;
-  return html`${opmlWomp && failure({ womp: 'OpmlWomp', why: listsProblemText(opmlWomp.problem) }, ago(opmlWomp.since, now))}
-    ${riverWomp && failure({ womp: 'RiverWomp', why: riverProblemText(riverWomp.problem) }, ago(riverWomp.since, now))}
-    ${riverListError !== null && notice(html`RiverWomp cannot read your list now: ${riverListError}`)}
+export function syncStatus(sync: SyncStatusProps): Html {
+  const { feeds, unread } = sync.subscriptions;
+  const { finishedAt } = sync.state;
+  return html`${syncProblems(sync)}
     <p class="mb-2">
       ReaderWomp has ${countFeeds(feeds.length)} and ${count(unread, 'unread post')} for you.
     </p>
@@ -30,9 +28,20 @@ export function syncStatus({ state, subscriptions, riverListError, now }: SyncSt
       ${
         finishedAt === undefined
           ? 'It is getting your posts for the first time.'
-          : html`It last had everything from RiverWomp ${ago(finishedAt, now)}.`
+          : html`It last had everything from RiverWomp ${ago(finishedAt, sync.now)}.`
       }
     </p>`;
+}
+
+/** Which of the two other womps is failing, if one is. */
+export function syncProblems({
+  state: { opmlWomp, riverWomp },
+  riverListError,
+  now,
+}: Omit<SyncStatusProps, 'subscriptions'>): Html {
+  return html`${opmlWomp && failure({ womp: 'OpmlWomp', why: listsProblemText(opmlWomp.problem) }, ago(opmlWomp.since, now))}
+  ${riverWomp && failure({ womp: 'RiverWomp', why: riverProblemText(riverWomp.problem) }, ago(riverWomp.since, now))}
+  ${riverListError !== null && notice(html`RiverWomp cannot read your list now: ${riverListError}`)}`;
 }
 
 /** Why the list cannot be read now, unless the sync's status on the same page says it already. */

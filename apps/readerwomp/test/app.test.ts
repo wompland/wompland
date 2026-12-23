@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from 'node:test';
 import type { PersonScope } from '@wompland/domain';
 
 import { Store } from '../src/db/store.ts';
+import { FeedIcons } from '../src/feed-icons.ts';
 import { createApp } from '../src/http/app.ts';
 import { OpmlLists } from '../src/opml-lists.ts';
 import { CONNECTION_SCOPES } from '../src/permissions.ts';
@@ -25,6 +26,7 @@ beforeEach(() => {
   opmlWomp = new FakeOpmlWomp();
   riverWomp = new FakeRiverWomp(clock);
   const opmlLists = new OpmlLists(opmlWomp);
+  const rivers = new Rivers(riverWomp);
   app = createApp({
     store,
     config: {
@@ -33,7 +35,8 @@ beforeEach(() => {
     },
     signIn: headerSignIn,
     opmlLists,
-    syncs: new Syncs({ store, opmlLists, rivers: new Rivers(riverWomp), clock }),
+    syncs: new Syncs({ store, opmlLists, rivers, clock }),
+    icons: new FeedIcons(rivers, clock),
   });
 });
 
@@ -258,10 +261,10 @@ describe('posts', () => {
     assert.equal((await submit('/refresh')).location, '/');
   });
 
-  it('come with a refresh, and the pages say how many there are', async () => {
-    for (const path of ['/', '/settings']) {
-      assert.match((await open(path)).body, /has 1 feed and 1 unread post for you[\s\S]*just now/);
-    }
+  it('come with a refresh, and settings say how many there are', async () => {
+    assert.match((await open('/')).body, /Title of hello/);
+    const { body } = await open('/settings');
+    assert.match(body, /has 1 feed and 1 unread post for you[\s\S]*just now/);
   });
 
   it('stay when RiverWomp breaks, and the pages say so and why', async () => {
@@ -269,10 +272,7 @@ describe('posts', () => {
     await submit('/refresh');
     for (const path of ['/', '/settings']) {
       const { body } = await open(path);
-      assert.match(
-        body,
-        /RiverWomp stopped working[\s\S]*did not give an answer[\s\S]*1 unread post/,
-      );
+      assert.match(body, /RiverWomp stopped working[\s\S]*did not give an answer/);
       assert.doesNotMatch(body, /OpmlWomp stopped working/);
     }
     riverWomp.failure = undefined;
@@ -284,7 +284,7 @@ describe('posts', () => {
     opmlWomp.failure = new Response('', { status: 502 });
     await submit('/refresh');
     const { body } = await open('/');
-    assert.match(body, /OpmlWomp stopped working[\s\S]*did not give an answer[\s\S]*1 unread post/);
+    assert.match(body, /OpmlWomp stopped working[\s\S]*did not give an answer/);
     assert.doesNotMatch(body, /RiverWomp stopped working/);
   });
 
@@ -298,7 +298,7 @@ describe('posts', () => {
     connect('bob');
     opmlWomp.lists.bob = [{ id: 'mine', title: 'Mine' }];
     store.setups.linkList(personId('bob'), 'mine');
-    assert.equal((await submit('/refresh', {}, { person: 'bob' })).location, '/');
+    await submit('/refresh', {}, { person: 'bob' });
     assert.match((await open('/', 'bob')).body, /cannot do that yet/);
   });
 });

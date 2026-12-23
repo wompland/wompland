@@ -105,13 +105,27 @@ export class PostRepository {
     this.mark(person, ids, { column: 'starred_at', at: isStarred ? now : undefined });
   }
 
-  /** Marks as read what arrived up to `until`. Later posts stay unread. */
+  /**
+   * Marks as read what arrived up to `until`. Later posts stay unread. `now` is what
+   * `undoMarkAllRead` takes.
+   */
   markAllRead(person: PersonId, scope: PostScope, until: Date, now: Date): void {
     const { sql, params } = allOf([
       ...selected(person, { view: 'unread', scope }),
       { sql: 'received_at <= ?', params: [until.getTime()] },
     ]);
     this.db.run(`UPDATE posts SET read_at = ? WHERE ${sql}`, now.getTime(), ...params);
+  }
+
+  /** How many posts `markAllRead` marked at `markedAt` and are still read. */
+  countMarkedRead(person: PersonId, markedAt: Date): number {
+    const sql = 'SELECT count(*) AS n FROM posts WHERE person = ? AND read_at = ?';
+    return Number(this.db.get(sql, person, markedAt.getTime())?.n);
+  }
+
+  undoMarkAllRead(person: PersonId, markedAt: Date): void {
+    const sql = 'UPDATE posts SET read_at = NULL WHERE person = ? AND read_at = ?';
+    this.db.run(sql, person, markedAt.getTime());
   }
 
   /** The feeds the person follows, by title, with how many posts are unread in each. */
@@ -126,10 +140,11 @@ export class PostRepository {
       .sort((a, b) => a.title.localeCompare(b.title) || a.id - b.id);
   }
 
-  /** The feed's title, also when it has left the list and only starred posts are there of it. */
-  feedTitle(person: PersonId, feedId: number): string | undefined {
-    const row = this.db.get('SELECT title FROM feeds WHERE person = ? AND id = ?', person, feedId);
-    return row?.title as string | undefined;
+  /** A feed of the person's, also when it has left the list and only starred posts are there of it. */
+  feed(person: PersonId, feedId: number): Pick<FollowedFeed, 'id' | 'url' | 'title'> | undefined {
+    const sql = 'SELECT url, title FROM feeds WHERE person = ? AND id = ?';
+    const row = this.db.get(sql, person, feedId);
+    return row && { id: feedId, url: row.url as Url, title: row.title as string };
   }
 
   private mark(

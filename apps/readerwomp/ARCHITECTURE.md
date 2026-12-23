@@ -2,9 +2,9 @@
 
 ReaderWomp is a feed reader built on two other womps. OpmlWomp keeps the list of feeds a person
 follows, and RiverWomp gathers their posts. ReaderWomp keeps a copy of each person's posts, with
-what they read and starred. Today a person can sign in, connect ReaderWomp and choose a list, and
-their posts are synced once a river reads that list. #134 to #136 add the web reader, the API for
-apps such as NetNewsWire, and editing.
+what they read and starred. A person signs in, connects ReaderWomp and chooses a list. Once a river
+reads that list, their posts are synced and they read them on the web. #135 and #136 add the API
+for apps such as NetNewsWire, and editing.
 
 ## Signing in and connecting
 
@@ -147,6 +147,76 @@ the feed is back. While RiverWomp cannot read the list, the page waits for the n
 with that. An answer that fails, a list that is gone and a list that RiverWomp cannot read change
 no feeds and no posts. `syncs` also says which womp fails, why and since when, and the pages show it.
 
+## The web reader
+
+A sidebar of folders and feeds stands beside one list of rows, and a post opens in its row. On a
+phone the sidebar is a drawer. `src/http/reader-routes.ts` has the routes, `src/ui/` the pages and
+`src/client/reader/` the script. The page is made from what the last sync stored and calls no other
+womp, so it opens as usual while one is away, and says which.
+
+### What an address says
+
+The address of the page says which list it shows and which post is open: `view`, `order`, `feed` or
+`folder`, `after` and `post`. `src/list-address.ts` reads and writes it. So a reload and a bookmark
+show the same list.
+
+- **Reload.** The open post is there again at the top of the window, also when it is read by now
+  and the list has only unread posts. When it was far down, the list starts with it. Without an
+  open post the list starts from its top, and posts that were read leave the unread list.
+- **Back** closes the open post. However many posts someone opens after each other, that is one
+  step back. Back from another site shows the page as it was where the browser keeps it.
+
+### What marks a post as read
+
+Opening a post marks it, and so does opening its original. Scrolling past it does not. A post that
+was just read stays in the unread list until the list is loaded again.
+
+The list never changes by itself. While the page is in view, the script asks once a minute how many
+posts arrived after it was loaded, and offers them in a button.
+
+“Mark all read” goes up to `until`, when the newest post had arrived as the page was made. It can be
+undone: every post it marks gets the same `read_at`, and the undo finds them by that. The starred list does not have the
+button, because it would mark posts that this list does not show.
+
+### Without the script
+
+The server makes every page, and each action is a form. Without the script someone can read, mark,
+star, mark all as read and undo it, go to the next posts and refresh. Not there are the shortcuts,
+the offer of new posts, and marking a post as read when its original opens.
+
+### When the network is slow
+
+The page shows a mark at once. `src/client/reader/outbox.ts` keeps it in the browser's storage until
+the server has it, also when the page is closed, and tries again with longer and longer waits. After
+2 seconds the page says how many changes are not saved. Only the last state of a post is kept, so
+sending it twice changes nothing.
+
+### Icons
+
+Pages show feed icons from `/icons/<feed>`, which gives an icon only to someone who has the feed.
+`src/feed-icons.ts` gets them from RiverWomp and keeps them in memory for a day, up to 16 MB. It asks
+for 4 at a time. An icon that takes more than a second, or that RiverWomp does not have, is a letter
+in a colored square. The browser loads only the icons in view and keeps them too.
+
+### Times and days
+
+The list is divided by day, so the server needs the person's time zone. The script puts it in the
+`readerwomp_zone` cookie and loads the page again before it is first shown. Without it, times are
+in UTC.
+
+### Long lists
+
+A page has 50 posts, and the script adds 50 more before the end comes into view. The browser lays out
+only the rows near the window (`content-visibility`), so thousands of rows still scroll well. The row
+heights in `src/client/reader.css` have to be exact for that, or the list jumps.
+
+### Keyboard and screen readers
+
+`src/client/reader/shortcuts.ts` has the keys, which are those of FreshRSS and Google Reader. “?” lists
+them. They do nothing while someone types, with Ctrl, Alt or Cmd, or behind a dialog, and can be
+turned off, because someone who speaks to the computer can press them by accident. Each row's title
+is a button that says whether the post is open. It keeps the focus when the post opens and closes.
+
 ## Without the other womps
 
 ReaderWomp is nothing without OpmlWomp and RiverWomp, so it does not start without their
@@ -155,8 +225,14 @@ addresses, and says which one is missing. Tokens go only to those two origins.
 ## Safety
 
 - Forms accept posts only from ReaderWomp's own origin.
-- Pages have a strict Content Security Policy. Trusted Types are required, with no policy
-  allowed, so no script can write markup.
+- Pages have a strict Content Security Policy: no inline script or style, no frames, and forms only
+  to ReaderWomp and AuthWomp. Trusted Types are required. The reader has one policy, `reader`, for
+  markup from ReaderWomp's own server. Other pages allow none, so no script there can write markup.
+- RiverWomp cleans posts, and `src/post-content.ts` cleans them again with a list of its own. Scripts,
+  frames, forms and styles are taken out. Pictures, video and audio from the web stay.
+- Links in posts open in a new tab without `opener`, and no other site learns the address of a page
+  here. Sites that a post loads pictures from do see that someone loads them.
+- An icon is a stranger's file. It is sent with a policy that lets it do nothing but be a picture.
 - A person's data is keyed by their AuthWomp account id, which never changes.
 
 ## Storage
