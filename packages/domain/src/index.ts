@@ -181,6 +181,19 @@ export interface OpmlListRefusal {
   message: string;
 }
 
+/**
+ * A place in another womp that uses one of a person's OpmlWomp lists. `GET /shared/list-uses` there
+ * answers with `{ uses: ListUse[] }`.
+ */
+export interface ListUse {
+  /** What the person knows it by, when the womp can use a list in more than one place. */
+  title?: string;
+  /** Its page. */
+  url: Url;
+  /** The list, by OpmlWomp's id or by the address it is published at. */
+  list: { id: string } | { url: Url };
+}
+
 /** One of a person's rivers at RiverWomp, in its API. See apps/riverwomp/docs/API.md. */
 export interface RiverSummary {
   /** Never changes. The address does when its slug or its owner's username does. */
@@ -345,7 +358,7 @@ export interface ClientPublicKey {
 }
 
 /** A womp that accepts tokens from other womps. */
-export type DestinationName = 'opmlwomp' | 'tubewomp' | 'riverwomp';
+export type DestinationName = 'opmlwomp' | 'tubewomp' | 'riverwomp' | 'readerwomp';
 
 /** What a womp may do at another one for a person. See docs/authorization.md. */
 export type PersonScope =
@@ -354,8 +367,10 @@ export type PersonScope =
   | 'opmlwomp.lists.write'
   | 'opmlwomp.lists.share'
   | 'tubewomp.titles.read'
+  | 'riverwomp.list-uses.read'
   | 'riverwomp.rivers.read'
-  | 'riverwomp.rivers.write';
+  | 'riverwomp.rivers.write'
+  | 'readerwomp.list-uses.read';
 
 /** What a womp may do at another one as itself, which is never enough to read a person's data. */
 export type AppScope = 'opmlwomp.shared-lists.read' | 'riverwomp.lists.notify';
