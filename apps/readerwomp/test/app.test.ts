@@ -4,7 +4,7 @@ import { beforeEach, describe, it } from 'node:test';
 import { OpmlLists } from '../src/opml-lists.ts';
 import { personId } from '../src/person.ts';
 import { AppLab } from './app-lab.ts';
-import { listFeed } from './support.ts';
+import { headerSignIn, listFeed } from './support.ts';
 
 let lab: AppLab;
 
@@ -18,6 +18,19 @@ describe('someone who is not signed in', () => {
     assert.match(await home.text(), /works like a mailbox/);
     assert.equal((await lab.app.request('/settings')).headers.get('location'), '/auth/login');
     assert.equal(await (await lab.app.request('/healthz')).text(), 'ok');
+  });
+});
+
+describe('with a sign-in server that cannot connect it to other apps', () => {
+  it('says so on every page, and names and offers nothing that cannot work', async () => {
+    lab = new AppLab({ ...headerSignIn, connectsWomps: false });
+    for (const path of ['/', '/setup', '/settings', '/subscriptions']) {
+      const { status, body } = await lab.open(path);
+      assert.equal(status, 200);
+      assert.match(body, /ReaderWomp cannot work here/);
+      assert.doesNotMatch(body, /OpmlWomp|RiverWomp|\/auth\/connect/);
+    }
+    assert.equal((await lab.app.request('/')).headers.get('location'), '/auth/login');
   });
 });
 

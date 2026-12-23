@@ -403,6 +403,16 @@ describe('without a token', () => {
     expect((await make(ada)).river.list.state).toBe('read');
   });
 
+  it('says only that there is no list, with a sign-in server that knows no womps', async () => {
+    authWomp.state = 'no-womps';
+    await follow(ada, 'mine');
+    expect((await make(ada)).river.list).toEqual({
+      state: 'failed',
+      message: 'Could not read the list: HTTP 404',
+    });
+    expect(authWomp.asked).toBe(0);
+  });
+
   it.each(['down', 'not-approved'] as const)(
     'keeps what the owner had while AuthWomp is %s, and notices a list made public',
     async (state) => {

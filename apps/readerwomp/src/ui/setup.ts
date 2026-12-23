@@ -47,6 +47,19 @@ export function connectPage(notice: Html | undefined): Html {
   );
 }
 
+/** What people get where the sign-in server is not AuthWomp, the only one that connects womps. */
+export function cannotConnectPage(): Html {
+  return pageLayout(
+    'Not available',
+    html`${pageHeading('ReaderWomp cannot work here')}
+      <p class="mb-4">
+        ReaderWomp gets its feeds and posts from other apps. The sign-in server here cannot connect
+        it to them.
+      </p>
+      <p>Whoever runs this ReaderWomp can fix that by using AuthWomp as the sign-in server.</p>`,
+  );
+}
+
 export interface ChooseListProps {
   lists: ListSummary[];
   notice?: Html | undefined;

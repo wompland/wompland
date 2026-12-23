@@ -9,7 +9,10 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "@types/oidc-provider": "^9.16.1",
     "authwomp": "workspace:*",
+    "jose": "^6.3.1",
+    "oidc-provider": "^9.16.2",
     "opmlwomp": "workspace:*",
     "readerwomp": "workspace:*",
     "riverwomp": "workspace:*",

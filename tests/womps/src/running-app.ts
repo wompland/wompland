@@ -2,7 +2,6 @@ import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
-import type { AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -20,14 +19,28 @@ const ENTRY: Record<AppName, string> = {
 const START_TIMEOUT_MS = 30_000;
 const POLL_MS = 50;
 
+/**
+ * Each test file runs in a process of its own and has 100 ports to itself. They are below those
+ * that a system gives out by itself, which another process could get before the app starts.
+ */
+let nextPort = 10_000 + (process.pid % 200) * 100;
+
 /** An address on this machine that nothing listens at. An app needs its own before it starts. */
 export async function freeAddress(): Promise<string> {
-  const server = createServer().listen(0);
-  await once(server, 'listening');
-  const { port } = server.address() as AddressInfo;
+  const port = nextPort++;
+  return (await isFree(port)) ? `http://localhost:${port}` : freeAddress();
+}
+
+async function isFree(port: number): Promise<boolean> {
+  const server = createServer().listen(port);
+  try {
+    await once(server, 'listening');
+  } catch {
+    return false;
+  }
   server.close();
   await once(server, 'close');
-  return `http://localhost:${port}`;
+  return true;
 }
 
 export interface ScriptResult {

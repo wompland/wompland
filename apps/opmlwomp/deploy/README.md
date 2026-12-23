@@ -68,6 +68,19 @@ To let people share private lists with RiverWomp:
 3. In `/admin`, approve RiverWomp's request to read the lists that are shared with it. RiverWomp asks
    for that from the version that can read private lists.
 
+## With another sign-in server
+
+OpmlWomp can use any OpenID Connect server that you already run in place of AuthWomp. Register OpmlWomp
+there with the redirect URIs `<APP_URL>/auth/callback` and `<APP_URL>/auth/signed-out`. Then set
+`OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` in `.env`, and skip the step that adds
+OpmlWomp to AuthWomp. What the server must support is in the
+[README of the sign-in client](../../../packages/oidc-client/README.md#with-another-sign-in-server).
+
+**That server decides who gets in.** OpmlWomp lets in everyone it signs in. With a public server, that
+is everybody who has an account there.
+
+OpmlWomp then works alone. The settings for other womps do nothing.
+
 ## Going back to an older version
 
 Private lists stay hidden in versions that do not know them, from 1.5.2 back. Their owners do not

@@ -66,7 +66,7 @@ function appMenu(): Html {
       class="border-base-content bg-base-100 text-base-content fixed inset-auto top-18 right-4 max-h-[calc(100vh-6rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto border-2"
     >
       <ul
-        class="border-base-content grid grid-cols-3 gap-1 border-b-2 p-3"
+        class="border-base-content grid grid-cols-3 gap-1 border-b-2 p-2"
         data-app-menu="apps"
         hidden
       ></ul>

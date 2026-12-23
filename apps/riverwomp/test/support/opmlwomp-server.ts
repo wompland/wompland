@@ -89,9 +89,9 @@ export class OpmlWompServer extends Site {
   }
 }
 
-/** AuthWomp as RiverWomp asks it for a token of its own. */
+/** AuthWomp as RiverWomp asks it for a token of its own, or a server that knows no womps. */
 export class TokenIssuer {
-  state: 'approved' | 'not-approved' | 'down' = 'approved';
+  state: 'approved' | 'not-approved' | 'down' | 'no-womps' = 'approved';
   asked = 0;
 
   readonly #fetch: typeof fetch = (input, init) => {
@@ -102,6 +102,7 @@ export class TokenIssuer {
       const endpoints = {
         authorization_endpoint: `${ISSUER}/authorize`,
         jwks_uri: `${ISSUER}/jwks`,
+        scopes_supported: this.state === 'no-womps' ? ['openid'] : ['opmlwomp.shared-lists.read'],
       };
       return Promise.resolve(
         Response.json({ issuer: ISSUER, token_endpoint: `${ISSUER}/token`, ...endpoints }),

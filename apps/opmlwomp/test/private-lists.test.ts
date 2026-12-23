@@ -39,7 +39,7 @@ let app: ReturnType<typeof createApp>;
 /** The path of Ann's list “Blogs”, which has one feed. */
 let blogs: string;
 
-function start(settings: Record<string, string> = {}): void {
+function start(settings: Record<string, string> = {}, signIn = headerSignIn): void {
   app = createApp({
     store,
     config: loadConfig({
@@ -53,7 +53,7 @@ function start(settings: Record<string, string> = {}): void {
       asked.push(...urls);
       return Promise.resolve([]);
     },
-    signIn: headerSignIn,
+    signIn,
     rssCloud: {
       pleaseNotifyUrl: 'https://cloud.example/pleaseNotify',
       linkHeader: (path) => `<https://cloud.example/websub>; rel="hub", <${path}>; rel="self"`,
@@ -288,6 +288,16 @@ describe('the page of a private list', () => {
     assert.match(await pageOf(blogs), /cannot read this list[\s\S]*Let RiverWomp read it/);
     await share();
     assert.match(await pageOf(blogs), /can read this list[\s\S]*Stop RiverWomp/);
+  });
+
+  it('offers and asks no womp when the sign-in server cannot connect them', async () => {
+    await share();
+    start({}, { ...headerSignIn, connectsWomps: false });
+    asked = [];
+    const page = await pageOf(blogs);
+    assert.match(page, /Only you can read this list/);
+    assert.doesNotMatch(page, /RiverWomp/);
+    assert.deepEqual(asked, []);
   });
 
   it('offers no womp when the settings name none', async () => {

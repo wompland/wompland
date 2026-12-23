@@ -6,6 +6,7 @@ import { CONNECTION_SCOPES } from '../src/permissions.ts';
 import { personId } from '../src/person.ts';
 import { Rivers } from '../src/rivers.ts';
 import { Syncs } from '../src/syncs.ts';
+import type { SignIn } from '../src/http/app.ts';
 import { FakeRiverWomp } from './fake-river-womp.ts';
 import { APP_URL, labApp, RIVERWOMP_URL } from './lab-app.ts';
 import { FakeOpmlWomp } from './support.ts';
@@ -25,13 +26,13 @@ export class AppLab {
   readonly riverWomp = new FakeRiverWomp(clock);
   readonly app: ReturnType<typeof labApp>;
 
-  constructor() {
+  constructor(signIn?: SignIn) {
     const { store, opmlWomp, riverWomp } = this;
     riverWomp.rivers = [];
     riverWomp.canRead = (listUrl) => opmlWomp.isReadableFor(RIVERWOMP_URL, listUrl);
     const opmlLists = new OpmlLists(opmlWomp);
     const syncs = new Syncs({ store, opmlLists, rivers: new Rivers(riverWomp), clock });
-    this.app = labApp({ store, opmlWomp, riverWomp, syncs, clock });
+    this.app = labApp({ store, opmlWomp, riverWomp, syncs, clock, ...(signIn && { signIn }) });
   }
 
   connect(person: string, scopes: PersonScope[] = CONNECTION_SCOPES): void {

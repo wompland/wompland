@@ -4,9 +4,11 @@ import { Hono } from 'hono';
 import type { JWTPayload } from 'jose';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { OidcConfig } from './config.ts';
-import type { NewConnection, OidcEnv, SignedInUser } from './oidc-client.ts';
+import type { NewConnection, OidcEnv } from './oidc-client.ts';
 import { OidcClient } from './oidc-client.ts';
 import { Sealer } from './sealed.ts';
+import type { SignedInUser } from './session.ts';
+import { WOMP_SCOPES } from './testing.ts';
 
 const ISSUER = 'https://auth.example';
 const APP_URL = 'https://app.example';
@@ -55,6 +57,7 @@ class FakeProvider {
         authorization_endpoint: `${ISSUER}/authorize`,
         token_endpoint: `${ISSUER}/token`,
         jwks_uri: `${ISSUER}/jwks`,
+        scopes_supported: ['openid', 'offline_access', ...WOMP_SCOPES],
         ...(this.listsApps ? { wompland_apps_endpoint: `${ISSUER}/apps` } : {}),
         ...(this.endSession ? { end_session_endpoint: `${ISSUER}/end-session` } : {}),
       });

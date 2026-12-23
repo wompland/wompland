@@ -55,7 +55,7 @@ async function get(path: string): Promise<Response | undefined> {
 function appEntry(app: MenuApp): HTMLElement {
   const link = create(
     'a',
-    'flex flex-col items-center gap-2 px-1 py-3 text-center text-small hover:bg-base-200',
+    'flex flex-col items-center gap-2 py-3 text-center text-small hover:bg-base-200',
     app.logo === undefined ? initial(app) : logo(app.logo),
     create('span', 'max-w-full break-words', app.name),
   );

@@ -7,6 +7,14 @@ export const OPML_WOMP = 'https://opml.example';
 export const RIVER_WOMP = 'https://river.example';
 /** RiverWomp's client id, and so the subject of its own tokens. */
 export const RIVER_WOMP_ID = 'river-client';
+/** What AuthWomp lists besides the scopes of OpenID Connect, as far as the tests need it. */
+export const WOMP_SCOPES = [
+  'opmlwomp.titles.read',
+  'opmlwomp.lists.read',
+  'opmlwomp.shared-lists.read',
+  'riverwomp.rivers.read',
+  'tubewomp.titles.read',
+];
 export const ADA = '6f1c0b52-ada';
 
 export function configOf(appUrl: string, clientId: string, issuer = ISSUER): OidcConfig {
@@ -65,6 +73,7 @@ export class FakeKeyServer {
         authorization_endpoint: `${ISSUER}/authorize`,
         token_endpoint: `${ISSUER}/token`,
         jwks_uri: `${ISSUER}/jwks`,
+        scopes_supported: WOMP_SCOPES,
       }),
     );
   };

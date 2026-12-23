@@ -107,6 +107,20 @@ Reading 2,300 feeds of 57 KB took 7 seconds of processor time in all.
 The full texts make the database about a quarter larger. With 329 public feeds of personal blogs, of
 which 241 had 1,955 posts from the last 30 days, it went from 10.1 to 12.5 MB.
 
+## With another sign-in server
+
+RiverWomp can use any OpenID Connect server that you already run in place of AuthWomp. Register RiverWomp
+there with the redirect URIs `<APP_URL>/auth/callback` and `<APP_URL>/auth/signed-out`. Then set
+`OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` in `.env`, and skip the step that adds
+RiverWomp to AuthWomp. What the server must support is in the
+[README of the sign-in client](../../../packages/oidc-client/README.md#with-another-sign-in-server).
+
+**That server decides who gets in.** RiverWomp lets in everyone it signs in. With a public server, that
+is everybody who has an account there.
+
+RiverWomp then works alone. People type the address of any public list, and the settings for other womps
+do nothing.
+
 ## Going back to an older version
 
 Versions up to 1.10.0 do not know private rivers or private lists. After going back to one of them:

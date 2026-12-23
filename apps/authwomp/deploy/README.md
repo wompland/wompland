@@ -97,7 +97,7 @@ ssh wompland01web 'docker compose --project-directory /opt/stacks/authwomp logs 
 2. Restart every other Womp, so that none goes on trusting the old key from memory:
 
    ```sh
-   ssh wompland01web 'for app in opmlwomp riverwomp tubewomp; do docker compose --project-directory /opt/stacks/$app restart; done'
+   ssh wompland01web 'for app in opmlwomp readerwomp riverwomp tubewomp; do docker compose --project-directory /opt/stacks/$app restart; done'
    ```
 
 3. Find out how it leaked. The same database holds accounts and hashed secrets.

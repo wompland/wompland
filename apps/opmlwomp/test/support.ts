@@ -32,6 +32,7 @@ export const headerSignIn: SignIn = {
     c.set('caller', { clientId });
     return next();
   },
+  connectsWomps: true,
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
 };
 

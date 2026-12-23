@@ -54,24 +54,25 @@ export class Declaration {
     this.wompScopes = (declared.wompScopes ?? []).join(' ');
   }
 
-  /** The `scope` of a sign-in. */
-  get signInScope(): string {
-    return [...SIGN_IN_SCOPES, ...(this.#declared.wompScopes ?? [])].join(' ');
+  /** The scopes of a sign-in. */
+  get signInScopes(): string[] {
+    return [...SIGN_IN_SCOPES, ...(this.#declared.wompScopes ?? [])];
   }
 
-  /** The `scope` of a request to connect the womp. */
-  get connectScope(): string {
-    return ['openid', CONNECT_SCOPE, ...this.#connectionScopes].join(' ');
+  /** The scopes of a request to connect the womp. */
+  get connectScopes(): string[] {
+    return ['openid', CONNECT_SCOPE, ...this.#connectionScopes];
   }
 
   /**
    * What a connection may do, from the `scope` that the provider granted. Undefined when it
-   * signed the person in without connecting the womp.
+   * signed the person in without connecting the womp, or allows none of what it asks for.
    */
   connectionScopesIn(granted: string): PersonScope[] | undefined {
     const scopes = granted.split(' ');
     if (!scopes.includes(CONNECT_SCOPE)) return undefined;
-    return this.#connectionScopes.filter((scope) => scopes.includes(scope));
+    const allowed = this.#connectionScopes.filter((scope) => scopes.includes(scope));
+    return allowed.length === 0 ? undefined : allowed;
   }
 
   get #connectionScopes(): PersonScope[] {
@@ -92,7 +93,7 @@ export class Declaration {
       ...(app.logoPath === undefined ? {} : { logo_uri: appUrl + app.logoPath }),
       redirect_uris: [redirectUri],
       scope: [
-        this.signInScope,
+        ...this.signInScopes,
         ...this.#connectionScopes,
         ...appScopes,
         ...(this.#connectionScopes.length > 0 ? [CONNECT_SCOPE] : []),

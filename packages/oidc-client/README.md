@@ -1,10 +1,10 @@
 # @wompland/oidc-client
 
-Signs people in to a womp with AuthWomp, the WompLand OpenID Connect
-provider. It uses the authorization code flow with PKCE, `state` and `nonce`,
-verifies the ID token against the provider's keys, and keeps who signed in in
-a sealed (encrypted and signed) session cookie for seven days. The womp needs
-no session table.
+Signs people in to a womp with AuthWomp, the WompLand OpenID Connect provider, or with
+[another sign-in server](#with-another-sign-in-server). It uses the authorization code
+flow with PKCE, `state` and `nonce`, verifies the ID token against the provider's keys,
+and keeps who signed in in a sealed (encrypted and signed) session cookie for seven days.
+The womp needs no session table.
 
 AuthWomp decides who may use the womp, from the groups an admin chose for it.
 A request that comes more than 5 seconds after the last answer asks AuthWomp again with a
@@ -200,6 +200,11 @@ const signIn = new OidcClient({
 - `{ refreshToken }` is the grant for `forPerson`. A `TokenRefusedError` with the code
   `invalid_grant` means that the person has to connect again.
 
+With a sign-in server that is not AuthWomp, womps cannot call each other. `signInGrant` then gives
+nothing, a call throws `NoWompTokensError`, and `/auth/connect` comes back with `not-allowed`.
+`signIn.connectsWomps` says so, to leave what needs other womps out of a page. It is true until the
+server has first answered.
+
 ## Taking calls from other womps
 
 ```ts
@@ -226,6 +231,51 @@ still has to check that the item belongs to the person, or is shared with the ap
 Tokens are checked here, against AuthWomp's published keys. The keys are fetched every
 10 minutes, and when a token names a new one. A short AuthWomp outage stops nothing.
 
+## With another sign-in server
+
+The womp can sign people in with any OpenID Connect server. Register the womp there, as a web
+application with a secret:
+
+| Setting on the server          | Value                             |
+| ------------------------------ | --------------------------------- |
+| Redirect URI                   | `<APP_URL>/auth/callback`         |
+| Redirect URI after signing out | `<APP_URL>/auth/signed-out`       |
+| Grant types                    | Authorization code, refresh token |
+| How the womp proves who it is  | `client_secret_basic`             |
+
+Then set `OIDC_ISSUER` to the server's address, and `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` to
+what it gave you.
+
+**That server decides who gets in.** A womp lets in everyone the server signs in, and has no list
+of its own. With a public server, that is everybody who has an account there. Limit it on the
+server.
+
+The server must have:
+
+- a discovery document at `/.well-known/openid-configuration`
+- the authorization code flow with PKCE (`S256`)
+- ID tokens signed with RS256. They may leave out the key id when the server has one signing key
+- tokens that fit in a cookie: about 4 KB for the ID token and the refresh token together
+
+These make it better:
+
+| The server                           | What the womp does                                                                                             |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Gives refresh tokens                 | Someone stays signed in for 7 days, or until the server says no                                                |
+| Gives them only for `offline_access` | Asks for it, when `scopes_supported` lists it, and for the person's consent when the server gives none without |
+| Gives none                           | Signs the person in again after 15 minutes, without a click if the server knows them                           |
+| Replaces a refresh token on each use | Keeps the sessions in `<file>.sessions`, beside its own secrets, so that they outlast a restart                |
+| Has `prompt=none`                    | Signs people in silently, if the womp does that                                                                |
+| Gives a name only at `/userinfo`     | Asks there once, at sign-in                                                                                    |
+
+A username comes from `preferred_username`, in lower case. One with other characters than letters,
+digits, `.`, `_` and `-`, such as an email address, is not used, and public addresses then have the
+account id. Someone's new name or username arrives when the server sends a new ID token, or at
+their next sign-in.
+
+Calls between womps, connections and the menu of apps need AuthWomp. The womp sees that from
+`scopes_supported`: it asks only for the womp scopes listed there.
+
 ## Configuration
 
 A womp needs only two addresses. Set them, start the womp, and then add it by its address in
@@ -233,10 +283,10 @@ AuthWomp's `/admin`, where you also choose who may use it and approve what it as
 
 | Variable             | Meaning                                                                                                                    |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `OIDC_ISSUER`        | AuthWomp's URL, such as `https://auth.wompland.com`.                                                                       |
+| `OIDC_ISSUER`        | AuthWomp's URL, such as `https://auth.wompland.com`, or that of another sign-in server.                                    |
 | `APP_URL`            | The womp's public URL, such as `https://tube.wompland.com`. Tokens from other womps must name it.                          |
 | `OIDC_CLIENT_ID`     | Only for a womp that was given a client id. Default: the address of its document.                                          |
-| `OIDC_CLIENT_SECRET` | Only for a womp that was given a secret, such as by a sign-in server that is not AuthWomp.                                 |
+| `OIDC_CLIENT_SECRET` | Only for a womp that was given a secret. A sign-in server that is not AuthWomp always gives one.                           |
 | `SESSION_SECRET`     | Only to use one of your own: at least 32 random characters. Without it the womp makes one. Changing it signs everyone out. |
 
 Sign-in is off when none of these are set, and the womp refuses to start when

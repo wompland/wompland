@@ -50,6 +50,19 @@ Do this once, before the first deploy.
 TubeWomp needs only AuthWomp, and uses no other womp. RiverWomp can offer people the
 OPML lists they publish in TubeWomp.
 
+## With another sign-in server
+
+TubeWomp can use any OpenID Connect server that you already run in place of AuthWomp. Register TubeWomp
+there with the redirect URIs `<APP_URL>/auth/callback` and `<APP_URL>/auth/signed-out`. Then set
+`OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` in `.env`, and skip the step that adds
+TubeWomp to AuthWomp. What the server must support is in the
+[README of the sign-in client](../../../packages/oidc-client/README.md#with-another-sign-in-server).
+
+**That server decides who gets in.** TubeWomp lets in everyone it signs in. With a public server, that
+is everybody who has an account there.
+
+Each account has its own pipes. Changing to another server later gives everyone a new account.
+
 ## Backups
 
 `data/tubewomp.db` holds every pipe, run and published result. web01's daily

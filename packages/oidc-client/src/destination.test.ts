@@ -16,6 +16,7 @@ import {
   RIVER_WOMP,
   RIVER_WOMP_ID,
   TestClock,
+  WOMP_SCOPES,
 } from './testing.ts';
 
 const ADAS_GRANT: Grant = { refreshToken: 'refresh-ada' };
@@ -255,6 +256,7 @@ async function redirectingServer(test: TestContext) {
         authorization_endpoint: `${origin}/authorize`,
         token_endpoint: `${origin}/token`,
         jwks_uri: `${origin}/jwks`,
+        scopes_supported: WOMP_SCOPES,
       };
       response.end(JSON.stringify(endpoints));
       return;
