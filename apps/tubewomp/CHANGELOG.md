@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/wompland/wompland/compare/tubewomp-v1.14.3...tubewomp-v1.15.0) (2026-12-23)
+
+
+### Features
+
+* **tubewomp:** sign in with your own OpenID Connect server ([98b0914](https://github.com/wompland/wompland/commit/98b09147a7831375d4dddeed56d7bb6c4b668057))
+
 ## [1.14.3](https://github.com/wompland/wompland/compare/tubewomp-v1.14.2...tubewomp-v1.14.3) (2026-12-23)
 
 
