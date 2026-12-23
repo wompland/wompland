@@ -23,7 +23,7 @@ import { sharedRoutes } from './shared.ts';
 /** The part of the sign-in client the app uses. */
 export type SignIn = Pick<
   OidcClient,
-  'routes' | 'requireUser' | 'signedIn' | 'requirePersonToken' | 'requireAppToken'
+  'routes' | 'requireUser' | 'signedIn' | 'requirePersonToken' | 'requireAppToken' | 'connectsWomps'
 >;
 
 /** What is wrong with the feeds and lists at these addresses, as far as is known. */

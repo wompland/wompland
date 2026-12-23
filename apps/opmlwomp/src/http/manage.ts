@@ -40,7 +40,7 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /** The pages where a person sees and changes their own lists, with what is in them. */
 export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
-  const { store, config, findProblems } = deps;
+  const { store, config, findProblems, signIn } = deps;
   const { lists } = store;
   const editor = new ListEditor(deps);
 
@@ -62,9 +62,13 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
   };
   const addressOf = (c: Context, list: List) => serverOrigin(c, config) + editor.pathOf(list);
 
+  /** With a sign-in server that knows no womps, this one works as if it were alone. */
+  const isAlone = () => signIn?.connectsWomps === false;
+
   /** Asking about the feeds of a list tells RiverWomp what is in it. */
   const riverWompMayRead = (list: List) =>
-    !list.isPrivate || wompsReading(list, deps).some(({ url }) => url === config.riverWompOrigin);
+    !isAlone() &&
+    (!list.isPrivate || wompsReading(list, deps).some(({ url }) => url === config.riverWompOrigin));
 
   /** The page works without them, so a failure to learn them is only logged. */
   async function problemsIn(list: List, { subscriptions, folders, includes }: ListContents) {
@@ -96,7 +100,7 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
           address: addressOf(c, list),
           contents,
           problems,
-          womps: config.sharingWomps,
+          womps: isAlone() ? [] : config.sharingWomps,
           readers: wompsReading(list, deps),
         },
         state,
