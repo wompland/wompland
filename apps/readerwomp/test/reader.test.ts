@@ -209,6 +209,34 @@ describe('marking posts', () => {
   });
 });
 
+describe('what a page says about its state', () => {
+  beforeEach(publishSome);
+
+  const folderIsOpen = (page: string) =>
+    /class="folder-toggle"[^>]*aria-expanded="(\w*)"/.exec(page)![1];
+
+  it('a folder stays closed when its posts are shown', async () => {
+    assert.equal(folderIsOpen(await open('/?folder=News+%26+more')), 'false');
+  });
+
+  it('the folder of the feed that is shown is open', async () => {
+    const { id } = lab.subscriptions().feeds.find(({ url }) => url === 'https://a.example/')!;
+    assert.equal(folderIsOpen(await open(`/?feed=${id}`)), 'true');
+  });
+
+  it('a post is open, read and starred, or not', async () => {
+    const [post] = lab.store.posts.ids(ADA, { view: 'all', scope: { kind: 'everything' } });
+    const states = async (path: string) => {
+      const row = (await open(path)).split(`id="post-${post}"`)[1]!.split('<li')[0]!;
+      return [...row.matchAll(/aria-(?:pressed|expanded)="(\w*)"/g)].map(([, state]) => state);
+    };
+    assert.deepEqual(await states('/?view=all'), ['false', 'false', 'false']);
+    lab.store.posts.setRead(ADA, [post!], true, lab.now);
+    lab.store.posts.setStarred(ADA, [post!], true, lab.now);
+    assert.deepEqual(await states(`/?view=all&post=${post}`), ['true', 'true', 'true']);
+  });
+});
+
 describe('new posts', () => {
   beforeEach(publishSome);
 

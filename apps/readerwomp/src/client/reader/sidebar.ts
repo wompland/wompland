@@ -28,7 +28,6 @@ export function startSidebar(): void {
 
 function setOpen(folder: HTMLElement, isOpen: boolean): void {
   folder.querySelector('.folder-toggle')!.ariaExpanded = String(isOpen);
-  folder.querySelector<HTMLElement>('ul')!.hidden = !isOpen;
 }
 
 /** A post of the feed was read, or is unread again. */
