@@ -66,6 +66,98 @@ export interface PublishedOpmlList {
   url: Url;
 }
 
+/** One of a person's lists at OpmlWomp, in its API. See apps/opmlwomp/docs/API.md. */
+export interface OpmlListSummary {
+  /** Never changes. The slug and the address do when the person or their username is renamed. */
+  id: string;
+  title: string;
+  slug: string;
+  /** Where it is published. */
+  url: Url;
+  /** When the list or anything in it last changed, in ISO 8601. */
+  updatedAt: string;
+  feedCount: number;
+}
+
+/** A list with everything in it, each part by title. */
+export interface OpmlListContents extends OpmlListSummary {
+  folders: OpmlListFolder[];
+  feeds: OpmlListFeed[];
+  /** Other lists it includes. Readers fetch their feeds from `url`. */
+  includes: OpmlListInclude[];
+}
+
+/** A folder keeps its id when it is renamed. No two in a list have the same title. */
+export interface OpmlListFolder {
+  id: string;
+  title: string;
+}
+
+/** A feed keeps its id when it is renamed or moved. No two in a list have the same `feedUrl`. */
+export interface OpmlListFeed extends Subscription {
+  id: string;
+  description?: string;
+  /** Null when it is in no folder. */
+  folderId: string | null;
+}
+
+export interface OpmlListInclude {
+  id: string;
+  title: string;
+  url: Url;
+}
+
+/** A folder of the list by id, or by title, which makes the folder when the list has none. */
+export type FolderChoice = { id: string } | { title: string };
+
+export interface NewOpmlList {
+  title: string;
+  /** Made from the title when it is left out. */
+  slug?: string;
+}
+
+export interface NewOpmlListFeed {
+  /** Any web address: of a feed, of a site that has one, or of another list. */
+  address: string;
+  /** For the feed, not for another list. */
+  folder?: FolderChoice;
+}
+
+/** What to change about a feed. What is left out stays. */
+export interface OpmlListFeedChanges {
+  title?: string;
+  /** Null takes it out of its folder. */
+  folder?: FolderChoice | null;
+}
+
+/** What came of adding an address to a list. */
+export type OpmlListAddition =
+  /** `filed` is a feed the list had in no folder, and now has in one. `kept` changed nothing. */
+  | { kind: 'feed'; outcome: 'added' | 'filed' | 'kept'; feed: OpmlListFeed }
+  | { kind: 'include'; outcome: 'added' | 'kept'; include: OpmlListInclude }
+  /** Nothing was added, because there are several feeds. Add one by its `feedUrl`. */
+  | { kind: 'choices'; choices: Subscription[] };
+
+/** Why OpmlWomp's API did not do what it was asked. */
+export interface OpmlListRefusal {
+  error:
+    | 'invalid-request'
+    | 'no-such-list'
+    | 'no-such-feed'
+    | 'no-such-folder'
+    /** The slug of a list, or the title of a folder. */
+    | 'taken'
+    | 'list-full'
+    /** Nothing to add was found at the address. */
+    | 'nothing-found'
+    /** The address is the list's own. */
+    | 'includes-itself'
+    | 'too-large'
+    | 'failed';
+  /** In words for the person. */
+  message: string;
+}
+
 /**
  * What a womp says about itself, for an admin of AuthWomp to approve. The names are those of
  * OAuth client metadata (RFC 7591). See docs/app-registration.md.

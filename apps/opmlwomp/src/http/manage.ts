@@ -8,8 +8,7 @@ import { ListFullError, type AddOutcome, type List, type ListContents } from '..
 import { DiscoveryError } from '../discover/discover.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import { parseListForm, type ListDraft, type ListForm } from '../list-draft.ts';
-import { listPath, parseListPath } from '../list-path.ts';
-import type { OpmlInclude } from '../opml/opml-list.ts';
+import { BlankTitleError, IncludesItselfError, ListEditor } from '../list-editor.ts';
 import { NotOpmlError, readOpml } from '../opml/read-opml.ts';
 import type { OwnerId } from '../owner.ts';
 import { cleanTitle, parseSubscription, type Feed } from '../subscription.ts';
@@ -38,14 +37,10 @@ type ManageContext = Context<ManageEnv>;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 /** The pages where a person sees and changes their own lists, with what is in them. */
-export function manageRoutes({
-  store,
-  config,
-  discover,
-  findProblems,
-  rssCloud,
-}: AppDeps): Hono<ManageEnv> {
-  const { lists, usernames } = store;
+export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
+  const { store, config, findProblems } = deps;
+  const { lists } = store;
+  const editor = new ListEditor(deps);
 
   const page = (c: Context, body: Html, status: 200 | 400 | 404 | 409 | 413 | 500 = 200) => {
     setPageHeaders(c, pageCsp(config.signIn?.issuer));
@@ -59,21 +54,11 @@ export function manageRoutes({
   const ownInclude = (c: ManageContext, list: List) =>
     lists.getInclude(list, c.req.param('includeId') ?? '');
   /** The folder a form names, where blank is none. */
-  const chosenFolder = (list: List, id: string) =>
-    id === '' ? undefined : lists.getFolder(list, id);
-  const pathOf = ({ owner, slug }: List) => listPath(usernames.publicNameOf(owner), slug);
-  const addressOf = (c: Context, list: List) => serverOrigin(c, config) + pathOf(list);
-  /** Whether the list is published at that address, under any name its owner has held. */
-  const includesItself = (c: Context, list: List, { url }: OpmlInclude) => {
-    const { host, pathname } = new URL(url);
-    const named = parseListPath(pathname);
-    return (
-      host === new URL(serverOrigin(c, config)).host &&
-      named?.slug === list.slug &&
-      usernames.ownerNamed(named.name) === list.owner
-    );
+  const chosenFolder = (form: Record<string, unknown>) => {
+    const id = text(form, 'folder');
+    return id === '' ? undefined : { id };
   };
-  const announceChange = (list: List) => rssCloud?.announceChange(pathOf(list));
+  const addressOf = (c: Context, list: List) => serverOrigin(c, config) + editor.pathOf(list);
 
   /** The page works without them, so a failure to learn them is only logged. */
   async function problemsIn({ subscriptions, folders, includes }: ListContents) {
@@ -127,65 +112,32 @@ export function manageRoutes({
     again: (form: TitleForm, status: 400 | 409) => Response | Promise<Response>,
   ): Promise<Response> {
     const title = cleanTitle(text(await c.req.parseBody(), 'title'));
-    if (title === '') return again({ title, error: 'Enter a title.' }, 400);
     try {
       save(title);
     } catch (error) {
+      if (error instanceof BlankTitleError) return again({ title, error: error.message }, 400);
       if (!(error instanceof ConflictError || error instanceof ListFullError)) throw error;
       return again({ title, error: error.message }, 409);
     }
-    announceChange(list);
     return c.redirect(`/lists/${list.id}`, 303);
   }
 
-  /** Gives feeds or other lists to the list with `add`, and says on its page what came of it. */
-  function addToList(
+  const showAdded = (c: Context, list: List, outcome: AddOutcome) =>
+    c.redirect(`/lists/${list.id}?${outcomeQuery(outcome)}`, 303);
+
+  /** Shows the list again with why nothing was added to it. */
+  function showNotAdded(
     c: Context,
     list: List,
-    add: () => AddOutcome,
-    whenFull: (message: string) => ListPageState,
-  ): Response | Promise<Response> {
-    try {
-      const outcome = add();
-      if (outcome.changed) announceChange(list);
-      return c.redirect(`/lists/${list.id}?${outcomeQuery(outcome)}`, 303);
-    } catch (error) {
-      if (!(error instanceof ListFullError)) throw error;
-      return showList(c, list, { status: 409, ...whenFull(error.message) });
+    error: unknown,
+    stateFor: (message: string) => ListPageState,
+  ): Promise<Response> {
+    const isFull = error instanceof ListFullError;
+    if (!(isFull || error instanceof DiscoveryError || error instanceof IncludesItselfError)) {
+      throw error;
     }
+    return showList(c, list, { status: isFull ? 409 : 400, ...stateFor(error.message) });
   }
-
-  const addFeeds = (
-    c: Context,
-    list: List,
-    feeds: Feed[],
-    tried: { typed?: string; folderId: string },
-  ) =>
-    addToList(
-      c,
-      list,
-      () => lists.addFeeds(list, feeds, chosenFolder(list, tried.folderId)),
-      (addError) => ({ ...tried, addError }),
-    );
-
-  const includeList = (
-    c: Context,
-    list: List,
-    other: OpmlInclude,
-    tried: { typed: string; folderId: string },
-  ) =>
-    includesItself(c, list, other)
-      ? showList(c, list, {
-          status: 400,
-          ...tried,
-          addError: 'That is this list’s own address. A list cannot include itself.',
-        })
-      : addToList(
-          c,
-          list,
-          () => lists.include(list, other),
-          (addError) => ({ ...tried, addError }),
-        );
 
   const routes = new Hono<ManageEnv>();
   routes.onError((error, c) => {
@@ -223,8 +175,7 @@ export function manageRoutes({
   routes.post('/lists/:id', (c) => {
     const list = ownList(c);
     const save = (draft: ListDraft) => {
-      lists.update(list, draft);
-      announceChange({ ...list, ...draft });
+      editor.update(list, draft);
       return list.id;
     };
     return submitList(c, save, (form) => editListPage(form, list.id));
@@ -248,17 +199,14 @@ export function manageRoutes({
     const list = ownList(c);
     const form = await c.req.parseBody();
     const tried = { typed: text(form, 'address'), folderId: text(form, 'folder') };
-    // Looking can take seconds, so a folder that is not there is refused first.
-    chosenFolder(list, tried.folderId);
+    const wanted = { address: tried.typed, folder: chosenFolder(form) };
     try {
-      const found = await discover(tried.typed);
-      if (found.kind === 'list') return await includeList(c, list, found.include, tried);
-      return found.feeds.length === 1
-        ? await addFeeds(c, list, found.feeds, tried)
-        : showList(c, list, { ...tried, found: found.feeds });
+      const added = await editor.addFrom(list, wanted, serverOrigin(c, config));
+      return added.kind === 'choices'
+        ? await showList(c, list, { ...tried, found: added.feeds })
+        : showAdded(c, list, added.outcome);
     } catch (error) {
-      if (!(error instanceof DiscoveryError)) throw error;
-      return showList(c, list, { status: 400, ...tried, addError: error.message });
+      return showNotAdded(c, list, error, (addError) => ({ ...tried, addError }));
     }
   });
   routes.post('/lists/:id/feeds', async (c) => {
@@ -267,23 +215,24 @@ export function manageRoutes({
     const { feed = [] } = form;
     const chosen = [feed].flat().flatMap((value) => chosenFeed(value) ?? []);
     if (chosen.length === 0) return c.redirect(`/lists/${list.id}`, 303);
-    return addFeeds(c, list, chosen, { folderId: text(form, 'folder') });
+    try {
+      return showAdded(c, list, editor.addFeeds(list, chosen, chosenFolder(form)));
+    } catch (error) {
+      const folderId = text(form, 'folder');
+      return showNotAdded(c, list, error, (addError) => ({ folderId, addError }));
+    }
   });
   routes.post('/lists/:id/import', async (c) => {
     const list = ownList(c);
     const { file } = await c.req.parseBody();
     try {
       const opml = readOpml(file instanceof File ? await file.text() : '');
-      const includes = opml.includes.filter((other) => !includesItself(c, list, other));
-      return await addToList(
-        c,
-        list,
-        () => lists.importOpml(list, { ...opml, includes }),
-        (importError) => ({ importError }),
-      );
+      return showAdded(c, list, editor.importOpml(list, opml, serverOrigin(c, config)));
     } catch (error) {
-      if (!(error instanceof NotOpmlError)) throw error;
-      return showList(c, list, { status: 400, importError: 'Choose an OPML file.' });
+      if (error instanceof NotOpmlError) {
+        return showList(c, list, { status: 400, importError: 'Choose an OPML file.' });
+      }
+      return showNotAdded(c, list, error, (importError) => ({ importError }));
     }
   });
   routes.get('/lists/:id/feeds/:feedId/edit', (c) => {
@@ -296,15 +245,14 @@ export function manageRoutes({
     const feed = ownFeed(c, list);
     const form = await c.req.parseBody();
     const title = cleanTitle(text(form, 'title'));
-    const folderId = text(form, 'folder');
-    const folder = chosenFolder(list, folderId);
-    if (title === '') {
+    try {
+      editor.editFeed(list, feed, { title, folder: chosenFolder(form) });
+    } catch (error) {
+      if (!(error instanceof BlankTitleError)) throw error;
       const { folders } = lists.contentsOf(list);
-      const typed = { ...feed, folderId };
-      return page(c, editFeedPage({ list, folders, feed: typed, error: 'Enter a title.' }), 400);
+      const typed = { ...feed, folderId: text(form, 'folder') };
+      return page(c, editFeedPage({ list, folders, feed: typed, error: error.message }), 400);
     }
-    lists.updateFeed(list, feed, title, folder);
-    announceChange(list);
     return c.redirect(`/lists/${list.id}`, 303);
   });
   routes.post('/lists/:id/feeds/:feedId/address', async (c) => {
@@ -314,14 +262,12 @@ export function manageRoutes({
     if (address === undefined) {
       return page(c, messagePage('Not a web address', 'The feed keeps the address it has.'), 400);
     }
-    lists.updateFeedUrl(list, feed, address);
-    announceChange(list);
+    editor.moveToAddress(list, feed, address);
     return c.redirect(`/lists/${list.id}`, 303);
   });
   routes.post('/lists/:id/feeds/:feedId/remove', (c) => {
     const list = ownList(c);
-    lists.removeFeed(list, ownFeed(c, list));
-    announceChange(list);
+    editor.removeFeed(list, ownFeed(c, list).id);
     return c.redirect(`/lists/${list.id}`, 303);
   });
 
@@ -336,14 +282,13 @@ export function manageRoutes({
     return submitTitle(
       c,
       list,
-      (title) => lists.renameInclude(list, include, title),
+      (title) => editor.renameInclude(list, include, title),
       (form, status) => page(c, editIncludePage(list, include, form), status),
     );
   });
   routes.post('/lists/:id/includes/:includeId/remove', (c) => {
     const list = ownList(c);
-    lists.removeInclude(list, ownInclude(c, list));
-    announceChange(list);
+    editor.removeInclude(list, ownInclude(c, list).id);
     return c.redirect(`/lists/${list.id}`, 303);
   });
 
@@ -352,7 +297,7 @@ export function manageRoutes({
     return submitTitle(
       c,
       list,
-      (title) => lists.createFolder(list, title),
+      (title) => editor.createFolder(list, title),
       (newFolder, status) => showList(c, list, { status, newFolder }),
     );
   });
@@ -367,7 +312,7 @@ export function manageRoutes({
     return submitTitle(
       c,
       list,
-      (title) => lists.renameFolder(list, folder, title),
+      (title) => editor.renameFolder(list, folder, title),
       (form, status) => page(c, editFolderPage(list, folder, form), status),
     );
   });
@@ -377,8 +322,7 @@ export function manageRoutes({
   });
   routes.post('/lists/:id/folders/:folderId/delete', (c) => {
     const list = ownList(c);
-    lists.deleteFolder(list, ownFolder(c, list));
-    announceChange(list);
+    editor.deleteFolder(list, ownFolder(c, list).id);
     return c.redirect(`/lists/${list.id}`, 303);
   });
   routes.all('*', (c) => page(c, messagePage('Not found', 'There is no page here.'), 404));
