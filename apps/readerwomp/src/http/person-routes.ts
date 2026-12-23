@@ -3,11 +3,15 @@ import { log } from '@wompland/telemetry';
 import { Hono, type Context } from 'hono';
 import { html } from 'hono/html';
 
+import { hashesOf, newPassword } from '../app-passwords.ts';
+import { GOOGLE_READER_PATH } from '../google-reader/routes.ts';
 import { ListsError, type ListsProblem } from '../opml-lists.ts';
 import { CONNECTION_SCOPES, missingFrom } from '../permissions.ts';
 import { personId } from '../person.ts';
 import { RiverError } from '../rivers.ts';
 import { nextStep, type Connection, type Setup } from '../setup.ts';
+import { MAX_NAME_LENGTH, newPasswordPage, type AppSignIn } from '../ui/app-passwords.ts';
+import { Calendar } from '../ui/calendar.ts';
 import type { Html } from '../ui/layout.ts';
 import {
   connectProblemNotice,
@@ -30,6 +34,7 @@ import type { AppDeps } from './app.ts';
 import { pageCsp, setPageHeaders } from './page-headers.ts';
 import { syncForAWhile } from './sync-for-a-while.ts';
 import { syncStatusOf } from './sync-status-of.ts';
+import { timeZoneOf } from './time-zone.ts';
 
 const NEW_LIST_TITLE = 'My feeds';
 /** Usually enough to have the feeds, so that the reader does not open without them. */
@@ -40,8 +45,8 @@ type Status = 200 | 400 | 404 | 409 | 503;
 
 /** What a signed-in person sees besides their posts: setup, where they land after it, and settings. */
 export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
-  const { store, config, opmlLists, following, syncs } = deps;
-  const { setups } = store;
+  const { store, config, opmlLists, following, syncs, clock } = deps;
+  const { setups, appPasswords } = store;
   const { issuer } = config.signIn;
   const { opmlWompUrl, riverWompUrl } = config;
 
@@ -201,7 +206,13 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
     }),
   );
 
-  routes.get('/settings', async (c) => {
+  const appSignIn = (c: PersonContext): AppSignIn => ({
+    serverUrl: new URL(GOOGLE_READER_PATH, config.signIn.appUrl).href,
+    // Any name works, because the password says whose it is. Apps ask for one.
+    username: c.var.user.username ?? 'reader',
+  });
+
+  const showSettings = async (c: PersonContext, { needsName = false } = {}) => {
     const setup = setupOf(c);
     const { connection } = setup;
     return page(
@@ -211,12 +222,36 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
         river: setup.river,
         sync: setup.river && syncStatusOf(store, personOf(c), config),
         connection,
+        apps: {
+          ...appSignIn(c),
+          passwords: appPasswords.of(personOf(c)),
+          calendar: new Calendar(timeZoneOf(c), clock()),
+          needsName,
+        },
         notice: html`${unlinkNotice(c)} ${connectionNotice(c, connection)}`,
         opmlWompUrl,
         riverWompUrl,
         issuer,
       }),
+      needsName ? 400 : 200,
     );
+  };
+  routes.get('/settings', (c) => showSettings(c));
+
+  routes.post('/settings/app-passwords', async (c) => {
+    const name = (await formText(c, 'name')).trim();
+    if (name === '' || name.length > MAX_NAME_LENGTH) return showSettings(c, { needsName: true });
+    const password = newPassword();
+    appPasswords.add(personOf(c), name, hashesOf(password), clock());
+    const answer = page(c, newPasswordPage({ name, password }, appSignIn(c)));
+    // Not even the browser keeps it, so going back later does not show it.
+    c.header('Cache-Control', 'no-store');
+    return answer;
+  });
+
+  routes.post('/settings/app-passwords/:id{[0-9]+}/revoke', (c) => {
+    appPasswords.revoke(personOf(c), Number(c.req.param('id')));
+    return c.redirect('/settings#apps', 303);
   });
 
   routes.post('/settings/unlink', (c) => unlink(c, '/settings'));

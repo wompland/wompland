@@ -3,12 +3,16 @@ import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { log, startTelemetry } from '@wompland/telemetry';
 
+import { AppAccess } from './app-access.ts';
 import { loadConfig, type Config } from './config.ts';
 import { Store } from './db/store.ts';
 import { FeedIcons } from './feed-icons.ts';
 import { Following } from './following.ts';
 import { createApp } from './http/app.ts';
+import { clientAddress } from './http/client-address.ts';
 import { createSignIn } from './http/sign-in.ts';
+import { syncForAWhile } from './http/sync-for-a-while.ts';
+import { ListEditing } from './list-editing.ts';
 import { OpmlLists } from './opml-lists.ts';
 import { Rivers } from './rivers.ts';
 import { Syncs } from './syncs.ts';
@@ -16,6 +20,9 @@ import type { Clock } from './time.ts';
 
 /** Below compose's `stop_grace_period`, so the store closes before SIGKILL. */
 const TELEMETRY_DEADLINE_MS = 5_000;
+
+/** AuthWomp answers a refused connection in a moment. A sync of someone who may is longer. */
+const ASK_AGAIN_WAIT_MS = 8_000;
 
 /** Where `pnpm build` puts the style sheet, the script and the brand files. */
 const ASSETS_DIR = resolve(import.meta.dirname, '../dist');
@@ -47,6 +54,14 @@ function main(): void {
     following,
     syncs,
     icons: new FeedIcons(rivers, clock),
+    access: new AppAccess({
+      store,
+      askAgain: (person) => syncForAWhile(syncs, person, ASK_AGAIN_WAIT_MS),
+      clock,
+    }),
+    editing: new ListEditing({ store, opmlLists, syncs }),
+    addressOf: clientAddress(config.trustProxy),
+    clock,
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, () =>

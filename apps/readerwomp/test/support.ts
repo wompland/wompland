@@ -1,4 +1,13 @@
-import type { NewOpmlList, OpmlListFeed, OpmlListFolder, PersonScope, Url } from '@wompland/domain';
+import type {
+  FolderChoice,
+  NewOpmlList,
+  NewOpmlListFeed,
+  OpmlListFeed,
+  OpmlListFeedChanges,
+  OpmlListFolder,
+  PersonScope,
+  Url,
+} from '@wompland/domain';
 import { TokenRefusedError, type FetchWithToken, type Grant } from '@wompland/oidc-client';
 import { Hono } from 'hono';
 import type { OidcEnv } from '@wompland/oidc-client';
@@ -46,6 +55,9 @@ export class FakeOpmlWomp {
   failure: Response | undefined;
   /** The womps in its settings, which are the ones that a list can be shared with. */
   sharingWomps = ['https://river.example'];
+  /** Addresses where OpmlWomp finds no feed. */
+  readonly emptyAddresses = new Set<string>();
+  #lastId = 0;
 
   readonly forPerson = (grant: Grant, scope: PersonScope): FetchWithToken => {
     const person = grant.refreshToken.replace('connection of ', '');
@@ -63,6 +75,15 @@ export class FakeOpmlWomp {
       if (sharedId !== undefined) {
         const list = lists.find(({ id }) => id === sharedId);
         return Promise.resolve(this.#share(list, body));
+      }
+      const [, listId, part, partId] =
+        /^\/api\/lists\/([^/]+)\/(feeds|folders)(?:\/([^/]+))?$/.exec(path) ?? [];
+      const edited = lists.find(({ id }) => id === listId);
+      if (part !== undefined) {
+        if (edited === undefined) return Promise.resolve(refused(404, 'no-such-list'));
+        const edit = { method, id: decodeURIComponent(partId ?? ''), body };
+        const change = part === 'feeds' ? this.#changeFeeds : this.#changeFolders;
+        return Promise.resolve(change(edited, edit));
       }
       if (method === 'POST') return Promise.resolve(this.#create(lists, body));
       if (path === '/api/lists') return Promise.resolve(Response.json({ lists: lists.map(shown) }));
@@ -90,6 +111,54 @@ export class FakeOpmlWomp {
     return Response.json({ name: 'RiverWomp', url }, { status: 201 });
   }
 
+  readonly #changeFeeds = (list: StoredList, { method, id, body }: Edit): Response => {
+    const feeds = (list.feeds ??= []);
+    if (method === 'DELETE') {
+      list.feeds = feeds.filter((feed) => feed.id !== id);
+      return new Response(null, { status: 204 });
+    }
+    if (method === 'PATCH') {
+      const feed = feeds.find((one) => one.id === id);
+      if (feed === undefined) return refused(404, 'no-such-feed');
+      const { title, folder } = JSON.parse(body) as OpmlListFeedChanges;
+      if (title !== undefined) feed.title = title;
+      if (folder !== undefined) feed.folderId = folder && this.#folderFor(list, folder);
+      return Response.json(feed);
+    }
+    const { address, folder } = JSON.parse(body) as NewOpmlListFeed;
+    if (this.emptyAddresses.has(address)) return refused(422, 'nothing-found');
+    const known = feeds.find(({ feedUrl }) => feedUrl === address);
+    if (known !== undefined) return Response.json({ kind: 'feed', outcome: 'kept', feed: known });
+    const feed = listFeed(address, folder ? this.#folderFor(list, folder) : null);
+    feeds.push(feed);
+    return Response.json({ kind: 'feed', outcome: 'added', feed }, { status: 201 });
+  };
+
+  readonly #changeFolders = (list: StoredList, { method, id, body }: Edit): Response => {
+    const folders = (list.folders ??= []);
+    if (method === 'DELETE') {
+      list.folders = folders.filter((folder) => folder.id !== id);
+      for (const feed of list.feeds ?? []) if (feed.folderId === id) feed.folderId = null;
+      return new Response(null, { status: 204 });
+    }
+    const { title } = JSON.parse(body) as { title: string };
+    if (folders.some((folder) => folder.title === title)) return refused(409, 'taken');
+    const folder = folders.find((one) => one.id === id);
+    if (folder === undefined) return refused(404, 'no-such-folder');
+    folder.title = title;
+    return Response.json(folder);
+  };
+
+  #folderFor(list: StoredList, folder: FolderChoice): string {
+    if ('id' in folder) return folder.id;
+    const folders = (list.folders ??= []);
+    const known = folders.find(({ title }) => title === folder.title);
+    if (known !== undefined) return known.id;
+    const id = `folder-${++this.#lastId}`;
+    folders.push({ id, title: folder.title });
+    return id;
+  }
+
   #create(lists: StoredList[], body: string): Response {
     const { title, private: isPrivate = false } = JSON.parse(body) as NewOpmlList;
     const slug = slugOf(title);
@@ -102,6 +171,12 @@ export class FakeOpmlWomp {
     lists.push(list);
     return Response.json(shown(list), { status: 201 });
   }
+}
+
+interface Edit {
+  method: string;
+  id: string;
+  body: string;
 }
 
 const slugOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]/g, '');

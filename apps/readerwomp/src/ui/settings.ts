@@ -3,6 +3,7 @@ import { html } from 'hono/html';
 import { isHiddenFrom, type ListsProblem, type ListSummary } from '../opml-lists.ts';
 import { missingFrom } from '../permissions.ts';
 import type { Connection, LinkedRiver } from '../setup.ts';
+import { apps, type AppsProps } from './app-passwords.ts';
 import { countFeeds } from './counts.ts';
 import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
@@ -19,6 +20,7 @@ export interface SettingsProps {
   /** Undefined while no river reads the list. */
   sync: SyncStatusProps | undefined;
   connection: Connection | undefined;
+  apps: AppsProps;
   notice: Html | undefined;
   opmlWompUrl: string;
   riverWompUrl: string;
@@ -33,7 +35,7 @@ export function settingsPage(props: SettingsProps): Html {
         <h2 class="text-h3 mb-3 font-bold">Your list</h2>
         ${props.list === undefined ? noList() : linkedList(props.list, props)}
       </section>
-      ${props.sync && posts(props.sync)}
+      ${props.sync && posts(props.sync)} ${apps(props.apps)}
       <section class="border-base-content border-2 p-6">
         <h2 class="text-h3 mb-3 font-bold">Connection</h2>
         ${connectionState(props)}
@@ -118,7 +120,8 @@ function connectionState({ list, connection, issuer }: SettingsProps): Html {
 
 function stateText(connection: Connection | undefined, hasEnded: boolean): Html {
   if (connection === undefined) return html`ReaderWomp is not connected.`;
-  if (hasEnded) return html`The connection has ended. Connect again to go on with your list.`;
+  if (hasEnded)
+    return html`The connection has ended. Connect again to go on with your list and your apps.`;
   const day = connection.connectedAt.toISOString().slice(0, 10);
   const since = html`Connected since <time datetime="${day}">${day}</time>.`;
   if (missingFrom(connection.scopes).length > 0) {

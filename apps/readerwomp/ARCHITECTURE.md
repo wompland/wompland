@@ -3,8 +3,8 @@
 ReaderWomp is a feed reader built on two other womps. OpmlWomp keeps the list of feeds a person
 follows, and RiverWomp gathers their posts. ReaderWomp keeps a copy of each person's posts, with
 what they read and starred. A person signs in, connects ReaderWomp and chooses a list. ReaderWomp has
-RiverWomp follow that list, syncs its posts, and shows them on the web. #135 and #136 add the API
-for apps such as NetNewsWire, and editing.
+RiverWomp follow that list, syncs its posts, and shows them on the web and in apps such as
+NetNewsWire. #136 adds editing on the web.
 
 ## Signing in and connecting
 
@@ -249,6 +249,66 @@ them. They do nothing while someone types, with Ctrl, Alt or Cmd, or behind a di
 turned off, because someone who speaks to the computer can press them by accident. Each row's title
 is a button that says whether the post is open. It keeps the focus when the post opens and closes.
 
+## Apps such as NetNewsWire
+
+`src/google-reader/` is the part of the Google Reader API that NetNewsWire uses for a FreshRSS
+account, at `/api/greader.php`. #120 has what the app sends and which answers break it. It is a thin
+layer over the core that the web reader uses. `test/net-news-wire.ts` makes the calls of the app in
+the tests.
+
+- **Ids.** A post is its number here, and a feed is `feed/` and its number. Both are looked up
+  together with the person, so an id of someone else is like one that does not exist.
+- **Failing is better than an empty answer.** An app drops its feeds when an answer has none. Until
+  the first list is here, every call answers 503.
+- **The plain Google Reader paths are not there.** An app needs the address that settings show.
+- The edit token is the same for everyone and not checked. It protects cookies, and this API takes
+  only the `Authorization` header. A session of the web reader does not open it.
+
+### App passwords
+
+A person makes one for each app, in settings. `src/app-passwords.ts` has the format.
+
+- A password is 140 random bits and is shown once. The database has only a SHA-256 hash. That is
+  enough because nobody can guess 140 bits, however fast each guess is.
+- The token that an app gets is made from its password, and only its hash is stored too. Revoking a
+  password deletes both hashes, so the token ends at once.
+- The password alone says who someone is. The username that an app sends is not looked at, because
+  it can change in AuthWomp.
+- “Last used” is right to the hour, so that not every call writes.
+- After 10 different wrong passwords in 10 minutes, an address waits for the rest of that time. The
+  same wrong one counts once, because an app with a revoked password sends it for ever. Nothing
+  counts by person, and a signed-in app is never limited, so a stranger cannot lock anyone out.
+
+### When someone loses access
+
+AuthWomp says who may use ReaderWomp, and the connection says it here. AuthWomp gives no token
+for a connection when the person lost access to ReaderWomp, was blocked or deleted, or clicked
+**Disconnect**. The next sync finds that out and notes it in `syncs.refused_at`. From then on the
+person's apps get 401, and signing in again gets 403.
+
+- **How long it takes.** A sync runs every 5 minutes and a token lives that long, so usually about
+  5 minutes and at most about 10. It takes longer only while AuthWomp is away.
+- **While AuthWomp is away**, its last answer counts, however long that is. Working apps go on, and
+  refused ones stay refused.
+- **When access is back**, signing in from an app asks AuthWomp at once. After a block or a
+  disconnect the person has to connect again in ReaderWomp first.
+- Losing access to only OpmlWomp or RiverWomp does not stop the apps. They show what is here.
+
+### Changing the list from an app
+
+`src/list-editing.ts` changes the list in OpmlWomp and then reads it again, so the change shows at
+once. While OpmlWomp is away or refuses, nothing changes here. What an included list brings cannot be
+changed (409). NetNewsWire shows most of these failures nowhere, and shows the old state after its next
+refresh.
+
+- A list has a feed in one folder of its own. Moving a feed to a folder takes it out of the other.
+- When someone deletes a folder in NetNewsWire, the app unsubscribes the feeds in it.
+- An import looks for 8 feeds at a time and leaves out those that OpmlWomp cannot find. After 50
+  seconds it answers and goes on, because NetNewsWire waits for 60. A restart ends it, and the
+  same file can be imported again.
+- RiverWomp reads a list again after a minute at the soonest, so the posts of a new feed can take a
+  few minutes.
+
 ## Without the other womps
 
 ReaderWomp is nothing without OpmlWomp and RiverWomp, so it does not start without their
@@ -265,6 +325,8 @@ addresses, and says which one is missing. Tokens go only to those two origins.
 - Links in posts open in a new tab without `opener`, and no other site learns the address of a page
   here. Sites that a post loads pictures from do see that someone loads them.
 - An icon is a stranger's file. It is sent with a policy that lets it do nothing but be a picture.
+- Posts for apps are cleaned in the same way, because apps show them as web pages.
+- App passwords and tokens are in no log and no trace. An app sends them only in a body or a header.
 - A person's data is keyed by their AuthWomp account id, which never changes.
 
 ## Storage

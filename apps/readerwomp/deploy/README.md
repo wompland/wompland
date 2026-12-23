@@ -92,10 +92,26 @@ ReaderWomp says what is missing:
 A connection has only what was approved when the person agreed to it. After you approve more,
 each person chooses **Connect again** in ReaderWomp's settings, which says so.
 
+## NetNewsWire and other apps
+
+Put `READERWOMP_TRUST_PROXY=1` in `/opt/stacks/readerwomp/.env`, as in `env.example`, and run
+`docker compose up -d`. Then try it:
+
+1. Open **Settings** in ReaderWomp, and make an app password under **Apps**.
+2. In NetNewsWire, add an account of the type **FreshRSS**, with the server address, username and
+   password that the page shows.
+
+When you take away someone's access to ReaderWomp in `/admin`, their apps stop within about 10
+minutes.
+
+**Going back to a version without this** stops the apps, which get errors and keep what they have.
+The app passwords stay in the database, and work again with the newer version.
+
 ## Backups
 
 `data/readerwomp.db` holds which list each person reads, their connections, and their posts with
-what they read and starred. The lists themselves are in OpmlWomp. web01's daily DigitalOcean
+what they read and starred. It has app passwords only as hashes that nobody can
+sign in with. The lists themselves are in OpmlWomp. web01's daily DigitalOcean
 backups include it. Without it, each person connects again and chooses their list again, which finds
 the same river in RiverWomp, and what they read and starred is lost. RiverWomp has only the posts of the last 30 days.
 

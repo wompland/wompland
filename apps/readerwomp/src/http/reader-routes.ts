@@ -1,6 +1,5 @@
 import type { OidcEnv } from '@wompland/oidc-client';
 import { Hono, type Context } from 'hono';
-import { getCookie } from 'hono/cookie';
 import { z } from 'zod';
 
 import { queryOf, shownListAt, startOf, type ShownList } from '../list-address.ts';
@@ -10,7 +9,7 @@ import type { Subscriptions } from '../posts.ts';
 import type { FeedIcon } from '../rivers.ts';
 import { nextStep } from '../setup.ts';
 import { DAY_MS, MINUTE_MS } from '../time.ts';
-import { Calendar, isTimeZone } from '../ui/calendar.ts';
+import { Calendar } from '../ui/calendar.ts';
 import type { Html } from '../ui/layout.ts';
 import { letterIcon } from '../ui/letter-icon.ts';
 import { openPost } from '../ui/open-post.ts';
@@ -20,11 +19,10 @@ import type { AppDeps } from './app.ts';
 import { readerCsp, setPageHeaders } from './page-headers.ts';
 import { syncForAWhile } from './sync-for-a-while.ts';
 import { syncStatusOf } from './sync-status-of.ts';
+import { timeZoneOf } from './time-zone.ts';
 
 /** A first sync takes longer than anyone waits. It goes on after the answer. */
 const REFRESH_WAIT_MS = 8_000;
-/** src/client/reader/time-zone.ts sets it. */
-const TIME_ZONE_COOKIE = 'readerwomp_zone';
 
 type PersonContext = Context<OidcEnv>;
 
@@ -216,9 +214,4 @@ function isFollowed({ scope }: ShownList, { feeds, folders }: Subscriptions): bo
   if (scope.kind === 'feed') return feeds.some(({ id }) => id === scope.feedId);
   if (scope.kind === 'folder') return folders.some(({ title }) => title === scope.title);
   return true;
-}
-
-function timeZoneOf(c: Context): string {
-  const name = getCookie(c, TIME_ZONE_COOKIE) ?? '';
-  return isTimeZone(name) ? name : 'UTC';
 }

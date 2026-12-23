@@ -124,4 +124,23 @@ export const MIGRATIONS = [
   -- When RiverWomp was asked to follow the list, in milliseconds since 1970.
   ALTER TABLE linked_lists ADD COLUMN followed_at INTEGER;
   `,
+  `
+  -- What a person's apps sign in with. The hashes let nobody in: each is of a random secret that is
+  -- too long to guess. Times are in milliseconds since 1970.
+  CREATE TABLE app_passwords (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person TEXT NOT NULL,
+    name TEXT NOT NULL,
+    password_hash TEXT NOT NULL UNIQUE,
+    -- Of the token that an app gets for the password.
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER
+  ) STRICT;
+  CREATE INDEX app_passwords_person ON app_passwords(person);
+
+  -- When AuthWomp first refused the person's connection. Null once it accepts it again. A failure
+  -- that says nothing about that, such as AuthWomp being away, leaves it as it is.
+  ALTER TABLE syncs ADD COLUMN refused_at INTEGER;
+  `,
 ];

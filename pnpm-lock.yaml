@@ -357,6 +357,9 @@ importers:
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
+      fast-xml-parser:
+        specifier: ^5.12.1
+        version: 5.12.1
       hono:
         specifier: ^5.0.1
         version: 5.0.1

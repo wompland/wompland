@@ -1,22 +1,27 @@
 import type {
+  FolderChoice,
   NewOpmlList,
+  NewOpmlListFeed,
   NewOpmlListShare,
   OpmlListContents,
   OpmlListFeed,
+  OpmlListFeedChanges,
   OpmlListRefusal,
   OpmlListSummary,
   PersonScope,
   Url,
 } from '@wompland/domain';
-import type { Destination, Grant } from '@wompland/oidc-client';
+import type { Destination, Grant, WompRequest } from '@wompland/oidc-client';
 import { z } from 'zod';
 
-import { postOf } from './post-of.ts';
+import { withBody } from './with-body.ts';
 import { suppliedAddress, webAddress } from './web-address.ts';
 import { problemOfFailedCall, type WompProblem } from './womp-problem.ts';
 
 /** A person waits for these answers. Each is a lookup in OpmlWomp's own database. */
 const TIMEOUT_MS = 8_000;
+/** OpmlWomp looks for the feed at the address first, for up to 20 seconds. */
+const ADD_FEED_TIMEOUT_MS = 25_000;
 
 /** What ReaderWomp uses of a list. */
 export interface ListSummary
@@ -60,6 +65,17 @@ export class ListsError extends Error {
   }
 }
 
+/**
+ * OpmlWomp, or ReaderWomp itself, does not make a change to a list. The message is for the person.
+ */
+export class EditRefusedError extends Error {}
+
+/** One list of the person who gave the grant. */
+export interface OwnList {
+  grant: Grant;
+  listId: string;
+}
+
 /** Left out in what ReaderWomp stored before it looked at this. */
 const access = {
   private: z.boolean().default(false),
@@ -89,7 +105,24 @@ export const listContentsSchema: z.ZodType<ListContents> = z.object({
   ),
 });
 const shareSchema = z.object({ url: webAddress });
-const refusalSchema = z.object({ error: z.string() });
+const refusalSchema = z.object({ error: z.string(), message: z.string().catch('') });
+const additionSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('feed'),
+    outcome: z.enum(['added', 'filed', 'kept']),
+    feed: z.object({
+      id: z.string(),
+      title: z.string(),
+      feedUrl: webAddress,
+      folderId: z.string().nullable(),
+    }),
+  }),
+  z.object({ kind: z.literal('include') }),
+  z.object({ kind: z.literal('choices') }),
+]);
+
+/** What came of adding a feed. See `OpmlListAddition`. */
+export type Addition = z.infer<typeof additionSchema>;
 
 /** People's lists in OpmlWomp, through its API. apps/opmlwomp/docs/API.md describes it. */
 export class OpmlLists {
@@ -126,6 +159,46 @@ export class OpmlLists {
     });
   }
 
+  /**
+   * Adds the feed at an address to a list. A folder that the list lacks is made. This and the
+   * changes below fail with an `EditRefusedError` when OpmlWomp does not make the change.
+   */
+  addFeed(list: OwnList, address: string, folder?: FolderChoice): Promise<Addition> {
+    const feed: NewOpmlListFeed = { address, ...(folder && { folder }) };
+    return this.edit(list, 'feeds', {
+      method: 'POST',
+      body: feed,
+      answer: additionSchema,
+      timeoutMs: ADD_FEED_TIMEOUT_MS,
+    });
+  }
+
+  async changeFeed(list: OwnList, feedId: string, changes: OpmlListFeedChanges): Promise<void> {
+    await this.edit(list, `feeds/${encodeURIComponent(feedId)}`, {
+      method: 'PATCH',
+      body: changes,
+      answer: z.unknown(),
+    });
+  }
+
+  /** Does nothing when it is gone. */
+  async removeFeed(list: OwnList, feedId: string): Promise<void> {
+    await this.edit(list, `feeds/${encodeURIComponent(feedId)}`, REMOVAL);
+  }
+
+  async renameFolder(list: OwnList, folderId: string, title: string): Promise<void> {
+    await this.edit(list, `folders/${encodeURIComponent(folderId)}`, {
+      method: 'PATCH',
+      body: { title },
+      answer: z.unknown(),
+    });
+  }
+
+  /** Leaves its feeds in the list. Does nothing when it is gone. */
+  async removeFolder(list: OwnList, folderId: string): Promise<void> {
+    await this.edit(list, `folders/${encodeURIComponent(folderId)}`, REMOVAL);
+  }
+
   /** Lets the womp at `wompUrl` read a list, also while it is private. Asking again changes nothing. */
   async share(grant: Grant, id: string, wompUrl: string): Promise<void> {
     const share: NewOpmlListShare = { url: wompUrl };
@@ -140,21 +213,47 @@ export class OpmlLists {
     grant: Grant,
     { path, answer, change }: Question<Answer>,
   ): Promise<Answer> {
-    const send = this.opmlWomp.forPerson(grant, change?.scope ?? 'opmlwomp.lists.read');
+    const { status, body } = await this.send(grant, {
+      path,
+      scope: change?.scope ?? 'opmlwomp.lists.read',
+      request: change && withBody('POST', change.body),
+    });
+    if (isSuccess(status)) return parsed(answer, { path, body });
+    throw new ListsError(refusedBecause(status, body), `OpmlWomp answered ${status} to ${path}`);
+  }
+
+  private async edit<Answer>(
+    { grant, listId }: OwnList,
+    part: string,
+    { method, body: change, answer, timeoutMs }: Edit<Answer>,
+  ): Promise<Answer> {
+    const path = `/api/lists/${encodeURIComponent(listId)}/${part}`;
+    const { status, body } = await this.send(grant, {
+      path,
+      scope: 'opmlwomp.lists.write',
+      request: change === undefined ? { method } : withBody(method, change),
+      timeoutMs,
+    });
+    if (isSuccess(status)) return parsed(answer, { path, body });
+    const refusal = refusalSchema.safeParse(body).data;
+    if (EDIT_REFUSALS.includes(status) && refusal?.message) {
+      throw new EditRefusedError(refusal.message);
+    }
+    const problem = status === 403 ? 'not-allowed' : 'unavailable';
+    throw new ListsError(problem, `OpmlWomp answered ${status} to ${method} ${path}`);
+  }
+
+  private async send(
+    grant: Grant,
+    { path, scope, request, timeoutMs = TIMEOUT_MS }: Sending,
+  ): Promise<{ status: number; body: unknown }> {
+    const send = this.opmlWomp.forPerson(grant, scope);
     try {
-      const signal = AbortSignal.timeout(TIMEOUT_MS);
-      const response = await send(path, { ...(change && postOf(change.body)), signal });
-      const body: unknown = await response.json();
-      if (response.ok) return answer.parse(body);
-      throw new ListsError(
-        refusedBecause(response.status, body),
-        `OpmlWomp answered ${response.status} to ${path}`,
-      );
+      const response = await send(path, { ...request, signal: AbortSignal.timeout(timeoutMs) });
+      const { status } = response;
+      return { status, body: status === 204 ? undefined : await response.json() };
     } catch (error) {
-      if (error instanceof ListsError) throw error;
-      throw new ListsError(problemOfFailedCall(error), `Could not ask OpmlWomp for ${path}`, {
-        cause: error,
-      });
+      throw unusable(path, error);
     }
   }
 }
@@ -165,6 +264,42 @@ interface Question<Answer> {
   /** What to send there, and what that takes. Without it, the question only reads. */
   change?: { scope: PersonScope; body: NewOpmlList | NewOpmlListShare };
 }
+
+/** A change to what is in a list. */
+interface Edit<Answer> {
+  method: 'POST' | 'PATCH' | 'DELETE';
+  body?: object;
+  answer: z.ZodType<Answer>;
+  timeoutMs?: number;
+}
+
+interface Sending {
+  path: string;
+  scope: PersonScope;
+  request: WompRequest | undefined;
+  timeoutMs?: number | undefined;
+}
+
+const REMOVAL: Edit<unknown> = { method: 'DELETE', answer: z.unknown() };
+
+/** The answers of apps/opmlwomp/docs/API.md that say what is wrong with a change. */
+const EDIT_REFUSALS = [400, 404, 409, 422];
+
+const isSuccess = (status: number) => status >= 200 && status < 300;
+
+function parsed<Answer>(
+  schema: z.ZodType<Answer>,
+  { path, body }: { path: string; body: unknown },
+): Answer {
+  try {
+    return schema.parse(body);
+  } catch (error) {
+    throw unusable(path, error);
+  }
+}
+
+const unusable = (path: string, cause: unknown) =>
+  new ListsError(problemOfFailedCall(cause), `Could not ask OpmlWomp for ${path}`, { cause });
 
 const PROBLEM_OF: Partial<Record<OpmlListRefusal['error'], ListsProblem>> = {
   'no-such-list': 'no-such-list',

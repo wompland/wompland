@@ -2,7 +2,7 @@ import type { NewRiver, RiverFeeds, SyncedPost, Url } from '@wompland/domain';
 import type { Destination, Grant, WompRequest } from '@wompland/oidc-client';
 import { z } from 'zod';
 
-import { postOf } from './post-of.ts';
+import { withBody } from './with-body.ts';
 import type { LinkedRiver } from './setup.ts';
 import { suppliedAddress, webAddress } from './web-address.ts';
 import { problemOfFailedCall, type WompProblem } from './womp-problem.ts';
@@ -125,7 +125,7 @@ export class Rivers {
     const river: NewRiver = { listUrl };
     return this.ask(grant, {
       path: '/api/rivers',
-      change: postOf(river),
+      change: withBody('POST', river),
       timeoutMs: FOLLOW_TIMEOUT_MS,
       toAnswer: async (response) => followedRiver.parse(await answerOf(response)),
     });

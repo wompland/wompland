@@ -84,4 +84,4 @@ function newFeed(url: Url): JoinedFeed {
 }
 
 /** RiverWomp writes addresses as the URL parser does. A list has them as someone typed them. */
-const normalized = (url: Url): Url => new URL(url).href as Url;
+export const normalized = (url: Url): Url => new URL(url).href as Url;
