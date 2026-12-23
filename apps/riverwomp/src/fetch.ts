@@ -54,14 +54,25 @@ export async function fetchDocument(
 ): Promise<FetchResult> {
   const arrival = await followRedirects(request, limits);
   if ('kind' in arrival) return arrival;
-  const { response } = arrival;
+  const { response, url, permanentUrl } = arrival;
+  const document = await readAnswer(response, { ...request, url }, limits.maxBytes);
+  if (document.kind !== 'ok' || permanentUrl === request.url) return document;
+  return { ...document, movedTo: permanentUrl };
+}
+
+/** What a response to `request` says, whose URL is the one that answered. */
+export async function readAnswer(
+  response: Response,
+  request: Pick<FetchRequest, 'url' | 'accept'>,
+  maxBytes: number,
+): Promise<FetchResult> {
   if (response.status === 304) return { kind: 'not-modified' };
-  const rejection = rejectionFor(response);
+  const rejection = rejectionFor(response, request.url);
   if (rejection) {
     await response.body?.cancel();
     return rejection;
   }
-  const document = await readDocument(response, arrival.url, limits.maxBytes);
+  const document = await readDocument(response, request.url, maxBytes);
   if (document.kind === 'ok' && isHtmlDocument(document.body)) {
     const wanted = request.accept.split(',')[0];
     return {
@@ -69,8 +80,7 @@ export async function fetchDocument(
       message: `Got an HTML page, not the document requested (Accept: ${wanted})`,
     };
   }
-  if (document.kind !== 'ok' || arrival.permanentUrl === request.url) return document;
-  return { ...document, movedTo: arrival.permanentUrl };
+  return document;
 }
 
 /**
@@ -124,7 +134,7 @@ async function send(
   }
 }
 
-function requestHeaders(
+export function requestHeaders(
   request: Omit<FetchRequest, 'url'>,
   userAgent: string,
 ): Record<string, string> {
@@ -137,13 +147,14 @@ function requestHeaders(
   return headers;
 }
 
-function rejectionFor(response: Response): Rejection | undefined {
+function rejectionFor(response: Response, url: string): Rejection | undefined {
   if (response.ok) return undefined;
   if (response.status === 410) return { kind: 'gone' };
   const rejection: FetchError = {
     kind: 'error',
     message: `HTTP ${response.status}`,
     status: response.status,
+    answeredBy: url,
   };
   const retryAfterMs = THROTTLING.has(response.status) ? retryAfter(response.headers) : undefined;
   return retryAfterMs === undefined ? rejection : { ...rejection, retryAfterMs };

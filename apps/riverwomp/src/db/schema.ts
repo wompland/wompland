@@ -387,4 +387,20 @@ export const MIGRATIONS: readonly string[] = [
   -- private rivers did, and where it went is for their owners alone.
   ALTER TABLE feed_aliases ADD COLUMN is_public INTEGER NOT NULL DEFAULT 1;
   `,
+  `
+  -- Which lists rows hold a private list, read with RiverWomp's own token: whose it is, and at
+  -- which address. Their opml_url is a key that is no address, so a version from before this
+  -- finds no river that names them and deletes them when it starts.
+  CREATE TABLE private_lists (
+    list_key TEXT PRIMARY KEY REFERENCES lists(opml_url) ON DELETE CASCADE,
+    address TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    UNIQUE (address, owner)
+  );
+  -- The lists that only one person may see.
+  CREATE VIEW own_lists AS
+    SELECT owner, opml_url FROM private_rivers
+    UNION ALL
+    SELECT owner, list_key FROM private_lists;
+  `,
 ];

@@ -29,6 +29,8 @@ export interface Config {
   signIn: OidcSettings | undefined;
   /** The womps whose lists the Add river page offers to the people who publish them. */
   listWomps: ListWomp[];
+  /** Where private lists can be shared with RiverWomp: the one origin that gets its own token. */
+  opmlWompOrigin: string | undefined;
   /** The womps that a river can say it was made by. Any other goes by its address. */
   riverMakers: RiverMaker[];
   /** Whether to send traces and metrics. The OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
@@ -56,15 +58,17 @@ export interface Config {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const opmlWompUrl = baseUrl(env, 'OPMLWOMP_URL');
   return {
     port: int(env, 'PORT', 8789),
     host: env.HOST ?? '0.0.0.0',
     dbPath: resolve(env.RIVERWOMP_DB || 'data/riverwomp.db'),
     signIn: loadSignIn(env),
     listWomps: [
-      ...listWomp('OpmlWomp', 'opmlwomp.titles.read', baseUrl(env, 'OPMLWOMP_URL')),
+      ...listWomp('OpmlWomp', 'opmlwomp.titles.read', opmlWompUrl),
       ...listWomp('TubeWomp', 'tubewomp.titles.read', baseUrl(env, 'TUBEWOMP_URL')),
     ],
+    opmlWompOrigin: opmlWompUrl && new URL(opmlWompUrl).origin,
     riverMakers: riverMakers(env),
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
     publicUrl: reachableOrigin(baseUrl(env, 'APP_URL')),

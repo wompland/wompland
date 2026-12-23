@@ -10,7 +10,6 @@ const APP_URL = 'https://river.wompland.com';
 
 const newDatabase = () => join(mkdtempSync(join(tmpdir(), 'riverwomp-')), 'riverwomp.db');
 
-// What was approved for it in /admin before it described itself. Anything else waits for an admin.
 it('asks AuthWomp for what RiverWomp needs, and nothing more', async () => {
   const signIn = createSignIn({
     signIn: {
@@ -25,6 +24,7 @@ it('asks AuthWomp for what RiverWomp needs, and nothing more', async () => {
       { name: 'OpmlWomp', url: 'https://opml.wompland.com', scope: 'opmlwomp.titles.read' },
       { name: 'TubeWomp', url: 'https://tube.wompland.com', scope: 'tubewomp.titles.read' },
     ],
+    opmlWompOrigin: 'https://opml.wompland.com',
   });
   const response = await signIn?.routes.request('/auth/client.json');
   const { jwks: _, ...document } = (await response?.json()) as ClientDocument;
@@ -35,7 +35,8 @@ it('asks AuthWomp for what RiverWomp needs, and nothing more', async () => {
     logo_uri: `${APP_URL}/favicon.svg`,
     redirect_uris: [`${APP_URL}/auth/callback`],
     wompland_api: 'riverwomp',
-    scope: 'openid profile email opmlwomp.titles.read tubewomp.titles.read',
+    scope:
+      'openid profile email opmlwomp.titles.read tubewomp.titles.read opmlwomp.shared-lists.read',
   });
 });
 
@@ -43,7 +44,7 @@ it('needs only two addresses, and stays the same womp after a restart', async ()
   const issuer = 'https://auth.wompland.com';
   const clientId = `${APP_URL}/auth/client.json`;
   const signIn = { issuer, clientId, appUrl: APP_URL };
-  const config = { signIn, listWomps: [], dbPath: newDatabase() };
+  const config = { signIn, listWomps: [], opmlWompOrigin: undefined, dbPath: newDatabase() };
   const read = async () => {
     const response = await createSignIn(config)?.routes.request('/auth/client.json');
     return (await response?.json()) as ClientDocument;

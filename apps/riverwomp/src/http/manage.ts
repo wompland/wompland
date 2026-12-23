@@ -48,6 +48,15 @@ const MAX_FORM_BYTES = 64 * 1024;
 /** The pages where a person sees, adds, changes and deletes their own rivers. */
 export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
   const { store } = deps;
+
+  /** Has the river's list read, unless RiverWomp has it already. The page does not wait. */
+  const follow = (owner: OwnerId, opmlUrl: string) => {
+    deps.syncLists();
+    const rivers = store.rivers.listFor(owner).filter((river) => river.opmlUrl === opmlUrl);
+    if (rivers.some((river) => shownRiver(store, river).reading.state !== 'read'))
+      void deps.readList(opmlUrl);
+  };
+
   const page = (c: Context, body: Html, status: 200 | 400 | 404 | 409 | 500 = 200) => {
     setPageHeaders(c, pageCsp(deps.config.signIn?.issuer));
     c.header('Cache-Control', 'private, no-cache');
@@ -59,7 +68,10 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
    * names a new list, or stops naming one, changes what the poller fetches. `isPrivate` is
    * for a form that does not say.
    */
-  async function submit(c: Context, { isPrivate, save, again }: Submission): Promise<Response> {
+  async function submit(
+    c: Context<ManageEnv>,
+    { isPrivate, save, again }: Submission,
+  ): Promise<Response> {
     const values = formValues(await c.req.parseBody(), isPrivate);
     const parsed = parseRiverForm(values);
     if (parsed.kind === 'invalid')
@@ -70,7 +82,7 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
       if (!(error instanceof ConflictError)) throw error;
       return page(c, await again({ values, errors: { slug: error.message } }), 409);
     }
-    deps.syncLists();
+    follow(c.var.owner, parsed.draft.opmlUrl);
     return c.redirect('/', 303);
   }
 
@@ -134,14 +146,21 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
   );
   routes.get('/rivers/:id/edit', (c) => {
     const river = store.rivers.getOwned(c.var.owner, c.req.param('id'));
-    return page(c, editRiverPage({ values: valuesOf(river), errors: {} }, river.id));
+    return page(
+      c,
+      editRiverPage(
+        { values: valuesOf(river), errors: {}, hasPrivateList: hasPrivateList(deps, river) },
+        river.id,
+      ),
+    );
   });
   routes.post('/rivers/:id', (c) => {
-    const { id, isPrivate } = store.rivers.getOwned(c.var.owner, c.req.param('id'));
+    const river = store.rivers.getOwned(c.var.owner, c.req.param('id'));
+    const { id, isPrivate } = river;
     return submit(c, {
       isPrivate,
       save: (draft) => store.rivers.update(c.var.owner, id, draft),
-      again: (form) => editRiverPage(form, id),
+      again: (form) => editRiverPage({ ...form, hasPrivateList: hasPrivateList(deps, river) }, id),
     });
   });
   routes.get('/rivers/:id/delete', (c) => {
@@ -173,14 +192,17 @@ function valuesOf({ opmlUrl, slug, title, description, isPrivate }: River): Rive
   return { url: opmlUrl, slug, title: title ?? '', description: description ?? '', isPrivate };
 }
 
+const hasPrivateList = ({ store }: Pick<AppDeps, 'store'>, { owner, opmlUrl }: River) =>
+  store.privateLists.isReadFor(owner, opmlUrl);
+
 function ownRiver({ store, config }: AppDeps, river: River): OwnRiver {
-  const list = store.lists.get(river.opmlUrl);
+  const shown = shownRiver(store, river);
   return {
-    ...shownRiver(store, river),
+    ...shown,
+    hasPrivateList: hasPrivateList({ store }, river),
     id: river.id,
     madeBy: makerName(config, river),
-    feedCount: store.lists.feedUrls(river.opmlUrl).length,
-    whenChecked: list?.whenChecked ?? null,
-    error: list?.errorString ?? null,
+    feedCount: store.lists.feedUrls(shown.copy.key).length,
+    whenChecked: store.lists.get(shown.copy.key)?.whenChecked ?? null,
   };
 }

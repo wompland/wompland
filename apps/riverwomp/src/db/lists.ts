@@ -1,10 +1,12 @@
 import type { IsoDate, ListFolder, ListMember, OpmlEntry } from '../types.ts';
 import { nullableString, type Database, type Row } from './database.ts';
 import type { FeedAliasRepository } from './feed-aliases.ts';
+import type { PrivateListRepository } from './private-lists.ts';
 import { storedError } from '../parse/limits.ts';
 import { ANYONE, type VisibilityRepository } from './visibility.ts';
 
 export interface ListRow {
+  /** The list's address, or the key of a private list's copy. */
   opmlUrl: string;
   head: Record<string, string>;
   /** The list's own outlines from its last full fetch; null before the first one. */
@@ -45,25 +47,32 @@ export class ListRepository {
   private readonly db: Database;
   private readonly aliases: FeedAliasRepository;
   private readonly visibility: VisibilityRepository;
+  private readonly privateLists: PrivateListRepository;
 
-  constructor(db: Database, aliases: FeedAliasRepository, visibility: VisibilityRepository) {
+  constructor(
+    db: Database,
+    known: {
+      aliases: FeedAliasRepository;
+      visibility: VisibilityRepository;
+      privateLists: PrivateListRepository;
+    },
+  ) {
     this.db = db;
-    this.aliases = aliases;
-    this.visibility = visibility;
+    this.aliases = known.aliases;
+    this.visibility = known.visibility;
+    this.privateLists = known.privateLists;
   }
 
   /**
-   * Makes the lists table match the lists that rivers name. Only a list that is new
-   * becomes due. A dropped list loses its feed links, and its feeds count as listed
-   * until `now`, so their retention starts here.
+   * Makes the lists table match the lists that rivers name, and the private copies they
+   * show. Only a list that is new becomes due. A dropped list loses its feed links, and its
+   * feeds count as listed until `now`, so their retention starts here.
    */
   sync(opmlUrls: string[], now: IsoDate): void {
-    const keep = new Set(opmlUrls);
     this.db.transaction(() => {
+      const keep = new Set([...opmlUrls, ...this.privateLists.keysInUse()]);
       for (const opmlUrl of this.urls()) {
-        if (keep.has(opmlUrl)) continue;
-        this.stampMembersListed(opmlUrl, now);
-        this.db.run('DELETE FROM lists WHERE opml_url = ?', opmlUrl);
+        if (!keep.has(opmlUrl)) this.delete(opmlUrl, now);
       }
       for (const url of opmlUrls)
         this.db.run(
@@ -74,9 +83,20 @@ export class ListRepository {
     });
   }
 
+  delete(opmlUrl: string, now: IsoDate): void {
+    this.stampMembersListed(opmlUrl, now);
+    this.db.run('DELETE FROM lists WHERE opml_url = ?', opmlUrl);
+  }
+
+  /** The addresses to check. A private list is read when its address is. */
   due(now: IsoDate): string[] {
     return this.db
-      .all('SELECT opml_url FROM lists WHERE next_check_at <= ? ORDER BY opml_url', now)
+      .all(
+        `SELECT opml_url FROM lists WHERE next_check_at <= ?
+           AND opml_url NOT IN (SELECT list_key FROM private_lists)
+         ORDER BY opml_url`,
+        now,
+      )
       .map((r) => r.opml_url as string);
   }
 
@@ -140,6 +160,30 @@ export class ListRepository {
       error.now,
       opmlUrl,
     );
+  }
+
+  /**
+   * Takes everything read from a list away, because it is not there for its readers any more.
+   * Its feeds and their posts stay for the retention period, so they are back at once when the
+   * list is. A private list's owner still sees its title, to know which one it was. Returns the
+   * feeds that it had.
+   */
+  hide(opmlUrl: string, error: { message: string; now: IsoDate }): string[] {
+    return this.db.transaction(() => {
+      const left = this.feedUrls(opmlUrl);
+      this.stampMembersListed(opmlUrl, error.now);
+      this.db.run('DELETE FROM list_feeds WHERE opml_url = ?', opmlUrl);
+      this.db.run('DELETE FROM list_includes WHERE opml_url = ?', opmlUrl);
+      this.db.run(
+        `UPDATE lists SET entries_json = NULL, etag = NULL,
+           last_modified = NULL, when_fetched = NULL, head_json = CASE
+             WHEN opml_url IN (SELECT list_key FROM private_lists) THEN head_json ELSE '{}' END
+         WHERE opml_url = ?`,
+        opmlUrl,
+      );
+      this.recordError(opmlUrl, error);
+      return left;
+    });
   }
 
   /**

@@ -3,6 +3,7 @@ import { ownerId, type OwnerId } from '../owner.ts';
 import type { RiverDraft } from '../river-draft.ts';
 import type { IsoDate } from '../types.ts';
 import { nullableString, type Database, type Row } from './database.ts';
+import type { PrivateListRepository } from './private-lists.ts';
 
 /** One OPML list that one person follows, under a slug of their own. */
 export interface River extends RiverDraft {
@@ -17,12 +18,16 @@ export interface River extends RiverDraft {
  * Who follows which OPML list. The `lists` table the poller reads is derived from it.
  * Private rivers are in a table of their own, which older versions do not know. Everything
  * that shows a river to someone asks `VisibilityRepository` first.
+ *
+ * A river of the owner's own private list is always private: the list is for them alone.
  */
 export class RiverRepository {
   private readonly db: Database;
+  private readonly privateLists: PrivateListRepository;
 
-  constructor(db: Database) {
+  constructor(db: Database, privateLists: PrivateListRepository) {
     this.db = db;
+    this.privateLists = privateLists;
   }
 
   /** The person's rivers, private ones included, oldest first. */
@@ -55,7 +60,8 @@ export class RiverRepository {
     return row && toRiver(row);
   }
 
-  create(owner: OwnerId, draft: RiverDraft, madeBy: string | null = null): River {
+  create(owner: OwnerId, asked: RiverDraft, madeBy: string | null = null): River {
+    const draft = this.fittingList(owner, asked);
     this.assertSlugFree(owner, draft.slug);
     const createdAt = new Date().toISOString();
     const river = { id: crypto.randomUUID(), owner, ...draft, createdAt, madeBy };
@@ -64,7 +70,8 @@ export class RiverRepository {
   }
 
   /** A river that now names another list is the person's own, whichever womp made it. */
-  update(owner: OwnerId, id: string, draft: RiverDraft): void {
+  update(owner: OwnerId, id: string, asked: RiverDraft): void {
+    const draft = this.fittingList(owner, asked);
     const river = this.getOwned(owner, id);
     if (draft.slug !== river.slug || draft.isPrivate !== river.isPrivate) {
       this.assertSlugFree(owner, draft.slug, id);
@@ -76,6 +83,20 @@ export class RiverRepository {
     });
   }
 
+  /**
+   * Makes the person's public rivers of a list private. One whose slug a private river has too,
+   * which only an older version could make, stays as it is and shows nothing of the list.
+   */
+  makePrivate(owner: OwnerId, opmlUrl: string): void {
+    for (const river of this.listFor(owner)) {
+      if (river.isPrivate || river.opmlUrl !== opmlUrl) continue;
+      const hasSlug = 'SELECT 1 FROM private_rivers WHERE owner = ? AND slug = ?';
+      if (this.db.get(hasSlug, owner, river.slug)) continue;
+      this.remove(river);
+      this.insert({ ...river, isPrivate: true });
+    }
+  }
+
   delete(owner: OwnerId, id: string): void {
     this.remove(this.getOwned(owner, id));
   }
@@ -85,6 +106,11 @@ export class RiverRepository {
     return this.db
       .all('SELECT DISTINCT opml_url FROM all_rivers ORDER BY opml_url')
       .map((row) => row.opml_url as string);
+  }
+
+  private fittingList(owner: OwnerId, draft: RiverDraft): RiverDraft {
+    const isPrivate = draft.isPrivate || this.privateLists.isReadFor(owner, draft.opmlUrl);
+    return { ...draft, isPrivate };
   }
 
   private insert(river: River): void {

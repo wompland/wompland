@@ -81,6 +81,17 @@ describe('the lists a person publishes on another womp', () => {
     expect(offers(await addPage(ada)).map(({ url }) => url)).toEqual([NEWS.url]);
   });
 
+  it('are added as private rivers when they are private themselves', async () => {
+    answer.body = JSON.stringify({ lists: [{ ...NEWS, private: true }] });
+    const { store, ada } = adasBrowser({ OPMLWOMP_URL: wompUrl });
+    const page = await addPage(ada);
+    expect(page).toContain('(private)');
+    await ada.post('/rivers', offers(page)[0]);
+    expect(store.rivers.listFor(ownerId('id-ada'))).toMatchObject([
+      { opmlUrl: NEWS.url, isPrivate: true },
+    ]);
+  });
+
   it('have no section when RiverWomp knows no such womp', async () => {
     const { ada } = adasBrowser({});
     expect(await addPage(ada)).not.toMatch(/Your \w+ lists/);

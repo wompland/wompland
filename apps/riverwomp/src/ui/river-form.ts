@@ -6,6 +6,8 @@ import { pageLayout, type Html } from './layout.ts';
 export interface RiverFormProps {
   values: RiverForm;
   errors: RiverFormErrors;
+  /** Whether the list is the person's own private one, so that the river cannot be public. */
+  hasPrivateList?: boolean;
 }
 
 /** The OPML lists on another womp that the person could add with one click: those they do not follow yet. */
@@ -34,13 +36,16 @@ function offeredLists(lists: RiverForm[]): Html {
       (list) =>
         html`<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
           <div class="min-w-0 flex-1 basis-56">
-            <p class="font-semibold">${list.title}</p>
+            <p class="font-semibold">
+              ${list.title}${list.isPrivate ? html` <span class="font-normal">(private)</span>` : ''}
+            </p>
             <p class="text-label font-mono text-(--muted)">${list.url}</p>
           </div>
           <form method="post" action="/rivers">
             <input type="hidden" name="url" value="${list.url}" />
             <input type="hidden" name="slug" value="${list.slug}" />
             <input type="hidden" name="title" value="${list.title}" />
+            ${list.isPrivate ? html`<input type="hidden" name="visibility" value="private" />` : ''}
             <button class="btn btn-sm btn-primary" type="submit" aria-label="Add ${list.title}">
               Add
             </button>
@@ -64,7 +69,11 @@ interface FieldText {
   hint: string;
 }
 
-function riverForm({ values, errors }: RiverFormProps, action: string, submit: string): Html {
+function riverForm(
+  { values, errors, hasPrivateList = false }: RiverFormProps,
+  action: string,
+  submit: string,
+): Html {
   const firstInvalid = Object.keys(errors)[0];
   const field = (text: FieldText, control: (attributes: Html) => Html) =>
     formField(text, errors[text.name], text.name === firstInvalid, control);
@@ -117,7 +126,7 @@ function riverForm({ values, errors }: RiverFormProps, action: string, submit: s
 ${values.description}</textarea
         >`,
     )}
-    ${visibilityChoice(values.isPrivate)}
+    ${visibilityChoice(values.isPrivate, hasPrivateList)}
     <div class="flex gap-2">
       <button class="btn btn-primary" type="submit">${submit}</button>
       <a class="btn btn-ghost" href="/">Cancel</a>
@@ -125,7 +134,7 @@ ${values.description}</textarea
   </form>`;
 }
 
-function visibilityChoice(isPrivate: boolean): Html {
+function visibilityChoice(isPrivate: boolean, hasPrivateList: boolean): Html {
   const option = (value: string, label: string, hint: string, checked: boolean) =>
     html`<div class="flex gap-3">
       <input
@@ -135,7 +144,7 @@ function visibilityChoice(isPrivate: boolean): Html {
         name="visibility"
         value="${value}"
         aria-describedby="visibility-${value}-hint"
-        ${checked ? html`checked` : ''}
+        ${checked ? html`checked` : ''} ${value === 'public' && hasPrivateList ? html`disabled` : ''}
       />
       <div>
         <label class="font-semibold" for="visibility-${value}">${label}</label>
@@ -147,7 +156,9 @@ function visibilityChoice(isPrivate: boolean): Html {
     ${option(
       'public',
       'Public',
-      'Anyone can see the river, its list and its feeds. It is on your public page.',
+      hasPrivateList
+        ? 'The list is private in OpmlWomp, so only you can see a river of it. To choose this, first make the list public there.'
+        : 'Anyone can see the river, its list and its feeds. It is on your public page.',
       !isPrivate,
     )}
     ${option(

@@ -21,6 +21,11 @@ export class KeyedLimiter {
     return this.running.has(key);
   }
 
+  /** Resolves when the task running now, if there is one, has ended. */
+  settled(key: string): Promise<void> {
+    return this.running.get(key) ?? Promise.resolve();
+  }
+
   run(key: string, task: () => Promise<void>): Promise<void> {
     const existing = this.running.get(key);
     if (existing) return existing;

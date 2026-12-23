@@ -92,13 +92,18 @@ export function slugFromUrl(url: URL): string {
  * A list another womp publishes, as this form would hold it. Its slug may have
  * characters a river's cannot, such as the dot in `blogroll.opml`.
  */
-export function formForPublishedList({ url, slug, title }: PublishedOpmlList): RiverForm {
+export function formForPublishedList({
+  url,
+  slug,
+  title,
+  private: isPrivate = false,
+}: PublishedOpmlList): RiverForm {
   return {
     url,
     slug: slugFromText(slug.replace(/\.opml$/i, '')),
     title: title.trim().slice(0, RIVER_FIELD_LIMITS.title),
     description: '',
-    isPrivate: false,
+    isPrivate,
   };
 }
 

@@ -2,7 +2,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import { cors } from 'hono/cors';
 
-import type { River } from '../db/store.ts';
+import type { ListCopy, River } from '../db/store.ts';
 import { personPath, riverPath } from '../river-path.ts';
 import { GUIDE_PATH, guidePage } from '../ui/guide.ts';
 import type { Html } from '../ui/layout.ts';
@@ -124,7 +124,7 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
   const chooseFolder: MiddlewareHandler<PublicEnv> = async (c, next) => {
     const { river } = c.var.found;
     const asked = askedFolder(c);
-    const folders = folderChoice(store, river.opmlUrl, asked);
+    const folders = folderChoice(store, store.visibility.copyShownBy(river), asked);
     if (!folders) {
       setPageHeaders(c, pageCsp(issuer));
       return c.html(unknownFolderPage(shownRiver(store, river), asked ?? ''), 404);
@@ -156,8 +156,8 @@ export function publicRoutes(deps: AppDeps): Hono<PublicEnv> {
   const showRiver = (c: Context<PublicEnv>) =>
     page({ csp: riverCsp, render: (hosted) => riverPage(hosted, c.var.folders) })(c);
 
-  const json = (body: (deps: AppDeps, opmlUrl: string) => unknown) => (c: Context<PublicEnv>) =>
-    sendJson(c, body(deps, c.var.found.river.opmlUrl));
+  const json = (body: (deps: AppDeps, copy: ListCopy) => unknown) => (c: Context<PublicEnv>) =>
+    sendJson(c, body(deps, store.visibility.copyShownBy(c.var.found.river)));
 
   const personWithoutSlash = (c: Context<PublicEnv>) => moved(c, personPath(c.var.person.owner));
   const riverWithoutSlash = (c: Context<PublicEnv>) => {

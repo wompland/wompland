@@ -29,6 +29,7 @@ beforeEach(() => {
         { name: 'OpmlWomp', url: 'https://opml.example', scope: 'opmlwomp.titles.read' },
         { name: 'TubeWomp', url: 'https://tube.example', scope: 'tubewomp.titles.read' },
       ],
+      opmlWompOrigin: 'https://opml.example',
       dbPath: join(mkdtempSync(join(tmpdir(), 'riverwomp-')), 'riverwomp.db'),
     },
     () =>

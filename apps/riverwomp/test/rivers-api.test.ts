@@ -64,6 +64,7 @@ describe('making a river', () => {
       url: 'https://river.example/r/ada/reading/',
       listUrl: LIST,
       private: true,
+      list: { state: 'unread' },
       madeBy: { name: 'ReaderWomp' },
       removable: true,
     });

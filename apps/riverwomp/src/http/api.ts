@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
-import type { Viewer } from '../db/store.ts';
+import { ANYONE, type ListCopy, type Viewer } from '../db/store.ts';
 import { withoutNullish } from '../records.ts';
 import type { AppDeps } from './app.ts';
 import { askedFolder } from './folder.ts';
@@ -23,13 +23,13 @@ export function apiRoutes(deps: AppDeps): Hono {
   api.use('/api/*', cors());
   api.get(
     '/api/river',
-    listEndpoint(deps, (c, url) => getRiver(deps, c, url)),
+    listEndpoint(deps, (c, copy) => getRiver(deps, c, copy)),
   );
   api.get(
     '/getfeedlistfromopml',
-    listEndpoint(deps, (c, url) => sendJson(c, feedListBody(deps, url))),
+    listEndpoint(deps, (c, copy) => sendJson(c, feedListBody(deps, copy))),
   );
-  const riverEndpoint = listEndpoint(deps, (c, url) => sendJson(c, riverBody(deps, url)));
+  const riverEndpoint = listEndpoint(deps, (c, copy) => sendJson(c, riverBody(deps, copy)));
   api.get('/getriverfromopml', riverEndpoint);
   // FeedLand's api.js asks for `getriver` instead when the list URL doesn't end in
   // ".opml", adding a screenname and sign-in params, which mean nothing here.
@@ -53,14 +53,24 @@ export function apiRoutes(deps: AppDeps): Hono {
 
 type Handler = (c: Context) => Promise<Response> | Response;
 
-function listEndpoint(deps: AppDeps, answer: (c: Context, opmlUrl: string) => Response): Handler {
+/**
+ * Someone may have a private list at an address where everyone else gets nothing, so a list that
+ * has nothing for everyone is looked for as the person who asks first.
+ */
+function listEndpoint(deps: AppDeps, answer: (c: Context, copy: ListCopy) => Response): Handler {
   return async (c) => {
     const url = c.req.query('url');
     if (!url) return sendError(c, 400, 'The url parameter is required.');
-    const { visibility } = deps.store;
-    const seen = await seenBy(c, deps, (viewer) => visibility.maySeeList(url, viewer) || undefined);
-    if (!seen) return sendError(c, 403, 'This server does not serve that OPML list.');
-    return answer(c, url);
+    const { visibility, lists } = deps.store;
+    const forEveryone = visibility.visibleList(url, ANYONE);
+    const isRead = forEveryone !== undefined && lists.get(url)?.whenFetched !== null;
+    const seen = await seenBy(c, deps, (viewer) => {
+      if (viewer === ANYONE) return isRead ? forEveryone : undefined;
+      return visibility.visibleList(url, viewer);
+    });
+    const copy = seen?.shown ?? forEveryone;
+    if (!copy) return sendError(c, 403, 'This server does not serve that OPML list.');
+    return answer(c, copy);
   };
 }
 
@@ -80,36 +90,32 @@ function feedEndpoint(
   };
 }
 
-function getRiver({ store, config }: AppDeps, c: Context, opmlUrl: string): Response {
+function getRiver({ store, config }: AppDeps, c: Context, { key }: ListCopy): Response {
   const folder = askedFolder(c);
-  if (folder !== undefined && !store.lists.folders(opmlUrl).some(({ title }) => title === folder))
+  if (folder !== undefined && !store.lists.folders(key).some(({ title }) => title === folder))
     return sendError(c, 404, 'This list has no folder with that name.');
   return sendJson(
     c,
     riverView({
-      items: store.items.riverRows(opmlUrl, config.riverMaxItems, folder),
-      feeds: store.feeds.forList(opmlUrl),
+      items: store.items.riverRows(key, config.riverMaxItems, folder),
+      feeds: store.feeds.forList(key),
     }),
   );
 }
 
 /** What `/getfeedlistfromopml` answers. */
-export function feedListBody(deps: AppDeps, opmlUrl: string) {
+export function feedListBody(deps: AppDeps, { key }: ListCopy) {
   return {
-    head: deps.store.lists.get(opmlUrl)?.head ?? {},
-    feedlist: deps.store.feeds.forList(opmlUrl).map(withoutNullish),
+    head: deps.store.lists.get(key)?.head ?? {},
+    feedlist: deps.store.feeds.forList(key).map(withoutNullish),
   };
 }
 
-function riverItems(deps: AppDeps, opmlUrl: string) {
-  return deps.store.items.forRiver(opmlUrl, deps.config.riverMaxItems);
-}
-
 /** What `/getriverfromopml` answers. */
-export function riverBody(deps: AppDeps, opmlUrl: string) {
+export function riverBody({ store, config }: AppDeps, { key, address }: ListCopy) {
   return {
-    feeds: sectionRiver(riverItems(deps, opmlUrl)),
-    metadata: { cachekey: opmlUrl, feedUrlList: deps.store.lists.feedUrls(opmlUrl) },
+    feeds: sectionRiver(store.items.forRiver(key, config.riverMaxItems)),
+    metadata: { cachekey: address, feedUrlList: store.lists.feedUrls(key) },
   };
 }
 

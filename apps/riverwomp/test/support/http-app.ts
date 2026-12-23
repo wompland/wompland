@@ -79,6 +79,8 @@ export function setup(overrides: Partial<AppDeps> = {}) {
       renewDue: async () => {},
     },
     syncLists: () => store.lists.sync(store.rivers.opmlUrls(), ago(0)),
+    readList: () => Promise.resolve(),
+    listChanged: () => {},
     ...overrides,
   };
   return { ...createApp(deps), deps };

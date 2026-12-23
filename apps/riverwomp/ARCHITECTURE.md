@@ -28,6 +28,7 @@ person or `ANYONE`:
 - **A river** is seen by everyone when it is public, and else by its owner.
 - **A list** is seen by whoever sees a river of it, so one that a public and a private river
   share is public.
+- **A private OpmlWomp list** is seen by its owner alone, whoever has a river that names it.
 - **A feed** is seen by whoever sees a list it is on. An old address of a feed that moved is
   public once a public list has named it.
 
@@ -51,12 +52,45 @@ What else keeps private rivers private:
 - **Logs** name the lists and feeds that are checked, to the operator only. Request logs leave
   out the query.
 
-Anyone who knows the address of a list can make a river of it, and then sees what RiverWomp has
-read from it, also when someone else's private river had it first.
+Anyone who knows the address of a public list can make a river of it, and then sees what RiverWomp
+has read from it, also when someone else's private river had it first.
 
-Private rivers have their own table because versions up to 1.9.2 show every row of `rivers` to
+Private rivers have their own table because versions up to 1.10.0 show every row of `rivers` to
 anyone. After going back to one of those, private rivers are hidden from their owners too, and the
 next upgrade brings them back.
+
+### Private lists
+
+A person can let RiverWomp read their private list at OpmlWomp.
+[docs/authorization.md](../../docs/authorization.md#an-app-reading-a-private-list) has the
+agreement between the two womps.
+
+**How a list is read.** `ListReader` asks without a token, as for any list. Only when OpmlWomp's own
+origin answers 404 does it ask again with RiverWomp's token. A list that is known to be private is
+asked for with the token first, and without one when that does not settle it. `OpmlWomp` in
+`src/poll/opmlwomp.ts` is the only code that has the token. It sends it to the origin in
+`OPMLWOMP_URL` for the address that a river names, never for an include or through a redirect.
+
+**Where it is kept.** The row in `lists` under the list's address is the copy for everyone. What
+RiverWomp reads of a private list goes in a row of its own, under a key that is no address, and
+`private_lists` says whose it is. So people who name one address each see their own list or none, and
+code that looks for the address cannot find a private list by mistake. `visibleList` and
+`copyShownBy` choose the copy.
+
+**When it stops being readable.** OpmlWomp's 404 takes the list's feeds from every copy, for a list
+that was public too, and for a list that includes it or an address that redirects to it. The feeds and
+posts stay for the retention period. `src/list-reading.ts` has what people are told: the same words
+for a list that does not exist, is not shared or belongs to someone else, and others for an owner
+whose river had it, which keeps the list's title. After any other failure each copy stays as it is.
+
+**A river of one's own private list is always private.** When a public list turns private, so do its
+owner's rivers of it, and they stay private when the list is public again. Someone else's public
+river of it stays public and shows nothing.
+
+**When it is read.** `POST /api/list-changes` is where OpmlWomp says that a list changed. The list is
+read again within 5 seconds, once for many notices. Polling goes on, because a notice can be lost.
+Making a river waits up to 5 seconds for the list, so a womp that has just shared one hears at once
+whether RiverWomp can read it.
 
 ### Rivers that another womp made
 
@@ -160,6 +194,7 @@ anything but an image.
 | `/api/icon?url=`                          | The icon of a feed's site, for a feed on a list          |
 | `POST /api/problems`                      | What is wrong with the feeds and lists at given URLs     |
 | `/api/rivers/*`                           | The API for other womps: `docs/API.md`                   |
+| `POST /api/list-changes`                  | Where OpmlWomp says that a list changed                  |
 | `/r/<username>/<slug>/blogroll`           | Its feeds, by which was updated last                     |
 | `/r/<username>/<slug>/embed`              | The markup that puts its blogroll or river on a site     |
 | `/r/<username>/<slug>/river.json`         | The same body as `/getriverfromopml` for its list        |

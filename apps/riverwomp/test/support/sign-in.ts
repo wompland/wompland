@@ -25,6 +25,13 @@ export const headerSignIn: SignIn = {
     c.set('caller', { sub, clientId });
     return next();
   },
+  requireAppToken: (scope) => async (c, next) => {
+    const token = (c.req.header('authorization') ?? '').split(' ');
+    if (token[0] !== 'Bearer') return c.text('No', 401);
+    if (!token.includes(scope)) return c.text('Not that', 403);
+    c.set('caller', { clientId: 'opmlwomp' });
+    return next();
+  },
   silentSignIn: (_c, next) => next(),
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
   signInGrant: (c) => Promise.resolve({ refreshToken: c.req.header('x-person') ?? 'nobody' }),

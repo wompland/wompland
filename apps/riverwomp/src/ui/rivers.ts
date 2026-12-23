@@ -1,3 +1,4 @@
+import type { RiverListReading } from '@wompland/domain';
 import { html } from 'hono/html';
 
 import type { ShownRiver } from '../http/shown-river.ts';
@@ -13,8 +14,14 @@ export interface OwnRiver extends ShownRiver {
   madeBy: string | undefined;
   feedCount: number;
   whenChecked: IsoDate | null;
-  /** Why the last check failed, if it did. */
-  error: string | null;
+  /** Whether the list is the person's own private one, so that the river cannot be public. */
+  hasPrivateList: boolean;
+}
+
+/** What its owner has to know when RiverWomp could not read a river's list. */
+export function readingProblem(reading: RiverListReading): Html | '' {
+  if (reading.state === 'read' || reading.state === 'unread') return '';
+  return html`<p class="text-small text-error">${reading.message}</p>`;
 }
 
 /** Everything the signed-in person follows. */
@@ -65,11 +72,7 @@ function riverEntry(river: OwnRiver, now: Date): Html {
       </p>
       ${useNote(river)}
       <p class="text-small text-(--muted)">${listStatus(river, now)}</p>
-      ${
-        river.error === null
-          ? ''
-          : html`<p class="text-small text-error">Could not read the list: ${river.error}</p>`
-      }
+      ${readingProblem(river.reading)}
     </div>
     <div class="flex flex-wrap gap-2">
       ${actionLink('Blogroll', `${river.path}blogroll`, river.title)}
@@ -80,10 +83,16 @@ function riverEntry(river: OwnRiver, now: Date): Html {
 }
 
 /** Such as "Private, used by ReaderWomp". */
-function useNote({ isPrivate, madeBy }: OwnRiver): Html | '' {
+function useNote({ isPrivate, hasPrivateList, madeBy }: OwnRiver): Html | '' {
   if (!isPrivate && madeBy === undefined) return '';
   const usedBy = madeBy === undefined ? '' : `${isPrivate ? ', u' : 'U'}sed by ${madeBy}`;
-  return html`<p class="text-small font-semibold">${isPrivate ? 'Private' : ''}${usedBy}</p>`;
+  const why = hasPrivateList
+    ? html`<p class="text-small">
+        Its list is private in OpmlWomp, so only you can see the river.
+      </p>`
+    : '';
+  return html`<p class="text-small font-semibold">${isPrivate ? 'Private' : ''}${usedBy}</p>
+    ${why}`;
 }
 
 function listStatus({ feedCount, whenChecked }: OwnRiver, now: Date): Html {

@@ -178,6 +178,8 @@ describe('a list with includes', () => {
       config: openConfig({}),
       push: { routes: new Hono() } as never,
       syncLists: () => {},
+      readList: () => Promise.resolve(),
+      listChanged: () => {},
     });
     const response = await app.request(
       `/getfeedlistfromopml?url=${encodeURIComponent(url('/list.opml'))}`,

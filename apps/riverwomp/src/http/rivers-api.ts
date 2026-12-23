@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import type { NewRiver, RiverRefusal, RiverSummary, Url } from '@wompland/domain';
 import type { PersonCallerEnv } from '@wompland/oidc-client';
 import { log } from '@wompland/telemetry';
@@ -22,6 +23,12 @@ import { serverOrigin } from './origin.ts';
 import { shownRiver } from './shown-river.ts';
 
 const MAX_BODY_BYTES = 64 * 1024;
+
+/**
+ * How long making a river waits until its list is read, so that the womp hears whether it can be.
+ * A list that takes longer is still read.
+ */
+const LIST_WAIT_MS = 5_000;
 
 const newRiver: z.ZodType<NewRiver> = z.object({
   listUrl: z.string(),
@@ -48,7 +55,7 @@ export function riversApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCalle
   const isRemovable = (c: ApiContext, { isPrivate, madeBy }: River) =>
     isPrivate && madeBy === c.var.caller.clientId;
   const summaryOf = (c: ApiContext, river: River): RiverSummary => {
-    const { path, title, opmlUrl } = shownRiver(deps.store, river);
+    const { path, title, opmlUrl, reading } = shownRiver(deps.store, river);
     const madeBy = makerName(deps.config, river);
     return {
       id: river.id,
@@ -56,6 +63,7 @@ export function riversApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCalle
       url: new URL(path, serverOrigin(c, deps.config).base).href as Url,
       listUrl: opmlUrl,
       private: river.isPrivate,
+      list: reading,
       madeBy: madeBy === undefined ? null : { name: madeBy },
       removable: isRemovable(c, river),
     };
@@ -92,10 +100,13 @@ export function riversApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCalle
     const owner = callerOf(c);
     const draft = privateDraft(deps.store, owner, await bodyOf(c));
     const existing = rivers.listFor(owner).find((river) => river.opmlUrl === draft.opmlUrl);
-    if (existing !== undefined) return c.json(summaryOf(c, existing));
-    const river = rivers.create(owner, draft, c.var.caller.clientId);
-    deps.syncLists();
-    return c.json(summaryOf(c, river), 201);
+    const river = existing ?? rivers.create(owner, draft, c.var.caller.clientId);
+    if (existing === undefined) deps.syncLists();
+    if (shownRiver(deps.store, river).reading.state !== 'read') {
+      await Promise.race([deps.readList(river.opmlUrl), setTimeout(LIST_WAIT_MS)]);
+    }
+    const status = existing === undefined ? 201 : 200;
+    return c.json(summaryOf(c, rivers.getOwned(owner, river.id)), status);
   });
   routes.get('/:id', mayRead, (c) =>
     c.json(summaryOf(c, rivers.getOwned(callerOf(c), c.req.param('id')))),

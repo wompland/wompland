@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 
-import type { Store } from '../db/store.ts';
+import type { ListCopy, Store } from '../db/store.ts';
 
 /** The folder a request asks for, or undefined when it asks for the whole river. */
 export function askedFolder(c: Context): string | undefined {
@@ -18,13 +18,13 @@ export interface FolderChoice {
 /** Undefined when the list has no folder titled `chosen`. */
 export function folderChoice(
   { lists }: Store,
-  opmlUrl: string,
+  { key }: ListCopy,
   chosen: string | undefined,
 ): FolderChoice | undefined {
-  const folders = lists.folders(opmlUrl);
+  const folders = lists.folders(key);
   const titles = folders.map((folder) => folder.title);
   if (chosen !== undefined && !titles.includes(chosen)) return undefined;
   const [only, ...others] = folders;
-  const isWholeList = others.length === 0 && only?.feedCount === lists.feedUrls(opmlUrl).length;
+  const isWholeList = others.length === 0 && only?.feedCount === lists.feedUrls(key).length;
   return { titles: isWholeList ? [] : titles, chosen };
 }

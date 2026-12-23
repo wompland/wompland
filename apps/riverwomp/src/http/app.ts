@@ -18,6 +18,7 @@ import type { FeedRecord } from '../types.ts';
 import { apiRoutes } from './api.ts';
 import { homepage } from './home.ts';
 import { iconRoutes } from './icons.ts';
+import { listChangeRoutes } from './list-changes.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
 import { problemRoutes } from './problems.ts';
 import { publicRoutes } from './public.ts';
@@ -28,7 +29,13 @@ import { privateAnswers, signedInOwner } from './viewer.ts';
 /** The part of the sign-in client the app uses. */
 export type SignIn = Pick<
   OidcClient,
-  'routes' | 'requireUser' | 'requirePersonToken' | 'silentSignIn' | 'signedIn' | 'signInGrant'
+  | 'routes'
+  | 'requireUser'
+  | 'requirePersonToken'
+  | 'requireAppToken'
+  | 'silentSignIn'
+  | 'signedIn'
+  | 'signInGrant'
 > & { destination: (address: string) => Pick<Destination, 'forPerson'> };
 
 export interface AppDeps {
@@ -37,6 +44,10 @@ export interface AppDeps {
   push: Push;
   /** Call after any change to the rivers: the poller then follows the lists they name. */
   syncLists: () => void;
+  /** Reads a list now, and ends when it has. For a list that a river just began to need. */
+  readList: (address: string) => Promise<void>;
+  /** Has a list read again soon, because its womp says that it changed. */
+  listChanged: (address: string) => void;
   /** When set, managing rivers needs a signed-in, allowed person. Without it, anyone may. */
   signIn?: SignIn;
   /** The built style sheet, script and brand files, served at /. */
@@ -107,8 +118,11 @@ export function createApp(deps: AppDeps): {
   app.use('*', revalidation);
   mountStatic(app);
   const { signIn } = deps;
-  // Before the calls that any page may make, since it is only for womps with a token.
-  if (signIn !== undefined) app.route('/api/rivers', riversApiRoutes(deps, signIn));
+  // Before the calls that any page may make, since these are only for womps with a token.
+  if (signIn !== undefined) {
+    app.route('/api/rivers', riversApiRoutes(deps, signIn));
+    app.route('/api/list-changes', listChangeRoutes(deps, signIn));
+  }
   app.route('/', apiRoutes(deps));
   app.route('/', problemRoutes(deps));
   app.route('/', iconRoutes(deps));

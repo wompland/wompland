@@ -124,6 +124,8 @@ export type FetchResult =
       kind: 'error';
       message: string;
       status?: number;
+      /** The last redirect hop's URL, for an answer that was an HTTP error. */
+      answeredBy?: string;
       /** How long a 429 or 503 asked us to wait, from its `Retry-After`. */
       retryAfterMs?: number;
     };

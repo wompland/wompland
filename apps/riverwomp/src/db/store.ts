@@ -1,3 +1,5 @@
+import { LIST_NO_LONGER_SHARED, LIST_NOT_FOUND } from '../list-reading.ts';
+import type { OwnerId } from '../owner.ts';
 import { RENDER_VERSION } from '../render/item-body.ts';
 import type { IsoDate, ListMember } from '../types.ts';
 import { Database } from './database.ts';
@@ -7,6 +9,7 @@ import { IconRepository } from './icons.ts';
 import { IncludeRepository, type IncludeCheck } from './includes.ts';
 import { ItemRepository } from './items.ts';
 import { ListRepository, type FetchedList, type MemberChange } from './lists.ts';
+import { PrivateListRepository, type ListCopy } from './private-lists.ts';
 import { ProblemRepository } from './problems.ts';
 import { RiverRepository } from './rivers.ts';
 import { SettingsRepository } from './settings.ts';
@@ -17,16 +20,24 @@ import { VisibilityRepository } from './visibility.ts';
 export type { FeedPollState } from './feeds.ts';
 export type { DueIcon, FeedIcon } from './icons.ts';
 export type { FolderSummary, ListRow, MemberChange } from './lists.ts';
+export type { ListCopy } from './private-lists.ts';
 export type { River } from './rivers.ts';
 export { ANYONE, type Viewer } from './visibility.ts';
 
 /** A list's refresh: its document when fetched in full, else a 304. */
 export interface ListRefresh {
+  /** The list's address, or the key of a private list's copy. */
   opmlUrl: string;
   fetched?: Omit<FetchedList, 'outlines'>;
   /** The list's members: its feeds and those of its includes. */
   outlines: ListMember[];
   includes: IncludeCheck[];
+}
+
+/** Why a list could not be read. */
+export interface ListFailure {
+  message: string;
+  now: IsoDate;
 }
 
 /** The setting that holds the RENDER_VERSION the stored bodies were built with. */
@@ -46,6 +57,7 @@ export class Store {
   readonly rivers: RiverRepository;
   readonly usernames: UsernameRepository;
   readonly lists: ListRepository;
+  readonly privateLists: PrivateListRepository;
   readonly includes: IncludeRepository;
   readonly feeds: FeedRepository;
   readonly feedAliases: FeedAliasRepository;
@@ -59,11 +71,16 @@ export class Store {
 
   constructor(path: string) {
     this.db = new Database(path);
-    this.rivers = new RiverRepository(this.db);
+    this.privateLists = new PrivateListRepository(this.db);
+    this.rivers = new RiverRepository(this.db, this.privateLists);
     this.usernames = new UsernameRepository(this.db);
     this.feedAliases = new FeedAliasRepository(this.db);
-    this.visibility = new VisibilityRepository(this.db);
-    this.lists = new ListRepository(this.db, this.feedAliases, this.visibility);
+    this.visibility = new VisibilityRepository(this.db, this.privateLists);
+    this.lists = new ListRepository(this.db, {
+      aliases: this.feedAliases,
+      visibility: this.visibility,
+      privateLists: this.privateLists,
+    });
     this.includes = new IncludeRepository(this.db);
     this.items = new ItemRepository(this.db);
     this.feeds = new FeedRepository(this.db, this.items);
@@ -88,12 +105,14 @@ export class Store {
   /**
    * Stores one list refresh at once: the list, or a 304 for it, its members, and what
    * was learned about each include. Writes nothing, and returns undefined, when the
-   * last river naming the list went while it was being fetched.
+   * last river naming the list went while it was being fetched. A list that everyone can
+   * read has no private copies any more.
    */
   recordListRefresh(refresh: ListRefresh, now: IsoDate): MemberChange | undefined {
     const { opmlUrl, fetched, outlines, includes } = refresh;
     return this.db.transaction(() => {
       if (!this.lists.get(opmlUrl)) return undefined;
+      for (const { key } of this.privateLists.copiesOf(opmlUrl)) this.lists.delete(key, now);
       for (const check of includes) this.includes.record(opmlUrl, check, now);
       this.includes.retain(
         opmlUrl,
@@ -102,6 +121,62 @@ export class Store {
       if (fetched) return this.lists.recordFetched(opmlUrl, { ...fetched, outlines }, now);
       this.lists.recordNotModified(opmlUrl, now);
       return this.lists.updateMembers(opmlUrl, outlines, now);
+    });
+  }
+
+  /**
+   * Acts on OpmlWomp's word that the list at `address` is private and whose it is. For everyone
+   * else there is no list, whatever RiverWomp read there before. Returns the owner's copy to read
+   * the list into, if they have a river of it, and the feeds that left the other copies.
+   */
+  keepPrivateFor(
+    owner: OwnerId,
+    address: string,
+    now: IsoDate,
+  ): { copy: ListCopy | undefined; left: string[] } {
+    return this.db.transaction(() => {
+      const others = this.privateLists.copiesOf(address).filter((copy) => copy.owner !== owner);
+      const left = [
+        ...this.lists.hide(address, { message: LIST_NOT_FOUND, now }),
+        ...others.flatMap(({ key }) =>
+          this.lists.hide(key, { message: LIST_NO_LONGER_SHARED, now }),
+        ),
+      ];
+      this.rivers.makePrivate(owner, address);
+      const follows = this.rivers
+        .listFor(owner)
+        .some(({ opmlUrl, isPrivate }) => isPrivate && opmlUrl === address);
+      return { copy: follows ? this.privateLists.ensure(owner, address) : undefined, left };
+    });
+  }
+
+  /** There is no list at `address` that RiverWomp may read. Returns the feeds that it had. */
+  recordListMissing(address: string, now: IsoDate): string[] {
+    return this.db.transaction(() => [
+      ...this.lists.hide(address, { message: LIST_NOT_FOUND, now }),
+      ...this.privateLists
+        .copiesOf(address)
+        .flatMap(({ key }) => this.lists.hide(key, { message: LIST_NO_LONGER_SHARED, now })),
+    ]);
+  }
+
+  /** The list could not be read this time, so every copy stays as it is. */
+  recordListFailure(address: string, failure: ListFailure): void {
+    this.db.transaction(() => {
+      for (const key of [address, ...this.privateLists.copiesOf(address).map(({ key }) => key)])
+        this.lists.recordError(key, failure);
+    });
+  }
+
+  /**
+   * There is no list at `address` for everyone, and it is not known whether there is a private
+   * one, whose copies stay as they are. Returns the feeds that everyone's copy had.
+   */
+  recordListNotOpen(address: string, failure: ListFailure): string[] {
+    return this.db.transaction(() => {
+      for (const { key } of this.privateLists.copiesOf(address))
+        this.lists.recordError(key, failure);
+      return this.lists.hide(address, failure);
     });
   }
 
