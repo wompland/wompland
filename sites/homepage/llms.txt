@@ -1,6 +1,6 @@
 # WompLand
 
-> WompLand is a family of small publishing apps, the Womps, each doing one publishing job. TubeWomp routes and reshapes web content into feeds and OPML lists. OpmlWomp manages OPML subscription lists and finds the feed behind any address. RiverWomp is a feed reader that shows the newest posts first. WompLand is in a private beta, and one account signs you in to all of WompLand.
+> WompLand is a family of small publishing apps, the Womps, each doing one publishing job. TubeWomp routes and reshapes web content into feeds and OPML lists. OpmlWomp manages OPML subscription lists and finds the feed behind any address. RiverWomp is a feed reader that shows the newest posts first. ReaderWomp is a feed reader that keeps track of what each person has read and starred. WompLand is in a private beta, and one account signs you in to all of WompLand.
 
 ## Pages
 
