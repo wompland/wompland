@@ -19,6 +19,7 @@ import { apiRoutes } from './api.ts';
 import { homepage } from './home.ts';
 import { iconRoutes } from './icons.ts';
 import { listChangeRoutes } from './list-changes.ts';
+import { listUseRoutes } from './list-uses.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
 import { problemRoutes } from './problems.ts';
 import { publicRoutes } from './public.ts';
@@ -122,6 +123,7 @@ export function createApp(deps: AppDeps): {
   if (signIn !== undefined) {
     app.route('/api/rivers', riversApiRoutes(deps, signIn));
     app.route('/api/list-changes', listChangeRoutes(deps, signIn));
+    app.route('/', listUseRoutes(deps, signIn));
   }
   app.route('/', apiRoutes(deps));
   app.route('/', problemRoutes(deps));

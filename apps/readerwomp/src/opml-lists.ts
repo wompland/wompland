@@ -23,6 +23,10 @@ const TIMEOUT_MS = 8_000;
 /** OpmlWomp looks for the feed at the address first, for up to 20 seconds. */
 const ADD_FEED_TIMEOUT_MS = 25_000;
 
+/** The list's page in OpmlWomp, where the person changes it. */
+export const listPageUrl = (opmlWompUrl: string, listId: string) =>
+  `${opmlWompUrl}/lists/${listId}`;
+
 /** What ReaderWomp uses of a list. */
 export interface ListSummary
   extends Pick<OpmlListSummary, 'id' | 'title' | 'url' | 'feedCount'>, ListAccess {}
@@ -187,11 +191,6 @@ export class OpmlLists {
   /** Does nothing when it is gone. */
   async removeFeed(list: OwnList, feedId: string): Promise<void> {
     await this.edit(list, `feeds/${encodeURIComponent(feedId)}`, REMOVAL);
-  }
-
-  /** Does nothing when the list has a folder with this title. */
-  async addFolder(list: OwnList, title: string): Promise<void> {
-    await this.edit(list, 'folders', { method: 'POST', body: { title }, answer: z.unknown() });
   }
 
   async renameFolder(list: OwnList, folderId: string, title: string): Promise<void> {

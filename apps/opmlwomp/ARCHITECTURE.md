@@ -158,6 +158,19 @@ asks only when the list is shared with RiverWomp.
 A list's addresses go to RiverWomp each time its owner opens the page. The published list
 says nothing of what is broken.
 
+## Where a list is used
+
+The owner's page of a list links to the places in RiverWomp and ReaderWomp that use it. OpmlWomp asks
+each one that is in its settings, `RIVERWOMP_URL` and `READERWOMP_URL`, for the person's `ListUse`s at
+`GET /shared/list-uses`, and keeps those of this list. It stores none of it, so a river or a reader
+that is gone has no link.
+
+- The question names no list, so a womp does not learn of a private list from it.
+- It is sent for the person signed in, with the scopes `riverwomp.list-uses.read` and
+  `readerwomp.list-uses.read`, which an admin of AuthWomp approves.
+- A river names a list by its address, which can have a username that the owner had before.
+- The page waits up to 2 seconds. A womp that fails has no link, and the failure is logged.
+
 ## Telling readers of changes
 
 Each list names the rssCloud server at rpc.rsscloud.io in its `source:cloud`, so a

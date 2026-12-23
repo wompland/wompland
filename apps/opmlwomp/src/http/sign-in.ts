@@ -7,13 +7,15 @@ export function createSignIn({
   signIn,
   dbPath,
   sharingWomps,
-}: Pick<Config, 'signIn' | 'dbPath' | 'sharingWomps'>): OidcClient | undefined {
+  listUsingWomps,
+}: Pick<Config, 'signIn' | 'dbPath' | 'sharingWomps' | 'listUsingWomps'>): OidcClient | undefined {
   if (!signIn) return undefined;
   return new OidcClient({
     config: withOwnSecrets(signIn, `${dbPath}.sign-in.json`),
     cookiePrefix: 'opmlwomp',
     silentSignIn: true,
     app: { name: 'OpmlWomp', logoPath: '/favicon.svg', api: 'opmlwomp' },
+    wompScopes: listUsingWomps.map(({ scope }) => scope),
     appScopes: sharingWomps.length === 0 ? [] : ['riverwomp.lists.notify'],
   });
 }

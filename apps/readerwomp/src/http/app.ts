@@ -19,15 +19,18 @@ import type { Clock } from '../time.ts';
 import { homePage } from '../ui/home.ts';
 import { cannotConnectPage } from '../ui/setup.ts';
 import { HOMEPAGE_CSP, pageCsp, setPageHeaders } from './page-headers.ts';
+import { listUseRoutes } from './list-uses.ts';
 import { personRoutes } from './person-routes.ts';
 import { readerRoutes } from './reader-routes.ts';
-import { subscriptionRoutes } from './subscription-routes.ts';
 import { SignInLimit } from './sign-in-limit.ts';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
 /** The part of the sign-in client the app uses. */
-export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn' | 'connectsWomps'>;
+export type SignIn = Pick<
+  OidcClient,
+  'routes' | 'requireUser' | 'requirePersonToken' | 'signedIn' | 'connectsWomps'
+>;
 
 export interface AppDeps {
   store: Store;
@@ -57,6 +60,7 @@ export function createApp(deps: AppDeps): Hono<OidcEnv> {
     GOOGLE_READER_PATH,
     googleReaderRoutes({ ...deps, signInLimit: new SignInLimit(deps.clock) }),
   );
+  app.route('/', listUseRoutes(deps));
   // Everything above answers first, so it stays public.
   app.route('/', signIn.routes);
   app.get('/', homepage(signIn));
@@ -67,7 +71,6 @@ export function createApp(deps: AppDeps): Hono<OidcEnv> {
     bodyLimit({ maxSize: MAX_BODY_BYTES }),
   );
   app.route('/', readerRoutes(deps));
-  app.route('/', subscriptionRoutes(deps));
   app.route('/', personRoutes(deps));
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();

@@ -26,6 +26,7 @@ async function addAllThree() {
   const opmlWomp = await ada.add('opmlwomp', {
     RIVERWOMP_URL: riverAddress,
     RIVERWOMP_CLIENT_ID: `${riverAddress}/auth/client.json`,
+    READERWOMP_URL: readerAddress,
     ALLOW_PRIVATE_NETWORKS,
   });
   const riverWomp = await ada.add('riverwomp', {
@@ -40,6 +41,7 @@ async function addAllThree() {
     RIVERWOMP_URL: riverWomp.address,
     ALLOW_PRIVATE_NETWORKS,
   });
+  await ada.approve(opmlWomp);
   return { opmlWomp, riverWomp, readerWomp };
 }
 
@@ -105,6 +107,28 @@ describe('ReaderWomp', () => {
     await ada.browser.submit(`${address}/settings/unlink`, {});
     assert.doesNotMatch((await ada.browser.open(riverWomp.address)).body, /My feeds/);
     assert.match((await ada.browser.open(opmlWomp.address)).body, /My feeds/);
+  });
+
+  it('leads to the list in OpmlWomp, which leads back to the reader and the river', async () => {
+    const { opmlWomp, riverWomp, readerWomp } = await addAllThree();
+    const { address } = readerWomp;
+    await ada.agree(await ada.browser.open(`${address}/auth/connect?return_to=/setup`));
+    const reader = await ada.browser.submit(`${address}/setup/new-list`, { title: 'My feeds' });
+    const [, listPage] =
+      /<a class="side-link" href="([^"]*)">(?:(?!<\/a>)[\s\S])*Manage feeds in OpmlWomp/.exec(
+        reader.body,
+      )!;
+    assert.ok(listPage!.startsWith(`${opmlWomp.address}/lists/`));
+    const list = await ada.browser.open(listPage!);
+    assert.match(list.body, new RegExp(`href="${address}/"\\s*>Open in ReaderWomp<`));
+    const [, river] = /href="([^"]*)"\s*>Open in RiverWomp: My feeds</.exec(list.body)!;
+    assert.ok(river!.startsWith(`${riverWomp.address}/r/`));
+    const riverPage = await ada.browser.open(river!);
+    assert.equal(riverPage.status, 200);
+    assert.match(riverPage.body, /My feeds/);
+
+    await ada.browser.submit(`${address}/settings/unlink`, {});
+    assert.doesNotMatch((await ada.browser.open(listPage!)).body, /Open in/);
   });
 
   it('has every post of a feed, as the script that compares them finds', async () => {

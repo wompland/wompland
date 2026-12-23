@@ -159,9 +159,9 @@ describe('subscriptions', () => {
     const { folders, unread } = lab.subscriptions();
     assert.equal(unread, 3);
     assert.deepEqual(folders, [
-      { title: 'Empty', listFolderId: 'empty', unread: 0 },
-      { title: 'Friends', listFolderId: null, unread: 1 },
-      { title: 'News', listFolderId: 'news', unread: 2 },
+      { title: 'Empty', unread: 0 },
+      { title: 'Friends', unread: 1 },
+      { title: 'News', unread: 2 },
     ]);
   });
 

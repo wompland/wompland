@@ -199,6 +199,8 @@ therefore never hold a scope that is meant for a person.
 | `opmlwomp.lists.write`       | person | Create lists, and change their feeds and folders                  | ReaderWomp   | #127             |
 | `opmlwomp.lists.share`       | person | Let another womp read one of your private lists                   | ReaderWomp   | #128             |
 | `opmlwomp.shared-lists.read` | app    | Read a private list that is shared with the app                   | RiverWomp    | #128, #130       |
+| `riverwomp.list-uses.read`   | person | See which of your OpmlWomp lists you have rivers of               | OpmlWomp     |                  |
+| `readerwomp.list-uses.read`  | person | See which of your OpmlWomp lists you read                         | OpmlWomp     |                  |
 | `riverwomp.rivers.read`      | person | Read your rivers and their posts and icons, private ones included | ReaderWomp   | #129, #131, #138 |
 | `riverwomp.rivers.write`     | person | Create private rivers, and remove them                            | ReaderWomp   | #129             |
 | `riverwomp.lists.notify`     | app    | Say that a list changed                                           | OpmlWomp     | #130             |
@@ -210,8 +212,9 @@ therefore never hold a scope that is meant for a person.
 - **`lists.share` is separate from `lists.write`**, because it gives a third womp
   access.
 - **No scope makes a private list or river public.** That stays on the womp's own page.
-- **ReaderWomp and AuthWomp are not destinations.** Nothing calls ReaderWomp with a
-  token. App passwords for NetNewsWire belong to ReaderWomp and stay there. They stop
+- **`list-uses.read` is separate from `rivers.read`**, because OpmlWomp only links to the places that
+  use a list, and needs none of their posts.
+- **AuthWomp is not a destination.** App passwords for NetNewsWire belong to ReaderWomp and stay there. They stop
   when AuthWomp refuses the person's connection, which ReaderWomp finds out within about
   10 minutes. See [its architecture](../apps/readerwomp/ARCHITECTURE.md#when-someone-loses-access).
 

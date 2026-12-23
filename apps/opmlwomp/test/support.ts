@@ -33,6 +33,19 @@ export const headerSignIn: SignIn = {
     return next();
   },
   connectsWomps: true,
+  signInGrant: (c) => {
+    const [sub] = (c.req.header('x-person') ?? '').split(' ');
+    return Promise.resolve(sub ? { refreshToken: sub } : undefined);
+  },
+  destination: (address) => ({
+    forPerson:
+      ({ refreshToken }, scope) =>
+      (path, request) => {
+        const headers = new Headers(request?.headers);
+        headers.set('authorization', `Bearer ${scope} for ${refreshToken}`);
+        return fetch(address + path, { ...request, headers });
+      },
+  }),
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
 };
 

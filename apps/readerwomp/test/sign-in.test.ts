@@ -40,6 +40,7 @@ it('tells AuthWomp what ReaderWomp is and asks for, and stays the same womp afte
       'riverwomp.rivers.read riverwomp.rivers.write',
       'offline_access',
     ].join(' '),
+    wompland_api: 'readerwomp',
   });
   assert.deepEqual(await read(), document);
 });

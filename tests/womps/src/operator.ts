@@ -21,6 +21,8 @@ export class Operator {
   readonly #folder: string;
   readonly #authWomp: RunningApp;
   readonly #womps: RunningApp[] = [];
+  /** The page of each womp in /admin that was added by its address. */
+  readonly #adminPages = new Map<RunningApp, URL>();
 
   private constructor(folder: string, authWomp: RunningApp) {
     this.#folder = folder;
@@ -86,9 +88,17 @@ export class Operator {
       name: LABEL[name],
       address,
     });
-    const changes = hiddenField('changes', app);
-    await this.browser.submit(`${app.url.href}/approve`, { changes });
+    this.#adminPages.set(womp, app.url);
+    await this.approve(womp);
     return womp;
+  }
+
+  /** Approves what a womp asks for, which can be more once the womps it asks are there too. */
+  async approve(womp: RunningApp): Promise<void> {
+    const page = this.#adminPages.get(womp);
+    if (page === undefined) throw new Error(`${womp.address} was not added by its address`);
+    const changes = hiddenField('changes', await this.browser.open(page));
+    await this.browser.submit(`${page.href}/approve`, { changes });
   }
 
   /** Clicks **Connect** on the page of AuthWomp that a womp sent the person to. */

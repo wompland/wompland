@@ -10,6 +10,7 @@ import { ConflictError, NotFoundError } from '../errors.ts';
 import { parseListForm, type ListDraft, type ListForm } from '../list-draft.ts';
 import { BlankTitleError, IncludesItselfError, ListEditor } from '../list-editor.ts';
 import { NotOpmlError, readOpml } from '../opml/read-opml.ts';
+import { fetchListUses, type ListUsingWomp } from '../list-uses.ts';
 import type { OwnerId } from '../owner.ts';
 import { wompsReading } from '../sharing.ts';
 import { cleanTitle, parseSubscription, type Feed } from '../subscription.ts';
@@ -19,6 +20,7 @@ import { editIncludePage } from '../ui/include-form.ts';
 import type { Html } from '../ui/layout.ts';
 import { editListPage, newListPage, type ListFormProps } from '../ui/list-form.ts';
 import { listPage, type ListPageState } from '../ui/list-page.ts';
+import type { ShownListUse } from '../ui/list-uses.ts';
 import { ListProblems } from '../ui/problems.ts';
 import { deleteListPage, messagePage, ownListsPage } from '../ui/lists.ts';
 import type { TitleForm } from '../ui/title-field.ts';
@@ -85,13 +87,36 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
     }
   }
 
+  /** Where the person uses the list in other womps. The page works without the ones that do not say. */
+  async function usesOf(c: Context, list: List): Promise<ShownListUse[]> {
+    const grant = await signIn?.signInGrant(c);
+    if (signIn === undefined || grant === undefined) return [];
+    const usesIn = async ({ name, url, scope }: ListUsingWomp): Promise<ShownListUse[]> => {
+      try {
+        const fetchFromWomp = signIn.destination(url).forPerson(grant, scope);
+        const uses = await fetchListUses(fetchFromWomp, config.userAgent);
+        return uses
+          .filter(({ list: used }) =>
+            'id' in used
+              ? used.id === list.id
+              : editor.isAt(list, used.url, serverOrigin(c, config)),
+          )
+          .map((use) => ({ ...use, womp: name }));
+      } catch (error) {
+        log.error(`Could not ask ${name} whether it uses a list`, error);
+        return [];
+      }
+    };
+    return (await Promise.all(config.listUsingWomps.map(usesIn))).flat();
+  }
+
   async function showList(
     c: Context,
     list: List,
     { status = 200, ...state }: ListPageState & { status?: 200 | 400 | 409 } = {},
   ): Promise<Response> {
     const contents = lists.contentsOf(list);
-    const problems = await problemsIn(list, contents);
+    const [problems, uses] = await Promise.all([problemsIn(list, contents), usesOf(c, list)]);
     return page(
       c,
       listPage(
@@ -100,6 +125,7 @@ export function manageRoutes(deps: AppDeps): Hono<ManageEnv> {
           address: addressOf(c, list),
           contents,
           problems,
+          uses,
           womps: isAlone() ? [] : config.sharingWomps,
           readers: wompsReading(list, deps),
         },
