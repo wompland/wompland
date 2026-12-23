@@ -26,6 +26,8 @@ export class FakeRiverWomp {
   error: string | null = null;
   /** The most posts on a page, whatever is asked for. A page is limited in bytes too. */
   pageSize = 200;
+  /** By the feed's address. RiverWomp does not know the ones that are not here. */
+  readonly icons = new Map<string, Uint8Array<ArrayBuffer> | 'none'>();
   /** What AuthWomp refuses every token with, when set. */
   refusal: string | undefined;
   /** The status RiverWomp answers everything with, when set. */
@@ -50,6 +52,7 @@ export class FakeRiverWomp {
       if (this.failure !== undefined) return new Response('', { status: this.failure });
       if (scope !== 'riverwomp.rivers.read') return new Response('', { status: 403 });
       const { pathname, searchParams } = new URL(path, 'https://river.example');
+      if (pathname === '/api/icon') return this.#icon(searchParams.get('url')!);
       const isAdas = grant.refreshToken === 'connection of ada';
       if (isAdas && pathname === '/api/rivers/river/feeds') return Response.json(this.#feeds());
       if (isAdas && pathname === '/api/rivers/river/posts') return this.#page(searchParams);
@@ -134,6 +137,13 @@ export class FakeRiverWomp {
   forgetChanges(): void {
     this.#oldestCursor = ++this.#changes;
     this.#removed.length = 0;
+  }
+
+  #icon(feedUrl: string): Response {
+    const icon = this.icons.get(feedUrl);
+    if (icon === undefined) return new Response('', { status: 202 });
+    if (icon === 'none') return new Response(null, { status: 204 });
+    return new Response(icon, { headers: { 'content-type': 'image/png' } });
   }
 
   #feeds(): RiverFeeds {

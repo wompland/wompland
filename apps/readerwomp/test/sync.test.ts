@@ -365,7 +365,7 @@ describe('a feed that leaves the list', () => {
     assert.deepEqual(lab.store.posts.ids(ADA, { view: 'unread', scope: EVERYTHING }), []);
     assert.deepEqual(lab.subscriptions(), { feeds: [], folders: [], unread: 0 });
     const { feedId } = lab.posts('starred')[0]!;
-    assert.equal(lab.store.posts.feedTitle(ADA, feedId), `Title of ${blog.url}`);
+    assert.equal(lab.store.posts.feed(ADA, feedId)?.title, `Title of ${blog.url}`);
   });
 
   it('has everything as it was when it comes back within 30 days', async () => {

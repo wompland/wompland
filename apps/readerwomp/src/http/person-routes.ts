@@ -1,18 +1,13 @@
 import { connectProblemOf, type OidcEnv } from '@wompland/oidc-client';
-import { log, untraced } from '@wompland/telemetry';
+import { log } from '@wompland/telemetry';
 import { Hono, type Context } from 'hono';
-import { setTimeout as delay } from 'node:timers/promises';
-import { bodyLimit } from 'hono/body-limit';
-import { csrf } from 'hono/csrf';
 
 import { ListsError, type ListsProblem } from '../opml-lists.ts';
 import { CONNECTION_SCOPES, missingFrom } from '../permissions.ts';
 import { personId } from '../person.ts';
 import { nextStep, type Connection, type Setup } from '../setup.ts';
-import { subscriptionsOf } from '../subscriptions.ts';
 import type { Html } from '../ui/layout.ts';
 import { connectProblemNotice, listsProblemText, notAllowedNotice, notice } from '../ui/notices.ts';
-import { readerPage } from '../ui/reader.ts';
 import { settingsPage, type ListState } from '../ui/settings.ts';
 import {
   chooseListPage,
@@ -20,22 +15,20 @@ import {
   listsUnavailablePage,
   type ChooseListProps,
 } from '../ui/setup.ts';
-import type { SyncStatusProps } from '../ui/sync-status.ts';
+import { waitingPage } from '../ui/waiting.ts';
 import type { AppDeps } from './app.ts';
 import { pageCsp, setPageHeaders } from './page-headers.ts';
+import { syncStatusOf } from './sync-status-of.ts';
 
-const MAX_BODY_BYTES = 16 * 1024;
-/** A first sync takes longer than anyone waits. It goes on after the answer. */
-const REFRESH_WAIT_MS = 8_000;
 const NEW_LIST_TITLE = 'My feeds';
 
 type PersonContext = Context<OidcEnv>;
 type Status = 200 | 400 | 404 | 409 | 503;
 
-/** What a signed-in person sees: setup, where they land after it, and settings. */
-export function personRoutes({ store, config, opmlLists, syncs }: AppDeps): Hono<OidcEnv> {
+/** What a signed-in person sees besides their posts: setup, where they land after it, and settings. */
+export function personRoutes({ store, config, opmlLists }: AppDeps): Hono<OidcEnv> {
   const { setups } = store;
-  const { issuer, appUrl } = config.signIn;
+  const { issuer } = config.signIn;
   const { opmlWompUrl } = config;
 
   const page = (c: Context, body: Html, status: Status = 200) => {
@@ -86,17 +79,6 @@ export function personRoutes({ store, config, opmlLists, syncs }: AppDeps): Hono
     }
   };
 
-  const syncStatusOf = (c: PersonContext, { riverId }: Setup): SyncStatusProps | undefined => {
-    if (riverId === undefined) return undefined;
-    const person = personOf(c);
-    return {
-      state: store.syncs.state(person),
-      subscriptions: subscriptionsOf(store, person),
-      riverListError: store.syncs.river(person)?.error ?? null,
-      now: new Date(),
-    };
-  };
-
   /** Runs the list step for someone who is at it. Anyone else is sent on to where they are. */
   const choosingList =
     (choose: (c: PersonContext, connection: Connection) => Promise<Response>) =>
@@ -109,20 +91,13 @@ export function personRoutes({ store, config, opmlLists, syncs }: AppDeps): Hono
     };
 
   const routes = new Hono<OidcEnv>();
-  routes.use(csrf({ origin: new URL(appUrl).origin }), bodyLimit({ maxSize: MAX_BODY_BYTES }));
 
   routes.get('/', async (c) => {
     const setup = setupOf(c);
     if (nextStep(setup) !== undefined) return c.redirect('/setup');
     const list = await linkedList(setup);
     if (list === undefined) return c.redirect('/setup');
-    return page(c, readerPage({ list, sync: syncStatusOf(c, setup), opmlWompUrl }));
-  });
-
-  routes.post('/refresh', async (c) => {
-    const sync = untraced(() => syncs.sync(personOf(c)));
-    await Promise.race([sync, delay(REFRESH_WAIT_MS, undefined, { ref: false })]);
-    return c.redirect('/', 303);
+    return page(c, waitingPage(list, opmlWompUrl));
   });
 
   routes.get('/setup', (c) => {
@@ -179,7 +154,7 @@ export function personRoutes({ store, config, opmlLists, syncs }: AppDeps): Hono
       c,
       settingsPage({
         list: await linkedList(setup),
-        sync: syncStatusOf(c, setup),
+        sync: setup.riverId === undefined ? undefined : syncStatusOf(store, personOf(c)),
         connection,
         notice: connectionNotice(c, connection),
         opmlWompUrl,

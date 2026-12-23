@@ -14,13 +14,39 @@ export function assetUrl(file: string): string {
 
 /** The homepage, which offers to sign in in its body and runs no script. */
 export function homeLayout(title: string, body: Html): Html {
-  return layout({ title, head: html``, account: html`` }, body);
+  return layout({ title, head: html``, account: html`` }, column(body));
 }
 
-/** Every other page, whose header holds the app menu. */
+/** Every other page but the reader, whose header holds the app menu. */
 export function pageLayout(title: string, body: Html): Html {
-  const head = html`<script type="module" src="${assetUrl('app-menu.js')}"></script>`;
-  return layout({ title, head, account: appMenu() }, body);
+  return layout({ title, head: appMenuScript(), account: appMenu() }, column(body));
+}
+
+/** The reader takes the whole width, and brings its own `main`. */
+export function readerLayout({ title, timeZone }: ReaderLayoutProps, body: Html): Html {
+  // The script puts the sidebar as the person left it, so it goes before the page is first shown.
+  const script = html`<script
+    type="module"
+    src="${assetUrl('reader.js')}"
+    blocking="render"
+  ></script>`;
+  const head = html`${appMenuScript()}${script}`;
+  const skipLink = html`<a class="skip-link btn btn-primary" href="#posts">Skip to the posts</a>`;
+  return layout({ title, head, account: appMenu(), timeZone, skipLink }, body);
+}
+
+export interface ReaderLayoutProps {
+  title: string;
+  /** The one that days and times on the page are in. */
+  timeZone: string;
+}
+
+function appMenuScript(): Html {
+  return html`<script type="module" src="${assetUrl('app-menu.js')}"></script>`;
+}
+
+function column(body: Html): Html {
+  return html`<main class="mx-auto w-full max-w-3xl p-4 wrap-anywhere md:p-6">${body}</main>`;
 }
 
 /**
@@ -67,11 +93,14 @@ interface LayoutParts {
   title: string;
   head: Html;
   account: Html;
+  timeZone?: string;
+  /** The first thing on the page that the Tab key reaches. */
+  skipLink?: Html;
 }
 
-function layout({ title, head, account }: LayoutParts, body: Html): Html {
+function layout({ title, head, account, timeZone, skipLink }: LayoutParts, body: Html): Html {
   return html`<!doctype html>
-    <html lang="en">
+    <html lang="en" ${timeZone === undefined ? '' : html`data-time-zone="${timeZone}"`}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -84,6 +113,7 @@ function layout({ title, head, account }: LayoutParts, body: Html): Html {
         ${head}
       </head>
       <body class="bg-base-100 text-body text-base-content min-h-screen">
+        ${skipLink}
         <header
           class="border-base-content flex flex-wrap items-center gap-x-8 border-b-2 px-4 py-2"
         >
@@ -93,7 +123,7 @@ function layout({ title, head, account }: LayoutParts, body: Html): Html {
           </a>
           ${account}
         </header>
-        <main class="mx-auto w-full max-w-3xl p-4 wrap-anywhere md:p-6">${body}</main>
+        ${body}
       </body>
     </html>`;
 }

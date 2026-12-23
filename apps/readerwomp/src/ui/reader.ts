@@ -1,48 +1,187 @@
 import { html } from 'hono/html';
 
-import type { ListSummary } from '../opml-lists.ts';
-import { countFeeds } from './counts.ts';
-import { pageHeading } from './heading.ts';
-import { pageLayout, type Html } from './layout.ts';
-import type { ListState } from './settings.ts';
-import { listProblem, syncStatus, type SyncStatusProps } from './sync-status.ts';
+import { queryOf, startOf, type ShownList } from '../list-address.ts';
+import { count } from './counts.ts';
+import { readerLayout, type Html } from './layout.ts';
+import { postRows, type PostListProps } from './post-list.ts';
+import { shortcutsDialog } from './shortcuts.ts';
+import { sidebar, unreadCount } from './sidebar.ts';
+import { symbol } from './symbols.ts';
+import { syncProblems, type SyncStatusProps } from './sync-status.ts';
 
-export interface ReaderPageProps {
-  list: ListState;
-  /** Undefined while no river reads the list. */
-  sync: SyncStatusProps | undefined;
-  opmlWompUrl: string;
+/** What “Mark all read” just did, so that it can be undone. */
+export interface MarkedRead {
+  at: Date;
+  posts: number;
 }
 
-/** Where a person lands after setup, until ReaderWomp can show posts. */
-export function readerPage({ list, sync, opmlWompUrl }: ReaderPageProps): Html {
-  return pageLayout(
-    'Your reader',
-    html`${pageHeading('ReaderWomp is set up')}
-      ${'problem' in list ? listProblem(list.problem, sync) : following(list, opmlWompUrl)}
-      ${sync === undefined ? noPostsYet() : syncing(sync)}
-      <a class="btn btn-outline" href="/settings">Settings</a>`,
+export interface ReaderPageProps extends PostListProps {
+  sync: SyncStatusProps;
+  timeZone: string;
+  listUrl: string;
+  markedRead: MarkedRead | undefined;
+}
+
+export function readerPage(props: ReaderPageProps): Html {
+  const { shown, list, sync, timeZone, listUrl, markedRead } = props;
+  const title = titleOf(props);
+  return readerLayout(
+    { title, timeZone },
+    html`<div class="reader">
+        ${sidebar({ shown, subscriptions: sync.subscriptions, listUrl })}
+        <main>
+          <div class="reader-heading">
+            <h1 dir="auto">${title}</h1>
+            <span data-unread="shown">${unreadCount(unreadOf(props))}</span>
+          </div>
+          ${toolbar(shown, list.until, markedRead)}
+          <div class="reader-problems">${syncProblems(sync)}</div>
+          <form id="marks" method="post" action="/marks">${backTo(shown)}</form>
+          <div
+            id="posts"
+            tabindex="-1"
+            data-posts
+            data-list="${queryOf(startOf(shown))}"
+            data-until="${list.until.getTime()}"
+          >
+            ${
+              list.startsLater &&
+              html`<p class="more">
+                <a class="btn btn-outline" href="/${queryOf(startOf(shown))}"
+                  >Show the list from its start</a
+                >
+              </p>`
+            }
+            ${list.posts.length === 0 ? nothing(props) : postRows(props)}
+          </div>
+          <noscript><p class="reader-hint">${WITHOUT_SCRIPT}</p></noscript>
+        </main>
+      </div>
+      ${messages(shown, markedRead)} ${shortcutsDialog()}`,
   );
 }
 
-function noPostsYet(): Html {
-  return html`<p class="mb-8">
-    Posts will show here once ReaderWomp can fetch them. It cannot do that yet.
-  </p>`;
+const WITHOUT_SCRIPT =
+  'Without JavaScript, opening an original does not mark a post as read, and new posts show only when you load the page again.';
+
+function toolbar(shown: ShownList, until: Date, markedRead: MarkedRead | undefined): Html {
+  const views = { unread: 'Unread', starred: 'Starred', all: 'All' };
+  const otherOrder = shown.order === 'newest' ? 'oldest' : 'newest';
+  return html`<div class="toolbar">
+    <button class="tool" type="button" popovertarget="sidebar" aria-label="Feeds and folders">
+      ${symbol('menu')}
+    </button>
+    <nav class="views" aria-label="Which posts">
+      ${(Object.keys(views) as ShownList['view'][]).map(
+        (view) =>
+          html`<a
+            href="/${queryOf({ ...startOf(shown), view })}"
+            ${view === shown.view ? html`aria-current="page"` : ''}
+            >${views[view]}</a
+          >`,
+      )}
+    </nav>
+    ${
+      // Among the starred posts it would mark posts that the person does not see.
+      shown.view !== 'starred' &&
+      html`<form method="post" action="/read-all" data-read-all>
+        ${backTo(shown)}<input type="hidden" name="until" value="${until.getTime()}" />
+        ${markedRead && markedMoment(markedRead)}
+        <button class="tool">
+          ${symbol('allRead')}<span class="tool-name">Mark all read</span>
+        </button>
+      </form>`
+    }
+    <a class="tool" href="/${queryOf({ ...startOf(shown), order: otherOrder })}">
+      ${symbol(shown.order === 'newest' ? 'newestFirst' : 'oldestFirst')}
+      <span class="tool-name">${shown.order === 'newest' ? 'Newest' : 'Oldest'} first</span>
+      <span class="sr-only">, change to ${otherOrder} first</span>
+    </a>
+    <form method="post" action="/refresh" data-refresh>
+      ${backTo(shown)}
+      <button class="tool">${symbol('refresh')}<span class="tool-name">Refresh</span></button>
+    </form>
+  </div>`;
 }
 
-function syncing(sync: SyncStatusProps): Html {
-  return html`${syncStatus(sync)}
-    <p class="mb-8">This page cannot show the posts yet.</p>
-    <form class="mb-8" method="post" action="/refresh">
-      <button class="btn btn-primary" type="submit">Refresh</button>
-    </form>`;
+/** Where the page goes back to after a form was sent. */
+const backTo = (shown: ShownList) =>
+  html`<input type="hidden" name="back" value="${queryOf(shown)}" />`;
+
+const markedMoment = ({ at }: MarkedRead) =>
+  html`<input type="hidden" name="marked" value="${at.getTime()}" />`;
+
+/** At the edge of the window, so that nothing it says moves the list. The script shows the rest. */
+function messages(shown: ShownList, markedRead: MarkedRead | undefined): Html {
+  const start = queryOf(startOf(shown));
+  return html`<div class="messages" role="status" data-messages>
+      ${
+        markedRead &&
+        html`<div class="message" data-message="marked-read">
+          <span>${count(markedRead.posts, 'post')} marked as read.</span>
+          <form method="post" action="/read-all/undo">
+            <input type="hidden" name="back" value="${start}" />
+            ${markedMoment(markedRead)}
+            <button class="btn btn-sm">Undo</button>
+          </form>
+        </div>`
+      }
+      <div class="message" data-message="new-posts" hidden>
+        <a class="btn btn-sm btn-primary" href="/${start}" data-new-posts></a>
+      </div>
+      <div class="message message-problem" data-message="unsaved" hidden>
+        <span data-unsaved></span>
+        <button class="btn btn-sm" type="button" data-save-now>Try now</button>
+        <a class="btn btn-sm" href="/${start}" data-sign-in hidden>Sign in</a>
+      </div>
+    </div>
+    <p class="sr-only" role="status" data-announcement></p>`;
 }
 
-function following({ id, title, feedCount }: ListSummary, opmlWompUrl: string): Html {
-  return html`<p class="mb-4">
-    You read the list
-    <a class="link font-semibold" href="${opmlWompUrl}/lists/${id}">${title}</a>, which has
-    ${countFeeds(feedCount)}.
-  </p>`;
+/** Why the list is empty, and what to do about it. */
+function nothing({ shown, sync, listUrl }: ReaderPageProps): Html {
+  const { subscriptions, state } = sync;
+  if (shown.view === 'starred') {
+    return empty(
+      'No starred posts here',
+      html`Star a post to find it here for as long as you like.`,
+    );
+  }
+  if (subscriptions.feeds.length === 0) {
+    return empty(
+      'Your list has no feeds yet',
+      html`<a class="link" href="${listUrl}">Add feeds to it in OpmlWomp</a>. Their posts show here
+        a few minutes later.`,
+    );
+  }
+  if (state.finishedAt === undefined) {
+    return empty('Getting your posts', html`The first time takes a few minutes.`);
+  }
+  if (shown.view === 'all')
+    return empty('No posts here yet', html`RiverWomp has found none so far.`);
+  const all = queryOf({ ...startOf(shown), view: 'all' });
+  return empty('Nothing left to read', html`<a class="link" href="/${all}">Show all posts</a>`);
+}
+
+function empty(title: string, text: Html): Html {
+  return html`<div class="empty">
+    <p class="text-h3 mb-2 font-bold">${title}</p>
+    <p>${text}</p>
+  </div>`;
+}
+
+function titleOf({ shown, titleOfFeed }: ReaderPageProps): string {
+  const { scope, view } = shown;
+  if (scope.kind === 'feed') return titleOfFeed(scope.feedId);
+  if (scope.kind === 'folder') return scope.title;
+  return view === 'starred' ? 'Starred' : 'All posts';
+}
+
+function unreadOf({ shown: { view, scope }, sync: { subscriptions } }: ReaderPageProps): number {
+  if (view === 'starred') return 0;
+  const { feeds, folders, unread } = subscriptions;
+  if (scope.kind === 'feed') return feeds.find(({ id }) => id === scope.feedId)?.unread ?? 0;
+  if (scope.kind === 'folder')
+    return folders.find(({ title }) => title === scope.title)?.unread ?? 0;
+  return unread;
 }

@@ -5,11 +5,13 @@ import { log, startTelemetry } from '@wompland/telemetry';
 
 import { loadConfig, type Config } from './config.ts';
 import { Store } from './db/store.ts';
+import { FeedIcons } from './feed-icons.ts';
 import { createApp } from './http/app.ts';
 import { createSignIn } from './http/sign-in.ts';
 import { OpmlLists } from './opml-lists.ts';
 import { Rivers } from './rivers.ts';
 import { Syncs } from './syncs.ts';
+import type { Clock } from './time.ts';
 
 /** Below compose's `stop_grace_period`, so the store closes before SIGKILL. */
 const TELEMETRY_DEADLINE_MS = 5_000;
@@ -27,13 +29,15 @@ function main(): void {
   const signIn = createSignIn(config, store);
   const opmlLists = new OpmlLists(signIn.destination(config.opmlWompUrl));
   const rivers = new Rivers(signIn.destination(config.riverWompUrl));
-  const syncs = new Syncs({ store, opmlLists, rivers, clock: () => new Date() });
+  const clock: Clock = () => new Date();
+  const syncs = new Syncs({ store, opmlLists, rivers, clock });
   const app = createApp({
     store,
     config,
     signIn,
     opmlLists,
     syncs,
+    icons: new FeedIcons(rivers, clock),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, () =>
