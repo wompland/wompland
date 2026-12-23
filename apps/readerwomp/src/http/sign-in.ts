@@ -14,7 +14,7 @@ export function createSignIn(
     config: withOwnSecrets(signIn, `${dbPath}.sign-in.json`),
     cookiePrefix: 'readerwomp',
     silentSignIn: true,
-    app: { name: 'ReaderWomp', logoPath: '/favicon.svg' },
+    app: { name: 'ReaderWomp', logoPath: '/favicon.svg', api: 'readerwomp' },
     connectionScopes: CONNECTION_SCOPES,
     keepConnection: ({ sub, refreshToken, scopes }) =>
       setups.keepConnection(personId(sub), { refreshToken, scopes, connectedAt: new Date() }),

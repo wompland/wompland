@@ -4,7 +4,7 @@ ReaderWomp is a feed reader built on two other womps. OpmlWomp keeps the list of
 follows, and RiverWomp gathers their posts. ReaderWomp keeps a copy of each person's posts, with
 what they read and starred. A person signs in, connects ReaderWomp and chooses a list. ReaderWomp has
 RiverWomp follow that list, syncs its posts, and shows them on the web and in apps such as
-NetNewsWire. The person changes the list in both.
+NetNewsWire. The person changes the list in OpmlWomp or in such an app.
 
 ## Signing in and connecting
 
@@ -90,12 +90,12 @@ page says so before that.
 
 ### Changing the list
 
-`src/list-editing.ts` is the one way to change what is in the list, for the web and for apps. It makes
+`src/list-editing.ts` is the one way to change what is in the list. Apps such as NetNewsWire use it. It makes
 the change in OpmlWomp and then reads the list again, so the change shows at once.
 
 - **While OpmlWomp is away or refuses**, nothing changes here, and the person is told.
 - **When the change was made but the list could not be read again**, the call fails with an error of its
-  own. The page says that it is saved and that the old list still shows, and an app gets a 503.
+  own, and the app gets a 503.
 - **What an included list brings** cannot be changed here, because the next sync would bring it back.
   A folder of the person's own with the same name as an included one cannot be renamed or deleted here
   either, because a folder is known by its name.
@@ -105,15 +105,11 @@ the change in OpmlWomp and then reads the list again, so the change shows at onc
 - RiverWomp reads a list again after a minute at the soonest, so the posts of a new feed can take a
   few minutes. The feed is in the list before that, without posts.
 
-On the web this is the page `/subscriptions`, in `src/http/subscription-routes.ts`. Every form works without the
-script and sends the person back to the list, where a line says what was done. A form that was refused
-comes back with what the person typed. The edit forms also send what they showed at first, and only
-fields that differ from that are saved, so an old page does not undo a change made elsewhere. Finding a feed can take 20 seconds, so
-`src/client/subscriptions.ts` says that it is looking and sends the form once. Without the script a
-second press does no harm, because OpmlWomp has each feed once.
+The web pages do not change the list. They link to its page in OpmlWomp, which has everything for that.
+A change made there shows here after the next sync, or at once with **Refresh**.
 
-Included lists themselves, the list's title, sharing and import stay in OpmlWomp, and the page links
-there.
+OpmlWomp links back. It asks `GET /shared/list-uses` which list a person reads here, with a token for
+`readerwomp.list-uses.read`, and `src/http/list-uses.ts` answers.
 
 ## Posts
 

@@ -1,4 +1,4 @@
-import type { FolderChoice, Subscription } from '@wompland/domain';
+import type { FolderChoice } from '@wompland/domain';
 
 import type { Store } from './db/store.ts';
 import { normalized } from './joined-feeds.ts';
@@ -15,7 +15,7 @@ export interface ListEditingDeps {
   store: Pick<Store, 'setups' | 'syncs' | 'feeds' | 'posts'>;
   opmlLists: Pick<
     OpmlLists,
-    'addFeed' | 'changeFeed' | 'removeFeed' | 'addFolder' | 'renameFolder' | 'removeFolder'
+    'addFeed' | 'changeFeed' | 'removeFeed' | 'renameFolder' | 'removeFolder'
   >;
   syncs: Pick<Syncs, 'syncList'>;
 }
@@ -28,21 +28,16 @@ export interface FeedChanges {
 
 /** What came of adding an address. The number of a feed is ReaderWomp's own. */
 export type Added =
-  /** `filed` is a feed the list had in no folder, and now has in one. `kept` changed nothing. */
-  | { kind: 'feed'; id: number; outcome: 'added' | 'filed' | 'kept' }
+  | { kind: 'feed'; id: number }
   /** It is a list of feeds, which the person's list now includes. */
   | { kind: 'include' }
   /** Nothing was added, because there are several feeds. */
-  | { kind: 'choices'; choices: Pick<Subscription, 'title' | 'feedUrl'>[] };
+  | { kind: 'choices' };
 
 /** OpmlWomp made a change, and ReaderWomp could not read the list after it, so it shows the old one. */
 export class UnreadChangeError extends Error {
-  /** How many feeds of an import OpmlWomp could not find. */
-  readonly refused: number;
-
-  constructor(refused = 0) {
+  constructor() {
     super('The list was changed, but could not be read after that');
-    this.refused = refused;
   }
 }
 
@@ -59,11 +54,10 @@ export class ListEditing {
     this.deps = deps;
   }
 
-  /** Adds what is at `address`. A feed that is already in another folder stays there. */
-  async add(person: PersonId, address: string, folder?: string): Promise<Added> {
-    const choice = folder === undefined ? undefined : { title: folder };
+  /** Adds what is at `address`, in no folder. A feed that is already there stays where it is. */
+  async add(person: PersonId, address: string): Promise<Added> {
     const { result: added, isRead } = await this.editAndRead(person, (list) =>
-      this.deps.opmlLists.addFeed(list, address, choice),
+      this.deps.opmlLists.addFeed(list, address),
     );
     if (added.kind === 'choices') return added;
     const isKept = added.kind === 'feed' && added.outcome === 'kept';
@@ -71,7 +65,7 @@ export class ListEditing {
     if (added.kind === 'include') return added;
     const id = this.deps.store.feeds.idAt(person, normalized(added.feed.feedUrl));
     if (id === undefined) throw new UnreadChangeError();
-    return { kind: 'feed', id, outcome: added.outcome };
+    return { kind: 'feed', id };
   }
 
   async changeFeed(person: PersonId, feedId: number, changes: FeedChanges): Promise<void> {
@@ -101,10 +95,6 @@ export class ListEditing {
     if (feed === undefined) return;
     const id = ownIdOf(feed);
     await this.edit(person, (list) => this.deps.opmlLists.removeFeed(list, id));
-  }
-
-  async addFolder(person: PersonId, title: string): Promise<void> {
-    await this.edit(person, (list) => this.deps.opmlLists.addFolder(list, title));
   }
 
   async renameFolder(person: PersonId, title: string, newTitle: string): Promise<void> {
@@ -142,7 +132,7 @@ export class ListEditing {
     const { isRead } = await this.editAndRead(person, (list) =>
       Promise.all(Array.from({ length: IMPORTS_AT_ONCE }, () => work(list))),
     );
-    if (!isRead && refused < feeds.length) throw new UnreadChangeError(refused);
+    if (!isRead && refused < feeds.length) throw new UnreadChangeError();
     return refused;
   }
 

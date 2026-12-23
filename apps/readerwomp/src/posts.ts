@@ -80,8 +80,6 @@ export interface FollowedFeed {
 
 export interface FollowedFolder {
   title: string;
-  /** Its id in OpmlWomp's list. Null when it is there only for an included list. */
-  listFolderId: string | null;
   unread: number;
 }
 

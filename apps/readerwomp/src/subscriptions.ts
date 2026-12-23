@@ -27,17 +27,13 @@ export function unreadIn(
   return unread;
 }
 
-function foldersOf(
-  feeds: FollowedFeed[],
-  listFolders: { id: string; title: string }[],
-): FollowedFolder[] {
+function foldersOf(feeds: FollowedFeed[], listFolders: { title: string }[]): FollowedFolder[] {
   const folders = new Map<string, FollowedFolder>();
-  for (const { id, title } of listFolders)
-    folders.set(title, { title, listFolderId: id, unread: 0 });
+  for (const { title } of listFolders) folders.set(title, { title, unread: 0 });
   for (const feed of feeds) {
     // An included list can have a folder with the title of one of the list's own.
     for (const title of new Set(feed.folders.map((folder) => folder.title))) {
-      const folder = folders.get(title) ?? { title, listFolderId: null, unread: 0 };
+      const folder = folders.get(title) ?? { title, unread: 0 };
       folder.unread += feed.unread;
       folders.set(title, folder);
     }

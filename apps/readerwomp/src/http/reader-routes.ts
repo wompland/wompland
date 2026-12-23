@@ -3,6 +3,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { queryOf, shownListAt, startOf, type ShownList } from '../list-address.ts';
+import { listPageUrl } from '../opml-lists.ts';
 import { personId, type PersonId } from '../person.ts';
 import { postList } from '../post-list.ts';
 import type { Subscriptions } from '../posts.ts';
@@ -70,7 +71,7 @@ export function readerRoutes({ store, config, syncs, icons }: AppDeps): Hono<Oid
   routes.get('/', (c, next) => {
     const person = personOf(c);
     const setup = setups.of(person);
-    if (nextStep(setup) !== undefined) return next();
+    if (setup.listId === undefined || nextStep(setup) !== undefined) return next();
     const shown = shownListAt(new URL(c.req.url).searchParams);
     const sync = syncStatusOf(store, person, config);
     if (!isFollowed(shown, sync.subscriptions)) return Promise.resolve(c.redirect('/'));
@@ -78,6 +79,7 @@ export function readerRoutes({ store, config, syncs, icons }: AppDeps): Hono<Oid
     const page = readerPage({
       shown,
       sync,
+      listUrl: listPageUrl(config.opmlWompUrl, setup.listId),
       timeZone,
       list: postList(posts, person, shown),
       titleOfFeed: titlesOfFeeds(person, sync.subscriptions),

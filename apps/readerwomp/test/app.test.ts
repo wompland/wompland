@@ -24,7 +24,7 @@ describe('someone who is not signed in', () => {
 describe('with a sign-in server that cannot connect it to other apps', () => {
   it('says so on every page, and names and offers nothing that cannot work', async () => {
     lab = new AppLab({ ...headerSignIn, connectsWomps: false });
-    for (const path of ['/', '/setup', '/settings', '/subscriptions']) {
+    for (const path of ['/', '/setup', '/settings']) {
       const { status, body } = await lab.open(path);
       assert.equal(status, 200);
       assert.match(body, /ReaderWomp cannot work here/);
@@ -47,7 +47,10 @@ describe('setting up', () => {
     lab.opmlWomp.lists.ada = [{ id: 'blogs', title: 'Blogs' }];
     assert.match((await lab.open('/setup')).body, /value="blogs"[\s\S]*Blogs[\s\S]*1 feed/);
     assert.equal((await lab.submit('/setup/list', { list: 'blogs' })).location, '/');
-    assert.match((await lab.open('/subscriptions')).body, /https:\/\/opml\.example\/lists\/blogs"/);
+    assert.match(
+      (await lab.open('/')).body,
+      /href="https:\/\/opml\.example\/lists\/blogs"[\s\S]*Manage feeds in OpmlWomp/,
+    );
     assert.equal((await lab.open('/setup')).location, '/');
   });
 

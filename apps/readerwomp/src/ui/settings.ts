@@ -1,6 +1,6 @@
 import { html } from 'hono/html';
 
-import { isHiddenFrom, type ListsProblem, type ListSummary } from '../opml-lists.ts';
+import { isHiddenFrom, listPageUrl, type ListsProblem, type ListSummary } from '../opml-lists.ts';
 import { missingFrom } from '../permissions.ts';
 import type { Connection, LinkedRiver } from '../setup.ts';
 import { apps, type AppsProps } from './app-passwords.ts';
@@ -93,13 +93,13 @@ function sharingThatStays(
   if (!list.private || isHiddenFrom(riverWompUrl, list)) return undefined;
   return html`<p class="mt-2">
     RiverWomp can still read the list after that. You can stop it on
-    <a class="link" href="${opmlWompUrl}/lists/${list.id}">the list’s page in OpmlWomp</a>.
+    <a class="link" href="${listPageUrl(opmlWompUrl, list.id)}">the list’s page in OpmlWomp</a>.
   </p>`;
 }
 
 function details({ id, title, url, feedCount }: ListSummary, opmlWompUrl: string): Html {
   return html`<p class="font-semibold">
-      <a class="link" href="${opmlWompUrl}/lists/${id}">${title}</a>
+      <a class="link" href="${listPageUrl(opmlWompUrl, id)}">${title}</a>
     </p>
     <p class="text-small mb-5 text-(--muted)">${countFeeds(feedCount)}, at ${url}</p>`;
 }
