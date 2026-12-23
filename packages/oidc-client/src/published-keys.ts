@@ -18,7 +18,7 @@ export class KeysUnavailableError extends Error {
 }
 
 interface FetchedKeys {
-  kids: Set<string | undefined>;
+  kids: Set<string>;
   find: JWTVerifyGetKey;
   fetchedAt: number;
 }
@@ -40,20 +40,36 @@ export class PublishedKeys {
     this.#seconds = seconds;
   }
 
-  /** The key a token names. Pass it to `jwtVerify`. */
+  /** The key that a token names. Pass it to `jwtVerify`. */
   readonly find: JWTVerifyGetKey = async (header, token) => {
-    if (this.#shouldFetch(header.kid)) await this.#fetchOnce();
-    const keys = this.#usableKeys();
-    if (keys === undefined) throw new KeysUnavailableError();
-    // `find` would take the only key there is for a token that names none.
-    if (!keys.kids.has(header.kid)) throw new errors.JWKSNoMatchingKey();
+    const keys = await this.#keysWith(header.kid);
+    if (header.kid === undefined || !keys.kids.has(header.kid)) {
+      throw new errors.JWKSNoMatchingKey();
+    }
     return keys.find(header, token);
   };
 
+  /**
+   * The key of an ID token, which need not name one when the provider has only one that fits
+   * (OpenID Connect Core, section 10.1). With more, jose refuses the token.
+   */
+  readonly findForIdToken: JWTVerifyGetKey = async (header, token) => {
+    if (header.kid !== undefined) return this.find(header, token);
+    return (await this.#keysWith(undefined)).find(header, token);
+  };
+
+  async #keysWith(kid: string | undefined): Promise<FetchedKeys> {
+    if (this.#shouldFetch(kid)) await this.#fetchOnce();
+    const keys = this.#usableKeys();
+    if (keys === undefined) throw new KeysUnavailableError();
+    return keys;
+  }
+
+  /** A token that names no key could be of a new one each time. */
   #shouldFetch(kid: string | undefined): boolean {
     const keys = this.#usableKeys();
     const isFresh = keys !== undefined && this.#since(keys.fetchedAt) < FRESH_SECONDS;
-    if (isFresh && keys.kids.has(kid)) return false;
+    if (isFresh && kid !== undefined && keys.kids.has(kid)) return false;
     return this.#fetching !== undefined || this.#since(this.#triedAt) >= RETRY_SECONDS;
   }
 
@@ -73,7 +89,7 @@ export class PublishedKeys {
     try {
       const jwks = await this.#fetchKeys();
       this.#keys = {
-        kids: new Set(jwks.keys.map(({ kid }) => kid)),
+        kids: new Set(jwks.keys.flatMap(({ kid }) => kid ?? [])),
         find: createLocalJWKSet(jwks),
         fetchedAt: this.#seconds(),
       };

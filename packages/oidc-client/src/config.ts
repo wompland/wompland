@@ -3,7 +3,10 @@ import type { ClientKey } from './own-secrets.ts';
 
 /** The sign-in settings that an operator gives a womp. */
 export interface OidcSettings {
-  /** The provider's base URL with no trailing slash, such as `https://auth.wompland.com`. */
+  /**
+   * The provider's base URL, such as `https://auth.wompland.com`. Without a trailing slash, also
+   * for a provider that has one in its name.
+   */
   issuer: string;
   clientId: string;
   /** Not needed at AuthWomp, where a womp can prove itself with its own key. */
@@ -19,6 +22,8 @@ export interface OidcConfig extends OidcSettings {
   sessionSecret: string;
   /** What the womp proves itself with, the newest first. Published, without its private half. */
   clientKeys?: ClientKey[];
+  /** Where sessions are kept over a restart, for a provider whose refresh tokens work once. */
+  sessionsFile?: string;
 }
 
 /** Where a womp publishes its document. The address is also its client id, unless it was given one. */
@@ -32,7 +37,7 @@ const VARIABLES = [
   'SESSION_SECRET',
 ] as const;
 
-const withoutTrailingSlashes = (url: string) => url.replace(/\/+$/, '');
+export const withoutTrailingSlashes = (url: string) => url.replace(/\/+$/, '');
 const webUrl = z.url({ protocol: /^https?$/ });
 /** An `.env` file has the variables that are not filled in as empty ones. */
 const optional = <T extends z.ZodType>(schema: T) =>

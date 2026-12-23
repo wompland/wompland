@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { ClientDocument } from '@wompland/domain';
 import type { OidcClientOptions } from './oidc-client.ts';
 import { OidcClient } from './oidc-client.ts';
-import { configOf, OPML_WOMP, RIVER_WOMP, RIVER_WOMP_ID } from './testing.ts';
+import { configOf, OPML_WOMP, RIVER_WOMP, RIVER_WOMP_ID, WOMP_SCOPES } from './testing.ts';
 
 const riverWomp: OidcClientOptions = {
   config: configOf(RIVER_WOMP, RIVER_WOMP_ID),
@@ -77,6 +77,7 @@ describe('the document a womp publishes for AuthWomp', () => {
             authorization_endpoint: `${provider}/authorize`,
             token_endpoint: `${provider}/token`,
             jwks_uri: `${provider}/jwks`,
+            scopes_supported: WOMP_SCOPES,
           }),
         ),
     });

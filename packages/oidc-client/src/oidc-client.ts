@@ -18,10 +18,12 @@ import type { CodeRedemption, VerifiedTokens } from './provider.ts';
 import { Provider } from './provider.ts';
 import type { AppCallerEnv, PersonCallerEnv } from './received-token.ts';
 import { ReceivedTokens } from './received-token.ts';
-import type { Session } from './rechecker.ts';
-import { Rechecker, sessionFrom } from './rechecker.ts';
+import { Rechecker } from './rechecker.ts';
 import { safeReturnTo } from './return-to.ts';
 import { Sealer } from './sealed.ts';
+import { SessionFile } from './session-file.ts';
+import type { Session, SignedInUser } from './session.ts';
+import { sessionSchema } from './session.ts';
 
 const SESSION_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 const SIGN_IN_LIFETIME_SECONDS = 10 * 60;
@@ -32,19 +34,6 @@ const SILENT_ANSWER_SECONDS = 5 * 60;
  * back to, and so short that signing in at AuthWomp carries over to the womps.
  */
 const SILENT_RETRY_SECONDS = 10;
-
-/** Who is signed in, from the claims AuthWomp gives for the `openid profile email` scopes. */
-export interface SignedInUser {
-  /** The account id: the only claim to key on. */
-  sub: string;
-  /** When the provider last confirmed these claims, in seconds since the epoch. */
-  confirmedAt: number;
-  name?: string;
-  /** Unique to this person, but they can change it, and someone else may then take it. */
-  username?: string;
-  email?: string;
-  picture?: string;
-}
 
 /** The Hono environment of routes behind `requireUser`, which sets `c.var.user`. */
 export interface OidcEnv {
@@ -93,21 +82,15 @@ export interface OidcClientOptions extends Declared {
   now?: () => Date;
 }
 
-/** What the session cookie holds. */
-interface StoredSession extends Session {
-  /** The scopes at other womps that the sign-in asked for, granted or not. */
-  wompScopes: string;
-}
-
-const sessionSchema: z.ZodType<StoredSession, unknown> = z.object({
-  idToken: z.string(),
-  accessToken: z.string(),
-  refreshToken: z.string().exactOptional(),
-  checkedAt: z.number(),
-  expiresAt: z.number(),
-  // A cookie from before womps called each other has none.
+const storedSessionSchema = sessionSchema.extend({
+  /**
+   * The scopes at other womps that the womp needed at the sign-in, asked for and granted or not.
+   * A cookie from before womps called each other has none.
+   */
   wompScopes: z.string().default(''),
 });
+/** What the session cookie holds. */
+type StoredSession = z.infer<typeof storedSessionSchema>;
 
 const attemptSchema = z.object({
   state: z.string(),
@@ -118,6 +101,8 @@ const attemptSchema = z.object({
   silent: z.boolean(),
   /** Connects the womp for the person signed in, instead of signing someone in. */
   connects: z.boolean().default(false),
+  /** Asked with `prompt=consent`, for a refresh token that the sign-in just before did not give. */
+  consents: z.boolean().default(false),
 });
 type SignInAttempt = z.infer<typeof attemptSchema>;
 
@@ -151,7 +136,12 @@ export class OidcClient {
     this.#now = options.now ?? (() => new Date());
     const seconds = () => this.#seconds();
     this.#provider = new Provider(options.config, this.#fetch, seconds);
-    this.#rechecker = new Rechecker(this.#provider, seconds);
+    const { sessionsFile } = options.config;
+    this.#rechecker = new Rechecker(
+      this.#provider,
+      seconds,
+      sessionsFile === undefined ? undefined : new SessionFile(sessionsFile),
+    );
     this.#receivedTokens = new ReceivedTokens(options.config, this.#provider.keys, this.#now);
     this.#destinationTokens = new DestinationTokens(this.#provider, seconds);
     this.#declaration = new Declaration(options);
@@ -177,7 +167,7 @@ export class OidcClient {
       const returnTo = new URL(c.req.url).pathname + new URL(c.req.url).search;
       return c.redirect(`/auth/login?return_to=${encodeURIComponent(returnTo)}`);
     }
-    c.set('user', userFrom(decodeJwt(session.idToken)));
+    c.set('user', userOf(session));
     await next();
   };
 
@@ -189,6 +179,14 @@ export class OidcClient {
   /** Whether the request comes from someone the provider still lets use the womp. */
   async signedIn(c: Context): Promise<boolean> {
     return (await this.#currentSession(c)) !== undefined;
+  }
+
+  /**
+   * Whether womps can call each other for the people who sign in here, as they can with AuthWomp.
+   * With another provider, leave what needs that out of a page.
+   */
+  get connectsWomps(): boolean {
+    return this.#provider.knowsWomps;
   }
 
   /** Lets through another womp that may do `scope` here for a person. Sets `c.var.caller`. */
@@ -203,10 +201,13 @@ export class OidcClient {
     return this.#receivedTokens.requireApp(scope);
   }
 
-  /** What lets this womp act for the person signed in, with the scopes in `wompScopes`. */
+  /**
+   * What lets this womp act for the person signed in, with the scopes in `wompScopes`. Undefined
+   * when nobody is, or when womps cannot call each other.
+   */
   async signInGrant(c: Context): Promise<Grant | undefined> {
     const refreshToken = (await this.#currentSession(c))?.refreshToken;
-    return refreshToken === undefined ? undefined : { refreshToken };
+    return refreshToken === undefined || !this.connectsWomps ? undefined : { refreshToken };
   }
 
   /** Another womp to call. `address` comes from this womp's settings, because it is sent tokens. */
@@ -238,18 +239,14 @@ export class OidcClient {
   #startSignIn(c: Context): Promise<Response> {
     return this.#sendToProvider(c, {
       returnTo: safeReturnTo(c.req.query('return_to')),
-      silent: false,
-      connects: false,
     });
   }
 
   /** AuthWomp shows the person what the womp asks for, and they agree or not. */
-  #startConnection(c: Context): Promise<Response> {
-    return this.#sendToProvider(c, {
-      returnTo: safeReturnTo(c.req.query('return_to')),
-      silent: false,
-      connects: true,
-    });
+  #startConnection(c: Context): Response | Promise<Response> {
+    const returnTo = safeReturnTo(c.req.query('return_to'));
+    if (!this.connectsWomps) return this.#goBackUnconnected(c, { returnTo }, 'not-allowed');
+    return this.#sendToProvider(c, { returnTo, connects: true });
   }
 
   /**
@@ -265,7 +262,6 @@ export class OidcClient {
     return this.#sendToProvider(c, {
       returnTo: safeReturnTo(url.pathname + url.search),
       silent: true,
-      connects: false,
     });
   };
 
@@ -288,20 +284,25 @@ export class OidcClient {
 
   async #sendToProvider(
     c: Context,
-    goal: Pick<SignInAttempt, 'returnTo' | 'silent' | 'connects'>,
+    goal: Pick<SignInAttempt, 'returnTo'> &
+      Partial<Pick<SignInAttempt, 'silent' | 'connects' | 'consents'>>,
   ): Promise<Response> {
     const attempt: SignInAttempt = {
       state: randomToken(),
       nonce: randomToken(),
       codeVerifier: randomToken(),
+      silent: false,
+      connects: false,
+      consents: false,
       ...goal,
     };
     const url = await this.#provider.authorizationUrl({
-      scope: attempt.connects ? this.#declaration.connectScope : this.#declaration.signInScope,
+      scope: await this.#scopeFor(attempt),
       state: attempt.state,
       nonce: attempt.nonce,
       code_challenge: await s256(attempt.codeVerifier),
       ...(attempt.silent ? { prompt: 'none' } : {}),
+      ...(attempt.consents ? { prompt: 'consent' } : {}),
     });
     setCookie(
       c,
@@ -310,6 +311,12 @@ export class OidcClient {
       { ...this.#cookieOptions('/auth'), maxAge: SIGN_IN_LIFETIME_SECONDS },
     );
     return c.redirect(url);
+  }
+
+  async #scopeFor({ connects }: SignInAttempt): Promise<string> {
+    const { connectScopes, signInScopes } = this.#declaration;
+    if (connects) return this.#provider.scopeFor(connectScopes);
+    return this.#provider.scopeFor([...signInScopes, ...(await this.#provider.lastingScopes())]);
   }
 
   /** One cookie per state, so sign-ins started in several tabs at once each finish. */
@@ -327,6 +334,8 @@ export class OidcClient {
     if (attempt.connects) return this.#finishConnection(c, attempt, { code, error });
     if (code === undefined) {
       if (attempt.silent) return this.#goBackSignedOut(c, attempt);
+      // The sign-in just before worked, so the person goes on with a short session.
+      if (attempt.consents) return c.redirect(attempt.returnTo);
       if (error === 'access_denied') return c.html(noAccessPage(), 403);
       const message = `The sign-in service answered ${error ?? 'without a code'}.`;
       return c.html(signInFailedPage(message), 400);
@@ -340,7 +349,23 @@ export class OidcClient {
     }
     await this.#startSession(c, tokens);
     deleteCookie(c, this.#staySignedOutCookie, this.#cookieOptions('/'));
+    if (await this.#needsConsent(attempt, tokens)) {
+      return this.#sendToProvider(c, { returnTo: attempt.returnTo, consents: true });
+    }
     return c.redirect(attempt.returnTo);
+  }
+
+  /**
+   * Whether the provider gives a refresh token only once the person has agreed to that, which
+   * OpenID Connect allows. Others would show their page for it at each sign-in, so it is asked for
+   * only when there is no other way, and never of someone who did not start the sign-in.
+   */
+  async #needsConsent(
+    { silent, consents }: SignInAttempt,
+    { refreshToken }: VerifiedTokens,
+  ): Promise<boolean> {
+    if (silent || consents || refreshToken !== undefined) return false;
+    return (await this.#provider.lastingScopes()).length > 0;
   }
 
   async #finishConnection(
@@ -350,7 +375,15 @@ export class OidcClient {
   ): Promise<Response> {
     const problem = await this.#connect(c, attempt, answer);
     if (problem === undefined) return c.redirect(attempt.returnTo);
-    const url = new URL(attempt.returnTo, this.#config.appUrl);
+    return this.#goBackUnconnected(c, attempt, problem);
+  }
+
+  #goBackUnconnected(
+    c: Context,
+    { returnTo }: Pick<SignInAttempt, 'returnTo'>,
+    problem: ConnectProblem,
+  ): Response {
+    const url = new URL(returnTo, this.#config.appUrl);
     url.searchParams.set('connect', problem);
     return c.redirect(url.pathname + url.search);
   }
@@ -386,9 +419,17 @@ export class OidcClient {
   }
 
   async #startSession(c: Context, tokens: VerifiedTokens): Promise<void> {
+    const { idToken, accessToken, refreshToken } = tokens;
     const now = this.#seconds();
+    const user = await this.#userBeyond(tokens);
     const session: StoredSession = {
-      ...sessionFrom(tokens, now, now + SESSION_LIFETIME_SECONDS),
+      idToken,
+      // A cookie holds about 4 KB, and the access tokens of some providers take half of that.
+      accessToken: (await this.#provider.listsApps()) ? accessToken : '',
+      ...(refreshToken === undefined ? {} : { refreshToken }),
+      ...(user === undefined ? {} : { user }),
+      checkedAt: now,
+      expiresAt: now + SESSION_LIFETIME_SECONDS,
       wompScopes: this.#declaration.wompScopes,
     };
     setCookie(
@@ -397,6 +438,30 @@ export class OidcClient {
       await this.#sealer.seal({ ...session }, SESSION_LIFETIME_SECONDS),
       { ...this.#cookieOptions('/'), maxAge: SESSION_LIFETIME_SECONDS },
     );
+  }
+
+  /**
+   * Who signed in, when the provider gives a name or username only at `/userinfo`. Undefined when
+   * the ID token says all there is.
+   */
+  async #userBeyond({ claims, accessToken }: VerifiedTokens): Promise<SignedInUser | undefined> {
+    const named = userFrom(claims);
+    if (named.name !== undefined && named.username !== undefined) return undefined;
+    const more = await this.#userinfo(accessToken);
+    // An answer about someone else must not be used (OpenID Connect Core, section 5.3.2).
+    if (more?.sub !== claims.sub) return undefined;
+    const user = userFrom({ ...more, ...claims });
+    return user.name === named.name && user.username === named.username ? undefined : user;
+  }
+
+  /** Someone whose name cannot be learned can still sign in. */
+  async #userinfo(accessToken: string): Promise<JWTPayload | undefined> {
+    try {
+      return await this.#provider.userinfo(accessToken);
+    } catch (error) {
+      log.error('Could not ask the provider for the name of a person', error);
+      return undefined;
+    }
   }
 
   /** The tokens for the code, or undefined when the provider or its ID token fails us. */
@@ -416,9 +481,10 @@ export class OidcClient {
    * its session, silent sign-in stays off until the browser closes.
    */
   async #signOut(c: Context): Promise<Response> {
-    const idToken = (await this.#storedSession(c))?.idToken;
+    const session = await this.#storedSession(c);
+    if (session !== undefined) this.#rechecker.end(session);
     deleteCookie(c, this.#sessionCookie, this.#cookieOptions('/'));
-    const endSessionUrl = await this.#endSessionUrl(idToken);
+    const endSessionUrl = await this.#endSessionUrl(session?.idToken);
     if (endSessionUrl === undefined) this.#staySignedOut(c);
     return c.redirect(endSessionUrl ?? '/auth/signed-out');
   }
@@ -488,6 +554,10 @@ function wantsPage(c: Context): boolean {
   return c.req.method === 'GET' && (c.req.header('accept') ?? '').includes('text/html');
 }
 
+function userOf({ user, idToken }: Session): SignedInUser {
+  return user ?? userFrom(decodeJwt(idToken));
+}
+
 function userFrom(claims: JWTPayload): SignedInUser {
   if (claims.sub === undefined) throw new Error('The claims have no sub');
   if (claims.iat === undefined) throw new Error('The claims have no iat');
@@ -496,13 +566,22 @@ function userFrom(claims: JWTPayload): SignedInUser {
     const value = claims[key];
     if (typeof value === 'string') user[key] = value;
   }
-  const username = claims['preferred_username'];
-  if (typeof username === 'string') user.username = username;
+  const username = usernameIn(claims);
+  if (username !== undefined) user.username = username;
   return user;
 }
 
+/**
+ * The username in lowercase, as womps look it up. They put it in public addresses, so one that does
+ * not fit there does not count, such as the email address that some providers give for it.
+ */
+function usernameIn({ preferred_username: claim }: JWTPayload): string | undefined {
+  const username = typeof claim === 'string' ? claim.toLowerCase() : '';
+  return /^[a-z0-9][\w.-]*$/.test(username) ? username : undefined;
+}
+
 function parseSession(payload: JWTPayload | undefined): StoredSession | undefined {
-  const result = sessionSchema.safeParse(payload);
+  const result = storedSessionSchema.safeParse(payload);
   return result.success ? result.data : undefined;
 }
 

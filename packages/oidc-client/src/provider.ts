@@ -2,6 +2,7 @@ import type { JSONWebKeySet, JWTPayload } from 'jose';
 import { jwtVerify } from 'jose';
 import { z } from 'zod';
 import type { OidcConfig } from './config.ts';
+import { withoutTrailingSlashes } from './config.ts';
 import { Credentials, refusesClient } from './credentials.ts';
 import type { TokenRequest } from './destination.ts';
 import { PublishedKeys } from './published-keys.ts';
@@ -12,17 +13,25 @@ const discoverySchema = z.object({
   token_endpoint: z.url(),
   jwks_uri: z.url(),
   token_endpoint_auth_methods_supported: z.array(z.string()).default([]),
+  scopes_supported: z.array(z.string()).default([]),
+  userinfo_endpoint: z.url().optional(),
   end_session_endpoint: z.url().optional(),
   wompland_apps_endpoint: z.url().optional(),
 });
 type Discovery = z.infer<typeof discoverySchema>;
 
-const tokenResponseSchema = z.object({
-  id_token: z.string(),
+const refreshResponseSchema = z.object({
+  id_token: z.string().optional(),
   access_token: z.string(),
   refresh_token: z.string().optional(),
+});
+
+const tokenResponseSchema = refreshResponseSchema.extend({
+  id_token: z.string(),
   scope: z.string().optional(),
 });
+
+const userinfoSchema = z.looseObject({ sub: z.string() });
 
 const destinationTokenSchema = z.object({
   access_token: z.string(),
@@ -36,7 +45,7 @@ const errorResponseSchema = z.object({
 
 /** The parts of a JSON Web Key Set this client reads. `jose` checks each key when it is used. */
 const jwksSchema = z.object({
-  keys: z.array(z.looseObject({ kty: z.string(), kid: z.string() })).min(1),
+  keys: z.array(z.looseObject({ kty: z.string(), kid: z.string().exactOptional() })).min(1),
 });
 
 const webUrl = z.url({ protocol: /^https?$/ });
@@ -47,12 +56,19 @@ const appsResponseSchema = z.object({
 /** An app for the menu of everything a person may use. */
 export type MenuApp = z.infer<typeof appsResponseSchema>['apps'][number];
 
-/** What the token endpoint gave us, with the ID token verified. */
-export interface VerifiedTokens {
+/** What the token endpoint gave us for a refresh token. */
+export interface RefreshedTokens {
+  /** Verified. The provider may leave it out, and the one of the sign-in then still counts. */
+  idToken?: string;
+  accessToken: string;
+  /** The provider may leave it out when the one it was asked with goes on working. */
+  refreshToken?: string;
+}
+
+/** What the token endpoint gave us for a sign-in, with the ID token verified. */
+export interface VerifiedTokens extends RefreshedTokens {
   idToken: string;
   claims: JWTPayload;
-  accessToken: string;
-  refreshToken?: string;
   /** What the provider granted. It may leave this out when that is all that was asked for. */
   scope?: string;
 }
@@ -77,6 +93,14 @@ export class TokenRefusedError extends Error {
   }
 }
 
+/** The provider has no scopes of womps, so it gives no tokens for them. AuthWomp does. */
+export class NoWompTokensError extends Error {
+  constructor() {
+    super('The provider gives no tokens for calling other womps');
+    this.name = 'NoWompTokensError';
+  }
+}
+
 /** A womp waits for the provider on ordinary requests, so it must not wait long. */
 const TIMEOUT_MS = 5_000;
 /** Shorter, because a womp that sent a token is waiting too, and old keys go on working. */
@@ -92,12 +116,22 @@ function takesKeys({ token_endpoint_auth_methods_supported: methods }: Discovery
   return methods.includes('private_key_jwt');
 }
 
+/** The scopes of a womp start with its name. */
+function isWompScope(scope: string): boolean {
+  return /^[a-z]+womp\./.test(scope);
+}
+
+/** The OpenID Connect scope for a refresh token that outlasts the sign-in. */
+const OFFLINE_ACCESS = 'offline_access';
+
 /** The OpenID Connect provider as this client uses it: discovery, the token endpoint and its keys. */
 export class Provider {
   readonly #config: OidcConfig;
   readonly #fetch: typeof fetch;
   readonly #credentials: Credentials;
   #discovery: Promise<Discovery> | undefined;
+  /** Undefined until the provider has answered. */
+  #knowsWomps: boolean | undefined;
   /** What tokens from the provider are checked against. */
   readonly keys: PublishedKeys;
 
@@ -112,6 +146,36 @@ export class Provider {
 
   get redirectUri(): string {
     return `${this.#config.appUrl}/auth/callback`;
+  }
+
+  /**
+   * Whether womps can call each other with tokens from the provider, as with AuthWomp. True until
+   * it has said otherwise, which it has before anyone can sign in.
+   */
+  get knowsWomps(): boolean {
+    return this.#knowsWomps ?? true;
+  }
+
+  /**
+   * The `scope` of a request for `scopes`. Scopes of womps that the provider does not list are left
+   * out, because it may refuse them.
+   */
+  async scopeFor(scopes: string[]): Promise<string> {
+    const canAsk = (scope: string, { scopes_supported }: Discovery) =>
+      !isWompScope(scope) || scopes_supported.includes(scope);
+    const discovery = await this.#discoverWith((known) =>
+      scopes.every((scope) => canAsk(scope, known)),
+    );
+    return scopes.filter((scope) => canAsk(scope, discovery)).join(' ');
+  }
+
+  /**
+   * What a sign-in has to ask for to get a refresh token, if anything. A provider that knows womps
+   * gives one with every sign-in, and takes this for asking to connect the womp.
+   */
+  async lastingScopes(): Promise<string[]> {
+    const { scopes_supported } = await this.#discover();
+    return !this.knowsWomps && scopes_supported.includes(OFFLINE_ACCESS) ? [OFFLINE_ACCESS] : [];
   }
 
   async authorizationUrl(params: Record<string, string>): Promise<string> {
@@ -152,10 +216,16 @@ export class Provider {
     if (!response.ok) {
       throw new Error(`The token endpoint answered ${response.status}: ${await response.text()}`);
     }
-    const tokens = await this.#verifiedTokens(response);
-    if (tokens.claims.nonce !== redemption.nonce) {
-      throw new Error('The ID token has the wrong nonce');
-    }
+    const body = tokenResponseSchema.parse(await response.json());
+    const claims = await this.#claimsOf(body.id_token);
+    if (claims.nonce !== redemption.nonce) throw new Error('The ID token has the wrong nonce');
+    const tokens: VerifiedTokens = {
+      idToken: body.id_token,
+      claims,
+      accessToken: body.access_token,
+    };
+    if (body.refresh_token !== undefined) tokens.refreshToken = body.refresh_token;
+    if (body.scope !== undefined) tokens.scope = body.scope;
     return tokens;
   }
 
@@ -163,7 +233,7 @@ export class Provider {
    * Asks whether a person may still use the womp. Returns fresh tokens, or
    * undefined when the provider says no. Throws when it gives no answer.
    */
-  async refresh(refreshToken: string): Promise<VerifiedTokens | undefined> {
+  async refresh(refreshToken: string): Promise<RefreshedTokens | undefined> {
     const response = await this.#requestTokens({
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
@@ -173,11 +243,31 @@ export class Provider {
     }
     if (response.status === 400 || response.status === 401) return undefined;
     if (!response.ok) throw new Error(`The token endpoint answered ${response.status}`);
-    return this.#verifiedTokens(response);
+    const body = refreshResponseSchema.parse(await response.json());
+    const tokens: RefreshedTokens = { accessToken: body.access_token };
+    if (body.refresh_token !== undefined) tokens.refreshToken = body.refresh_token;
+    if (body.id_token !== undefined) {
+      await this.#claimsOf(body.id_token);
+      tokens.idToken = body.id_token;
+    }
+    return tokens;
+  }
+
+  /** What the provider says about a person, or undefined when it has nothing to ask. */
+  async userinfo(accessToken: string): Promise<JWTPayload | undefined> {
+    const endpoint = (await this.#discover()).userinfo_endpoint;
+    if (endpoint === undefined) return undefined;
+    const response = await this.#fetch(endpoint, {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    if (!response.ok) throw new Error(`${endpoint} answered ${response.status}`);
+    return userinfoSchema.parse(await response.json());
   }
 
   /** A token for calling another womp, for the person who gave the grant or as this womp itself. */
   async destinationToken({ destination, scope, grant }: TokenRequest): Promise<DestinationToken> {
+    await this.#discover();
+    if (!this.knowsWomps) throw new NoWompTokensError();
     const response = await this.#requestTokens({
       ...(grant === undefined
         ? { grant_type: 'client_credentials' }
@@ -195,6 +285,11 @@ export class Provider {
     if (!response.ok) throw new Error(`The token endpoint answered ${response.status}`);
     const body = destinationTokenSchema.parse(await response.json());
     return { token: body.access_token, lifetimeSeconds: body.expires_in };
+  }
+
+  /** Whether `apps` has a use for an access token. */
+  async listsApps(): Promise<boolean> {
+    return (await this.#discover()).wompland_apps_endpoint !== undefined;
   }
 
   /** The apps the person may use, or none when the provider keeps no such list. */
@@ -221,28 +316,25 @@ export class Provider {
     );
   }
 
-  /** A provider that took no keys before may have been updated since, so that is asked again. */
   async #takesKeys(): Promise<boolean> {
-    if (takesKeys(await this.#discover())) return true;
-    this.#discovery = undefined;
-    return takesKeys(await this.#discover());
+    return takesKeys(await this.#discoverWith(takesKeys));
   }
 
-  async #verifiedTokens(response: Response): Promise<VerifiedTokens> {
-    const body = tokenResponseSchema.parse(await response.json());
-    const { payload } = await jwtVerify(body.id_token, this.keys.find, {
-      issuer: this.#config.issuer,
+  /** What `satisfies` if possible. A provider that did not before may have been updated since. */
+  async #discoverWith(satisfies: (discovery: Discovery) => boolean): Promise<Discovery> {
+    const known = await this.#discover();
+    if (satisfies(known)) return known;
+    this.#discovery = undefined;
+    return this.#discover();
+  }
+
+  async #claimsOf(idToken: string): Promise<JWTPayload> {
+    const { payload } = await jwtVerify(idToken, this.keys.findForIdToken, {
+      issuer: (await this.#discover()).issuer,
       audience: this.#config.clientId,
       algorithms: ['RS256'],
     });
-    const tokens: VerifiedTokens = {
-      idToken: body.id_token,
-      claims: payload,
-      accessToken: body.access_token,
-    };
-    if (body.refresh_token !== undefined) tokens.refreshToken = body.refresh_token;
-    if (body.scope !== undefined) tokens.scope = body.scope;
-    return tokens;
+    return payload;
   }
 
   #discover(): Promise<Discovery> {
@@ -258,9 +350,11 @@ export class Provider {
     const response = await this.#fetch(url);
     if (!response.ok) throw new Error(`${url} answered ${response.status}`);
     const discovery = discoverySchema.parse(await response.json());
-    if (discovery.issuer !== this.#config.issuer) {
+    // OpenID Connect names one address with and without the slash, so either one is this provider.
+    if (withoutTrailingSlashes(discovery.issuer) !== this.#config.issuer) {
       throw new Error(`${url} names the issuer ${discovery.issuer}, not ${this.#config.issuer}`);
     }
+    this.#knowsWomps = discovery.scopes_supported.some(isWompScope);
     return discovery;
   }
 
