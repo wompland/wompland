@@ -347,4 +347,16 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE list_includes ADD COLUMN failing_since TEXT;
   UPDATE list_includes SET ct_consecutive_errors = 1 WHERE error_string IS NOT NULL;
   `,
+  `
+  -- The icon of each site that a listed feed belongs to, by the site's origin. answered is
+  -- 0 until River knows whether the site has one. After that, a null image means none.
+  CREATE TABLE site_icons (
+    site TEXT PRIMARY KEY,
+    next_check_at TEXT NOT NULL,
+    failures INTEGER NOT NULL DEFAULT 0,
+    answered INTEGER NOT NULL DEFAULT 0,
+    type TEXT,
+    image BLOB
+  );
+  `,
 ];

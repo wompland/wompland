@@ -296,8 +296,11 @@
     border: 0;
   }
 
-  /* A picture that failed to load: a favicon the icon service lacks, or a post's
-     image that is gone or refuses hotlinking. */
+  river-river .river-icon--none {
+    color: var(--river-muted, color-mix(in srgb, currentColor 65%, transparent));
+  }
+
+  /* A picture that failed to load, because it is gone or refuses hotlinking. */
   river-river img.river-img--broken {
     display: none;
   }

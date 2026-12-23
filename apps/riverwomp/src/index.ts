@@ -7,12 +7,13 @@ import { loadConfig, type Config } from './config.ts';
 import { openStore, type Store } from './db/store.ts';
 import { createApp } from './http/app.ts';
 import { createSignIn } from './http/sign-in.ts';
+import { IconKeeper } from './icons/icon-keeper.ts';
 import { Clock } from './poll/clock.ts';
 import { Poller } from './poll/poller.ts';
 import { createPush } from './push/index.ts';
 
 /** Together below compose's `stop_grace_period`, so the WAL checkpoint in `store.close()` beats SIGKILL. */
-const POLLER_DEADLINE_MS = 10_000;
+const FETCHES_DEADLINE_MS = 10_000;
 const TELEMETRY_DEADLINE_MS = 5_000;
 
 /** Where `pnpm build` puts the style sheet, the app menu script and the brand files. */
@@ -40,20 +41,23 @@ function main(): void {
     signIn: createSignIn(config),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
+  const clock = new Clock();
   const poller = new Poller({
     store,
     config,
     push,
-    clock: new Clock(),
+    clock,
     log: logInfo,
     onFeedUpdated: http.broadcast,
   });
+  const icons = new IconKeeper({ store, config, clock, log: logInfo });
   const server = listen(http, config);
   poller.syncLists();
   poller.start();
+  icons.start();
   onShutdown(async () => {
     server.close();
-    await Promise.race([poller.stop(), delay(POLLER_DEADLINE_MS)]);
+    await Promise.race([Promise.all([poller.stop(), icons.stop()]), delay(FETCHES_DEADLINE_MS)]);
     store.close();
     if (stopTelemetry) await Promise.race([stopTelemetry(), delay(TELEMETRY_DEADLINE_MS)]);
   });

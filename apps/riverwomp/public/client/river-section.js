@@ -9,18 +9,16 @@
  *     div.divRiverItem …
  */
 
-import { el, setText } from './dom.js';
+import { el, setText, svgIcon } from './dom.js';
 import { RiverItemView } from './river-item.js';
 import { truncate } from './text.js';
 import { feedDateText } from './time.js';
 
 /** @typedef {import('./river-api.js').RiverSection} RiverSection */
-/** @typedef {import('./river-api.js').RiverFeed} RiverFeed */
 
 /** riverviewer.js cuts a feed's title here. */
 const MAX_TITLE_LENGTH = 50;
-const FAVICONS = 'https://icons.duckduckgo.com/ip3/';
-/** riverviewer.js drops these from a feed's domain before asking for its icon. */
+/** riverviewer.js drops these from a feed's domain. */
 const DOMAIN_NOISE = ['www.', 'www2.', 'feedproxy.', 'feeds.'];
 
 export class RiverSectionView {
@@ -37,12 +35,7 @@ export class RiverSectionView {
   constructor(section, now) {
     this.#pubDate = section.feed.pubDate;
     this.items = section.items.map((item) => new RiverItemView(item, now));
-    const header = el(
-      'div',
-      { className: 'divSectionHeader' },
-      this.#date,
-      feedTitle(section.feedUrl, section.feed),
-    );
+    const header = el('div', { className: 'divSectionHeader' }, this.#date, feedTitle(section));
     this.element = el(
       'div',
       { className: 'divRiverSection', attrs: { 'data-feedurl': section.feedUrl } },
@@ -59,37 +52,44 @@ export class RiverSectionView {
   }
 }
 
-/**
- * @param {string} feedUrl
- * @param {RiverFeed} feed
- */
-function feedTitle(feedUrl, feed) {
-  const domain = feedDomain(feedUrl);
-  const text = truncate(feed.title || domain, MAX_TITLE_LENGTH);
+/** @param {RiverSection} section */
+function feedTitle({ feedUrl, feed, iconUrl }) {
+  const text = truncate(feed.title || feedDomain(feedUrl), MAX_TITLE_LENGTH);
   const name = feed.link
     ? el('a', { text, attrs: { href: feed.link, target: '_blank', rel: 'noopener' } })
     : document.createTextNode(text);
   const title = el(
     'span',
     { className: 'spFeedTitle' },
-    el('span', { className: 'spFavicon' }, favicon(domain)),
+    el('span', { className: 'spFavicon' }, favicon(iconUrl)),
     el('span', { className: 'spHtmlLink', attrs: { dir: 'auto' } }, name),
   );
   if (feed.description) title.title = feed.description;
   return title;
 }
 
-/** @param {string} domain */
-function favicon(domain) {
-  return el('img', {
+/**
+ * The feed's icon, or the neutral one when the server sends no picture.
+ *
+ * @param {string} url
+ */
+function favicon(url) {
+  const icon = el('img', {
     className: 'imgFavIcon',
-    attrs: {
-      src: `${FAVICONS}${encodeURIComponent(domain)}.ico`,
-      alt: '',
-      loading: 'lazy',
-      referrerpolicy: 'no-referrer',
-    },
+    attrs: { src: url, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' },
   });
+  icon.addEventListener('error', () => icon.replaceWith(neutralIcon()), { once: true });
+  return icon;
+}
+
+/** A dot and two arcs, the usual sign for a feed. */
+function neutralIcon() {
+  const icon = svgIcon(
+    '0 0 16 16',
+    'M3 11a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM1 6a9 9 0 0 1 9 9H8a7 7 0 0 0-7-7zM1 1a14 14 0 0 1 14 14h-2A12 12 0 0 0 1 3z',
+  );
+  icon.classList.add('imgFavIcon', 'river-icon--none');
+  return icon;
 }
 
 /** @param {string} feedUrl */

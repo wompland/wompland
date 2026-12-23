@@ -9,6 +9,7 @@ import {
   mount,
   OPML,
   removeFakes,
+  SERVER,
   settle,
   size,
 } from './river-harness.ts';
@@ -146,12 +147,12 @@ describe('the layout', () => {
     expect(b!.querySelector('.spHtmlLink a')).toBeNull();
   });
 
-  it('asks DuckDuckGo for each favicon without a referrer, lazily', async () => {
+  it('asks its own server for each favicon without a referrer, lazily', async () => {
     const root = await mount();
     const icons = [...root.querySelectorAll<HTMLImageElement>('.spFavicon > img.imgFavIcon')];
     expect(icons.map((icon) => icon.getAttribute('src'))).toEqual([
-      'https://icons.duckduckgo.com/ip3/a.example.ico',
-      'https://icons.duckduckgo.com/ip3/b.example.ico',
+      `${SERVER}api/icon?url=${encodeURIComponent(A)}`,
+      `${SERVER}api/icon?url=${encodeURIComponent(B)}`,
     ]);
     expect(icons[0]!.getAttribute('referrerpolicy')).toBe('no-referrer');
     expect(icons[0]!.getAttribute('loading')).toBe('lazy');
@@ -360,11 +361,13 @@ describe('the height cap', () => {
     expect(body.classList.contains('river-item--clipped')).toBe(false);
   });
 
-  it('hides a favicon the icon service does not have', async () => {
+  it('shows a neutral icon for a feed the server has no icon for', async () => {
     const root = await mount();
-    const icon = root.querySelector('.imgFavIcon')!;
-    icon.dispatchEvent(new Event('error'));
-    expect(icon.classList.contains('river-img--broken')).toBe(true);
+    root.querySelector('.imgFavIcon')!.dispatchEvent(new Event('error'));
+    const [first, second] = root.querySelectorAll('.spFavicon');
+    expect(first!.querySelector('img')).toBeNull();
+    expect(first!.querySelector('svg.imgFavIcon.river-icon--none')).not.toBeNull();
+    expect(second!.querySelector('img')).not.toBeNull();
   });
 });
 

@@ -17,6 +17,7 @@ import type { Push } from '../push/index.ts';
 import type { FeedRecord } from '../types.ts';
 import { apiRoutes } from './api.ts';
 import { homepage } from './home.ts';
+import { iconRoutes } from './icons.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
 import { problemRoutes } from './problems.ts';
 import { publicRoutes } from './public.ts';
@@ -104,6 +105,7 @@ export function createApp(deps: AppDeps): {
   mountStatic(app);
   app.route('/', apiRoutes(deps));
   app.route('/', problemRoutes(deps));
+  app.route('/', iconRoutes(deps));
   app.route('/', publicRoutes(deps));
   if (deps.assetsDir !== undefined) app.use('*', serveStatic({ root: deps.assetsDir }));
   // Everything above answers first, so it stays public.

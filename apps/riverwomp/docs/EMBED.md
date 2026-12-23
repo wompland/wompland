@@ -120,6 +120,7 @@ The elements use FeedLand's class names, such as `.trBlogrollFeed`, `.divRiverSe
 | `.river-failed`              | The `<river-blogroll>` or `<river-river>` element itself, when it could not load.                                                                                                                                                                                       |
 | `.river-feed--never-updated` | A blogroll row for a feed that RiverWomp has no posts from. The row has no time and sorts last by **When**. Its title is muted and its tooltip says why: RiverWomp has not read the feed yet, could not read it (with the error), or read it and found no recent posts. |
 | `.river-img--broken`         | A picture in a river item that failed to load. RiverWomp's CSS hides it.                                                                                                                                                                                                |
+| `.river-icon--none`          | The neutral icon that a river shows for a feed with no icon of its own.                                                                                                                                                                                                 |
 | `.river-item--clipped`       | A river item body that is taller than its box.                                                                                                                                                                                                                          |
 | `.river-item--expanded`      | A river item body that the reader opened.                                                                                                                                                                                                                               |
 | `.river-more`                | The **Show more** button under a clipped body.                                                                                                                                                                                                                          |
@@ -151,7 +152,7 @@ media-src https: http:;
 
 - `script-src` and `style-src` load the modules and `river.css`.
 - `connect-src` lets the elements call RiverWomp's API. The `wss:` source is for the blogroll's websocket. A page with only the river does not need it.
-- `img-src https:` shows pictures in river items and the river's feed icons, which come from `icons.duckduckgo.com`. The blogroll shows no pictures.
+- `img-src https:` shows pictures in river items, which come from anywhere, and the river's feed icons, which come only from RiverWomp's server. The blogroll shows no pictures.
 - `media-src https: http:` plays audio and video enclosures in river items. Chrome upgrades an `http:` picture to `https:` on an `https:` page, but it blocks an `http:` medium that `media-src` does not allow.
 
 The policy needs no `'unsafe-inline'` and no `'unsafe-eval'`.
