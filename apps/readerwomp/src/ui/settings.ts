@@ -1,0 +1,81 @@
+import { html } from 'hono/html';
+
+import type { ListsProblem, ListSummary } from '../opml-lists.ts';
+import type { Connection } from '../setup.ts';
+import { countFeeds } from './counts.ts';
+import { pageHeading } from './heading.ts';
+import { pageLayout, type Html } from './layout.ts';
+import { listsProblemText, notice } from './notices.ts';
+
+/** The linked list as OpmlWomp has it now, or why it could not be read. */
+export type ListState = ListSummary | { problem: ListsProblem };
+
+export interface SettingsProps {
+  /** Undefined when no list is linked. */
+  list: ListState | undefined;
+  connection: Connection | undefined;
+  notice: Html | undefined;
+  opmlWompUrl: string;
+  issuer: string;
+}
+
+export function settingsPage(props: SettingsProps): Html {
+  return pageLayout(
+    'Settings',
+    html`${pageHeading('Settings')} ${props.notice}
+      <section class="border-base-content mb-8 border-2 p-6">
+        <h2 class="text-h3 mb-3 font-bold">Your list</h2>
+        ${props.list === undefined ? noList() : linkedList(props.list, props.opmlWompUrl)}
+      </section>
+      <section class="border-base-content border-2 p-6">
+        <h2 class="text-h3 mb-3 font-bold">Connection</h2>
+        ${connectionState(props)}
+      </section>`,
+  );
+}
+
+function noList(): Html {
+  return html`<p class="mb-5">You have not chosen a list yet.</p>
+    <a class="btn btn-primary" href="/setup">Choose a list</a>`;
+}
+
+function linkedList(list: ListState, opmlWompUrl: string): Html {
+  return html`${'problem' in list ? notice(listsProblemText(list.problem)) : details(list, opmlWompUrl)}
+    <p class="mb-5" id="unlink-hint">
+      When you unlink the list, ReaderWomp stops using it. The list and its feeds stay in OpmlWomp.
+    </p>
+    <form method="post" action="/settings/unlink">
+      <button class="btn btn-outline" type="submit" aria-describedby="unlink-hint">
+        Unlink list
+      </button>
+    </form>`;
+}
+
+function details({ id, title, url, feedCount }: ListSummary, opmlWompUrl: string): Html {
+  return html`<p class="font-semibold">
+      <a class="link" href="${opmlWompUrl}/lists/${id}">${title}</a>
+    </p>
+    <p class="text-small mb-5 text-(--muted)">${countFeeds(feedCount)}, at ${url}</p>`;
+}
+
+function connectionState({ list, connection, issuer }: SettingsProps): Html {
+  const hasEnded = list !== undefined && 'problem' in list && list.problem === 'disconnected';
+  return html`<p class="mb-5">${stateText(connection, hasEnded)}</p>
+    <div class="flex flex-wrap items-center gap-6">
+      <a
+        class="btn ${connection === undefined || hasEnded ? 'btn-primary' : 'btn-outline'}"
+        href="/auth/connect?return_to=%2Fsettings"
+        >${connection === undefined ? 'Connect' : 'Connect again'}</a
+      >
+      <a class="link" href="${issuer}/account">Your AuthWomp account</a>
+    </div>`;
+}
+
+function stateText(connection: Connection | undefined, hasEnded: boolean): Html {
+  if (connection === undefined) return html`ReaderWomp is not connected.`;
+  if (hasEnded) return html`The connection has ended. Connect again to go on with your list.`;
+  const day = connection.connectedAt.toISOString().slice(0, 10);
+  return html`Connected since <time datetime="${day}">${day}</time>. ReaderWomp can use OpmlWomp and
+    RiverWomp for you, also while you are away. To end that, disconnect it on your AuthWomp account
+    page.`;
+}

@@ -1,0 +1,22 @@
+# Dockge stack for /opt/stacks/readerwomp/compose.yaml on web01.
+# scripts/deploy-app rewrites the image line to the release it deploys.
+# The telemetry network reaches OpenObserve (docker network create telemetry).
+services:
+  readerwomp:
+    image: ghcr.io/wompland/readerwomp:0.1.0
+    restart: unless-stopped
+    init: true
+    # On shutdown ReaderWomp gives telemetry 5 seconds.
+    stop_grace_period: 10s
+    mem_limit: 256m
+    ports:
+      - '127.0.0.1:8793:8793'
+    env_file: .env
+    volumes:
+      - ./data:/data
+    networks:
+      - default
+      - telemetry
+networks:
+  telemetry:
+    external: true
