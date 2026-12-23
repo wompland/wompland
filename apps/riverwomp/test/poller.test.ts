@@ -88,6 +88,7 @@ const sweep = () =>
     itemsBefore: new Date(now - 30 * DAY).toISOString(),
     feedsBefore: new Date(now - 30 * DAY).toISOString(),
     tombstonesBefore: new Date(now - 365 * DAY).toISOString(),
+    removalsBefore: new Date(now - 365 * DAY).toISOString(),
   });
 
 beforeEach(async () => {

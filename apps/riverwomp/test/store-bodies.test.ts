@@ -196,7 +196,9 @@ describe('a database from the release before River rendered its own bodies', () 
     open().close();
     const db = new DatabaseSync(path);
     const columns = db.prepare(`SELECT name FROM pragma_table_info('items')`).all();
-    const triggers = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'trigger'`);
+    const triggers = db.prepare(
+      `SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'items_count%'`,
+    );
     const names = columns.map((column) => column.name);
     expect(names).toContain('body_html');
     for (const gone of ['source_gate', 'gate_input', 'body_bytes', 'description_bytes'])

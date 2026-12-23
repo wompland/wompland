@@ -94,6 +94,15 @@ settings let RiverWomp say so by name:
 ReaderWomp can do this once an admin has approved in `/admin` that RiverWomp offers its API, and
 then what ReaderWomp asks for.
 
+### The upgrade that adds the posts API
+
+The version after 1.10.0 gives every post a number when it first starts. That took 3 seconds for
+100,000 posts on a laptop, and takes longer on a small server. RiverWomp answers when it is done.
+
+It also reads every feed in full once more, to learn the authors of posts it already has. Each feed is
+read at its next regular check, so this is spread over half an hour, or six hours for feeds that push.
+Reading 2,300 feeds of 57 KB took 7 seconds of processor time in all.
+
 ## Going back to an older version
 
 Versions up to 1.10.0 do not know private rivers or private lists. After going back to one of them:
@@ -106,6 +115,10 @@ Versions up to 1.10.0 do not know private rivers or private lists. After going b
 - The same goes for the feeds of private lists. The lists themselves stay hidden: the older version
   has no token for them, and deletes its copies when it starts.
 - After the upgrade a river of a private list is back within 5 minutes, when RiverWomp next checks it.
+- ReaderWomp gets no new posts until the upgrade, and loses none. Then it gets what changed in the
+  meantime. It can get the posts of a list again that the older version read, which changes nothing.
+- The older version stores no authors. After the upgrade, the posts that it stored or changed get
+  theirs when their feed next changes.
 - Someone can make a public river with the slug of a hidden one. After the upgrade the public one has
   the address, and the owner gives one of them another slug.
 
@@ -117,6 +130,15 @@ from their feeds. web01's daily DigitalOcean backups include it.
 `data/riverwomp.db.sign-in.json` holds RiverWomp's key and session secret, so treat a
 copy of it like a password. Without it everyone signs in again, and an admin approves a
 new key.
+
+After you put back a `riverwomp.db` from a backup, start RiverWomp and run this once in
+`/opt/stacks/riverwomp`. ReaderWomp then reads every post again. Without it, ReaderWomp can miss posts
+and keep some that RiverWomp no longer has, because the numbers of the changes start again from the
+backup:
+
+```sh
+docker compose exec riverwomp node -e "new (require('node:sqlite').DatabaseSync)('/data/riverwomp.db', { timeout: 5000 }).exec('UPDATE changes SET latest = latest + 1000000000, removals_forgotten_to = latest + 1000000000')"
+```
 
 ## When RiverWomp asks for something new
 

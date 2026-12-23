@@ -73,6 +73,8 @@ export interface ParsedItem {
   /** Sanitized HTML. */
   description?: string;
   pubDate?: IsoDate;
+  /** Who wrote it, as plain text on one line. It is not HTML-safe. */
+  author?: string;
   enclosure?: Enclosure;
   /**
    * The link and enclosure with numeric references such as `&#038;` left as written,

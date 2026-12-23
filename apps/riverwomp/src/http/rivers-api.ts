@@ -20,6 +20,8 @@ import {
 import type { AppDeps, SignIn } from './app.ts';
 import { makerName } from './maker-name.ts';
 import { serverOrigin } from './origin.ts';
+import { riverFeeds } from './river-feeds.ts';
+import { riverPosts, type PageRequest } from './river-posts.ts';
 import { shownRiver } from './shown-river.ts';
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -35,6 +37,14 @@ const newRiver: z.ZodType<NewRiver> = z.object({
   title: z.string().exactOptional(),
   description: z.string().exactOptional(),
 });
+
+const pageRequest = z.object({
+  after: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(200),
+});
+
+const CURSOR_TOO_OLD =
+  'RiverWomp does not know any more what changed since this cursor. Start again without one.';
 
 /** The request says something the API does not take. The message says what. */
 class InvalidRequestError extends Error {}
@@ -54,6 +64,8 @@ export function riversApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCalle
   const callerOf = (c: ApiContext) => ownerId(c.var.caller.sub);
   const isRemovable = (c: ApiContext, { isPrivate, madeBy }: River) =>
     isPrivate && madeBy === c.var.caller.clientId;
+  const listCopyOf = (c: ApiContext, id: string) =>
+    deps.store.visibility.copyShownBy(rivers.getOwned(callerOf(c), id));
   const summaryOf = (c: ApiContext, river: River): RiverSummary => {
     const { path, title, opmlUrl, reading } = shownRiver(deps.store, river);
     const madeBy = makerName(deps.config, river);
@@ -111,6 +123,14 @@ export function riversApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCalle
   routes.get('/:id', mayRead, (c) =>
     c.json(summaryOf(c, rivers.getOwned(callerOf(c), c.req.param('id')))),
   );
+  routes.get('/:id/feeds', mayRead, async (c) =>
+    c.json(await riverFeeds(deps.store, listCopyOf(c, c.req.param('id')))),
+  );
+  routes.get('/:id/posts', mayRead, (c) => {
+    const page = riverPosts(deps.store, listCopyOf(c, c.req.param('id')), pageRequestOf(c));
+    if (page === 'cursor-too-old') return c.json({ error: page, message: CURSOR_TOO_OLD }, 410);
+    return c.json(page);
+  });
   routes.delete('/:id', mayWrite, (c) => {
     const owner = callerOf(c);
     const river = rivers.listFor(owner).find(({ id }) => id === c.req.param('id'));
@@ -131,7 +151,13 @@ async function bodyOf(c: ApiContext): Promise<NewRiver> {
     if (error instanceof SyntaxError) throw new InvalidRequestError('Send JSON.');
     throw error;
   });
-  const { success, data, error } = newRiver.safeParse(body);
+  return parsed(newRiver, body);
+}
+
+const pageRequestOf = (c: ApiContext): PageRequest => parsed(pageRequest, c.req.query());
+
+function parsed<Asked>(schema: z.ZodType<Asked>, asked: unknown): Asked {
+  const { success, data, error } = schema.safeParse(asked);
   if (success) return data;
   const fields = new Set(error.issues.map(({ path }) => path.join('.') || 'the body'));
   throw new InvalidRequestError(`Missing or wrong: ${[...fields].join(', ')}.`);

@@ -15,26 +15,35 @@ export const ATOM_CONTENT_NODES = [
 /** Atom 1.0: `<feed>` with `<entry>` children. */
 export function readAtom(feed: unknown): RawFeed {
   const links = list(child(feed, 'link'));
+  const feedAuthors = authorsOf(feed);
   return {
     title: titleHtml(child(feed, 'title')),
     link: findRel(links, 'alternate'),
     description: childText(feed, 'subtitle'),
     date: childText(feed, 'updated'),
     ...pushLinks(links),
-    items: list(child(feed, 'entry')).map(readEntry),
+    items: list(child(feed, 'entry')).map((entry) => readEntry(entry, feedAuthors)),
   };
 }
 
-function readEntry(entry: unknown): RawItem {
+function readEntry(entry: unknown, feedAuthors: string[]): RawItem {
   const links = list(child(entry, 'link'));
+  const authors = [authorsOf(entry), authorsOf(child(entry, 'source')), feedAuthors];
   return {
     id: childText(entry, 'id'),
     title: titleHtml(child(entry, 'title')),
     link: findRel(links, 'alternate'),
     html: contentHtml(child(entry, 'content')) ?? contentHtml(child(entry, 'summary')),
     date: childText(entry, 'published') ?? childText(entry, 'updated'),
+    authors: authors.find((names) => names.length > 0) ?? [],
     enclosure: atomEnclosure(links) ?? mediaImage(entry),
   };
+}
+
+function authorsOf(node: unknown): string[] {
+  return list(child(node, 'author'))
+    .map((author) => childText(author, 'name') ?? childText(author, 'email'))
+    .filter((author) => author !== undefined);
 }
 
 /** Content or a summary: a line break in `type="text"` becomes `<br>`. */

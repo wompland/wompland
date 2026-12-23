@@ -215,7 +215,9 @@ describe('items stored before River kept descriptions to their limit', () => {
       .prepare('SELECT guid, description, content_hash, body_html FROM items ORDER BY guid')
       .all();
     const columns = db.prepare('SELECT name FROM pragma_table_info(?)').all('items');
-    const triggers = db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'");
+    const triggers = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'items_count%'",
+    );
     const result = {
       descriptions: rows.map((row) => row.description),
       kept: rows.map((row) => [row.content_hash, row.body_html]),

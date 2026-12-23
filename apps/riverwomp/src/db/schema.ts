@@ -403,4 +403,82 @@ export const MIGRATIONS: readonly string[] = [
     UNION ALL
     SELECT owner, list_key FROM private_lists;
   `,
+  `
+  -- What another womp needs to copy the posts of a river and miss none. ChangeRepository reads
+  -- it. Triggers write it, so what a version from before this does after a rollback counts too.
+  --
+  -- latest is the number of the last change. Each change gets the next one, and so does each new
+  -- feed for its id. The removals up to removals_forgotten_to are not known any more.
+  CREATE TABLE changes (
+    latest INTEGER NOT NULL,
+    removals_forgotten_to INTEGER NOT NULL DEFAULT 0
+  );
+  INSERT INTO changes (latest) SELECT max(
+    (SELECT coalesce(max(id), 0) FROM items), (SELECT coalesce(max(rowid), 0) FROM feeds));
+
+  -- A feed keeps its id when its URL changes. Every feed's next check reads all of it, for the
+  -- authors.
+  ALTER TABLE feeds ADD COLUMN id INTEGER;
+  UPDATE feeds SET id = rowid, etag = NULL, last_modified = NULL;
+  CREATE TRIGGER feed_is_new AFTER INSERT ON feeds BEGIN
+    UPDATE changes SET latest = latest + 1;
+    UPDATE feeds SET id = (SELECT latest FROM changes) WHERE feed_url = NEW.feed_url;
+  END;
+
+  -- change_id is the last change to a post that a reader can see.
+  ALTER TABLE items ADD COLUMN author TEXT;
+  ALTER TABLE items ADD COLUMN change_id INTEGER NOT NULL DEFAULT 0;
+  UPDATE items SET change_id = id;
+  CREATE INDEX items_feed_change ON items(feed_url, change_id);
+  CREATE TRIGGER item_is_new AFTER INSERT ON items BEGIN
+    UPDATE changes SET latest = latest + 1;
+    UPDATE items SET change_id = (SELECT latest FROM changes) WHERE id = NEW.id;
+  END;
+  -- A feed that moves changes feeds.feed_url first, and its posts are not changed by that. When
+  -- the old URL still has a feed, the post went to another one.
+  CREATE TRIGGER item_changed
+    AFTER UPDATE OF title, author, link, description, enclosure_json, pub_date, feed_url ON items
+    WHEN NEW.title IS NOT OLD.title OR NEW.author IS NOT OLD.author OR NEW.link IS NOT OLD.link
+      OR NEW.description IS NOT OLD.description OR NEW.enclosure_json IS NOT OLD.enclosure_json
+      OR NEW.pub_date <> OLD.pub_date
+      OR (NEW.feed_url <> OLD.feed_url
+        AND EXISTS (SELECT 1 FROM feeds WHERE feed_url = OLD.feed_url))
+  BEGIN
+    UPDATE changes SET latest = latest + 1;
+    UPDATE items SET change_id = (SELECT latest FROM changes) WHERE id = NEW.id;
+  END;
+
+  -- joined is the change that put the feed on the list. It brings the posts the feed has by then.
+  ALTER TABLE list_feeds ADD COLUMN joined INTEGER NOT NULL DEFAULT 0;
+  CREATE TRIGGER feed_joined_list AFTER INSERT ON list_feeds BEGIN
+    UPDATE changes SET latest = latest + 1;
+    UPDATE list_feeds SET joined = (SELECT latest FROM changes)
+      WHERE opml_url = NEW.opml_url AND feed_url = NEW.feed_url;
+  END;
+  -- Two feeds became one, so the list has another feed now. See item_changed.
+  CREATE TRIGGER feed_replaced_on_list AFTER UPDATE OF feed_url ON list_feeds
+    WHEN EXISTS (SELECT 1 FROM feeds WHERE feed_url = OLD.feed_url)
+  BEGIN
+    UPDATE changes SET latest = latest + 1;
+    UPDATE list_feeds SET joined = (SELECT latest FROM changes)
+      WHERE opml_url = NEW.opml_url AND feed_url = NEW.feed_url;
+  END;
+
+  CREATE TABLE removed_items (
+    change_id INTEGER PRIMARY KEY,
+    item_id INTEGER NOT NULL,
+    feed_url TEXT NOT NULL,
+    removed_at TEXT NOT NULL
+  );
+  CREATE INDEX removed_items_feed ON removed_items(feed_url, change_id);
+  CREATE TRIGGER item_removed AFTER DELETE ON items BEGIN
+    UPDATE changes SET latest = latest + 1;
+    INSERT INTO removed_items (change_id, item_id, feed_url, removed_at)
+      SELECT latest, OLD.id, OLD.feed_url, strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM changes;
+  END;
+  -- Every move of a feed ends with an alias, and the lists have the feed under its new URL then.
+  CREATE TRIGGER feed_moved AFTER INSERT ON feed_aliases BEGIN
+    UPDATE removed_items SET feed_url = NEW.feed_url WHERE feed_url = NEW.alias_url;
+  END;
+  `,
 ];

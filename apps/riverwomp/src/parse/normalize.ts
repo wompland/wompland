@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import type { CloudEndpoint, Enclosure, OutlineNode, ParsedFeed, ParsedItem } from '../types.ts';
 import { withoutNullish } from '../records.ts';
+import { authorLine } from './author.ts';
 import { parseDate } from './dates.ts';
 import type { FeedSource } from './feed.ts';
 import { htmlSafeText, storedMarkup } from './html.ts';
@@ -28,6 +29,8 @@ export interface RawItem {
   link?: string;
   html?: string;
   date?: string;
+  /** Who the item says wrote it, or else the feed. */
+  authors?: string[];
   enclosure?: Enclosure;
   /** See {@link ParsedItem.undecoded}. */
   undecoded?: Pick<RawItem, 'link' | 'enclosure'>;
@@ -122,6 +125,7 @@ function normalizeItem(raw: RawItem, base: string): ParsedItem {
     link,
     description,
     pubDate: parseDate(raw.date),
+    author: authorLine(raw.authors),
     enclosure,
     undecoded,
     ...source,

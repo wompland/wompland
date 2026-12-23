@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
+import type { PostEnclosure, SyncedPost, Url } from '@wompland/domain';
 
-import { htmlSafeText } from '../parse/html.ts';
+import { htmlSafeText, unescapeHtml } from '../parse/html.ts';
 import { MAX_TITLE_LENGTH } from '../parse/limits.ts';
 import { httpUrl } from '../parse/links.ts';
 import { storedOutline } from '../parse/outline.ts';
 import { sanitizeHtml } from '../parse/sanitize.ts';
 import type { BodySource } from '../render/item-body.ts';
 import type { Enclosure, ItemRecord, ParsedItem } from '../types.ts';
-import type { Row } from './database.ts';
+import { nullableString, type Row } from './database.ts';
 
 export function contentHash(item: ParsedItem): string {
   const { title, description, markdowntext, outline } = item;
@@ -45,6 +46,31 @@ export function toItemRecord(r: Row): ItemRecord {
     item.enclosure = JSON.parse(r.enclosure_json as string) as Enclosure;
   return item;
 }
+
+/** Titles are stored as text that is safe in HTML, and sent as plain text. */
+export function toSyncedPost(r: Row): SyncedPost {
+  const title = nullableString(r.title);
+  const enclosure = nullableString(r.enclosure_json);
+  return {
+    id: r.id as number,
+    feedId: r.feed_id as number,
+    guid: r.guid as string,
+    title: title === null ? null : unescapeHtml(title),
+    author: nullableString(r.author),
+    link: nullableString(r.link) as Url | null,
+    contentHtml: nullableString(r.description) ?? '',
+    enclosure: enclosure === null ? null : toPostEnclosure(JSON.parse(enclosure) as Enclosure),
+    publishedAt: r.pub_date as string,
+    receivedAt: r.when_received as string,
+    updatedAt: r.when_updated as string,
+  };
+}
+
+const toPostEnclosure = ({ url, type, length }: Enclosure): PostEnclosure => ({
+  url: url as Url,
+  type: type ?? null,
+  length: length ?? null,
+});
 
 const text = (value: Row[string] | undefined): string | undefined =>
   typeof value === 'string' ? value : undefined;

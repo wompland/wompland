@@ -28,11 +28,7 @@ export function plainText(html: string | undefined): string | undefined {
     allowedTags: [],
     allowedAttributes: {},
   }));
-  const decoded = stripped.replace(
-    /&(?:amp|lt|gt|quot);/g,
-    (entity) => UNESCAPES[entity] ?? entity,
-  );
-  const collapsed = decoded.replace(/\s+/g, ' ').trim();
+  const collapsed = unescapeHtml(stripped).replace(/\s+/g, ' ').trim();
   return collapsed === '' ? undefined : collapsed;
 }
 
@@ -55,6 +51,10 @@ export function shortened(text: string, maxLength: number): string {
 
 export const escapeHtml = (text: string): string =>
   text.replace(/[&<>"]/g, (ch) => ESCAPES[ch] ?? ch);
+
+/** The plain text that `escapeHtml` made safe. */
+export const unescapeHtml = (text: string): string =>
+  text.replace(/&(?:amp|lt|gt|quot);/g, (entity) => UNESCAPES[entity] ?? entity);
 
 /**
  * Sanitized markup as River stores it: at most MAX_STORED_HTML_LENGTH characters.
