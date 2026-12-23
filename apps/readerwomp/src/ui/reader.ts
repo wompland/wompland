@@ -18,17 +18,16 @@ export interface MarkedRead {
 export interface ReaderPageProps extends PostListProps {
   sync: SyncStatusProps;
   timeZone: string;
-  listUrl: string;
   markedRead: MarkedRead | undefined;
 }
 
 export function readerPage(props: ReaderPageProps): Html {
-  const { shown, list, sync, timeZone, listUrl, markedRead } = props;
+  const { shown, list, sync, timeZone, markedRead } = props;
   const title = titleOf(props);
   return readerLayout(
     { title, timeZone },
     html`<div class="reader">
-        ${sidebar({ shown, subscriptions: sync.subscriptions, listUrl })}
+        ${sidebar({ shown, subscriptions: sync.subscriptions })}
         <main>
           <div class="reader-heading">
             <h1 dir="auto">${title}</h1>
@@ -139,7 +138,7 @@ function messages(shown: ShownList, markedRead: MarkedRead | undefined): Html {
 }
 
 /** Why the list is empty, and what to do about it. */
-function nothing({ shown, sync, listUrl }: ReaderPageProps): Html {
+function nothing({ shown, sync }: ReaderPageProps): Html {
   const { subscriptions, state, awaitsFirstPosts } = sync;
   if (shown.view === 'starred') {
     return empty(
@@ -156,8 +155,16 @@ function nothing({ shown, sync, listUrl }: ReaderPageProps): Html {
   if (subscriptions.feeds.length === 0 && state.opmlWomp === undefined) {
     return empty(
       'Your list has no feeds yet',
-      html`<a class="link" href="${listUrl}">Add feeds to it in OpmlWomp</a>. Their posts show here
-        a few minutes later.`,
+      html`<a class="link" href="/subscriptions">Add your first feed</a>. Its posts show here a few
+        minutes later.`,
+    );
+  }
+  const { scope } = shown;
+  const feed = subscriptions.feeds.find(({ id }) => scope.kind === 'feed' && id === scope.feedId);
+  if (feed?.riverFeedId === null) {
+    return empty(
+      'No posts here yet',
+      html`RiverWomp has not read this feed yet. Its posts show here within a few minutes.`,
     );
   }
   if (state.finishedAt === undefined) {

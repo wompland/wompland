@@ -47,6 +47,11 @@
   }
 }
 
+/* The button of a form that is on its way says so. daisyUI makes its text too faint to read. */
+.btn[aria-disabled='true'] {
+  color: var(--muted);
+}
+
 .caps-label {
   font-size: var(--text-label);
   font-weight: 600;

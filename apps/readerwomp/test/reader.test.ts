@@ -99,10 +99,6 @@ describe('the reader', () => {
     assert.equal(rowsOf(page).length, 3);
   });
 
-  it('links to the list in OpmlWomp', async () => {
-    assert.match(await open('/'), /href="https:\/\/opml.example\/lists\/list"/);
-  });
-
   it('shows nothing of it to someone else', async () => {
     const id = lab.idOf('a1');
     lab.store.setups.linkList('bob' as typeof ADA, 'list');

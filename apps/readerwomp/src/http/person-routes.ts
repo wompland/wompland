@@ -5,7 +5,7 @@ import { html } from 'hono/html';
 
 import { hashesOf, newPassword } from '../app-passwords.ts';
 import { GOOGLE_READER_PATH } from '../google-reader/routes.ts';
-import { ListsError, type ListsProblem } from '../opml-lists.ts';
+import { ListsError } from '../opml-lists.ts';
 import { CONNECTION_SCOPES, missingFrom } from '../permissions.ts';
 import { personId } from '../person.ts';
 import { RiverError } from '../rivers.ts';
@@ -31,6 +31,8 @@ import {
   type ChooseListProps,
 } from '../ui/setup.ts';
 import type { AppDeps } from './app.ts';
+import { formText } from './form-text.ts';
+import { listsProblemOf } from './lists-problem-of.ts';
 import { pageCsp, setPageHeaders } from './page-headers.ts';
 import { syncForAWhile } from './sync-for-a-while.ts';
 import { syncStatusOf } from './sync-status-of.ts';
@@ -80,7 +82,7 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
       const shown = { lists, notice: partly, title: NEW_LIST_TITLE, ...props };
       return page(c, chooseListPage(shown), status);
     } catch (error) {
-      const problem = problemOf(error);
+      const problem = listsProblemOf(error);
       const text = notice(listsProblemText(problem));
       return problem === 'unavailable'
         ? page(c, listsUnavailablePage(text), 503)
@@ -94,7 +96,7 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
     try {
       return await opmlLists.get(connection, listId);
     } catch (error) {
-      return { problem: problemOf(error) };
+      return { problem: listsProblemOf(error) };
     }
   };
 
@@ -178,7 +180,7 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
         const { id } = await opmlLists.get(connection, listId);
         setups.linkList(personOf(c), id);
       } catch (error) {
-        const problem = problemOf(error);
+        const problem = listsProblemOf(error);
         const status = problem === 'no-such-list' ? 404 : 503;
         return showLists(c, connection, { status, notice: notice(listsProblemText(problem)) });
       }
@@ -194,7 +196,7 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
         const { id } = await opmlLists.create(connection, title);
         setups.linkList(personOf(c), id);
       } catch (error) {
-        const problem = problemOf(error);
+        const problem = listsProblemOf(error);
         const text = listsProblemText(problem);
         if (problem === 'title-taken' || problem === 'title-refused') {
           const status = problem === 'title-taken' ? 409 : 400;
@@ -259,12 +261,6 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
   return routes;
 }
 
-/** A field of the form that was sent, or nothing when the form lacks it. */
-async function formText(c: Context, name: string): Promise<string> {
-  const value = (await c.req.parseBody())[name];
-  return typeof value === 'string' ? value : '';
-}
-
 interface FollowProblem {
   notice: Html;
   needsConnecting: boolean;
@@ -281,11 +277,4 @@ function followProblemOf(error: unknown): FollowProblem {
   const isRefusal = error.problem === 'not-allowed';
   const needsConnecting = isRefusal || error.problem === 'disconnected';
   return { notice: notice(text), needsConnecting, isRefusal };
-}
-
-/** Any other error is a fault of ReaderWomp's own. A failure of OpmlWomp is logged here, once. */
-function problemOf(error: unknown): ListsProblem {
-  if (!(error instanceof ListsError)) throw error;
-  if (error.problem === 'unavailable') log.error('OpmlWomp could not be used', error);
-  return error.problem;
 }

@@ -118,7 +118,10 @@ const additionSchema = z.discriminatedUnion('kind', [
     }),
   }),
   z.object({ kind: z.literal('include') }),
-  z.object({ kind: z.literal('choices') }),
+  z.object({
+    kind: z.literal('choices'),
+    choices: z.array(z.object({ title: z.string(), feedUrl: webAddress })),
+  }),
 ]);
 
 /** What came of adding a feed. See `OpmlListAddition`. */
@@ -186,6 +189,11 @@ export class OpmlLists {
     await this.edit(list, `feeds/${encodeURIComponent(feedId)}`, REMOVAL);
   }
 
+  /** Does nothing when the list has a folder with this title. */
+  async addFolder(list: OwnList, title: string): Promise<void> {
+    await this.edit(list, 'folders', { method: 'POST', body: { title }, answer: z.unknown() });
+  }
+
   async renameFolder(list: OwnList, folderId: string, title: string): Promise<void> {
     await this.edit(list, `folders/${encodeURIComponent(folderId)}`, {
       method: 'PATCH',
@@ -236,6 +244,9 @@ export class OpmlLists {
     });
     if (isSuccess(status)) return parsed(answer, { path, body });
     const refusal = refusalSchema.safeParse(body).data;
+    if (refusal?.error === 'no-such-list') {
+      throw new ListsError('no-such-list', `OpmlWomp has no list for ${method} ${path}`);
+    }
     if (EDIT_REFUSALS.includes(status) && refusal?.message) {
       throw new EditRefusedError(refusal.message);
     }

@@ -8,7 +8,7 @@ import { z } from 'zod';
 import type { AccessProblem, AppAccess } from '../app-access.ts';
 import type { Store } from '../db/store.ts';
 import type { SignInLimit } from '../http/sign-in-limit.ts';
-import type { ListEditing } from '../list-editing.ts';
+import { UnreadChangeError, type ListEditing } from '../list-editing.ts';
 import { feedsInOpml, NotOpmlError } from '../opml-import.ts';
 import { EditRefusedError, ListsError } from '../opml-lists.ts';
 import type { PersonId } from '../person.ts';
@@ -84,6 +84,7 @@ export function googleReaderRoutes(deps: GoogleReaderDeps): Hono<AppEnv> {
     if (error instanceof NotOpmlError) return c.text(error.message, 400);
     // Not 401 or 403, which an app shows as a wrong password.
     if (error instanceof EditRefusedError) return c.text(error.message, 409);
+    if (error instanceof UnreadChangeError) return c.text(UNREAD_CHANGE, 503);
     if (error instanceof ListsError) {
       log.error('An app could not change a list', error);
       return c.text(listsProblemText(error.problem), error.problem === 'unavailable' ? 503 : 409);
@@ -192,8 +193,10 @@ export function googleReaderRoutes(deps: GoogleReaderDeps): Hono<AppEnv> {
   api.post('/subscription/quickadd', async (c) => {
     const query = (await formOf(c)).get('quickadd')?.replace(/^feed\//, '') ?? '';
     try {
-      const id = await editing.addFeed(c.var.person, query);
-      return c.json({ numResults: 1, query, streamId: feedId(id) });
+      const added = await editing.add(c.var.person, query);
+      if (added.kind !== 'feed')
+        return c.json({ numResults: 0, query, error: NO_FEED[added.kind] });
+      return c.json({ numResults: 1, query, streamId: feedId(added.id) });
     } catch (error) {
       if (!(error instanceof EditRefusedError)) throw error;
       return c.json({ numResults: 0, query, error: error.message });
@@ -255,6 +258,14 @@ const PROBLEM_TEXT: Record<AccessProblem, string> = {
   unknown: 'ReaderWomp does not know this app password.',
   refused: 'AuthWomp no longer lets ReaderWomp in for you. Open ReaderWomp to see what to do.',
   'not-ready': 'Your feeds are not here yet. Open ReaderWomp and finish setting it up.',
+};
+
+const UNREAD_CHANGE = 'OpmlWomp saved this, but ReaderWomp could not read the list after that.';
+
+/** Why adding an address gave an app no feed. */
+const NO_FEED = {
+  include: 'That address is a list of feeds. Your list now includes it.',
+  choices: 'That address has several feeds. Add one of them by its address.',
 };
 
 const SIGN_IN_REFUSALS = {

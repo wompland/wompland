@@ -20,6 +20,7 @@ import { homePage } from '../ui/home.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 import { personRoutes } from './person-routes.ts';
 import { readerRoutes } from './reader-routes.ts';
+import { subscriptionRoutes } from './subscription-routes.ts';
 import { SignInLimit } from './sign-in-limit.ts';
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -64,6 +65,7 @@ export function createApp(deps: AppDeps): Hono<OidcEnv> {
     bodyLimit({ maxSize: MAX_BODY_BYTES }),
   );
   app.route('/', readerRoutes(deps));
+  app.route('/', subscriptionRoutes(deps));
   app.route('/', personRoutes(deps));
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();

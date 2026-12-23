@@ -34,7 +34,7 @@ describe('setting up', () => {
     lab.opmlWomp.lists.ada = [{ id: 'blogs', title: 'Blogs' }];
     assert.match((await lab.open('/setup')).body, /value="blogs"[\s\S]*Blogs[\s\S]*1 feed/);
     assert.equal((await lab.submit('/setup/list', { list: 'blogs' })).location, '/');
-    assert.match((await lab.open('/')).body, /https:\/\/opml\.example\/lists\/blogs"/);
+    assert.match((await lab.open('/subscriptions')).body, /https:\/\/opml\.example\/lists\/blogs"/);
     assert.equal((await lab.open('/setup')).location, '/');
   });
 

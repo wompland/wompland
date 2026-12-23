@@ -4,7 +4,7 @@ ReaderWomp is a feed reader built on two other womps. OpmlWomp keeps the list of
 follows, and RiverWomp gathers their posts. ReaderWomp keeps a copy of each person's posts, with
 what they read and starred. A person signs in, connects ReaderWomp and chooses a list. ReaderWomp has
 RiverWomp follow that list, syncs its posts, and shows them on the web and in apps such as
-NetNewsWire. #136 adds editing on the web.
+NetNewsWire. The person changes the list in both.
 
 ## Signing in and connecting
 
@@ -87,6 +87,33 @@ OpmlWomp is away, the pages say so and settings goes on working.
 
 A list that ReaderWomp creates is private. Choosing a private list lets RiverWomp read it too, and the
 page says so before that.
+
+### Changing the list
+
+`src/list-editing.ts` is the one way to change what is in the list, for the web and for apps. It makes
+the change in OpmlWomp and then reads the list again, so the change shows at once.
+
+- **While OpmlWomp is away or refuses**, nothing changes here, and the person is told.
+- **When the change was made but the list could not be read again**, the call fails with an error of its
+  own. The page says that it is saved and that the old list still shows, and an app gets a 503.
+- **What an included list brings** cannot be changed here, because the next sync would bring it back.
+  A folder of the person's own with the same name as an included one cannot be renamed or deleted here
+  either, because a folder is known by its name.
+- **A feed is in one folder of the list's own.** Adding one that is already in another folder leaves it
+  there. Moving it takes it out of the other.
+- **Deleting a folder** keeps its feeds, in no folder.
+- RiverWomp reads a list again after a minute at the soonest, so the posts of a new feed can take a
+  few minutes. The feed is in the list before that, without posts.
+
+On the web this is the page `/subscriptions`, in `src/http/subscription-routes.ts`. Every form works without the
+script and sends the person back to the list, where a line says what was done. A form that was refused
+comes back with what the person typed. The edit forms also send what they showed at first, and only
+fields that differ from that are saved, so an old page does not undo a change made elsewhere. Finding a feed can take 20 seconds, so
+`src/client/subscriptions.ts` says that it is looking and sends the form once. Without the script a
+second press does no harm, because OpmlWomp has each feed once.
+
+Included lists themselves, the list's title, sharing and import stay in OpmlWomp, and the page links
+there.
 
 ## Posts
 
@@ -296,18 +323,14 @@ person's apps get 401, and signing in again gets 403.
 
 ### Changing the list from an app
 
-`src/list-editing.ts` changes the list in OpmlWomp and then reads it again, so the change shows at
-once. While OpmlWomp is away or refuses, nothing changes here. What an included list brings cannot be
-changed (409). NetNewsWire shows most of these failures nowhere, and shows the old state after its next
-refresh.
+Apps go through [the same code as the web](#changing-the-list). A refused change is a 409, and 503 says
+that OpmlWomp is away. NetNewsWire shows most of these failures nowhere, and shows the old state after
+its next refresh.
 
-- A list has a feed in one folder of its own. Moving a feed to a folder takes it out of the other.
 - When someone deletes a folder in NetNewsWire, the app unsubscribes the feeds in it.
 - An import looks for 8 feeds at a time and leaves out those that OpmlWomp cannot find. After 50
   seconds it answers and goes on, because NetNewsWire waits for 60. A restart ends it, and the
   same file can be imported again.
-- RiverWomp reads a list again after a minute at the soonest, so the posts of a new feed can take a
-  few minutes.
 
 ## Without the other womps
 

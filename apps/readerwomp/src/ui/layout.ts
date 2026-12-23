@@ -18,8 +18,9 @@ export function homeLayout(title: string, body: Html): Html {
 }
 
 /** Every other page but the reader, whose header holds the app menu. */
-export function pageLayout(title: string, body: Html): Html {
-  return layout({ title, head: appMenuScript(), account: appMenu() }, column(body));
+export function pageLayout(title: string, body: Html, script?: Html): Html {
+  const head = html`${appMenuScript()}${script}`;
+  return layout({ title, head, account: appMenu() }, column(body));
 }
 
 /** The reader takes the whole width, and brings its own `main`. */
