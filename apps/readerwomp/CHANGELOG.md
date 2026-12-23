@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/wompland/wompland/compare/readerwomp-v1.3.0...readerwomp-v1.4.0) (2026-12-23)
+
+
+### Features
+
+* link ReaderWomp and OpmlWomp lists to each other ([dfc113c](https://github.com/wompland/wompland/commit/dfc113c5c19b1cbb341a4b440ffd2e1fd8c86183))
+* **readerwomp:** change the list in OpmlWomp instead of on a page here ([adaa926](https://github.com/wompland/wompland/commit/adaa9267656f8b625d43df4836c29700464921cf))
+
 ## [1.3.0](https://github.com/wompland/wompland/compare/readerwomp-v1.2.0...readerwomp-v1.3.0) (2026-12-23)
 
 

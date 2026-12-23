@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.0](https://github.com/wompland/wompland/compare/domain-v1.6.0...domain-v1.7.0) (2026-12-23)
+
+
+### Features
+
+* **domain:** say where a womp uses a list ([2b680a0](https://github.com/wompland/wompland/commit/2b680a050b59752d651c70316f46e507147c0278))
+* link ReaderWomp and OpmlWomp lists to each other ([dfc113c](https://github.com/wompland/wompland/commit/dfc113c5c19b1cbb341a4b440ffd2e1fd8c86183))
+
 ## [1.6.0](https://github.com/wompland/wompland/compare/domain-v1.5.0...domain-v1.6.0) (2026-12-23)
 
 
