@@ -21,6 +21,7 @@ const tokenResponseSchema = z.object({
   id_token: z.string(),
   access_token: z.string(),
   refresh_token: z.string().optional(),
+  scope: z.string().optional(),
 });
 
 const destinationTokenSchema = z.object({
@@ -52,6 +53,8 @@ export interface VerifiedTokens {
   claims: JWTPayload;
   accessToken: string;
   refreshToken?: string;
+  /** What the provider granted. It may leave this out when that is all that was asked for. */
+  scope?: string;
 }
 
 /** What the token endpoint gave us for calling another womp. */
@@ -238,6 +241,7 @@ export class Provider {
       accessToken: body.access_token,
     };
     if (body.refresh_token !== undefined) tokens.refreshToken = body.refresh_token;
+    if (body.scope !== undefined) tokens.scope = body.scope;
     return tokens;
   }
 

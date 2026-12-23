@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import type { JWTPayload } from 'jose';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { OidcConfig } from './config.ts';
-import type { OidcEnv, SignedInUser } from './oidc-client.ts';
+import type { NewConnection, OidcEnv, SignedInUser } from './oidc-client.ts';
 import { OidcClient } from './oidc-client.ts';
 import { Sealer } from './sealed.ts';
 
@@ -36,6 +36,7 @@ class FakeProvider {
   claims: JWTPayload = ADA;
   endSession = true;
   refreshToken: string | undefined = 'refresh-1';
+  scope: string | undefined;
   /** How the provider answers a recheck. */
   recheck: 'allow' | 'refuse' | 'down' | 'unknown womp' = 'allow';
   rechecks = 0;
@@ -123,6 +124,7 @@ class FakeProvider {
       access_token: 'opaque',
       token_type: 'Bearer',
       ...(this.refreshToken === undefined ? {} : { refresh_token: this.refreshToken }),
+      ...(this.scope === undefined ? {} : { scope: this.scope }),
     });
   }
 }
@@ -399,6 +401,92 @@ describe('asking for scopes at other womps', () => {
     });
     const location = new URL(response.headers.get('location') ?? '');
     assert.equal(location.searchParams.get('id_token_hint'), provider.lastIdToken);
+  });
+});
+
+describe('connecting the womp', () => {
+  const LISTS = 'opmlwomp.lists.read';
+  let kept: NewConnection[];
+  let cookie: string;
+
+  beforeEach(async () => {
+    cookie = cookiesFrom(await signIn());
+    kept = [];
+    const client = new OidcClient({
+      config,
+      cookiePrefix: 'app',
+      connectionScopes: [LISTS, 'riverwomp.rivers.read'],
+      keepConnection: (connection) => kept.push(connection),
+      fetch: provider.fetch,
+      now: () => now,
+    });
+    app = new Hono<OidcEnv>().route('/', client.routes);
+    provider.refreshToken = 'connection-1';
+    provider.scope = `openid offline_access ${LISTS} riverwomp.rivers.read`;
+  });
+
+  /** Asks to connect and comes back with `answer`. Gives the scope asked for and where that led. */
+  async function connect(answer = 'code=the-code', session = cookie) {
+    const start = await app.request('/auth/connect?return_to=%2Fsettings', { headers: { cookie } });
+    const { searchParams } = new URL(start.headers.get('location') ?? '');
+    provider.codeChallenge = searchParams.get('code_challenge') ?? '';
+    provider.nonce = searchParams.get('nonce') ?? '';
+    const response = await app.request(
+      `/auth/callback?${answer}&state=${searchParams.get('state')}`,
+      { headers: { cookie: `${session}; ${cookiesFrom(start)}` } },
+    );
+    return { asked: searchParams.get('scope'), response, to: response.headers.get('location') };
+  }
+
+  it('keeps a connection of the person signed in, and leaves their sign-in as it is', async () => {
+    const { asked, response, to } = await connect();
+    assert.equal(asked, `openid offline_access ${LISTS} riverwomp.rivers.read`);
+    assert.equal(to, '/settings');
+    assert.deepEqual(kept, [
+      { sub: ADA.sub, refreshToken: 'connection-1', scopes: [LISTS, 'riverwomp.rivers.read'] },
+    ]);
+    assert.doesNotMatch(response.headers.getSetCookie().join(), /app_session/);
+  });
+
+  it('says which of the scopes an admin has allowed', async () => {
+    provider.scope = `openid offline_access ${LISTS}`;
+    await connect();
+    assert.deepEqual(kept[0]?.scopes, [LISTS]);
+  });
+
+  it('refuses the connection of anyone but the person signed in', async () => {
+    provider.claims = { ...ADA, sub: 'user-eve' };
+    assert.equal((await connect()).to, '/settings?connect=other-person');
+    provider.claims = ADA;
+    assert.equal((await connect('code=the-code', '')).to, '/settings?connect=other-person');
+    assert.deepEqual(kept, []);
+  });
+
+  it('does not take a sign-in for a connection when the provider made none', async () => {
+    for (const scope of ['openid profile email', undefined]) {
+      provider.scope = scope;
+      assert.equal((await connect()).to, '/settings?connect=not-allowed');
+    }
+    assert.deepEqual(kept, []);
+  });
+
+  it('goes back and says so when the person did not agree, or the provider failed', async () => {
+    assert.equal((await connect('error=access_denied')).to, '/settings?connect=cancelled');
+    assert.equal((await connect('error=server_error')).to, '/settings?connect=failed');
+    assert.equal((await connect('code=stale')).to, '/settings?connect=failed');
+    assert.deepEqual(kept, []);
+  });
+
+  it('asks someone who is not signed in to sign in first', async () => {
+    const response = await app.request('/auth/connect?return_to=%2Fsettings', { headers: PAGE });
+    assert.equal(
+      response.headers.get('location'),
+      '/auth/login?return_to=%2Fauth%2Fconnect%3Freturn_to%3D%252Fsettings',
+    );
+  });
+
+  it('does not ask for those scopes at a sign-in', async () => {
+    assert.equal((await startSignIn()).authorize.searchParams.get('scope'), 'openid profile email');
   });
 });
 
