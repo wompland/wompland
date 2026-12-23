@@ -58,7 +58,7 @@ export function toSyncedPost(r: Row): SyncedPost {
     title: title === null ? null : unescapeHtml(title),
     author: nullableString(r.author),
     link: nullableString(r.link) as Url | null,
-    contentHtml: nullableString(r.description) ?? '',
+    contentHtml: nullableString(r.content) ?? nullableString(r.description) ?? '',
     enclosure: enclosure === null ? null : toPostEnclosure(JSON.parse(enclosure) as Enclosure),
     publishedAt: r.pub_date as string,
     receivedAt: r.when_received as string,

@@ -98,3 +98,20 @@ it('gives what the release before did after a rollback', async () => {
   expect(after.came.toSorted()).toEqual(['during', 'new feed']);
   expect(after.reader.guids).toEqual(['during', 'new feed']);
 });
+
+it('gives the new description, not the old full text, of a post that the release before changed', async () => {
+  const setText = (sql: string) =>
+    withDatabase((db) => db.exec(`UPDATE items SET ${sql} WHERE guid = 'before'`));
+  const textOf = ({ posts }: RiverReader) => [...posts.values()].map((post) => post.contentHtml);
+  const { reader } = await read(undefined);
+  setText("description = 'Short'");
+  setText("content = 'All of it'");
+  const full = await read(reader);
+  expect(textOf(full.reader)).toEqual(['All of it']);
+
+  setText("title = 'Edited', description = 'Short', content_hash = 'new'");
+  const retitled = await read(full.reader);
+  expect(textOf(retitled.reader)).toEqual(['All of it']);
+  setText("description = 'Other', content_hash = 'newer'");
+  expect(textOf((await read(retitled.reader)).reader)).toEqual(['Other']);
+});

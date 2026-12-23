@@ -28,12 +28,14 @@ export function readAtom(feed: unknown): RawFeed {
 
 function readEntry(entry: unknown, feedAuthors: string[]): RawItem {
   const links = list(child(entry, 'link'));
+  const texts = [contentHtml(child(entry, 'content')), contentHtml(child(entry, 'summary'))];
   const authors = [authorsOf(entry), authorsOf(child(entry, 'source')), feedAuthors];
   return {
     id: childText(entry, 'id'),
     title: titleHtml(child(entry, 'title')),
     link: findRel(links, 'alternate'),
-    html: contentHtml(child(entry, 'content')) ?? contentHtml(child(entry, 'summary')),
+    html: texts[0] ?? texts[1],
+    texts,
     date: childText(entry, 'published') ?? childText(entry, 'updated'),
     authors: authors.find((names) => names.length > 0) ?? [],
     enclosure: atomEnclosure(links) ?? mediaImage(entry),

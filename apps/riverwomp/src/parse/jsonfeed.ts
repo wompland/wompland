@@ -32,12 +32,14 @@ function webSubHub(hubs: unknown): string | undefined {
 
 function readItem(item: unknown, feedAuthors: string[]): RawItem {
   const authors = authorsOf(item);
+  const texts = itemTexts(item);
   const attachment = list(child(item, 'attachments'))[0];
   return {
     id: childText(item, 'id'),
     title: childText(item, 'title'),
     link: childText(item, 'url') ?? childText(item, 'external_url'),
-    html: itemHtml(item),
+    html: texts.find((text) => text !== undefined),
+    texts,
     date: childText(item, 'date_published') ?? childText(item, 'date_modified'),
     authors: authors.length > 0 ? authors : feedAuthors,
     enclosure: toEnclosure(
@@ -56,10 +58,10 @@ function authorsOf(node: unknown): string[] {
     .filter((name) => name !== undefined);
 }
 
-function itemHtml(item: unknown): string | undefined {
-  return (
-    childText(item, 'content_html') ??
-    textToHtml(childText(item, 'content_text')) ??
-    childText(item, 'summary')
-  );
+function itemTexts(item: unknown): (string | undefined)[] {
+  return [
+    childText(item, 'content_html'),
+    textToHtml(childText(item, 'content_text')),
+    childText(item, 'summary'),
+  ];
 }

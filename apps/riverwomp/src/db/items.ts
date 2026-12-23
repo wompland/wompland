@@ -158,7 +158,7 @@ export class ItemRepository {
     now: IsoDate,
   ): UpsertOutcome {
     const row = this.db.get(
-      'SELECT id, content_hash, author FROM items WHERE feed_url = ? AND guid = ?',
+      'SELECT id, content_hash FROM items WHERE feed_url = ? AND guid = ?',
       feedUrl,
       item.guid,
     );
@@ -167,13 +167,11 @@ export class ItemRepository {
       this.insert(feedUrl, item, stamp);
       return 'added';
     }
-    if (row.content_hash === stamp.hash) {
-      // Not an update, because River's own pages show no authors.
-      if (row.author !== (item.author ?? null)) this.setAuthor(row.id as number, item.author);
-      return 'unchanged';
-    }
-    this.update(row.id as number, item, stamp);
-    return 'updated';
+    const isChanged = row.content_hash !== stamp.hash;
+    if (isChanged) this.update(row.id as number, item, stamp);
+    // Alone these are not an update, because River's own pages do not show them.
+    this.setCopied(row.id as number, item);
+    return isChanged ? 'updated' : 'unchanged';
   }
 
   private insert(
@@ -184,8 +182,9 @@ export class ItemRepository {
     const { body, description } = renderItem(item);
     this.db.run(
       `INSERT INTO items (feed_url, guid, title, link, description, pub_date, when_received,
-         when_updated, enclosure_json, markdowntext, outline_json, content_hash, body_html, author)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         when_updated, enclosure_json, markdowntext, outline_json, content_hash, body_html, author,
+         content)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       feedUrl,
       item.guid,
       item.title ?? null,
@@ -200,6 +199,7 @@ export class ItemRepository {
       stamp.hash,
       body,
       item.author ?? null,
+      item.content ?? null,
     );
   }
 
@@ -208,7 +208,7 @@ export class ItemRepository {
     this.db.run(
       `UPDATE items SET title = ?, link = ?, description = ?, enclosure_json = ?,
          markdowntext = ?, outline_json = ?, when_updated = ?, content_hash = ?,
-         body_html = ?, author = ?
+         body_html = ?
        WHERE id = ?`,
       item.title ?? null,
       item.link ?? null,
@@ -219,12 +219,18 @@ export class ItemRepository {
       stamp.now,
       stamp.hash,
       body,
-      item.author ?? null,
       id,
     );
   }
 
-  private setAuthor(id: number, author: string | undefined): void {
-    this.db.run('UPDATE items SET author = ? WHERE id = ?', author ?? null, id);
+  /** Stores what only the womps that copy posts get. */
+  private setCopied(id: number, { author, content }: ParsedItem): void {
+    this.db.run(
+      `UPDATE items SET author = ?1, content = ?2
+       WHERE id = ?3 AND (author IS NOT ?1 OR content IS NOT ?2)`,
+      author ?? null,
+      content ?? null,
+      id,
+    );
   }
 }

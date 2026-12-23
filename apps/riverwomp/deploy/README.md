@@ -99,9 +99,13 @@ then what ReaderWomp asks for.
 The version after 1.10.0 gives every post a number when it first starts. That took 3 seconds for
 100,000 posts on a laptop, and takes longer on a small server. RiverWomp answers when it is done.
 
-It also reads every feed in full once more, to learn the authors of posts it already has. Each feed is
+It also reads every feed in full once more, to learn the authors and the full texts of posts it already
+has. Posts that are no longer in their feed keep what they have. Each feed is
 read at its next regular check, so this is spread over half an hour, or six hours for feeds that push.
 Reading 2,300 feeds of 57 KB took 7 seconds of processor time in all.
+
+The full texts make the database about a quarter larger. With 329 public feeds of personal blogs, of
+which 241 had 1,955 posts from the last 30 days, it went from 10.1 to 12.5 MB.
 
 ## Going back to an older version
 
@@ -117,8 +121,8 @@ Versions up to 1.10.0 do not know private rivers or private lists. After going b
 - After the upgrade a river of a private list is back within 5 minutes, when RiverWomp next checks it.
 - ReaderWomp gets no new posts until the upgrade, and loses none. Then it gets what changed in the
   meantime. It can get the posts of a list again that the older version read, which changes nothing.
-- The older version stores no authors. After the upgrade, the posts that it stored or changed get
-  theirs when their feed next changes.
+- The older version stores no authors and no full texts. After the upgrade, the posts that it stored or
+  changed get theirs when their feed next changes. Until then ReaderWomp has their descriptions.
 - Someone can make a public river with the slug of a hidden one. After the upgrade the public one has
   the address, and the owner gives one of them another slug.
 

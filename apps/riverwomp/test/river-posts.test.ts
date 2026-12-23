@@ -116,6 +116,48 @@ describe('the posts of a river', () => {
     expect([...reader.posts.values()].map(({ author }) => author)).toEqual(['Ada', null]);
   });
 
+  it('have the full text, which RiverWomp itself does not show', async () => {
+    listFeeds(A);
+    const short = { description: 'All of […]', pubDate: ago(6) };
+    serve(A, [item('1', short), item('2', short)], ago(5));
+    await reader.read();
+    const shown = () =>
+      JSON.stringify([
+        store.items.riverRows(LIST, 9),
+        store.items.forRiver(LIST, 9),
+        store.feeds.get(A)?.whenUpdated,
+        store.items.forFeed(A, 9),
+      ]);
+    const before = shown();
+
+    expect(serve(A, [item('1', { ...short, content: '<p>All of it</p>' }), item('2', short)])).toBe(
+      0,
+    );
+    expect(await reader.read()).toEqual(['1']);
+    expect([...reader.posts.values()].map(({ contentHtml }) => contentHtml)).toEqual([
+      '<p>All of it</p>',
+      'All of […]',
+    ]);
+    // The feed corrects a word further on than the description goes.
+    serve(A, [item('1', { ...short, content: '<p>All of this</p>' }), item('2', short)]);
+    expect(await reader.read()).toEqual(['1']);
+    expect(shown()).toBe(before);
+  });
+
+  it('keep their full text when only the title or the description changes', async () => {
+    listFeeds(A);
+    const content = '<p>All of it</p>';
+    serve(A, [item('1', { description: 'Short', content })]);
+    for (const change of [{ title: 'edited' }, { description: 'Shorter' }]) {
+      serve(A, [item('1', { description: 'Short', content, ...change })]);
+      expect(await reader.read()).toEqual(['1']);
+      expect([...reader.posts.values()]).toMatchObject([{ contentHtml: content }]);
+    }
+    serve(A, [item('1', { description: 'Short' })]);
+    await reader.read();
+    expect([...reader.posts.values()]).toMatchObject([{ contentHtml: 'Short' }]);
+  });
+
   it('come in pages of the size that was asked for, or smaller when they are large', async () => {
     listFeeds(A);
     const large = `<p>${'x'.repeat(120_000)}</p>`;

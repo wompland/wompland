@@ -133,6 +133,11 @@ Titles and authors, of posts, feeds and folders, are plain text. RiverWomp takes
 decodes entities once. Show them as text, and escape them when you put them in HTML. `contentHtml`
 is HTML, and RiverWomp has sanitized it.
 
+`contentHtml` is the full text when the feed gives it: `content:encoded` in RSS, `content` in Atom, and
+`content_html` or `content_text` in JSON Feed. Otherwise it is the description or summary, so it can be an
+excerpt. RiverWomp's own pages and public JSON show the description of an RSS post. A text of more than
+131,072 characters comes without its markup, cut to that length.
+
 `author` has the names that the feed gives, in one line. In RSS that is `dc:creator` before `author`.
 In Atom and JSON Feed, a post without an author has the feed's. An email address is left out, unless
 the feed gives nothing else about an author. `author` is null when the feed names none.

@@ -157,6 +157,13 @@ which a backup that was put back can cause. Then the reader starts again.
 `content_hash`. When a feed names the author of a post that RiverWomp already has, the post goes to those
 who copy it, and is not marked as updated on the river's own pages.
 
+**Full texts** are for who copies the posts. The river's own pages, its JSON and the FeedLand calls
+show `description`, which is an excerpt in most WordPress feeds. When the feed has a fuller text, such
+as `content:encoded` in RSS, `items.content` has it, sanitized and within the same limits. It is null
+when the description is all there is. Like an author, it does not count as an update of the post. A
+version from before `content` changes the description alone, and then a trigger removes the full text
+it belonged to.
+
 ## What is broken
 
 `POST /api/problems` takes `{"urls": [...]}` and answers with the problems of

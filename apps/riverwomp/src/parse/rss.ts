@@ -56,6 +56,7 @@ function readItem(item: unknown): RawItem {
     title: childText(item, 'title'),
     link: childText(item, 'link') ?? permalinkGuid(item),
     html: firstText(item, ['description', 'content:encoded']),
+    texts: [childText(item, 'content:encoded'), childText(item, 'description')],
     date: firstText(item, ['pubDate', 'dc:date']),
     authors: itemAuthors(item),
     enclosure: rssEnclosure(item) ?? mediaImage(item),

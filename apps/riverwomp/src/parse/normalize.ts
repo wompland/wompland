@@ -27,7 +27,10 @@ export interface RawItem {
   /** As HTML: each reader turns its format's title into markup. */
   title?: string;
   link?: string;
+  /** The text that River's own pages show. */
   html?: string;
+  /** Every text of the item, `html` among them, with the one meant to be the fullest first. */
+  texts?: (string | undefined)[];
   date?: string;
   /** Who the item says wrote it, or else the feed. */
   authors?: string[];
@@ -118,12 +121,13 @@ function normalizeItem(raw: RawItem, base: string): ParsedItem {
   const id = raw.id ?? (undecoded ? undecoded.link : link);
   const title = htmlSafeText(raw.title, MAX_TITLE_LENGTH);
   const source = sourceFields(raw);
-  const description = itemDescription(raw.html, link ?? base);
+  const description = itemMarkup(raw.html, link ?? base);
   return withoutNullish({
     guid: boundedGuid(id) ?? contentHash(title, description ?? sourceText(source)),
     title,
     link,
     description,
+    content: fullText(raw, description, link ?? base),
     pubDate: parseDate(raw.date),
     author: authorLine(raw.authors),
     enclosure,
@@ -169,8 +173,26 @@ function sourceFields(raw: RawItem): Source {
   };
 }
 
+/** The first text that shows something, unless that is the description. */
+function fullText(
+  { html, texts = [] }: RawItem,
+  description: string | undefined,
+  base: string,
+): string | undefined {
+  for (const text of texts) {
+    const markup = text === html ? description : itemMarkup(text, base);
+    if (markup !== undefined && showsSomething(markup))
+      return markup === description ? undefined : markup;
+  }
+  return undefined;
+}
+
+/** Whether sanitized markup has words, or a picture, video or sound. */
+const showsSomething = (markup: string): boolean =>
+  /<(?:img|video|audio)\b/.test(markup) || markup.replace(/<[^>]*>/g, '').trim() !== '';
+
 /** Sanitized, then cut to what River stores. */
-function itemDescription(html: string | undefined, base: string): string | undefined {
+function itemMarkup(html: string | undefined, base: string): string | undefined {
   if (html === undefined) return undefined;
   const clean = storedMarkup(sanitizeHtml(html, base).trim());
   return clean === '' ? undefined : clean;

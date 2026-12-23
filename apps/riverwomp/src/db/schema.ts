@@ -481,4 +481,32 @@ export const MIGRATIONS: readonly string[] = [
     UPDATE removed_items SET feed_url = NEW.feed_url WHERE feed_url = NEW.alias_url;
   END;
   `,
+  `
+  -- The full text of a post for the womps that copy it, when the description is not it. Every
+  -- feed's next check reads all of it, which fills this in on the posts still in the feed.
+  ALTER TABLE items ADD COLUMN content TEXT;
+  UPDATE feeds SET etag = NULL, last_modified = NULL;
+
+  -- As before, and content is something that a reader can see.
+  DROP TRIGGER item_changed;
+  CREATE TRIGGER item_changed
+    AFTER UPDATE OF title, author, link, description, content, enclosure_json, pub_date, feed_url
+    ON items
+    WHEN NEW.title IS NOT OLD.title OR NEW.author IS NOT OLD.author OR NEW.link IS NOT OLD.link
+      OR NEW.description IS NOT OLD.description OR NEW.content IS NOT OLD.content
+      OR NEW.enclosure_json IS NOT OLD.enclosure_json OR NEW.pub_date <> OLD.pub_date
+      OR (NEW.feed_url <> OLD.feed_url
+        AND EXISTS (SELECT 1 FROM feeds WHERE feed_url = OLD.feed_url))
+  BEGIN
+    UPDATE changes SET latest = latest + 1;
+    UPDATE items SET change_id = (SELECT latest FROM changes) WHERE id = NEW.id;
+  END;
+  -- A version from before this changes the description alone, and the full text is then an old
+  -- one. ItemRepository stores the full text after the description.
+  CREATE TRIGGER content_is_old AFTER UPDATE OF description ON items
+    WHEN NEW.description IS NOT OLD.description AND NEW.content IS NOT NULL
+  BEGIN
+    UPDATE items SET content = NULL WHERE id = NEW.id;
+  END;
+  `,
 ];

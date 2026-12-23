@@ -11,8 +11,8 @@
  * | Authors of an item, together              | 200          | cut, with an ellipsis     |
  * | Description of a feed or list outline     | 4,000        | cut, with an ellipsis     |
  * | Title of a list's folder                  | 200          | cut, with an ellipsis     |
- * | Item description markup, read             | 4,000,000    | cut, then sanitized       |
- * | Item description markup, kept             | 131,072      | its text kept, escaped,   |
+ * | Item description or full text, read       | 4,000,000    | cut, then sanitized       |
+ * | Item description or full text, kept       | 131,072      | its text kept, escaped,   |
  * |                                           |              | and cut to the limit      |
  * | Guid                                      | 1,024        | `sha256:` and its hex     |
  * | Any URL: link, enclosure, hub, self,      | 8,192        | left out; a list outline  |
