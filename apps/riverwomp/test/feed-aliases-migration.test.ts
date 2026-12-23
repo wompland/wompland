@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { MIGRATIONS } from '../src/db/schema.ts';
 import { openStore } from '../src/db/store.ts';
+import { withoutPrivateRivers } from './support/older-schema.ts';
 
 const LIST = 'https://lists.example/subscriptions.opml';
 const FEED = 'https://blog.example/feed.xml';
@@ -28,6 +29,7 @@ function storeBeforeAliases(): void {
   store.lists.recordFetched(LIST, { head: {}, outlines: [{ xmlUrl: FEED, title: 'F' }] }, NOW);
   store.close();
   const db = new DatabaseSync(path);
+  withoutPrivateRivers(db);
   db.exec('DROP TABLE feed_aliases');
   db.exec(`DELETE FROM schema_migrations WHERE version = ${FEED_ALIASES}`);
   db.close();

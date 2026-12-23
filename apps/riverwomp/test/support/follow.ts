@@ -10,6 +10,7 @@ export function follow(store: Store, opmlUrls: string[], owner: OwnerId = LOCAL_
       slug: `list-${index}`,
       title: null,
       description: null,
+      isPrivate: false,
     }),
   );
 }

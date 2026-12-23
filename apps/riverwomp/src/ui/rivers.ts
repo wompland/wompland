@@ -9,6 +9,8 @@ import { timeAgo } from './time-ago.ts';
 /** One of the person's own rivers, with how its OPML list is doing. */
 export interface OwnRiver extends ShownRiver {
   id: string;
+  /** The name of the womp that made it for the person, if one did. */
+  madeBy: string | undefined;
   feedCount: number;
   whenChecked: IsoDate | null;
   /** Why the last check failed, if it did. */
@@ -38,13 +40,18 @@ function emptyState(): Html {
 }
 
 function riverList(publicName: string, rivers: OwnRiver[], now: Date): Html {
-  const path = personPath(publicName);
-  return html`<p class="text-small mb-4">
-      Anyone can see these at your public page, <a class="link" href="${path}">${path}</a>
-    </p>
+  return html`<p class="text-small mb-4">${whoCanSee(publicName, rivers)}</p>
     <ul class="border-base-content divide-base-content divide-y-2 border-y-2">
       ${rivers.map((river) => riverEntry(river, now))}
     </ul>`;
+}
+
+function whoCanSee(publicName: string, rivers: OwnRiver[]): Html {
+  if (rivers.every((river) => river.isPrivate)) return html`Only you can see these.`;
+  const path = personPath(publicName);
+  const which = rivers.some((river) => river.isPrivate) ? 'those that are not private' : 'these';
+  return html`Anyone can see ${which} at your public page,
+    <a class="link" href="${path}">${path}</a>`;
 }
 
 function riverEntry(river: OwnRiver, now: Date): Html {
@@ -56,6 +63,7 @@ function riverEntry(river: OwnRiver, now: Date): Html {
       <p class="text-small">
         <a class="link font-mono" href="${river.opmlUrl}">${river.opmlUrl}</a>
       </p>
+      ${useNote(river)}
       <p class="text-small text-(--muted)">${listStatus(river, now)}</p>
       ${
         river.error === null
@@ -69,6 +77,13 @@ function riverEntry(river: OwnRiver, now: Date): Html {
       ${actionLink('Delete', `/rivers/${river.id}/delete`, river.title, 'btn-error')}
     </div>
   </li>`;
+}
+
+/** Such as "Private, used by ReaderWomp". */
+function useNote({ isPrivate, madeBy }: OwnRiver): Html | '' {
+  if (!isPrivate && madeBy === undefined) return '';
+  const usedBy = madeBy === undefined ? '' : `${isPrivate ? ', u' : 'U'}sed by ${madeBy}`;
+  return html`<p class="text-small font-semibold">${isPrivate ? 'Private' : ''}${usedBy}</p>`;
 }
 
 function listStatus({ feedCount, whenChecked }: OwnRiver, now: Date): Html {
@@ -89,15 +104,16 @@ function actionLink(label: string, href: string, riverTitle: string, style = '')
 }
 
 /** Asks before deleting. */
-export function deleteRiverPage(river: ShownRiver, id: string): Html {
+export function deleteRiverPage(river: OwnRiver): Html {
   return pageLayout(
     { title: 'Delete river' },
     html`<h1 class="text-h2 mb-4 font-bold tracking-tight">Delete ${river.title}?</h1>
       <p class="mb-6">
         Its pages and files at <span class="font-mono">${river.path}</span> stop working. Nothing
         happens to the OPML list itself.
+        ${river.madeBy === undefined ? '' : `${river.madeBy} uses this river, and may show nothing for this list without it.`}
       </p>
-      <form class="flex gap-2" method="post" action="/rivers/${id}/delete">
+      <form class="flex gap-2" method="post" action="/rivers/${river.id}/delete">
         <button class="btn btn-error" type="submit">Delete river</button>
         <a class="btn btn-ghost" href="/">Cancel</a>
       </form>`,

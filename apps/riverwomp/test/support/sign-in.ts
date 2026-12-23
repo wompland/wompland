@@ -5,7 +5,8 @@ import type { createApp, SignIn } from '../../src/http/app.ts';
 
 /**
  * Sign-in is tested in @wompland/oidc-client. Here the `x-person` header says who is
- * asking, as `<account id>` or `<account id> <username> <confirmed at>`.
+ * asking, as `<account id>` or `<account id> <username> <confirmed at>`. A womp's token is
+ * `Bearer <scopes> for <account id>`, and ` from <client id>` when it matters which womp.
  */
 export const headerSignIn: SignIn = {
   routes: new Hono<OidcEnv>().get('/auth/login', (c) => c.text('Sign in')),
@@ -14,6 +15,15 @@ export const headerSignIn: SignIn = {
     if (!sub) return c.redirect('/auth/login');
     c.set('user', { sub, confirmedAt: Number(confirmedAt ?? 0), ...(username && { username }) });
     await next();
+  },
+  requirePersonToken: (scope) => async (c, next) => {
+    const [token, sub, clientId = 'reader'] = (c.req.header('authorization') ?? '').split(
+      / for | from /,
+    );
+    if (!token?.startsWith('Bearer ') || sub === undefined) return c.text('No', 401);
+    if (!token.split(' ').includes(scope)) return c.text('Not that', 403);
+    c.set('caller', { sub, clientId });
+    return next();
   },
   silentSignIn: (_c, next) => next(),
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),

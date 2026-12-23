@@ -7,6 +7,7 @@ import { Clock } from '../src/poll/clock.ts';
 import { FeedChecker } from '../src/poll/feed-checker.ts';
 import type { FeedRecord } from '../src/types.ts';
 import { openConfig } from './support/config.ts';
+import { follow } from './support/follow.ts';
 
 const NOW = Date.parse('2026-11-13T12:00:00.000Z');
 const LIST = 'https://example.com/list.opml';
@@ -50,6 +51,7 @@ const DRUMMER = rss(
 
 function open(): Store {
   const store = openStore(':memory:');
+  follow(store, [LIST]);
   store.lists.sync([LIST], new Date(NOW).toISOString());
   store.lists.recordFetched(
     LIST,

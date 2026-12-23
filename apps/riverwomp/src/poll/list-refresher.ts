@@ -73,7 +73,7 @@ export class ListRefresher {
     return document instanceof Error ? this.fail(list.opmlUrl, document.message) : document;
   }
 
-  /** Logs skipped includes and changed members, and drops push for feeds no list names. */
+  /** Logs skipped includes and changed members, and drops push for feeds no public list names. */
   private report(opmlUrl: string, flat: FlatList, change: MemberChange): void {
     const { store, push, log } = this.ctx;
     for (const { url, reason } of flat.skipped)
@@ -83,7 +83,7 @@ export class ListRefresher {
       `list ${opmlUrl}: ${flat.outlines.length} feeds, ${change.created} new, ${flat.included.length} includes`,
     );
     for (const feedUrl of change.left) {
-      if (!store.feeds.isListed(feedUrl)) void push.drop(feedUrl);
+      if (!store.visibility.isPublic(feedUrl)) void push.drop(feedUrl);
     }
   }
 

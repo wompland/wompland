@@ -7,6 +7,7 @@ export interface ShownRiver {
   opmlUrl: string;
   title: string;
   description: string | null;
+  isPrivate: boolean;
 }
 
 /** What the owner wrote wins over the OPML head, which wins over the bare URL. */
@@ -17,5 +18,6 @@ export function shownRiver(store: Store, river: River): ShownRiver {
     opmlUrl: river.opmlUrl,
     title: river.title ?? (head.title || river.opmlUrl),
     description: river.description ?? (head.description || null),
+    isPrivate: river.isPrivate,
   };
 }

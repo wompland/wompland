@@ -12,7 +12,7 @@ export function createSignIn(
     config: withOwnSecrets(signIn, `${dbPath}.sign-in.json`),
     cookiePrefix: 'riverwomp',
     silentSignIn: true,
-    app: { name: 'RiverWomp', logoPath: '/favicon.svg' },
+    app: { name: 'RiverWomp', logoPath: '/favicon.svg', api: 'riverwomp' },
     wompScopes: listWomps.map(({ scope }) => scope),
     fetch: fetchFn,
   });

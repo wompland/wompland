@@ -8,6 +8,7 @@ import { createPush, type Push } from '../../src/push/index.ts';
 import type { ParsedFeed } from '../../src/types.ts';
 import { closeConnections } from './close-connections.ts';
 import { openConfig } from './config.ts';
+import { follow } from './follow.ts';
 
 export const PUBLIC_URL = 'https://river.example';
 export const LIST = 'https://lists.example/subscriptions.opml';
@@ -143,7 +144,16 @@ export function restart(publicUrl: string | null = PUBLIC_URL): void {
 
 export function start(publicUrl: string | null = PUBLIC_URL): void {
   world.store = openStore(':memory:');
+  follow(world.store, [LIST]);
+  world.store.lists.sync([LIST], iso(0));
+  listFeeds(FEED);
   restart(publicUrl);
+}
+
+/** Makes these the feeds on the list that a public river follows. */
+export function listFeeds(...urls: string[]): void {
+  const outlines = urls.map((xmlUrl) => ({ xmlUrl, title: 'F' }));
+  world.store.lists.recordFetched(LIST, { head: {}, outlines }, iso(0));
 }
 
 export const iso = (offsetMs: number) => new Date(START + offsetMs).toISOString();

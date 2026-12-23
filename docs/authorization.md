@@ -218,9 +218,9 @@ it, and no route accepts it. If later issues find that a scope should be split, 
 changes with them.
 
 OpmlWomp's list page asks RiverWomp which feeds are broken, and that call has no
-token. #129 stops it from answering about feeds that only private rivers use. That
-issue must decide whether the owner still sees those problems, which would need one
-more person scope.
+token. RiverWomp therefore says nothing there about a list or feed that only private
+rivers use, so its owner does not see those problems in OpmlWomp either. Showing them
+would need one more person scope.
 
 ## Grants
 
@@ -397,6 +397,10 @@ to compare with the token's `client_id`, and to know where to send notices. When
 ReaderWomp shares a list, it names RiverWomp by its address, and OpmlWomp looks up the
 client id. An app that is not in the settings cannot be given access, and one that is taken
 out of them loses it.
+
+RiverWomp says which womp made a private river, and gets the name in the same way. An app
+needs no place in the settings to make one, so another goes by the host in its client id, or
+as "another app". It never shows a name that an app gives itself.
 
 ## Calling another womp
 

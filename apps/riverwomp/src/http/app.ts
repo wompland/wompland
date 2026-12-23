@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import type { Destination, OidcClient, OidcEnv, SignedInUser } from '@wompland/oidc-client';
+import type { Destination, OidcClient, OidcEnv } from '@wompland/oidc-client';
 import { log, requestSpans } from '@wompland/telemetry';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -12,7 +12,7 @@ import { WebSocketServer } from 'ws';
 
 import type { Config } from '../config.ts';
 import type { Store } from '../db/store.ts';
-import { LOCAL_OWNER, ownerId, type OwnerId } from '../owner.ts';
+import { LOCAL_OWNER } from '../owner.ts';
 import type { Push } from '../push/index.ts';
 import type { FeedRecord } from '../types.ts';
 import { apiRoutes } from './api.ts';
@@ -21,12 +21,14 @@ import { iconRoutes } from './icons.ts';
 import { manageRoutes, type ManageEnv } from './manage.ts';
 import { problemRoutes } from './problems.ts';
 import { publicRoutes } from './public.ts';
+import { riversApiRoutes } from './rivers-api.ts';
 import { createSocketHub, MAX_FRAME_BYTES } from './socket.ts';
+import { privateAnswers, signedInOwner } from './viewer.ts';
 
 /** The part of the sign-in client the app uses. */
 export type SignIn = Pick<
   OidcClient,
-  'routes' | 'requireUser' | 'silentSignIn' | 'signedIn' | 'signInGrant'
+  'routes' | 'requireUser' | 'requirePersonToken' | 'silentSignIn' | 'signedIn' | 'signInGrant'
 > & { destination: (address: string) => Pick<Destination, 'forPerson'> };
 
 export interface AppDeps {
@@ -101,15 +103,18 @@ export function createApp(deps: AppDeps): {
   app.get('/_ws/', hub.admit, upgradeWebSocket(hub.events));
   // Push verification must always echo its challenge, so those routes come before ETags.
   app.route('/', deps.push.routes);
+  app.use('*', privateAnswers);
   app.use('*', revalidation);
   mountStatic(app);
+  const { signIn } = deps;
+  // Before the calls that any page may make, since it is only for womps with a token.
+  if (signIn !== undefined) app.route('/api/rivers', riversApiRoutes(deps, signIn));
   app.route('/', apiRoutes(deps));
   app.route('/', problemRoutes(deps));
   app.route('/', iconRoutes(deps));
   app.route('/', publicRoutes(deps));
   if (deps.assetsDir !== undefined) app.use('*', serveStatic({ root: deps.assetsDir }));
   // Everything above answers first, so it stays public.
-  const { signIn } = deps;
   if (signIn !== undefined) {
     app.route('/', signIn.routes);
     app.get('/', homepage(signIn, deps.config.userAgent));
@@ -127,13 +132,4 @@ export function createApp(deps: AppDeps): {
     return c.json({ message: 'Internal server error.' }, 500);
   });
   return { app, websocket: { server }, broadcast: hub.broadcast };
-}
-
-/** Who is asking. Their username comes along with each request, which is how renames reach RiverWomp. */
-function signedInOwner(store: Store, user: SignedInUser): OwnerId {
-  const owner = ownerId(user.sub);
-  if (user.username !== undefined) {
-    store.usernames.recordUsername(owner, user.username, user.confirmedAt);
-  }
-  return owner;
 }

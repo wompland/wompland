@@ -71,15 +71,15 @@ export class Poller {
   }
 
   /**
-   * Makes the lists match what the rivers name, drops push for the lists no river
-   * names any more, and fetches the new ones. Call it after any change to a river.
+   * Makes the lists match what the rivers name, drops push for the lists and feeds that no
+   * public river uses any more, and fetches the new lists. Call it after any change to a river.
    */
   syncLists(): void {
     const { store, push, clock } = this.ctx;
-    const named = store.rivers.opmlUrls();
-    const dropped = new Set(store.lists.urls()).difference(new Set(named));
-    store.lists.sync(named, clock.iso());
-    for (const opmlUrl of dropped) void push.drop(opmlUrl);
+    store.lists.sync(store.rivers.opmlUrls(), clock.iso());
+    for (const { resourceUrl } of store.subscriptions.all()) {
+      if (!store.visibility.isPublic(resourceUrl)) void push.drop(resourceUrl);
+    }
     this.refreshDueLists();
   }
 

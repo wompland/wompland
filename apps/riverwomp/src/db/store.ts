@@ -12,11 +12,13 @@ import { RiverRepository } from './rivers.ts';
 import { SettingsRepository } from './settings.ts';
 import { SubscriptionRepository } from './subscriptions.ts';
 import { UsernameRepository } from './usernames.ts';
+import { VisibilityRepository } from './visibility.ts';
 
 export type { FeedPollState } from './feeds.ts';
 export type { DueIcon, FeedIcon } from './icons.ts';
 export type { FolderSummary, ListRow, MemberChange } from './lists.ts';
 export type { River } from './rivers.ts';
+export { ANYONE, type Viewer } from './visibility.ts';
 
 /** A list's refresh: its document when fetched in full, else a 304. */
 export interface ListRefresh {
@@ -52,6 +54,7 @@ export class Store {
   readonly settings: SettingsRepository;
   readonly problems: ProblemRepository;
   readonly icons: IconRepository;
+  readonly visibility: VisibilityRepository;
   private readonly db: Database;
 
   constructor(path: string) {
@@ -59,7 +62,8 @@ export class Store {
     this.rivers = new RiverRepository(this.db);
     this.usernames = new UsernameRepository(this.db);
     this.feedAliases = new FeedAliasRepository(this.db);
-    this.lists = new ListRepository(this.db, this.feedAliases);
+    this.visibility = new VisibilityRepository(this.db);
+    this.lists = new ListRepository(this.db, this.feedAliases, this.visibility);
     this.includes = new IncludeRepository(this.db);
     this.items = new ItemRepository(this.db);
     this.feeds = new FeedRepository(this.db, this.items);

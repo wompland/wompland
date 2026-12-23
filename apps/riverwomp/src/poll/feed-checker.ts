@@ -1,4 +1,4 @@
-import type { FeedPollState } from '../db/store.ts';
+import { ANYONE, type FeedPollState } from '../db/store.ts';
 import { ACCEPT, fetchDocument } from '../fetch.ts';
 import { parseFeed } from '../parse/feed.ts';
 import type { ParsedFeed } from '../types.ts';
@@ -86,8 +86,10 @@ export class FeedChecker {
     await this.ctx.push.drop(feedUrl);
   }
 
+  /** To every open page, whoever has it open, so only when anyone may see the feed. */
   private announce(feedUrl: string): void {
-    const record = this.ctx.store.feeds.get(feedUrl);
+    const { visibility, feeds } = this.ctx.store;
+    const record = visibility.visibleFeed(feedUrl, ANYONE) && feeds.get(feedUrl);
     if (record) this.ctx.onFeedUpdated(record);
   }
 

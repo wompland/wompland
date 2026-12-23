@@ -34,6 +34,7 @@ it('asks AuthWomp for what RiverWomp needs, and nothing more', async () => {
     client_uri: `${APP_URL}/`,
     logo_uri: `${APP_URL}/favicon.svg`,
     redirect_uris: [`${APP_URL}/auth/callback`],
+    wompland_api: 'riverwomp',
     scope: 'openid profile email opmlwomp.titles.read tubewomp.titles.read',
   });
 });

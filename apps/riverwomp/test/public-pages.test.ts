@@ -185,6 +185,7 @@ const draft = (slug: string, opmlUrl: string): RiverDraft => ({
   opmlUrl,
   title: null,
   description: null,
+  isPrivate: false,
 });
 
 describe('public addresses and usernames', () => {

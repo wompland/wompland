@@ -2,10 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { openStore } from '../src/db/store.ts';
 import { MIGRATIONS } from '../src/db/schema.ts';
+import { LOCAL_OWNER } from '../src/owner.ts';
 import { Clock } from '../src/poll/clock.ts';
 import { Poller } from '../src/poll/poller.ts';
 import {
@@ -19,6 +20,7 @@ import {
   world,
 } from './support/push-world.ts';
 import { openConfig } from './support/config.ts';
+import { follow } from './support/follow.ts';
 
 usePushWorld();
 
@@ -58,6 +60,7 @@ async function pollEverything(): Promise<void> {
     clock: new Clock(() => new Date(world.clock)),
     log: () => {},
   });
+  follow(world.store, [listUrl()]);
   world.store.lists.sync([listUrl()], iso(0));
   await poller.refreshList(listUrl());
   await poller.checkFeed(feedUrl());
@@ -136,6 +139,23 @@ describe('push registration for a list and feed that answer 304', () => {
 
     expect(remote.served.slice(-2)).toEqual(['list.opml 304', 'feed.xml 304']);
     expect(remote.cloud).toEqual([]);
+  });
+});
+
+describe('a river that turns private', () => {
+  it('has the hubs and clouds let go of its list and feeds at once', async () => {
+    serveWebSubFeed();
+    await pollEverything();
+    expect(world.store.subscriptions.all()).toHaveLength(2);
+
+    const river = world.store.rivers.listFor(LOCAL_OWNER)[0]!;
+    world.store.rivers.update(LOCAL_OWNER, river.id, { ...river, isPrivate: true });
+    poller!.syncLists();
+
+    expect(world.store.subscriptions.all()).toEqual([]);
+    await vi.waitFor(() => expect(remote.unsubscribeVerified).toBe(true));
+    await poller!.checkFeed(feedUrl());
+    expect(world.store.subscriptions.all()).toEqual([]);
   });
 });
 

@@ -179,6 +179,44 @@ export interface OpmlListRefusal {
   message: string;
 }
 
+/** One of a person's rivers at RiverWomp, in its API. See apps/riverwomp/docs/API.md. */
+export interface RiverSummary {
+  /** Never changes. The address does when its slug or its owner's username does. */
+  id: string;
+  title: string;
+  /** Its page. A private river's page opens only for its owner. */
+  url: Url;
+  /** The address of the OPML list it shows. */
+  listUrl: string;
+  /** Whether only its owner and the womps acting for them can see it. */
+  private: boolean;
+  /** The womp that made it, or null when the person did. */
+  madeBy: { name: string } | null;
+  /** Whether the womp that asks may remove it: it made it, and the river is still private. */
+  removable: boolean;
+}
+
+export interface NewRiver {
+  /** The address of an OPML list. */
+  listUrl: string;
+  /** The list's own title when it is left out. */
+  title?: string;
+  description?: string;
+}
+
+/** Why RiverWomp's API did not do what it was asked. */
+export interface RiverRefusal {
+  error:
+    | 'invalid-request'
+    | 'no-such-river'
+    /** The person made the river, or another womp did, or it is public now. */
+    | 'not-removable'
+    | 'too-large'
+    | 'failed';
+  /** In words for the person. */
+  message: string;
+}
+
 /**
  * Tells a womp that a list it may read has changed, or that it may now read it or no longer
  * may. It says nothing of what changed: the womp asks for the list again. OpmlWomp sends it to

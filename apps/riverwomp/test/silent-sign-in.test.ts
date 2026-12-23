@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Store } from '../src/db/store.ts';
 import { createSignIn } from '../src/http/sign-in.ts';
+import { LOCAL_OWNER } from '../src/owner.ts';
 import { A, ago, B, LIST, seed, setup } from './support/http-app.ts';
 
 const ISSUER = 'https://auth.example';
@@ -148,18 +149,31 @@ describe('silent sign-in', () => {
     expect((await app.request(path, { headers: NAVIGATION })).status).toBe(200);
   });
 
-  it('never redirects a public address that shows nothing', async () => {
-    for (const path of [
-      '/r/nobody/',
-      '/r/nobody/nope/',
-      '/r/local/nope/blogroll',
-      '/r/local/nope/embed',
-      '/r/local/nope/river.json',
-    ]) {
+  it('never redirects an address of a person or a file that shows nothing', async () => {
+    for (const path of ['/r/nobody/', '/r/local/nope/river.json', '/r/local/nope/a/b']) {
       expect([path, (await app.request(path, { headers: NAVIGATION })).status]).toEqual([
         path,
         404,
       ]);
+    }
+  });
+
+  it('sends a browser there from a river it does not find, as from a private one', async () => {
+    store.rivers.create(LOCAL_OWNER, {
+      opmlUrl: 'https://secret.example/list.opml',
+      slug: 'mine',
+      title: null,
+      description: null,
+      isPrivate: true,
+    });
+    for (const slug of ['mine', 'nope']) {
+      for (const page of ['', '/', '/blogroll', '/embed']) {
+        const path = `/r/local/${slug}${page}`;
+        const res = await app.request(path, { headers: NAVIGATION });
+        expect([path, res.status]).toEqual([path, 302]);
+        expect(res.headers.get('location')).toMatch(/^https:\/\/auth\.example\/authorize\?/);
+        expect((await app.request(path)).status).toBe(404);
+      }
     }
   });
 });

@@ -99,7 +99,7 @@ describe('store', () => {
       '2026-11-05T00:00:00.000Z',
     );
     expect(store.items.forRiver(LIST, 10).map((i) => i.guid)).toEqual(['a1', 'a0']);
-    expect(store.feeds.isListed(B)).toBe(false);
+    expect(store.visibility.isPublic(B)).toBe(false);
   });
 
   it('counts feed retention from when the feed left its last list', () => {

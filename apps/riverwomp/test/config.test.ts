@@ -60,7 +60,7 @@ describe('loadConfig', () => {
     expect(openConfig().publicUrl).toBeNull();
   });
 
-  it.each(['APP_URL', 'TUBEWOMP_URL', 'OPMLWOMP_URL'])(
+  it.each(['APP_URL', 'TUBEWOMP_URL', 'OPMLWOMP_URL', 'READERWOMP_URL'])(
     'names %s when it is not a web address',
     (key) => {
       expect(() => openConfig({ [key]: 'tube.example' })).toThrow(key);
@@ -76,6 +76,17 @@ describe('loadConfig', () => {
     ).toEqual([
       { name: 'OpmlWomp', url: 'https://opml.example', scope: 'opmlwomp.titles.read' },
       { name: 'TubeWomp', url: 'https://tube.example', scope: 'tubewomp.titles.read' },
+    ]);
+  });
+
+  it('knows ReaderWomp by its address, or by the client id it was given', () => {
+    const READERWOMP_URL = 'https://reader.example/';
+    expect(openConfig().riverMakers).toEqual([]);
+    expect(openConfig({ READERWOMP_URL }).riverMakers).toEqual([
+      { name: 'ReaderWomp', clientId: 'https://reader.example/auth/client.json' },
+    ]);
+    expect(openConfig({ READERWOMP_URL, READERWOMP_CLIENT_ID: 'aB3' }).riverMakers).toEqual([
+      { name: 'ReaderWomp', clientId: 'aB3' },
     ]);
   });
 
