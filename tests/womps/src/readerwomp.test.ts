@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Browser } from './browser.ts';
 import { Operator } from './operator.ts';
 import { freeAddress } from './running-app.ts';
@@ -11,6 +16,52 @@ beforeEach(async () => {
 });
 
 afterEach(() => ada.stop());
+
+/** ReaderWomp and the two womps it is built on, each knowing the others. */
+async function addAllThree() {
+  const riverAddress = await freeAddress();
+  const readerAddress = await freeAddress();
+  // The womps and feeds of a test are on this machine.
+  const ALLOW_PRIVATE_NETWORKS = 'true';
+  const opmlWomp = await ada.add('opmlwomp', {
+    RIVERWOMP_URL: riverAddress,
+    RIVERWOMP_CLIENT_ID: `${riverAddress}/auth/client.json`,
+    ALLOW_PRIVATE_NETWORKS,
+  });
+  const riverWomp = await ada.add('riverwomp', {
+    APP_URL: riverAddress,
+    OPMLWOMP_URL: opmlWomp.address,
+    READERWOMP_URL: readerAddress,
+    ALLOW_PRIVATE_NETWORKS,
+  });
+  const readerWomp = await ada.add('readerwomp', {
+    APP_URL: readerAddress,
+    OPMLWOMP_URL: opmlWomp.address,
+    RIVERWOMP_URL: riverWomp.address,
+    ALLOW_PRIVATE_NETWORKS,
+  });
+  return { opmlWomp, riverWomp, readerWomp };
+}
+
+/** Published yesterday, in every way that a feed can say which post it is. */
+const ITEMS = [
+  '<guid isPermaLink="false">tag:a</guid><link>/a</link>',
+  '<guid>https://blog.example/?p=1&#038;b</guid>',
+  "<link>b?x=1&amp;y=it's</link>",
+  `<guid>${'long'.repeat(400)}</guid>`,
+  '<description>Neither an id nor a link</description>',
+];
+
+/** A blog on this machine whose feed has `items`. */
+async function startBlog(items: string[]): Promise<Server> {
+  const pubDate = new Date(Date.now() - 24 * 60 * 60_000).toUTCString();
+  const posts = items.map((item) => `<item>${item}<pubDate>${pubDate}</pubDate></item>`);
+  const blog = createServer((_request, response) =>
+    response.end(`<rss><channel><title>A blog</title>${posts.join('')}</channel></rss>`),
+  ).listen(0);
+  await once(blog, 'listening');
+  return blog;
+}
 
 describe('ReaderWomp', () => {
   it('connects, makes a list for someone who has none, and says what is missing without RiverWomp', async () => {
@@ -33,24 +84,8 @@ describe('ReaderWomp', () => {
   });
 
   it('keeps a private list and its river to the person, and takes only the river away again', async () => {
-    const riverAddress = await freeAddress();
-    const opmlWomp = await ada.add('opmlwomp', {
-      RIVERWOMP_URL: riverAddress,
-      RIVERWOMP_CLIENT_ID: `${riverAddress}/auth/client.json`,
-    });
-    const readerAddress = await freeAddress();
-    const riverWomp = await ada.add('riverwomp', {
-      APP_URL: riverAddress,
-      OPMLWOMP_URL: opmlWomp.address,
-      READERWOMP_URL: readerAddress,
-      // The womps of a test are on this machine.
-      ALLOW_PRIVATE_NETWORKS: 'true',
-    });
-    const { address } = await ada.add('readerwomp', {
-      APP_URL: readerAddress,
-      OPMLWOMP_URL: opmlWomp.address,
-      RIVERWOMP_URL: riverWomp.address,
-    });
+    const { opmlWomp, riverWomp, readerWomp } = await addAllThree();
+    const { address } = readerWomp;
     await ada.agree(await ada.browser.open(`${address}/auth/connect?return_to=/setup`));
 
     const reader = await ada.browser.submit(`${address}/setup/new-list`, { title: 'My feeds' });
@@ -70,6 +105,39 @@ describe('ReaderWomp', () => {
     await ada.browser.submit(`${address}/settings/unlink`, {});
     assert.doesNotMatch((await ada.browser.open(riverWomp.address)).body, /My feeds/);
     assert.match((await ada.browser.open(opmlWomp.address)).body, /My feeds/);
+  });
+
+  it('has every post of a feed, as the script that compares them finds', async () => {
+    const blog = await startBlog(ITEMS);
+    try {
+      const { opmlWomp, readerWomp } = await addAllThree();
+      // Opening it signs her in.
+      await ada.browser.open(opmlWomp.address);
+      const list = await ada.browser.submit(`${opmlWomp.address}/lists`, {
+        title: 'My feeds',
+        slug: 'my-feeds',
+      });
+      const { port } = blog.address() as AddressInfo;
+      await ada.browser.submit(`${opmlWomp.address}${list.url.pathname}/find`, {
+        address: `http://localhost:${port}/feed`,
+      });
+      const { address } = readerWomp;
+      await ada.agree(await ada.browser.open(`${address}/auth/connect?return_to=/setup`));
+      await ada.browser.submit(`${address}/setup/list`, { list: list.url.pathname.split('/')[2]! });
+      const isThere = /5 posts in the feed and in ReaderWomp/;
+      let comparison = await readerWomp.run('src/compare-feeds.ts');
+      for (let tries = 0; tries < 60 && !isThere.test(comparison.output); tries++) {
+        await delay(500);
+        await ada.browser.submit(`${address}/refresh`, {});
+        comparison = await readerWomp.run('src/compare-feeds.ts');
+      }
+      assert.match(comparison.output, isThere, comparison.errors);
+      assert.doesNotMatch(comparison.output, /MISSING|EXTRA|NOT COMPARED/);
+      assert.equal(comparison.exitCode, 0);
+    } finally {
+      blog.close();
+      blog.closeAllConnections();
+    }
   });
 
   it('signs people in and says what is missing while OpmlWomp and RiverWomp are not there', async () => {

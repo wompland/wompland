@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
+import { text } from 'node:stream/consumers';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export type AppName = 'authwomp' | 'opmlwomp' | 'readerwomp' | 'riverwomp' | 'tubewomp';
@@ -29,16 +30,24 @@ export async function freeAddress(): Promise<string> {
   return `http://localhost:${port}`;
 }
 
+export interface ScriptResult {
+  exitCode: number | null;
+  output: string;
+  errors: string;
+}
+
 /** An app of this repository in a process of its own, with only the settings it is given. */
 export class RunningApp {
   readonly address: string;
   readonly #name: AppName;
+  readonly #settings: Record<string, string>;
   readonly #process: ChildProcess;
   #output = '';
 
   private constructor(name: AppName, address: string, settings: Record<string, string>) {
     this.address = address;
     this.#name = name;
+    this.#settings = settings;
     this.#process = spawn(process.execPath, [ENTRY[name]], {
       cwd: resolve(APPS, name),
       env: { PORT: new URL(address).port, ...settings },
@@ -58,6 +67,21 @@ export class RunningApp {
     const app = new RunningApp(name, address, settings);
     await app.#answers();
     return app;
+  }
+
+  /** Runs a script of the app beside it, with the same settings, as `docker compose exec` does. */
+  async run(script: string): Promise<ScriptResult> {
+    const running = spawn(process.execPath, [script], {
+      cwd: resolve(APPS, this.#name),
+      env: this.#settings,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const [output, errors] = await Promise.all([
+      text(running.stdout),
+      text(running.stderr),
+      once(running, 'exit'),
+    ]);
+    return { exitCode: running.exitCode, output, errors };
   }
 
   /** Everything the app has logged. */
