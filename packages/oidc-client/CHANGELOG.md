@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.2](https://github.com/wompland/wompland/compare/oidc-client-v0.11.1...oidc-client-v0.11.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **oidc-client:** sign in again after signing out and in at AuthWomp ([ed2e604](https://github.com/wompland/wompland/commit/ed2e604372f585bc616064fb2d10bbb6e76aaef9))
+
 ## [0.11.1](https://github.com/wompland/wompland/compare/oidc-client-v0.11.0...oidc-client-v0.11.1) (2026-12-22)
 
 

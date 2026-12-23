@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/wompland/wompland/compare/opmlwomp-v1.5.1...opmlwomp-v1.5.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **opmlwomp:** sign people in once they sign in at AuthWomp ([6d81bd6](https://github.com/wompland/wompland/commit/6d81bd62c7be189918fe673115c94694b41457d1))
+
 ## [1.5.1](https://github.com/wompland/wompland/compare/opmlwomp-v1.5.0...opmlwomp-v1.5.1) (2026-12-22)
 
 

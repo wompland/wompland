@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.2](https://github.com/wompland/wompland/compare/riverwomp-v1.9.1...riverwomp-v1.9.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **riverwomp:** sign people in once they sign in at AuthWomp ([d681b2c](https://github.com/wompland/wompland/commit/d681b2c2040db1bc82a2262eb366ee9dc85cf25a))
+
 ## [1.9.1](https://github.com/wompland/wompland/compare/riverwomp-v1.9.0...riverwomp-v1.9.1) (2026-12-22)
 
 

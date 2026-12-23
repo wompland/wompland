@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.2](https://github.com/wompland/wompland/compare/authwomp-v1.11.1...authwomp-v1.11.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **authwomp:** end every womp's sign-in when a womp has an older one ([4639474](https://github.com/wompland/wompland/commit/463947470eb73734b8257c9bea319afd71e081df))
+
 ## [1.11.1](https://github.com/wompland/wompland/compare/authwomp-v1.11.0...authwomp-v1.11.1) (2026-12-22)
 
 
