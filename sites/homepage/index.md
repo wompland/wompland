@@ -20,4 +20,10 @@ Keeps your OPML subscription lists. Paste the address of any site or YouTube cha
 
 A feed reader that shows the newest posts first. Point a river at an OPML list, such as one you publish with TubeWomp or OpmlWomp, and you get a public river page and a blogroll you can embed on your own site.
 
+## ReaderWomp
+
+[reader.wompland.com](https://reader.wompland.com/)
+
+A feed reader that keeps track of what you’ve read and starred. Pick one of your OpmlWomp lists or start a new one, and RiverWomp gathers its posts for you to read on your phone or computer.
+
 WompLand is in a private beta. [Apply for private beta access](https://wompland.com/beta/).
