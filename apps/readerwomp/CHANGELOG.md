@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/wompland/wompland/compare/readerwomp-v1.2.0...readerwomp-v1.3.0) (2026-12-23)
+
+
+### Features
+
+* **readerwomp:** show what was read elsewhere on a page that is open ([603bbda](https://github.com/wompland/wompland/commit/603bbdad6b46d5ae916185166dd53de4e5fa38e6))
+
+
+### Bug Fixes
+
+* **readerwomp:** open and close folders only with their arrow ([1039f03](https://github.com/wompland/wompland/commit/1039f0392cb3e584ff6d90388d0f0aac281416c4))
+
 ## [1.2.0](https://github.com/wompland/wompland/compare/readerwomp-v1.1.0...readerwomp-v1.2.0) (2026-12-23)
 
 
