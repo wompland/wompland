@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import type { Url } from '@wompland/domain';
+import type { Subscription, Url } from '@wompland/domain';
 import type { Hono } from 'hono';
 import { formats } from '../core/formats/index.ts';
 import { chain, publish, source } from '../core/pipe-fixtures.ts';
@@ -41,11 +41,12 @@ function publishBody(
   store.publish({ ...document, slug, pipeId: pipe.id, runId: 'r1', updatedAt: '2026-12-01' });
 }
 
-function opml(title: string) {
-  const feedUrl = 'https://a.example/feed.xml' as Url;
+const aFeed: Subscription = { title: 'A', feedUrl: 'https://a.example/feed.xml' as Url };
+
+function opml(title: string, subscriptions = [aFeed]) {
   return {
     contentType: formats.opml.contentType,
-    body: formats.opml.serialize({ title, subscriptions: [{ title: 'A', feedUrl }] }),
+    body: formats.opml.serialize({ title, subscriptions }),
   };
 }
 
@@ -71,6 +72,15 @@ describe('GET /shared/opml-lists', () => {
     publishBody(ada, 'blogroll', opml(''));
     const { lists } = (await (await listsFor(ada)).json()) as { lists: { title: string }[] };
     assert.equal(lists[0]?.title, 'blogroll');
+  });
+
+  it('lists an OPML list with no feeds beside the others', async () => {
+    publishBody(ada, 'blogroll', opml('Blogroll'));
+    publishBody(ada, 'empty', opml('Empty', []));
+    const response = await listsFor(ada);
+    assert.equal(response.status, 200);
+    const { lists } = (await response.json()) as { lists: { title: string }[] };
+    assert.deepEqual(lists.map(({ title }) => title).sort(), ['Blogroll', 'Empty']);
   });
 
   it('leaves out other documents, and lists that other people published', async () => {
