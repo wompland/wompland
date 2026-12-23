@@ -51,6 +51,31 @@ export interface OidcEnv {
   Variables: { user: SignedInUser };
 }
 
+/** A person's lasting permission for the womp to act for them at other womps. */
+export interface NewConnection extends Grant {
+  /** Who gave it: the person signed in to the womp. */
+  sub: string;
+  /** What it allows, which is less than `connectionScopes` when an admin has not approved them all. */
+  scopes: PersonScope[];
+}
+
+/**
+ * Why a person came back without a new connection, in the query parameter `connect`:
+ * - `cancelled`: they did not agree.
+ * - `not-allowed`: AuthWomp does not let the womp have any of what it asks for, or keep connections.
+ * - `other-person`: they agreed as someone else than the person signed in to the womp.
+ * - `failed`: AuthWomp gave no usable answer.
+ */
+export type ConnectProblem = (typeof CONNECT_PROBLEMS)[number];
+
+const CONNECT_PROBLEMS = ['cancelled', 'not-allowed', 'other-person', 'failed'] as const;
+
+/** The problem in the address of the page that a person came back to, if there is one. */
+export function connectProblemOf(c: Context): ConnectProblem | undefined {
+  const value = c.req.query('connect');
+  return CONNECT_PROBLEMS.find((problem) => problem === value);
+}
+
 export interface OidcClientOptions extends Declared {
   config: OidcConfig;
   /** Names this womp's cookies, such as `tubewomp`, so womps on one host keep apart. */
@@ -62,6 +87,8 @@ export interface OidcClientOptions extends Declared {
    * it only when it puts the client's `silentSignIn` middleware in front.
    */
   silentSignIn?: boolean;
+  /** Stores a connection in place of the person's earlier one. Needed with `connectionScopes`. */
+  keepConnection?: (connection: NewConnection) => void;
   fetch?: typeof fetch;
   now?: () => Date;
 }
@@ -89,6 +116,8 @@ const attemptSchema = z.object({
   returnTo: z.string(),
   /** Asked with `prompt=none`, so any answer but a code means "not signed in". */
   silent: z.boolean(),
+  /** Connects the womp for the person signed in, instead of signing someone in. */
+  connects: z.boolean().default(false),
 });
 type SignInAttempt = z.infer<typeof attemptSchema>;
 
@@ -112,6 +141,7 @@ export class OidcClient {
   /** While set, the womp makes no silent sign-in, so people stay signed out. */
   readonly #staySignedOutCookie: string;
   readonly #signsInSilently: boolean;
+  readonly #keepConnection: OidcClientOptions['keepConnection'];
   readonly #secure: boolean;
   readonly #now: () => Date;
 
@@ -130,6 +160,7 @@ export class OidcClient {
     this.#signInCookie = `${options.cookiePrefix}_sign_in`;
     this.#staySignedOutCookie = `${options.cookiePrefix}_stay_signed_out`;
     this.#signsInSilently = options.silentSignIn ?? false;
+    this.#keepConnection = options.keepConnection;
     this.#secure = options.config.appUrl.startsWith('https:');
     this.routes = this.#createRoutes();
   }
@@ -192,6 +223,9 @@ export class OidcClient {
     const document = this.#declaration.documentOf(this.#config, this.#provider.redirectUri);
     if (document !== undefined) routes.get(DOCUMENT_PATH, (c) => c.json(document));
     routes.get('/auth/login', (c) => this.#startSignIn(c));
+    if (this.#keepConnection !== undefined) {
+      routes.get('/auth/connect', this.requireUser, (c) => this.#startConnection(c));
+    }
     routes.get('/auth/callback', (c) => this.#finishSignIn(c));
     routes.post('/auth/logout', csrf({ origin: this.#config.appUrl }), (c) => this.#signOut(c));
     routes.get('/auth/me', this.requireUser, (c) => c.json(c.var.user));
@@ -205,6 +239,16 @@ export class OidcClient {
     return this.#sendToProvider(c, {
       returnTo: safeReturnTo(c.req.query('return_to')),
       silent: false,
+      connects: false,
+    });
+  }
+
+  /** AuthWomp shows the person what the womp asks for, and they agree or not. */
+  #startConnection(c: Context): Promise<Response> {
+    return this.#sendToProvider(c, {
+      returnTo: safeReturnTo(c.req.query('return_to')),
+      silent: false,
+      connects: true,
     });
   }
 
@@ -221,6 +265,7 @@ export class OidcClient {
     return this.#sendToProvider(c, {
       returnTo: safeReturnTo(url.pathname + url.search),
       silent: true,
+      connects: false,
     });
   };
 
@@ -243,7 +288,7 @@ export class OidcClient {
 
   async #sendToProvider(
     c: Context,
-    goal: Pick<SignInAttempt, 'returnTo' | 'silent'>,
+    goal: Pick<SignInAttempt, 'returnTo' | 'silent' | 'connects'>,
   ): Promise<Response> {
     const attempt: SignInAttempt = {
       state: randomToken(),
@@ -252,7 +297,7 @@ export class OidcClient {
       ...goal,
     };
     const url = await this.#provider.authorizationUrl({
-      scope: this.#declaration.signInScope,
+      scope: attempt.connects ? this.#declaration.connectScope : this.#declaration.signInScope,
       state: attempt.state,
       nonce: attempt.nonce,
       code_challenge: await s256(attempt.codeVerifier),
@@ -279,6 +324,7 @@ export class OidcClient {
     const attempt = parseAttempt(await this.#sealer.unseal(getCookie(c, cookie)));
     deleteCookie(c, cookie, this.#cookieOptions('/auth'));
     if (attempt === undefined || state !== attempt.state) return c.html(signInExpiredPage(), 400);
+    if (attempt.connects) return this.#finishConnection(c, attempt, { code, error });
     if (code === undefined) {
       if (attempt.silent) return this.#goBackSignedOut(c, attempt);
       if (error === 'access_denied') return c.html(noAccessPage(), 403);
@@ -295,6 +341,42 @@ export class OidcClient {
     await this.#startSession(c, tokens);
     deleteCookie(c, this.#staySignedOutCookie, this.#cookieOptions('/'));
     return c.redirect(attempt.returnTo);
+  }
+
+  async #finishConnection(
+    c: Context,
+    attempt: SignInAttempt,
+    answer: { code: string | undefined; error: string | undefined },
+  ): Promise<Response> {
+    const problem = await this.#connect(c, attempt, answer);
+    if (problem === undefined) return c.redirect(attempt.returnTo);
+    const url = new URL(attempt.returnTo, this.#config.appUrl);
+    url.searchParams.set('connect', problem);
+    return c.redirect(url.pathname + url.search);
+  }
+
+  /**
+   * Keeps the connection, or says why there is none. The person who agreed has to be the one
+   * signed in here, or someone could attach their connection to another person's account.
+   */
+  async #connect(
+    c: Context,
+    { codeVerifier, nonce }: SignInAttempt,
+    { code, error }: { code: string | undefined; error: string | undefined },
+  ): Promise<ConnectProblem | undefined> {
+    if (code === undefined) return error === 'access_denied' ? 'cancelled' : 'failed';
+    const tokens = await this.#redeem({ code, codeVerifier, nonce });
+    if (tokens === undefined) return 'failed';
+    const { claims, refreshToken, scope = '' } = tokens;
+    const session = await this.#currentSession(c);
+    const { sub } = claims;
+    if (sub === undefined || session === undefined || decodeJwt(session.idToken).sub !== sub) {
+      return 'other-person';
+    }
+    const scopes = this.#declaration.connectionScopesIn(scope);
+    if (scopes === undefined || refreshToken === undefined) return 'not-allowed';
+    this.#keepConnection?.({ sub, refreshToken, scopes });
+    return undefined;
   }
 
   /** Ends a silent sign-in that found nobody. The page loads as it is, instead of trying again. */

@@ -36,6 +36,7 @@ if (settings !== undefined) {
 | Route                   | What it does                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `GET /auth/login`       | Starts a sign-in. `return_to` is a path on the womp to go to afterwards.                                           |
+| `GET /auth/connect`     | Asks the person signed in for a connection. Only with `keepConnection`. See below.                                 |
 | `GET /auth/callback`    | Finishes it. Register `<APP_URL>/auth/callback` as the client's redirect URI in AuthWomp.                          |
 | `POST /auth/logout`     | Signs the person out of AuthWomp and every womp, then shows `/auth/signed-out`.                                    |
 | `GET /auth/signed-out`  | Says the person has signed out, with a link to sign in again. Open to anyone.                                      |
@@ -67,14 +68,14 @@ const signIn = new OidcClient({
 });
 ```
 
-| Option             | Says                                                                               |
-| ------------------ | ---------------------------------------------------------------------------------- |
-| `app.name`         | The womp's name                                                                    |
-| `app.logoPath`     | The path of a square image for the app menu. Optional                              |
-| `app.api`          | The API it offers other womps. Leave it out when it offers none                    |
-| `wompScopes`       | What it asks to do at other womps for a person                                     |
-| `appScopes`        | What it asks to do at other womps as itself                                        |
-| `keepsConnections` | `true` when people can connect it, so that it can act for them while they are away |
+| Option             | Says                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `app.name`         | The womp's name                                                                          |
+| `app.logoPath`     | The path of a square image for the app menu. Optional                                    |
+| `app.api`          | The API it offers other womps. Leave it out when it offers none                          |
+| `wompScopes`       | What it asks to do at other womps for a person                                           |
+| `appScopes`        | What it asks to do at other womps as itself                                              |
+| `connectionScopes` | What it asks to do at other womps for a person who connects it, also while they are away |
 
 The rest comes from the configuration. The document is public and holds no secret.
 Without `app` there is no document, and an admin types these things into `/admin`.
@@ -172,6 +173,32 @@ app.get('/lists', async (c) => {
 - When `wompScopes` changes, someone who signed in before is signed in again at their
   next page load, usually without a click. That happens once, also when AuthWomp does
   not grant the scopes.
+
+### While the person is away
+
+A sign-in ends. A womp that has to work without a visit asks the person for a **connection**,
+which lasts until someone ends it:
+
+```ts
+const signIn = new OidcClient({
+  config,
+  cookiePrefix: 'mywomp',
+  connectionScopes: ['opmlwomp.lists.read'],
+  keepConnection: ({ sub, refreshToken, scopes }) =>
+    store.keep(sub, { refreshToken, scopes }),
+});
+```
+
+- Link to `/auth/connect?return_to=/settings`. AuthWomp shows what the womp asks for, and the
+  person agrees or not. A sign-in does not ask for these scopes.
+- `keepConnection` stores the connection in place of the person's earlier one. It is called only
+  when the person who agreed is the one signed in to the womp. `scopes` has only what an admin
+  allows, so it can lack some.
+- Otherwise the person comes back to the same page with a reason. `connectProblemOf(c)` gives it:
+  `cancelled`, `not-allowed` (an admin of AuthWomp has not approved the womp's connections or any
+  of the scopes, or that AuthWomp does not know them), `other-person` or `failed`.
+- `{ refreshToken }` is the grant for `forPerson`. A `TokenRefusedError` with the code
+  `invalid_grant` means that the person has to connect again.
 
 ## Taking calls from other womps
 

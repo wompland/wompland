@@ -32,11 +32,16 @@ export interface Declared {
   wompScopes?: PersonScope[];
   /** What the womp may do at other womps as itself. */
   appScopes?: AppScope[];
-  /** Whether people can connect the womp, so that it can act for them while they are away. */
-  keepsConnections?: boolean;
+  /**
+   * What the womp may do at other womps for the people who connect it, also while they are away.
+   * A sign-in does not ask for these.
+   */
+  connectionScopes?: PersonScope[];
 }
 
 const SIGN_IN_SCOPES = ['openid', 'profile', 'email'];
+/** The OpenID Connect scope that asks for a connection. */
+const CONNECT_SCOPE = 'offline_access';
 
 /** Holds the womp's code to what its document says, by refusing to use anything else. */
 export class Declaration {
@@ -54,12 +59,31 @@ export class Declaration {
     return [...SIGN_IN_SCOPES, ...(this.#declared.wompScopes ?? [])].join(' ');
   }
 
+  /** The `scope` of a request to connect the womp. */
+  get connectScope(): string {
+    return ['openid', CONNECT_SCOPE, ...this.#connectionScopes].join(' ');
+  }
+
+  /**
+   * What a connection may do, from the `scope` that the provider granted. Undefined when it
+   * signed the person in without connecting the womp.
+   */
+  connectionScopesIn(granted: string): PersonScope[] | undefined {
+    const scopes = granted.split(' ');
+    if (!scopes.includes(CONNECT_SCOPE)) return undefined;
+    return this.#connectionScopes.filter((scope) => scopes.includes(scope));
+  }
+
+  get #connectionScopes(): PersonScope[] {
+    return this.#declared.connectionScopes ?? [];
+  }
+
   /** What the womp publishes about itself, or undefined when it does not say what it is. */
   documentOf(
     { clientId, appUrl, clientKeys }: OidcConfig,
     redirectUri: string,
   ): ClientDocument | undefined {
-    const { app, appScopes = [], keepsConnections = false } = this.#declared;
+    const { app, appScopes = [] } = this.#declared;
     if (app === undefined) return undefined;
     return {
       client_id: clientId,
@@ -67,17 +91,23 @@ export class Declaration {
       client_uri: `${appUrl}/`,
       ...(app.logoPath === undefined ? {} : { logo_uri: appUrl + app.logoPath }),
       redirect_uris: [redirectUri],
-      scope: [this.signInScope, ...appScopes, ...(keepsConnections ? ['offline_access'] : [])].join(
-        ' ',
-      ),
+      scope: [
+        this.signInScope,
+        ...this.#connectionScopes,
+        ...appScopes,
+        ...(this.#connectionScopes.length > 0 ? [CONNECT_SCOPE] : []),
+      ].join(' '),
       ...(app.api === undefined ? {} : { wompland_api: app.api }),
       ...(clientKeys === undefined ? {} : { jwks: { keys: clientKeys.map(publicHalf) } }),
     };
   }
 
   requirePersonScope(scope: PersonScope): void {
-    if (this.#declared.wompScopes?.includes(scope) !== true) {
-      throw new Error(`Name ${scope} in wompScopes to call another womp with it`);
+    const { wompScopes = [] } = this.#declared;
+    if (![...wompScopes, ...this.#connectionScopes].includes(scope)) {
+      throw new Error(
+        `Name ${scope} in wompScopes or connectionScopes to call another womp with it`,
+      );
     }
   }
 

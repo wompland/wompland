@@ -1,0 +1,62 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { serve } from '@hono/node-server';
+import { log, startTelemetry } from '@wompland/telemetry';
+
+import { loadConfig, type Config } from './config.ts';
+import { Store } from './db/store.ts';
+import { createApp } from './http/app.ts';
+import { createSignIn } from './http/sign-in.ts';
+import { OpmlLists } from './opml-lists.ts';
+
+/** Below compose's `stop_grace_period`, so the store closes before SIGKILL. */
+const TELEMETRY_DEADLINE_MS = 5_000;
+
+/** Where `pnpm build` puts the style sheet, the script and the brand files. */
+const ASSETS_DIR = resolve(import.meta.dirname, '../dist');
+
+function main(): void {
+  const config = loadConfig();
+  const stopTelemetry = config.telemetry
+    ? startTelemetry(new URL('../package.json', import.meta.url))
+    : undefined;
+  mkdirSync(dirname(config.dbPath), { recursive: true });
+  const store = new Store(config.dbPath);
+  const signIn = createSignIn(config, store);
+  const app = createApp({
+    store,
+    config,
+    signIn,
+    opmlLists: new OpmlLists(signIn.destination(config.opmlWompUrl)),
+    assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
+  });
+  const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, () =>
+    log.info(listeningMessage(config)),
+  );
+  onShutdown(async () => {
+    server.close();
+    store.close();
+    if (stopTelemetry) await Promise.race([stopTelemetry(), delay(TELEMETRY_DEADLINE_MS)]);
+  });
+}
+
+function listeningMessage({ port, dbPath, signIn }: Config): string {
+  return `ReaderWomp listening on http://localhost:${port} (database ${dbPath}), signing in with ${signIn.issuer}`;
+}
+
+function onShutdown(cleanup: () => Promise<void>): void {
+  let stopping = false;
+  const stop = async (signal: string) => {
+    if (stopping) return;
+    stopping = true;
+    log.info(`${signal}: shutting down`);
+    await cleanup();
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => void stop('SIGTERM'));
+  process.on('SIGINT', () => void stop('SIGINT'));
+}
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+main();

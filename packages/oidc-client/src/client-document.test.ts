@@ -49,11 +49,11 @@ describe('the document a womp publishes for AuthWomp', () => {
       ...riverWomp,
       app: { name: 'OpmlWomp', api: 'opmlwomp' },
       appScopes: ['opmlwomp.shared-lists.read'],
-      keepsConnections: true,
+      connectionScopes: ['opmlwomp.lists.read'],
     });
     assert.equal(
       document.scope,
-      'openid profile email opmlwomp.titles.read opmlwomp.shared-lists.read offline_access',
+      'openid profile email opmlwomp.titles.read opmlwomp.lists.read opmlwomp.shared-lists.read offline_access',
     );
     assert.equal(document.wompland_api, 'opmlwomp');
     assert.equal(document.logo_uri, undefined);

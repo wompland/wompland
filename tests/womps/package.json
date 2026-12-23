@@ -11,6 +11,7 @@
     "@types/node": "^26.6.6",
     "authwomp": "workspace:*",
     "opmlwomp": "workspace:*",
+    "readerwomp": "workspace:*",
     "riverwomp": "workspace:*",
     "tubewomp": "workspace:*",
     "typescript": "^7.0.2"

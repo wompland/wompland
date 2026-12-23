@@ -282,6 +282,9 @@ the person should have seen it start:
    ReaderWomp, then stores the refresh token in its database. Without that check,
    someone could attach their connection to another person's account.
 
+`@wompland/oidc-client` does this at `/auth/connect` for a womp that names
+`connectionScopes`. The womp's sign-ins do not ask for those scopes.
+
 The page names only what the app may have, and the connection gets no more than that.
 When an admin allows more later, the person has to connect again.
 

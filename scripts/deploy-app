@@ -19,7 +19,7 @@ die() {
   exit 1
 }
 
-[ $# -eq 2 ] || die "usage: deploy-app <authwomp|tubewomp|riverwomp|opmlwomp> <tag>"
+[ $# -eq 2 ] || die "usage: deploy-app <authwomp|tubewomp|riverwomp|opmlwomp|readerwomp> <tag>"
 app=$1
 tag=$2
 
@@ -28,7 +28,8 @@ case $app in
   tubewomp) domain=tube.wompland.com health=http://127.0.0.1:8787/health ;;
   riverwomp) domain=river.wompland.com health=http://127.0.0.1:8789/healthz ;;
   opmlwomp) domain=opml.wompland.com health=http://127.0.0.1:8791/healthz ;;
-  *) die "unknown app '$app': use authwomp, tubewomp, riverwomp or opmlwomp" ;;
+  readerwomp) domain=reader.wompland.com health=http://127.0.0.1:8793/healthz ;;
+  *) die "unknown app '$app': use authwomp, tubewomp, riverwomp, opmlwomp or readerwomp" ;;
 esac
 
 [[ $tag =~ ^$app-v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || die "'$tag' is not a $app release tag, such as $app-v1.0.0"

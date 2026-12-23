@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Browser } from './browser.ts';
+import type { Page } from './browser.ts';
 import type { AppName } from './running-app.ts';
 import { freeAddress, RunningApp } from './running-app.ts';
 
@@ -9,6 +10,7 @@ export type WompName = Exclude<AppName, 'authwomp'>;
 
 const LABEL: Record<WompName, string> = {
   opmlwomp: 'OpmlWomp',
+  readerwomp: 'ReaderWomp',
   riverwomp: 'RiverWomp',
   tubewomp: 'TubeWomp',
 };
@@ -66,6 +68,37 @@ export class Operator {
     return womp;
   }
 
+  /**
+   * Runs a womp with only its own address and AuthWomp's besides `settings`, adds it to AuthWomp
+   * by its address and approves everything it asks for that can be approved.
+   */
+  async add(name: WompName, settings: Record<string, string> = {}): Promise<RunningApp> {
+    const address = await freeAddress();
+    const womp = await RunningApp.start(name, address, {
+      [`${name.toUpperCase()}_DB`]: join(this.#folder, `${name}.db`),
+      OIDC_ISSUER: this.#authWomp.address,
+      APP_URL: address,
+      ...settings,
+    });
+    this.#womps.push(womp);
+    const app = await this.browser.submit(`${this.#authWomp.address}/admin/clients/by-address`, {
+      name: LABEL[name],
+      address,
+    });
+    const changes = hiddenField('changes', app);
+    await this.browser.submit(`${app.url.href}/approve`, { changes });
+    return womp;
+  }
+
+  /** Clicks **Connect** on the page of AuthWomp that a womp sent the person to. */
+  agree(page: Page): Promise<Page> {
+    return this.browser.submit(page.url, {
+      user: hiddenField('user', page),
+      scopes: hiddenField('scopes', page),
+      decision: 'connect',
+    });
+  }
+
   async stop(): Promise<void> {
     await Promise.all([this.#authWomp, ...this.#womps].map((app) => app.stop()));
     await rm(this.#folder, { recursive: true });
@@ -79,6 +112,12 @@ export class Operator {
     await this.browser.submit(`${address}/login/email/verify`, { token });
     await this.browser.submit(`${address}/account/welcome`, { name: 'Ada', username: 'ada' });
   }
+}
+
+function hiddenField(name: string, { url, body }: Page): string {
+  const value = new RegExp(`name="${name}" value="([^"]*)"`).exec(body)?.[1];
+  if (value === undefined) throw new Error(`${url.href} has no field ${name}:\n${body}`);
+  return value.replaceAll('&quot;', '"').replaceAll('&amp;', '&');
 }
 
 function valueNamed(label: string, page: string): string {

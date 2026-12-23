@@ -6,12 +6,13 @@ import type { AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export type AppName = 'authwomp' | 'opmlwomp' | 'riverwomp' | 'tubewomp';
+export type AppName = 'authwomp' | 'opmlwomp' | 'readerwomp' | 'riverwomp' | 'tubewomp';
 
 const APPS = resolve(import.meta.dirname, '../../../apps');
 const ENTRY: Record<AppName, string> = {
   authwomp: 'src/main.ts',
   opmlwomp: 'src/index.ts',
+  readerwomp: 'src/index.ts',
   riverwomp: 'src/index.ts',
   tubewomp: 'src/main.ts',
 };
