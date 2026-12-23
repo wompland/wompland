@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/wompland/wompland/compare/oidc-client-v0.11.2...oidc-client-v0.12.0) (2026-12-23)
+
+
+### Features
+
+* **oidc-client:** let a person connect a womp that works while they are away ([b84427d](https://github.com/wompland/wompland/commit/b84427d1d3ba3786aae27cd84684e21e0e1628ed))
+
 ## [0.11.2](https://github.com/wompland/wompland/compare/oidc-client-v0.11.1...oidc-client-v0.11.2) (2026-12-23)
 
 

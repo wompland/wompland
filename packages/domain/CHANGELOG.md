@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.0](https://github.com/wompland/wompland/compare/domain-v1.5.0...domain-v1.6.0) (2026-12-23)
+
+
+### Features
+
+* **domain:** describe RiverWomp's API for making private rivers ([fcb61dc](https://github.com/wompland/wompland/commit/fcb61dccba11f9537f644ceaa08f303007bc5c68))
+* **domain:** describe RiverWomp's API for the posts of a river ([1b1835f](https://github.com/wompland/wompland/commit/1b1835f8afaeb00d20b1e7e48ff2070964f485c4))
+* **domain:** say how RiverWomp read a river's list, and which lists are private ([fd00b58](https://github.com/wompland/wompland/commit/fd00b5898df72a2e263d1a2d353b272b14400af8))
+
 ## [1.5.0](https://github.com/wompland/wompland/compare/domain-v1.4.0...domain-v1.5.0) (2026-12-23)
 
 
