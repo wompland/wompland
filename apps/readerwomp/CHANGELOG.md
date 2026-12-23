@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/wompland/wompland/compare/readerwomp-v1.1.0...readerwomp-v1.2.0) (2026-12-23)
+
+
+### Features
+
+* **readerwomp:** say when the sign-in server cannot connect ReaderWomp ([9c112b2](https://github.com/wompland/wompland/commit/9c112b27789304bff4b62de538e0766039a8aa95))
+
 ## [1.1.0](https://github.com/wompland/wompland/compare/readerwomp-v1.0.0...readerwomp-v1.1.0) (2026-12-23)
 
 

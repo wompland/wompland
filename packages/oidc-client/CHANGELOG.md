@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/wompland/wompland/compare/oidc-client-v0.12.0...oidc-client-v0.13.0) (2026-12-23)
+
+
+### Features
+
+* **oidc-client:** sign in with any OpenID Connect server ([1423255](https://github.com/wompland/wompland/commit/14232556adfe580365033f23696298e781fb90a0))
+
 ## [0.12.0](https://github.com/wompland/wompland/compare/oidc-client-v0.11.2...oidc-client-v0.12.0) (2026-12-23)
 
 

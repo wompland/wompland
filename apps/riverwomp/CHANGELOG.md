@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/wompland/wompland/compare/riverwomp-v1.11.0...riverwomp-v1.12.0) (2026-12-23)
+
+
+### Features
+
+* **riverwomp:** sign in with your own OpenID Connect server ([5624a9e](https://github.com/wompland/wompland/commit/5624a9e9ae59b199e8305e24d3c8854b164915c1))
+
 ## [1.11.0](https://github.com/wompland/wompland/compare/riverwomp-v1.10.0...riverwomp-v1.11.0) (2026-12-23)
 
 

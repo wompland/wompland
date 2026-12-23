@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.7.0...opmlwomp-v1.8.0) (2026-12-23)
+
+
+### Features
+
+* **opmlwomp:** sign in with your own OpenID Connect server ([e8108f2](https://github.com/wompland/wompland/commit/e8108f24b5c8990790111d12147aaeba5152aa3a))
+
 ## [1.7.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.6.0...opmlwomp-v1.7.0) (2026-12-23)
 
 
