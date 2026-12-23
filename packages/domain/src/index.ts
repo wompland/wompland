@@ -98,13 +98,20 @@ export interface ClientPublicKey {
 }
 
 /** A womp that accepts tokens from other womps. */
-export type DestinationName = 'opmlwomp' | 'tubewomp';
+export type DestinationName = 'opmlwomp' | 'tubewomp' | 'riverwomp';
 
 /** What a womp may do at another one for a person. See docs/authorization.md. */
-export type PersonScope = 'opmlwomp.titles.read' | 'tubewomp.titles.read';
+export type PersonScope =
+  | 'opmlwomp.titles.read'
+  | 'opmlwomp.lists.read'
+  | 'opmlwomp.lists.write'
+  | 'opmlwomp.lists.share'
+  | 'tubewomp.titles.read'
+  | 'riverwomp.rivers.read'
+  | 'riverwomp.rivers.write';
 
 /** What a womp may do at another one as itself, which is never enough to read a person's data. */
-export type AppScope = 'opmlwomp.shared-lists.read';
+export type AppScope = 'opmlwomp.shared-lists.read' | 'riverwomp.lists.notify';
 
 /** One thing a token allows at one destination. */
 export type WompScope = PersonScope | AppScope;
