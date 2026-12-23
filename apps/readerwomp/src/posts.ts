@@ -18,6 +18,9 @@ export interface Post {
   isStarred: boolean;
 }
 
+/** What a person did with a post. */
+export type PostState = Pick<Post, 'id' | 'isRead' | 'isStarred'>;
+
 /** Where posts come from. Folders are known by title, because no two have the same. */
 export type PostScope =
   { kind: 'everything' } | { kind: 'feed'; feedId: number } | { kind: 'folder'; title: string };

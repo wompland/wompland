@@ -1,4 +1,5 @@
 import { part, setCount } from './page.ts';
+import type { UnreadCounts } from './server.ts';
 
 const OPEN_FOLDERS = 'readerwomp.open-folders';
 const SCROLLED = 'readerwomp.sidebar-scrolled';
@@ -44,4 +45,17 @@ export function countUnread(feedId: string, isRead: boolean): void {
   setCount(part('[data-unread=all]'), change);
   const shown = part('#posts').dataset.list ?? '';
   if (!shown.includes('view=starred')) setCount(part('[data-unread=shown]'), change);
+}
+
+/** Shows the counts as ReaderWomp has them, which include posts that are not on the page. */
+export function showUnread({ all, shown, feeds, folders }: UnreadCounts): void {
+  const set = (place: Element, unread: number) => setCount(place, () => unread);
+  const inFeed = new Map(feeds.map(({ id, unread }) => [String(id), unread]));
+  const inFolder = new Map(folders.map(({ title, unread }) => [title, unread]));
+  for (const feed of document.querySelectorAll<HTMLElement>('#sidebar [data-feed]'))
+    set(feed.querySelector('[data-unread=feed]')!, inFeed.get(feed.dataset.feed!) ?? 0);
+  for (const folder of document.querySelectorAll<HTMLElement>('#sidebar [data-folder]'))
+    set(folder.querySelector('[data-unread=folder]')!, inFolder.get(folder.dataset.folder!) ?? 0);
+  set(part('[data-unread=all]'), all);
+  set(part('[data-unread=shown]'), shown);
 }

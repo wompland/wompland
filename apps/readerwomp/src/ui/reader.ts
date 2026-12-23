@@ -1,6 +1,7 @@
 import { html } from 'hono/html';
 
 import { queryOf, startOf, type ShownList } from '../list-address.ts';
+import { unreadIn } from '../subscriptions.ts';
 import { count } from './counts.ts';
 import { readerLayout, type Html } from './layout.ts';
 import { postRows, type PostListProps } from './post-list.ts';
@@ -31,7 +32,7 @@ export function readerPage(props: ReaderPageProps): Html {
         <main>
           <div class="reader-heading">
             <h1 dir="auto">${title}</h1>
-            <span data-unread="shown">${unreadCount(unreadOf(props))}</span>
+            <span data-unread="shown">${unreadCount(unreadIn(shown, sync.subscriptions))}</span>
           </div>
           ${toolbar(shown, list.until, markedRead)}
           <div class="reader-problems">${syncProblems(sync)}</div>
@@ -188,13 +189,4 @@ function titleOf({ shown, titleOfFeed }: ReaderPageProps): string {
   if (scope.kind === 'feed') return titleOfFeed(scope.feedId);
   if (scope.kind === 'folder') return scope.title;
   return view === 'starred' ? 'Starred' : 'All posts';
-}
-
-function unreadOf({ shown: { view, scope }, sync: { subscriptions } }: ReaderPageProps): number {
-  if (view === 'starred') return 0;
-  const { feeds, folders, unread } = subscriptions;
-  if (scope.kind === 'feed') return feeds.find(({ id }) => id === scope.feedId)?.unread ?? 0;
-  if (scope.kind === 'folder')
-    return folders.find(({ title }) => title === scope.title)?.unread ?? 0;
-  return unread;
 }

@@ -237,20 +237,78 @@ describe('what a page says about its state', () => {
   });
 });
 
-describe('new posts', () => {
+describe('a page that is open', () => {
   beforeEach(publishSome);
 
-  const countNew = async (query: string) =>
-    (JSON.parse(await open(`/new-posts?${query}`)) as { count: number }).count;
+  interface OnPage {
+    list?: string;
+    since?: string;
+    posts?: number[];
+  }
+  interface Updates {
+    newPosts: number;
+    posts: { id: number; isRead: boolean; isStarred: boolean }[];
+    unread: { all: number; shown: number; feeds: object[]; folders: object[] };
+  }
+  const ask = (body: string, person = 'ada') =>
+    app.request('/updates', {
+      method: 'POST',
+      headers: { 'x-person': person, origin: APP_URL, 'content-type': 'application/json' },
+      body,
+    });
+  const updates = async ({ list = '', since = '0', posts = [] }: OnPage, person?: string) =>
+    (await (await ask(JSON.stringify({ list, since, posts }), person)).json()) as Updates;
+  const idsOf = (page: string) =>
+    [...page.matchAll(/data-post="(\d+)"/g)].map(([, id]) => Number(id));
 
-  it('are counted for the list on the page, from when it was loaded', async () => {
-    const since = `since=${untilOf(await open('/'))}`;
-    assert.equal(await countNew(since), 0);
+  it('hears how many posts came to its list since it was loaded', async () => {
+    const since = untilOf(await open('/'));
+    assert.equal((await updates({ since })).newPosts, 0);
     lab.pass({ minutes: 5 });
     lab.riverWomp.publish(lab.riverWomp.feeds[1]!, 'new', hoursAgo(9));
     await lab.sync();
-    assert.equal(await countNew(since), 1);
-    assert.equal(await countNew(`folder=News+%26+more&${since}`), 0);
+    assert.equal((await updates({ since })).newPosts, 1);
+    assert.equal((await updates({ list: '?folder=News+%26+more', since })).newPosts, 0);
+  });
+
+  it('hears which of its posts were read or starred elsewhere', async () => {
+    const [a1, b2, a3] = idsOf(await open('/')) as [number, number, number];
+    lab.store.posts.setRead(ADA, [a1], true, lab.now);
+    lab.store.posts.setStarred(ADA, [b2], true, lab.now);
+    assert.deepEqual((await updates({ posts: [a1, b2, a3] })).posts, [
+      { id: a1, isRead: true, isStarred: false },
+      { id: b2, isRead: false, isStarred: true },
+      { id: a3, isRead: false, isStarred: false },
+    ]);
+  });
+
+  it('hears what is unread now, in its list and everywhere', async () => {
+    const [a1] = idsOf(await open('/'));
+    lab.store.posts.setRead(ADA, [a1!], true, lab.now);
+    const [a, b] = ['https://a.example/', 'https://b.example/'].map(
+      (url) => lab.subscriptions().feeds.find((feed) => feed.url === url)!.id,
+    );
+    const { unread } = await updates({ list: `?feed=${a}` });
+    assert.deepEqual(unread, {
+      all: 2,
+      shown: 1,
+      feeds: [
+        { id: a, unread: 1 },
+        { id: b, unread: 1 },
+      ],
+      folders: [{ title: 'News & more', unread: 1 }],
+    });
+  });
+
+  it('hears nothing of posts that are not the person’s', async () => {
+    const posts = idsOf(await open('/'));
+    const ofBob = await updates({ posts }, 'bob');
+    assert.deepEqual([ofBob.newPosts, ofBob.posts, ofBob.unread.all], [0, [], 0]);
+  });
+
+  it('is told when ReaderWomp does not understand it', async () => {
+    for (const body of ['', '{}', '{"list":"","since":"x","posts":[]}'])
+      assert.equal((await ask(body)).status, 400);
   });
 });
 

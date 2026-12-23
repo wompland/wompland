@@ -8,6 +8,7 @@ import { postList } from '../post-list.ts';
 import type { Subscriptions } from '../posts.ts';
 import type { FeedIcon } from '../rivers.ts';
 import { nextStep } from '../setup.ts';
+import { subscriptionsOf, unreadIn } from '../subscriptions.ts';
 import { DAY_MS, MINUTE_MS } from '../time.ts';
 import { Calendar } from '../ui/calendar.ts';
 import type { Html } from '../ui/layout.ts';
@@ -37,6 +38,9 @@ const moment = z.coerce
 /** The ids that a form names under one word, such as `read=12&read=13`. */
 const ids = z.preprocess((value) => (value === undefined ? [] : [value].flat()), z.array(id));
 const marksSchema = z.object({ read: ids, unread: ids, star: ids, unstar: ids });
+
+/** What a page shows: the query of its list, when it was loaded, and its rows. */
+const onPageSchema = z.object({ list: z.string(), since: moment, posts: z.array(id).max(1_500) });
 
 /** The posts of someone who has set ReaderWomp up, and everything they do with them. */
 export function readerRoutes({ store, config, syncs, icons }: AppDeps): Hono<OidcEnv> {
@@ -107,14 +111,24 @@ export function readerRoutes({ store, config, syncs, icons }: AppDeps): Hono<Oid
     return send(c, openPost(post, { feedTitle, calendar }));
   });
 
-  /** How many posts of a list came after the page that asks was loaded. */
-  routes.get('/new-posts', (c) => {
-    const since = moment.parse(c.req.query('since'));
-    const { view, scope } = shownListAt(new URL(c.req.url).searchParams);
-    const receivedSince = new Date(since.getTime() + 1);
-    const arrived = posts.ids(personOf(c), { view, scope, receivedSince });
+  /** What happened since the page that asks was loaded, here or in an app. */
+  routes.post('/updates', async (c) => {
+    const person = personOf(c);
+    const onPage = onPageSchema.parse(await c.req.json().catch(() => undefined));
+    const shown = shownListIn(onPage.list);
+    const receivedSince = new Date(onPage.since.getTime() + 1);
+    const subscriptions = subscriptionsOf(store, person);
     c.header('Cache-Control', 'no-store');
-    return c.json({ count: arrived.length });
+    return c.json({
+      newPosts: posts.ids(person, { view: shown.view, scope: shown.scope, receivedSince }).length,
+      posts: posts.states(person, onPage.posts),
+      unread: {
+        all: subscriptions.unread,
+        shown: unreadIn(shown, subscriptions),
+        feeds: subscriptions.feeds.map(({ id, unread }) => ({ id, unread })),
+        folders: subscriptions.folders.map(({ title, unread }) => ({ title, unread })),
+      },
+    });
   });
 
   /** The script sends no `back`, and gets no page. */

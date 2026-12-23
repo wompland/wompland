@@ -1,11 +1,13 @@
 import type { Mark, Outbox } from './outbox.ts';
 import { announce, part, plural } from './page.ts';
 import { Row } from './row.ts';
-import { fetchMarkup, markupFrom } from './server.ts';
+import { fetchMarkup, markupFrom, type PostState } from './server.ts';
 import { countUnread } from './sidebar.ts';
 
 /** Rows are added while the end of the list is still this far below the window. */
 const LOAD_AHEAD = '1500px';
+/** ReaderWomp takes no more in one request. Rows this far down wait for the next page load. */
+const MOST_IDS = 1_500;
 
 /** The rows of posts, one of which can be open. The address of the page says which. */
 export class PostList {
@@ -69,6 +71,19 @@ export class PostList {
     this.#mark(row, what, is);
     if (what === 'read') announce(is ? 'Read' : 'Unread');
     else announce(is ? 'Starred' : 'Not starred');
+  }
+
+  /** The posts on the page, from the top. */
+  get ids(): number[] {
+    return this.#rows.slice(0, MOST_IDS).map(({ id }) => id);
+  }
+
+  /** Shows what was done to posts elsewhere. */
+  showStates(states: PostState[]): void {
+    for (const { id: post, isRead, isStarred } of states) {
+      this.#show({ post, what: 'read', is: isRead });
+      this.#show({ post, what: 'starred', is: isStarred });
+    }
   }
 
   #listen(): void {
