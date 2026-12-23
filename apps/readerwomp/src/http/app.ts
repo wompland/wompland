@@ -17,7 +17,8 @@ import type { OpmlLists } from '../opml-lists.ts';
 import type { Syncs } from '../syncs.ts';
 import type { Clock } from '../time.ts';
 import { homePage } from '../ui/home.ts';
-import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
+import { cannotConnectPage } from '../ui/setup.ts';
+import { HOMEPAGE_CSP, pageCsp, setPageHeaders } from './page-headers.ts';
 import { personRoutes } from './person-routes.ts';
 import { readerRoutes } from './reader-routes.ts';
 import { subscriptionRoutes } from './subscription-routes.ts';
@@ -26,7 +27,7 @@ import { SignInLimit } from './sign-in-limit.ts';
 const MAX_BODY_BYTES = 16 * 1024;
 
 /** The part of the sign-in client the app uses. */
-export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn'>;
+export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn' | 'connectsWomps'>;
 
 export interface AppDeps {
   store: Store;
@@ -60,6 +61,7 @@ export function createApp(deps: AppDeps): Hono<OidcEnv> {
   app.route('/', signIn.routes);
   app.get('/', homepage(signIn));
   app.use(signIn.requireUser);
+  app.use(needsConnections(signIn, config.signIn.issuer));
   app.use(
     csrf({ origin: new URL(config.signIn.appUrl).origin }),
     bodyLimit({ maxSize: MAX_BODY_BYTES }),
@@ -78,8 +80,17 @@ export function createApp(deps: AppDeps): Hono<OidcEnv> {
 /** Answers `/` for anyone who is not signed in with a page that says what ReaderWomp is. */
 function homepage(signIn: SignIn): MiddlewareHandler {
   return async (c, next) => {
-    if (await signIn.signedIn(c)) return next();
+    if (!signIn.connectsWomps || (await signIn.signedIn(c))) return next();
     setPageHeaders(c, HOMEPAGE_CSP);
     return c.html(homePage());
+  };
+}
+
+/** With a sign-in server that cannot connect womps, ReaderWomp gets no feeds, so every page says so. */
+function needsConnections(signIn: SignIn, issuer: string): MiddlewareHandler {
+  return async (c, next) => {
+    if (signIn.connectsWomps) return next();
+    setPageHeaders(c, pageCsp(issuer));
+    return c.html(cannotConnectPage());
   };
 }

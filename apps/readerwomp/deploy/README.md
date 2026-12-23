@@ -92,6 +92,12 @@ ReaderWomp says what is missing:
 A connection has only what was approved when the person agreed to it. After you approve more,
 each person chooses **Connect again** in ReaderWomp's settings, which says so.
 
+## With another sign-in server
+
+ReaderWomp needs AuthWomp, because it gets its lists and posts from other womps, and only AuthWomp
+lets womps call each other. With another OpenID Connect server, people can sign in, and every page
+says that ReaderWomp cannot work there.
+
 ## NetNewsWire and other apps
 
 Put `READERWOMP_TRUST_PROXY=1` in `/opt/stacks/readerwomp/.env`, as in `env.example`, and run

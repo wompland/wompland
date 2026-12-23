@@ -23,6 +23,7 @@ export const headerSignIn: SignIn = {
     c.set('user', { sub, confirmedAt: 0 });
     await next();
   },
+  connectsWomps: true,
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
 };
 

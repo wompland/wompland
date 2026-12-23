@@ -2,7 +2,7 @@ import { AppAccess } from '../src/app-access.ts';
 import type { Store } from '../src/db/store.ts';
 import { FeedIcons } from '../src/feed-icons.ts';
 import { Following } from '../src/following.ts';
-import { createApp } from '../src/http/app.ts';
+import { createApp, type SignIn } from '../src/http/app.ts';
 import { ListEditing } from '../src/list-editing.ts';
 import { OpmlLists } from '../src/opml-lists.ts';
 import { Rivers } from '../src/rivers.ts';
@@ -20,10 +20,18 @@ export interface LabParts {
   riverWomp: FakeRiverWomp;
   syncs: Syncs;
   clock: Clock;
+  signIn?: SignIn;
 }
 
 /** Everything ReaderWomp serves. The `x-address` header says where a request comes from. */
-export function labApp({ store, opmlWomp, riverWomp, syncs, clock }: LabParts) {
+export function labApp({
+  store,
+  opmlWomp,
+  riverWomp,
+  syncs,
+  clock,
+  signIn = headerSignIn,
+}: LabParts) {
   const opmlLists = new OpmlLists(opmlWomp);
   const rivers = new Rivers(riverWomp);
   const riverWompUrl = RIVERWOMP_URL;
@@ -34,7 +42,7 @@ export function labApp({ store, opmlWomp, riverWomp, syncs, clock }: LabParts) {
       opmlWompUrl: 'https://opml.example',
       riverWompUrl,
     },
-    signIn: headerSignIn,
+    signIn,
     opmlLists,
     following: new Following({ store, opmlLists, rivers, riverWompUrl, clock }),
     syncs,
