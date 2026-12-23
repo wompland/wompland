@@ -1,5 +1,5 @@
 import { showUnsaved } from './messages.ts';
-import { watchForNewPosts } from './new-posts.ts';
+import { watchForFirstPosts, watchForNewPosts } from './new-posts.ts';
 import { Outbox } from './outbox.ts';
 import { announce, part } from './page.ts';
 import { PostList } from './post-list.ts';
@@ -13,6 +13,7 @@ startSidebar();
 const outbox = new Outbox({ storage: localStorage, send: sendMarks, onChange: showUnsaved });
 startShortcuts(new PostList(outbox));
 watchForNewPosts();
+watchForFirstPosts();
 showWork(part('[data-refresh]'));
 sendOnce(document.querySelector('[data-read-all]'));
 

@@ -140,14 +140,20 @@ function messages(shown: ShownList, markedRead: MarkedRead | undefined): Html {
 
 /** Why the list is empty, and what to do about it. */
 function nothing({ shown, sync, listUrl }: ReaderPageProps): Html {
-  const { subscriptions, state } = sync;
+  const { subscriptions, state, awaitsFirstPosts } = sync;
   if (shown.view === 'starred') {
     return empty(
       'No starred posts here',
       html`Star a post to find it here for as long as you like.`,
     );
   }
-  if (subscriptions.feeds.length === 0) {
+  if (awaitsFirstPosts) {
+    return html`<div data-first-posts>
+      ${empty('Getting your posts', html`RiverWomp reads your feeds now. The first posts show here within a few minutes.`)}
+    </div>`;
+  }
+  // While OpmlWomp cannot be asked, nobody knows which feeds the list has.
+  if (subscriptions.feeds.length === 0 && state.opmlWomp === undefined) {
     return empty(
       'Your list has no feeds yet',
       html`<a class="link" href="${listUrl}">Add feeds to it in OpmlWomp</a>. Their posts show here
@@ -155,7 +161,7 @@ function nothing({ shown, sync, listUrl }: ReaderPageProps): Html {
     );
   }
   if (state.finishedAt === undefined) {
-    return empty('Getting your posts', html`The first time takes a few minutes.`);
+    return empty('No posts yet', html`They show here when ReaderWomp can get them.`);
   }
   if (shown.view === 'all')
     return empty('No posts here yet', html`RiverWomp has found none so far.`);

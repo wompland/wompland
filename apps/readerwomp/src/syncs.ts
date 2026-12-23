@@ -4,12 +4,14 @@ import type { Link } from './db/syncs.ts';
 import type { PersonId } from './person.ts';
 import { PersonSync, SyncOvertaken, type SyncDeps } from './person-sync.ts';
 import type { Connection } from './setup.ts';
-import { HOUR_MS, MINUTE_MS } from './time.ts';
+import { HOUR_MS, isNewlyFollowed, MINUTE_MS, SECOND_MS } from './time.ts';
 
 const SYNC_EVERY_MS = 5 * MINUTE_MS;
 /** A connection that is refused mostly stays refused until someone does something about it. */
 const RETRY_REFUSED_EVERY_MS = HOUR_MS;
-const LOOK_FOR_WORK_EVERY_MS = MINUTE_MS;
+/** RiverWomp still reads the feeds of a list that it just began to follow, and someone is waiting. */
+const SYNC_NEW_EVERY_MS = 15 * SECOND_MS;
+const LOOK_FOR_WORK_EVERY_MS = 15 * SECOND_MS;
 
 /** Keeps the feeds and posts of everyone who has a river up to date, also while they are away. */
 export class Syncs {
@@ -76,13 +78,14 @@ export class Syncs {
   }
 
   private linkOf(person: PersonId): { connection?: Connection | undefined; link?: Link } {
-    const { connection, listId, riverId } = this.deps.store.setups.of(person);
-    if (listId === undefined || riverId === undefined) return { connection };
-    return { connection, link: { person, listId, riverId } };
+    const { connection, listId, river } = this.deps.store.setups.of(person);
+    if (listId === undefined || river === undefined) return { connection };
+    return { connection, link: { person, listId, riverId: river.id } };
   }
 
   private isDue(person: PersonId): boolean {
-    const { syncs } = this.deps.store;
+    const { syncs, setups } = this.deps.store;
+    const now = this.deps.clock();
     const { connection, link } = this.linkOf(person);
     const { triedAt, opmlWomp, riverWomp } = syncs.state(person);
     if (triedAt === undefined || (link !== undefined && !syncs.hasBegun(link))) return true;
@@ -90,7 +93,10 @@ export class Syncs {
       [opmlWomp?.problem, riverWomp?.problem].some(
         (problem) => problem === 'disconnected' || problem === 'not-allowed',
       ) && !(connection !== undefined && connection.connectedAt > triedAt);
-    const wait = isRefused ? RETRY_REFUSED_EVERY_MS : SYNC_EVERY_MS;
-    return this.deps.clock().getTime() - triedAt.getTime() >= wait;
+    const usual = isNewlyFollowed(setups.followedAt(person), now)
+      ? SYNC_NEW_EVERY_MS
+      : SYNC_EVERY_MS;
+    const wait = isRefused ? RETRY_REFUSED_EVERY_MS : usual;
+    return now.getTime() - triedAt.getTime() >= wait;
   }
 }

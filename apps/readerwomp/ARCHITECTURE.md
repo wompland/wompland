@@ -2,8 +2,8 @@
 
 ReaderWomp is a feed reader built on two other womps. OpmlWomp keeps the list of feeds a person
 follows, and RiverWomp gathers their posts. ReaderWomp keeps a copy of each person's posts, with
-what they read and starred. A person signs in, connects ReaderWomp and chooses a list. Once a river
-reads that list, their posts are synced and they read them on the web. #135 and #136 add the API
+what they read and starred. A person signs in, connects ReaderWomp and chooses a list. ReaderWomp has
+RiverWomp follow that list, syncs its posts, and shows them on the web. #135 and #136 add the API
 for apps such as NetNewsWire, and editing.
 
 ## Signing in and connecting
@@ -28,10 +28,11 @@ See [How womps authorize calls to each other](../../docs/authorization.md).
 Setup is a list of steps in `src/setup.ts`. Each step adds one fact, and is done when its fact
 is there:
 
-| Step          | Fact                                                | Table          |
-| ------------- | --------------------------------------------------- | -------------- |
-| `connect`     | A connection that can read and change lists         | `connections`  |
-| `choose-list` | The id of the OpmlWomp list, picked or just created | `linked_lists` |
+| Step          | Fact                                                          | Where                  |
+| ------------- | ------------------------------------------------------------- | ---------------------- |
+| `connect`     | A connection that can read and change lists                   | `connections`          |
+| `choose-list` | The id of the OpmlWomp list, picked or just created           | `linked_lists`         |
+| `follow-list` | The id of the river that reads it, and whether that is “ours” | `linked_lists.river_*` |
 
 The next step is the first one whose fact is missing. No table says how far a person is, so
 nothing can disagree with the facts. A step that failed is run again from its start:
@@ -41,13 +42,41 @@ nothing can disagree with the facts. A step that failed is run again from its st
   after OpmlWomp made the list does not leave two.
 - Linking a list does nothing while one is linked, so a form that is sent twice, or from two
   tabs, cannot swap the list.
+- Following a list asks OpmlWomp and RiverWomp what is there, and does what is missing.
 
-A new step goes in that list with its own fact. Sharing a private list with RiverWomp and
-having RiverWomp follow it will be the next two. The second fills in `linked_lists.river_id`, the
-id of the river that reads the list. Nothing is synced while that is empty.
+A new step goes in that list with its own fact.
 
-Unlinking forgets the list here and keeps the connection. ReaderWomp never deletes a list, and
-OpmlWomp's API has no way to.
+### Following the list
+
+`src/following.ts` runs the last step as soon as a list is chosen. It reads the list from OpmlWomp, shares
+it with RiverWomp when it is private and not shared yet, and has RiverWomp follow it. RiverWomp gives
+the river that the person has for that address, or makes a private one. Nothing is synced before
+the river is stored.
+
+- **Whose river it is.** A river is ours when RiverWomp says that ReaderWomp may remove it
+  (`removable`). That is right also when the answer to the first try was lost and a second try finds
+  the river there. A river that the person made in RiverWomp is never ours.
+- **When RiverWomp cannot read the list**, the river is stored all the same, and the page shows the
+  reason in RiverWomp's words. RiverWomp tries again by itself.
+- **A list that has a new address** gets a new river, because RiverWomp knows a list by its address.
+  The one before it is removed if it is ours.
+- **Two tabs.** One person's following and unlinking run one after the other, in this process.
+
+The same button repairs a list later. When a public list is made private, RiverWomp may not read it
+any more. The reader says so and offers **Let RiverWomp read it**. When the river was removed in
+RiverWomp, it offers **Make it again**.
+
+### Unlinking
+
+Unlinking removes the river if it is ours, forgets the list here and keeps the connection. ReaderWomp
+never deletes a list, and OpmlWomp's API has no way to.
+
+- **While RiverWomp is away**, the list is unlinked all the same, and the river stays. Settings says
+  that, and that the person can remove it in RiverWomp. Nothing remembers the river here, but
+  linking the same list finds it again as ours, and unlinking then removes it.
+- **RiverWomp can still read a private list afterwards.** OpmlWomp's API cannot take a share back,
+  and the person may use it for another river. Settings leads to the list's page in OpmlWomp, where
+  they can stop it.
 
 ## Lists
 
@@ -56,8 +85,8 @@ failure into one of a few problems, which `src/ui/notices.ts` puts in words. Pag
 list's title and number of feeds from OpmlWomp each time, and ReaderWomp stores neither. While
 OpmlWomp is away, the pages say so and settings goes on working.
 
-A list that ReaderWomp creates is public, as every list in OpmlWomp is until it has private
-ones (#128). The form says so.
+A list that ReaderWomp creates is private. Choosing a private list lets RiverWomp read it too, and the
+page says so before that.
 
 ## Posts
 
@@ -104,7 +133,9 @@ Unlinking a list deletes no posts. Linking the same list again brings them back 
 ## Syncing
 
 `src/syncs.ts` syncs everyone who has a river every 5 minutes, one person after the other, also
-while they are away. A refused connection is tried once an hour until the person connects again.
+while they are away. In the first 10 minutes after RiverWomp began to follow a list it is every 15
+seconds, because RiverWomp is still reading the feeds and someone is waiting. Until the first posts
+are there, the reader says that they are on their way, and shows them by itself. A refused connection is tried once an hour until the person connects again.
 A second request for the same person waits for the sync that is running.
 
 `src/person-sync.ts` does one sync:
@@ -145,7 +176,8 @@ the feed is back. While RiverWomp cannot read the list, the page waits for the n
 
 `syncs` keeps the last good answer of each womp. While one is away, the other one's news is joined
 with that. An answer that fails, a list that is gone and a list that RiverWomp cannot read change
-no feeds and no posts. `syncs` also says which womp fails, why and since when, and the pages show it.
+no feeds and no posts. A RiverWomp from before its posts API (#131) counts as one that cannot give
+posts yet, and not as a lost river. `syncs` also says which womp fails, why and since when, and the pages show it.
 
 ## The web reader
 
@@ -171,7 +203,7 @@ show the same list.
 Opening a post marks it, and so does opening its original. Scrolling past it does not. A post that
 was just read stays in the unread list until the list is loaded again.
 
-The list never changes by itself. While the page is in view, the script asks once a minute how many
+The list never changes by itself, except that the first posts of a new list show as they come. While the page is in view, the script asks once a minute how many
 posts arrived after it was loaded, and offers them in a button.
 
 “Mark all read” goes up to `until`, when the newest post had arrived as the page was made. It can be

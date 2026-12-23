@@ -2,6 +2,7 @@ import { html } from 'hono/html';
 
 import type { ListSummary } from '../opml-lists.ts';
 import type { SetupStep } from '../setup.ts';
+import type { ListState } from './settings.ts';
 import { countFeeds } from './counts.ts';
 import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
@@ -9,6 +10,7 @@ import { pageLayout, type Html } from './layout.ts';
 const STEP_LABELS: Record<SetupStep, string> = {
   connect: 'Connect',
   'choose-list': 'Choose your list',
+  'follow-list': 'Get your posts',
 };
 
 /** One step of setup, under a line that says how far the person is. */
@@ -59,7 +61,8 @@ export function chooseListPage({ lists, notice, title, titleError }: ChooseListP
     html`${notice}
       <p class="mb-8">
         ReaderWomp shows the posts of the feeds on one list. OpmlWomp keeps the list, so it stays
-        yours whatever you do here.
+        yours whatever you do here. RiverWomp gathers the posts. When you use a private list,
+        ReaderWomp has OpmlWomp let RiverWomp read it too, and nobody else.
       </p>
       ${lists.length === 0 ? '' : existingLists(lists)}
       ${newList({ title, titleError, isOnlyWay: lists.length === 0 })}`,
@@ -72,12 +75,14 @@ function existingLists(lists: ListSummary[]): Html {
       <legend class="text-h3 mb-3 font-bold">Use one of your lists</legend>
       <ul class="border-base-content divide-base-content mb-5 divide-y-2 border-y-2">
         ${lists.map(
-          ({ id, title, feedCount }) =>
+          ({ id, title, feedCount, private: isPrivate }) =>
             html`<li>
               <label class="flex cursor-pointer items-center gap-4 py-3">
                 <input class="radio" type="radio" name="list" value="${id}" required />
                 <span class="min-w-0 flex-1 font-semibold">${title}</span>
-                <span class="text-small shrink-0 text-(--muted)">${countFeeds(feedCount)}</span>
+                <span class="text-small shrink-0 text-(--muted)"
+                  >${isPrivate ? 'Private, ' : ''}${countFeeds(feedCount)}</span
+                >
               </label>
             </li>`,
         )}
@@ -116,14 +121,57 @@ function newList({ title, titleError, isOnlyWay }: NewListProps): Html {
           : html`<p class="text-small text-error font-semibold" id="title-error">${titleError}</p>`
       }
       <p class="text-label text-(--muted)" id="title-hint">
-        OpmlWomp makes the list. It publishes it at an address of its own, and anyone who has the
-        address can read the list.
+        OpmlWomp makes the list, and it is private. Only you can read it, and RiverWomp, which gets
+        the posts for you.
       </p>
     </div>
     <button class="btn ${isOnlyWay ? 'btn-primary' : 'btn-outline'}" type="submit">
       Create list
     </button>
   </form>`;
+}
+
+export interface FollowListProps {
+  list: ListState | undefined;
+  /** What went wrong the last time, or stands in the way. */
+  notice?: Html | undefined;
+  /** Whether the person has to connect again before this can work. */
+  needsConnecting: boolean;
+  /** Whether RiverWomp has the river already, and only could not read the list. */
+  isFollowed: boolean;
+}
+
+/** The last step. It runs by itself after a list is chosen, so this shows when that did not finish. */
+export function followListPage({
+  list,
+  notice,
+  needsConnecting,
+  isFollowed,
+}: FollowListProps): Html {
+  return setupPage(
+    'follow-list',
+    html`${notice}
+      <p class="mb-8">
+        ${
+          list === undefined || 'problem' in list
+            ? 'Your list is chosen.'
+            : html`Your list is <strong>${list.title}</strong>.`
+        }
+        ${isFollowed ? '' : 'RiverWomp still has to follow it, so that its posts come here.'} What
+        is done so far is kept, so you can do this again at any time.
+      </p>
+      <div class="flex flex-wrap items-center gap-4">
+        ${needsConnecting && html`<a class="btn btn-primary" href="/auth/connect?return_to=%2Fsetup">Connect again</a>`}
+        <form method="post" action="/setup/river">
+          <button class="btn ${needsConnecting ? 'btn-outline' : 'btn-primary'}" type="submit">
+            Get my posts
+          </button>
+        </form>
+        <form method="post" action="/setup/unlink">
+          <button class="btn btn-outline" type="submit">Choose another list</button>
+        </form>
+      </div>`,
+  );
 }
 
 /** The list step while OpmlWomp cannot be asked for the lists. */

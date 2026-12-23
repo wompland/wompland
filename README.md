@@ -89,8 +89,8 @@ a list's page then says which of its feeds RiverWomp finds broken.
 ## ReaderWomp
 
 ReaderWomp is a feed reader built on OpmlWomp, which keeps the list of feeds, and RiverWomp,
-which gathers their posts. A person signs in, connects it, chooses a list and reads its posts on the
-web. `apps/readerwomp/ARCHITECTURE.md` describes the design.
+which gathers their posts. A person signs in, connects it, chooses a list or makes a private one, and
+reads its posts on the web. `apps/readerwomp/ARCHITECTURE.md` describes the design.
 
 It has no use without the three other womps, so it always needs `OIDC_ISSUER` and `APP_URL`, as
 TubeWomp does, and `OPMLWOMP_URL` and `RIVERWOMP_URL`, the addresses of the other two as in

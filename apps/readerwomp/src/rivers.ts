@@ -1,7 +1,9 @@
-import type { RiverFeeds, SyncedPost, Url } from '@wompland/domain';
-import type { Destination, Grant } from '@wompland/oidc-client';
+import type { NewRiver, RiverFeeds, SyncedPost, Url } from '@wompland/domain';
+import type { Destination, Grant, WompRequest } from '@wompland/oidc-client';
 import { z } from 'zod';
 
+import { postOf } from './post-of.ts';
+import type { LinkedRiver } from './setup.ts';
 import { suppliedAddress, webAddress } from './web-address.ts';
 import { problemOfFailedCall, type WompProblem } from './womp-problem.ts';
 
@@ -12,8 +14,16 @@ const POSTS_PER_PAGE = 200;
 const ICON_TIMEOUT_MS = 5_000;
 const MAX_ICON_BYTES = 1024 * 1024;
 
-/** Why RiverWomp did not answer. `no-such-river`: the river is gone, or is not theirs. */
-export type RiverProblem = WompProblem | 'no-such-river';
+/** Someone waits for these. RiverWomp takes up to 5 seconds to read the list of a new river. */
+const FOLLOW_TIMEOUT_MS = 15_000;
+const REMOVE_TIMEOUT_MS = 8_000;
+
+/**
+ * Why RiverWomp did not do what it was asked, besides what can be wrong with any womp:
+ * - `no-such-river`: the river is gone, or is not theirs.
+ * - `outdated`: this RiverWomp does not have that part of the API yet. The river can be there.
+ */
+export type RiverProblem = WompProblem | 'no-such-river' | 'outdated';
 
 export class RiverError extends Error {
   readonly problem: RiverProblem;
@@ -79,6 +89,22 @@ const pageSchema: z.ZodType<OfferedPage> = z.object({
   more: z.boolean(),
 });
 
+/** A river that follows a list. */
+export interface FollowedRiver extends LinkedRiver {
+  /** Why RiverWomp could not read the list just now, as it puts it. */
+  listError: string | undefined;
+}
+
+const followedRiver: z.ZodType<FollowedRiver> = z
+  .object({
+    id: z.string(),
+    removable: z.boolean(),
+    list: z.object({ message: z.string().optional() }),
+  })
+  .transform(({ id, removable, list }) => ({ id, isOurs: removable, listError: list.message }));
+
+const refusalSchema = z.object({ error: z.string() });
+
 /** `unknown`: RiverWomp has not looked for it yet, or does not have the feed. */
 export type FeedIcon =
   { kind: 'image'; type: string; bytes: Uint8Array<ArrayBuffer> } | { kind: 'none' | 'unknown' };
@@ -91,10 +117,38 @@ export class Rivers {
     this.riverWomp = riverWomp;
   }
 
+  /**
+   * Has a private river follow the list at `listUrl`, or gives the river the person has for it. For
+   * that one, RiverWomp reads the list again unless it could the last time.
+   */
+  follow(grant: Grant, listUrl: string): Promise<FollowedRiver> {
+    const river: NewRiver = { listUrl };
+    return this.ask(grant, {
+      path: '/api/rivers',
+      change: postOf(river),
+      timeoutMs: FOLLOW_TIMEOUT_MS,
+      toAnswer: async (response) => followedRiver.parse(await answerOf(response)),
+    });
+  }
+
+  /** Removes a river that ReaderWomp made. One that is not, or not any more, stays without a word. */
+  remove(grant: Grant, riverId: string): Promise<void> {
+    return this.ask(grant, {
+      path: pathOf(riverId),
+      change: { method: 'DELETE' },
+      timeoutMs: REMOVE_TIMEOUT_MS,
+      toAnswer: async (response) => {
+        if (response.ok || response.status === 409) await response.body?.cancel();
+        else await answerOf(response);
+      },
+    });
+  }
+
   feeds(grant: Grant, riverId: string): Promise<RiverFeeds> {
-    return this.read(grant, `${pathOf(riverId)}/feeds`, async (response) =>
-      riverFeedsSchema.parse(await answerOf(response)),
-    );
+    return this.ask(grant, {
+      path: `${pathOf(riverId)}/feeds`,
+      toAnswer: async (response) => riverFeedsSchema.parse(await answerOf(response)),
+    });
   }
 
   /** What changed since `cursor`, or everything without one. RiverWomp forgets old cursors. */
@@ -105,32 +159,39 @@ export class Rivers {
   ): Promise<OfferedPage | 'cursor-too-old'> {
     const query = new URLSearchParams({ limit: String(POSTS_PER_PAGE) });
     if (cursor !== undefined) query.set('after', cursor);
-    return this.read(grant, `${pathOf(riverId)}/posts?${query.toString()}`, async (response) => {
-      if (response.status === 410 && cursor !== undefined) {
-        await response.body?.cancel();
-        return 'cursor-too-old';
-      }
-      const page = pageSchema.parse(await answerOf(response));
-      if (page.more && page.cursor === cursor) throw new Error('The next page is this one again');
-      return page;
+    return this.ask(grant, {
+      path: `${pathOf(riverId)}/posts?${query.toString()}`,
+      toAnswer: async (response) => {
+        if (response.status === 410 && cursor !== undefined) {
+          await response.body?.cancel();
+          return 'cursor-too-old';
+        }
+        const page = pageSchema.parse(await answerOf(response));
+        if (page.more && page.cursor === cursor) throw new Error('The next page is this one again');
+        return page;
+      },
     });
   }
 
   /** The icon of a feed's site. */
   icon(grant: Grant, feedUrl: Url): Promise<FeedIcon> {
     const query = new URLSearchParams({ url: feedUrl });
-    return this.read(grant, `/api/icon?${query.toString()}`, iconOf, ICON_TIMEOUT_MS);
+    return this.ask(grant, {
+      path: `/api/icon?${query.toString()}`,
+      toAnswer: iconOf,
+      timeoutMs: ICON_TIMEOUT_MS,
+    });
   }
 
-  private async read<Answer>(
+  private async ask<Answer>(
     grant: Grant,
-    path: string,
-    toAnswer: (response: Response) => Promise<Answer>,
-    timeoutMs = TIMEOUT_MS,
+    { path, toAnswer, timeoutMs = TIMEOUT_MS, change }: Question<Answer>,
   ): Promise<Answer> {
-    const send = this.riverWomp.forPerson(grant, 'riverwomp.rivers.read');
+    const scope = change === undefined ? 'riverwomp.rivers.read' : 'riverwomp.rivers.write';
+    const send = this.riverWomp.forPerson(grant, scope);
     try {
-      return await toAnswer(await send(path, { signal: AbortSignal.timeout(timeoutMs) }));
+      const signal = AbortSignal.timeout(timeoutMs);
+      return await toAnswer(await send(path, { ...change, signal }));
     } catch (error) {
       if (error instanceof RiverError) throw error;
       throw new RiverError(problemOfFailedCall(error), `Could not ask RiverWomp for ${path}`, {
@@ -140,20 +201,32 @@ export class Rivers {
   }
 }
 
-const pathOf = (riverId: string) => `/api/rivers/${encodeURIComponent(riverId)}`;
+interface Question<Answer> {
+  path: string;
+  toAnswer: (response: Response) => Promise<Answer>;
+  timeoutMs?: number;
+  /** What to change there. Without it, the question only reads. */
+  change?: WompRequest;
+}
 
-const PROBLEM_OF_STATUS: Partial<Record<number, RiverProblem>> = {
-  403: 'not-allowed',
-  404: 'no-such-river',
-};
+const pathOf = (riverId: string) => `/api/rivers/${encodeURIComponent(riverId)}`;
 
 async function answerOf(response: Response): Promise<unknown> {
   if (response.ok) return response.json();
-  await response.body?.cancel();
-  throw new RiverError(
-    PROBLEM_OF_STATUS[response.status] ?? 'unavailable',
-    `RiverWomp answered ${response.status}`,
-  );
+  throw new RiverError(await refusedBecause(response), `RiverWomp answered ${response.status}`);
+}
+
+async function refusedBecause(response: Response): Promise<RiverProblem> {
+  const body: unknown = await response.json().catch(() => undefined);
+  if (response.status === 403) return 'not-allowed';
+  if (response.status === 404) {
+    return refusalSchema.safeParse(body).data?.error === 'no-such-river'
+      ? 'no-such-river'
+      : 'outdated';
+  }
+  // RiverWomp's API says so when it refuses a token. Its pages, which answer where it has no API, do not.
+  const isPage = response.status === 401 && !response.headers.has('www-authenticate');
+  return isPage ? 'outdated' : 'unavailable';
 }
 
 async function iconOf(response: Response): Promise<FeedIcon> {

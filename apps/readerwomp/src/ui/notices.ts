@@ -47,6 +47,8 @@ const LISTS_PROBLEM_TEXT: Record<ListsProblem, string> = {
   'title-taken': 'You have another list whose address would be the same. Choose another name.',
   'title-refused':
     'OpmlWomp cannot use this name. Use a short one, with at least one letter from A to Z or a digit.',
+  'cannot-share':
+    'Your list is private, and OpmlWomp does not know RiverWomp, so it cannot let RiverWomp read the list. Whoever runs OpmlWomp has to put RiverWomp’s client id in its settings, as RIVERWOMP_CLIENT_ID.',
   unavailable:
     'OpmlWomp did not give an answer. Try again in a moment. If that does not help, OpmlWomp may need an update, by whoever runs it.',
 };
@@ -55,14 +57,39 @@ export function listsProblemText(problem: ListsProblem): string {
   return LISTS_PROBLEM_TEXT[problem];
 }
 
+/** After unlinking a list whose river ReaderWomp could not remove. */
+export function riverLeftNotice(riverWompUrl: string): Html {
+  return notice(
+    html`Your list is unlinked. RiverWomp did not remove the private river that ReaderWomp made for
+      it, so that is still there. Only you can see it, and you can remove it in
+      <a class="link" href="${riverWompUrl}">RiverWomp</a>. If you link the list again, ReaderWomp
+      uses it again.`,
+  );
+}
+
 const RIVER_PROBLEM_TEXT: Record<RiverProblem, string> = {
   disconnected: LISTS_PROBLEM_TEXT.disconnected,
   'not-allowed':
     'AuthWomp does not let ReaderWomp use RiverWomp for you. An admin of AuthWomp can allow that, for ReaderWomp and for your account.',
   'no-such-river':
-    'RiverWomp does not have the river that reads your list, or it needs an update, by whoever runs it.',
-  unavailable: 'RiverWomp did not give an answer. ReaderWomp tries again every few minutes.',
+    'RiverWomp no longer has the river that reads your list, so no new posts come. ReaderWomp can have it made again.',
+  outdated: 'RiverWomp can’t give posts yet. It needs an update first, by whoever runs it.',
+  unavailable: 'RiverWomp did not give an answer.',
 };
+
+/** RiverWomp has the river, and could not read the list for it. `why` is in its words. */
+export function listUnreadNotice(why: string, issuer: string): Html {
+  return notice(
+    html`<p class="font-semibold">RiverWomp follows your list, but cannot read it.</p>
+      <p class="my-2">${why}</p>
+      <p>
+        Try again in a moment. If a private list stays like this, an admin has to check two things.
+        RiverWomp’s page at <a class="link" href="${issuer}/admin">${issuer}/admin</a> has to allow
+        it to read the lists that are shared with it. And RIVERWOMP_CLIENT_ID in OpmlWomp’s settings
+        has to be the client id on that page.
+      </p>`,
+  );
+}
 
 export function riverProblemText(problem: RiverProblem): string {
   return RIVER_PROBLEM_TEXT[problem];

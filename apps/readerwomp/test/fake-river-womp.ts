@@ -1,4 +1,5 @@
 import type {
+  NewRiver,
   PersonScope,
   RiverFeed,
   RiverFeeds,
@@ -15,11 +16,24 @@ interface Change {
   at: number;
 }
 
+interface FakeRiver {
+  id: string;
+  listUrl: string;
+  /** Whether ReaderWomp made it. */
+  isOurs: boolean;
+}
+
 /**
- * RiverWomp's API for the posts of one river, which is Ada's and has the id `river`. The feeds
- * can be made to change, move and disappear at any moment, also between two pages.
+ * RiverWomp's API for Ada's rivers, which all have the same feeds and posts. The feeds can be made
+ * to change, move and disappear at any moment, also between two pages.
  */
 export class FakeRiverWomp {
+  /** Ada has one from the start, with the id `river`. */
+  rivers: FakeRiver[] = [
+    { id: 'river', listUrl: 'https://opml.example/l/list.opml', isOurs: true },
+  ];
+  /** Whether RiverWomp gets the list at an address when it asks for it. */
+  canRead: (listUrl: string) => boolean = () => true;
   readonly feeds: RiverFeed[] = [];
   readonly posts = new Map<number, SyncedPost & Change>();
   checkedAt: string | null = '2026-12-01T00:00:00.000Z';
@@ -40,22 +54,28 @@ export class FakeRiverWomp {
   #oldestCursor = 0;
   #lastFeedId = 0;
   #lastPostId = 0;
+  #lastRiverId = 0;
 
   constructor(clock: Clock) {
     this.#clock = clock;
   }
 
   readonly forPerson = (grant: Grant, scope: PersonScope): FetchWithToken => {
-    return async (path) => {
+    return async (path, { method = 'GET', body = '' } = {}) => {
       await this.onRequest(path);
       if (this.refusal !== undefined) throw new TokenRefusedError(this.refusal, 'refused');
       if (this.failure !== undefined) return new Response('', { status: this.failure });
-      if (scope !== 'riverwomp.rivers.read') return new Response('', { status: 403 });
+      const needed = method === 'GET' ? 'riverwomp.rivers.read' : 'riverwomp.rivers.write';
+      if (scope !== needed) return new Response('', { status: 403 });
       const { pathname, searchParams } = new URL(path, 'https://river.example');
       if (pathname === '/api/icon') return this.#icon(searchParams.get('url')!);
       const isAdas = grant.refreshToken === 'connection of ada';
-      if (isAdas && pathname === '/api/rivers/river/feeds') return Response.json(this.#feeds());
-      if (isAdas && pathname === '/api/rivers/river/posts') return this.#page(searchParams);
+      if (isAdas && method === 'POST') return this.#follow((JSON.parse(body) as NewRiver).listUrl);
+      const [, id, part] = /^\/api\/rivers\/([^/]+)(?:\/(\w+))?$/.exec(pathname) ?? [];
+      const river = this.rivers.find((one) => one.id === id);
+      if (isAdas && method === 'DELETE') return this.#remove(river);
+      if (isAdas && river && part === 'feeds') return Response.json(this.#feeds());
+      if (isAdas && river && part === 'posts') return this.#page(searchParams);
       return Response.json({ error: 'no-such-river' }, { status: 404 });
     };
   };
@@ -137,6 +157,25 @@ export class FakeRiverWomp {
   forgetChanges(): void {
     this.#oldestCursor = ++this.#changes;
     this.#removed.length = 0;
+  }
+
+  #follow(listUrl: string): Response {
+    const existing = this.rivers.find((river) => river.listUrl === listUrl);
+    const river = existing ?? { id: `river-${++this.#lastRiverId}`, listUrl, isOurs: true };
+    if (existing === undefined) this.rivers.push(river);
+    const list = this.canRead(listUrl)
+      ? { state: 'read' }
+      : { state: 'not-found', message: 'No list' };
+    return Response.json(
+      { id: river.id, removable: river.isOurs, list },
+      { status: existing === undefined ? 201 : 200 },
+    );
+  }
+
+  #remove(river: FakeRiver | undefined): Response {
+    if (river?.isOurs === false) return Response.json({ error: 'not-removable' }, { status: 409 });
+    this.rivers = this.rivers.filter((one) => one !== river);
+    return new Response(null, { status: 204 });
   }
 
   #icon(feedUrl: string): Response {

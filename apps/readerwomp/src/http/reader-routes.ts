@@ -1,8 +1,6 @@
 import type { OidcEnv } from '@wompland/oidc-client';
-import { untraced } from '@wompland/telemetry';
 import { Hono, type Context } from 'hono';
 import { getCookie } from 'hono/cookie';
-import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 
 import { queryOf, shownListAt, startOf, type ShownList } from '../list-address.ts';
@@ -20,6 +18,7 @@ import { postRows } from '../ui/post-list.ts';
 import { readerPage, type MarkedRead } from '../ui/reader.ts';
 import type { AppDeps } from './app.ts';
 import { readerCsp, setPageHeaders } from './page-headers.ts';
+import { syncForAWhile } from './sync-for-a-while.ts';
 import { syncStatusOf } from './sync-status-of.ts';
 
 /** A first sync takes longer than anyone waits. It goes on after the answer. */
@@ -69,9 +68,9 @@ export function readerRoutes({ store, config, syncs, icons }: AppDeps): Hono<Oid
   routes.get('/', (c, next) => {
     const person = personOf(c);
     const setup = setups.of(person);
-    if (nextStep(setup) !== undefined || setup.riverId === undefined) return next();
+    if (nextStep(setup) !== undefined) return next();
     const shown = shownListAt(new URL(c.req.url).searchParams);
-    const sync = syncStatusOf(store, person);
+    const sync = syncStatusOf(store, person, config);
     if (!isFollowed(shown, sync.subscriptions)) return Promise.resolve(c.redirect('/'));
     const timeZone = timeZoneOf(c);
     const page = readerPage({
@@ -171,8 +170,7 @@ export function readerRoutes({ store, config, syncs, icons }: AppDeps): Hono<Oid
 
   routes.post('/refresh', async (c) => {
     const { back } = await c.req.parseBody();
-    const sync = untraced(() => syncs.sync(personOf(c)));
-    await Promise.race([sync, delay(REFRESH_WAIT_MS, undefined, { ref: false })]);
+    await syncForAWhile(syncs, personOf(c), REFRESH_WAIT_MS);
     return c.redirect(addressOf(startOf(shownListIn(back))), 303);
   });
 

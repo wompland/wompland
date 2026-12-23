@@ -1,7 +1,7 @@
 import type { PersonScope } from '@wompland/domain';
 
 import type { PersonId } from '../person.ts';
-import type { Connection, Setup } from '../setup.ts';
+import type { Connection, LinkedRiver, Setup } from '../setup.ts';
 import type { Database, Row } from './database.ts';
 
 /** What setup has done for each person. */
@@ -14,11 +14,13 @@ export class SetupRepository {
 
   of(person: PersonId): Setup {
     const connection = this.db.get('SELECT * FROM connections WHERE person = ?', person);
-    const list = this.db.get('SELECT list_id, river_id FROM linked_lists WHERE person = ?', person);
+    const list = this.db.get('SELECT * FROM linked_lists WHERE person = ?', person);
     return {
       ...(connection && { connection: toConnection(connection) }),
       ...(list && { listId: list.list_id as string }),
-      ...(typeof list?.river_id === 'string' && { riverId: list.river_id }),
+      ...(typeof list?.river_id === 'string' && {
+        river: { id: list.river_id, isOurs: list.is_river_ours === 1 },
+      }),
     };
   }
 
@@ -54,8 +56,20 @@ export class SetupRepository {
   }
 
   /** Says which river reads the linked list. */
-  keepRiver(person: PersonId, riverId: string): void {
-    this.db.run('UPDATE linked_lists SET river_id = ? WHERE person = ?', riverId, person);
+  keepRiver(person: PersonId, { id, isOurs }: LinkedRiver, now: Date): void {
+    this.db.run(
+      'UPDATE linked_lists SET river_id = ?, is_river_ours = ?, followed_at = ? WHERE person = ?',
+      id,
+      Number(isOurs),
+      now.getTime(),
+      person,
+    );
+  }
+
+  /** When RiverWomp was last asked to follow the person's list. */
+  followedAt(person: PersonId): Date | undefined {
+    const row = this.db.get('SELECT followed_at FROM linked_lists WHERE person = ?', person);
+    return typeof row?.followed_at === 'number' ? new Date(row.followed_at) : undefined;
   }
 
   unlinkList(person: PersonId): void {

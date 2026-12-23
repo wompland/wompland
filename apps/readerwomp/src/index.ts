@@ -6,6 +6,7 @@ import { log, startTelemetry } from '@wompland/telemetry';
 import { loadConfig, type Config } from './config.ts';
 import { Store } from './db/store.ts';
 import { FeedIcons } from './feed-icons.ts';
+import { Following } from './following.ts';
 import { createApp } from './http/app.ts';
 import { createSignIn } from './http/sign-in.ts';
 import { OpmlLists } from './opml-lists.ts';
@@ -31,11 +32,19 @@ function main(): void {
   const rivers = new Rivers(signIn.destination(config.riverWompUrl));
   const clock: Clock = () => new Date();
   const syncs = new Syncs({ store, opmlLists, rivers, clock });
+  const following = new Following({
+    store,
+    opmlLists,
+    rivers,
+    riverWompUrl: config.riverWompUrl,
+    clock,
+  });
   const app = createApp({
     store,
     config,
     signIn,
     opmlLists,
+    following,
     syncs,
     icons: new FeedIcons(rivers, clock),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,

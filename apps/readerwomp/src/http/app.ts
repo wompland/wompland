@@ -9,6 +9,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { Config } from '../config.ts';
 import type { Store } from '../db/store.ts';
 import type { FeedIcons } from '../feed-icons.ts';
+import type { Following } from '../following.ts';
 import type { OpmlLists } from '../opml-lists.ts';
 import type { Syncs } from '../syncs.ts';
 import { homePage } from '../ui/home.ts';
@@ -23,9 +24,10 @@ export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn'>;
 
 export interface AppDeps {
   store: Store;
-  config: Pick<Config, 'signIn' | 'opmlWompUrl'>;
+  config: Pick<Config, 'signIn' | 'opmlWompUrl' | 'riverWompUrl'>;
   signIn: SignIn;
   opmlLists: OpmlLists;
+  following: Pick<Following, 'start' | 'end'>;
   syncs: Pick<Syncs, 'sync'>;
   icons: FeedIcons;
   /** The built style sheet, script and brand files, served at /. */

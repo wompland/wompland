@@ -70,15 +70,16 @@ export class Operator {
 
   /**
    * Runs a womp with only its own address and AuthWomp's besides `settings`, adds it to AuthWomp
-   * by its address and approves everything it asks for that can be approved.
+   * by its address and approves everything it asks for that can be approved. `APP_URL` is for a
+   * womp whose address another one has to know before it runs.
    */
   async add(name: WompName, settings: Record<string, string> = {}): Promise<RunningApp> {
-    const address = await freeAddress();
+    const address = settings.APP_URL ?? (await freeAddress());
     const womp = await RunningApp.start(name, address, {
       [`${name.toUpperCase()}_DB`]: join(this.#folder, `${name}.db`),
       OIDC_ISSUER: this.#authWomp.address,
-      APP_URL: address,
       ...settings,
+      APP_URL: address,
     });
     this.#womps.push(womp);
     const app = await this.browser.submit(`${this.#authWomp.address}/admin/clients/by-address`, {

@@ -536,6 +536,8 @@ sign-in`. The line is written for each old token.
    lists (#128), in any order, then RiverWomp with #130. Until then, a private list
    shared with RiverWomp answers it 404, which reveals nothing. The steps in `/admin` are in
    [RiverWomp's deploy README](../apps/riverwomp/deploy/README.md#reading-private-lists).
+4. ReaderWomp, when RiverWomp has its posts API (#131). The steps are in
+   [its deploy README](../apps/readerwomp/deploy/README.md#what-the-other-womps-need).
 
 ## Third-party apps later
 
