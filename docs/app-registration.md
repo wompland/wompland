@@ -186,9 +186,14 @@ approved or not. It already checks what the app may have each time it issues a t
 That check then decides, in both directions: a new approval counts from the next token,
 and so does taking one away.
 
-This passes nothing by the person. A sign-in shows no page about scopes today either. A
-connection does, so a connection still has only what its page listed, and a new scope
-there means connecting again.
+This passes nothing by the person, who is not asked about scopes at a sign-in. The same goes
+for the connections of an app that is **Part of WompLand**: they have what is approved now. The
+connection of any other app has only what its page listed, and a new scope there means connecting
+again.
+
+**Part of WompLand** is the one setting besides who may use the app that no document asks for.
+An admin ticks it on the app's page. See
+[One app with different parts](authorization.md#one-app-with-different-parts).
 
 Until the approval, the womp gets `invalid_scope` and says that it cannot reach the other
 womp, as RiverWomp's form does now.

@@ -160,6 +160,7 @@ describe('deleting an account', () => {
       authentication: { kind: 'public' },
       mayAskFor: [],
       mayConnect: false,
+      isPartOfWompLand: false,
       access: { kind: 'everyone' },
       createdBy: bob.id,
     });

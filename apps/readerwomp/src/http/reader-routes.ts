@@ -18,7 +18,9 @@ import { openPost } from '../ui/open-post.ts';
 import { postRows } from '../ui/post-list.ts';
 import { readerPage, type MarkedRead } from '../ui/reader.ts';
 import type { AppDeps } from './app.ts';
+import { connectFailureOf } from './connect-failure-of.ts';
 import { readerCsp, setPageHeaders } from './page-headers.ts';
+import { hasEnded, syncAfterConnecting } from './sync-after-connecting.ts';
 import { syncForAWhile } from './sync-for-a-while.ts';
 import { syncStatusOf } from './sync-status-of.ts';
 import { timeZoneOf } from './time-zone.ts';
@@ -44,7 +46,7 @@ const marksSchema = z.object({ read: ids, unread: ids, star: ids, unstar: ids })
 const onPageSchema = z.object({ list: z.string(), since: moment, posts: z.array(id).max(1_500) });
 
 /** The posts of someone who has set ReaderWomp up, and everything they do with them. */
-export function readerRoutes({ store, config, syncs, icons }: AppDeps): Hono<OidcEnv> {
+export function readerRoutes({ store, config, signIn, syncs, icons }: AppDeps): Hono<OidcEnv> {
   const { posts, setups } = store;
   const personOf = (c: PersonContext) => personId(c.var.user.sub);
 
@@ -68,13 +70,16 @@ export function readerRoutes({ store, config, syncs, icons }: AppDeps): Hono<Oid
 
   const routes = new Hono<OidcEnv>();
 
-  routes.get('/', (c, next) => {
+  routes.get('/', async (c, next) => {
     const person = personOf(c);
     const setup = setups.of(person);
     if (setup.listId === undefined || nextStep(setup) !== undefined) return next();
     const shown = shownListAt(new URL(c.req.url).searchParams);
+    await syncAfterConnecting(store, syncs, person);
     const sync = syncStatusOf(store, person, config);
-    if (!isFollowed(shown, sync.subscriptions)) return Promise.resolve(c.redirect('/'));
+    const connecting = hasEnded(sync.state) && (await signIn.connectSilently(c));
+    if (connecting) return connecting;
+    if (!isFollowed(shown, sync.subscriptions)) return c.redirect('/');
     const timeZone = timeZoneOf(c);
     const page = readerPage({
       shown,
@@ -85,8 +90,9 @@ export function readerRoutes({ store, config, syncs, icons }: AppDeps): Hono<Oid
       titleOfFeed: titlesOfFeeds(person, sync.subscriptions),
       calendar: new Calendar(timeZone, new Date()),
       markedRead: markedReadAt(person, c.req.query('marked')),
+      connectFailure: connectFailureOf(c),
     });
-    return Promise.resolve(send(c, page));
+    return send(c, page);
   });
 
   /** The next rows of a list, without the page around them. */

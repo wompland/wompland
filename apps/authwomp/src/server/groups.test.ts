@@ -333,6 +333,7 @@ describe('signing in to an app that only some groups may use', () => {
       authentication: { kind: 'public' as const },
       mayAskFor: [],
       mayConnect: false,
+      isPartOfWompLand: false,
       createdBy: admin.user.id,
     };
     const everyone: AppAccess = { kind: 'everyone' };

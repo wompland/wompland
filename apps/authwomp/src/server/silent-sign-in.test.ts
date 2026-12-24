@@ -83,6 +83,7 @@ describe('GET /authorize with prompt=none', () => {
       authentication: { kind: 'public' },
       mayAskFor: [],
       mayConnect: false,
+      isPartOfWompLand: false,
       access: { kind: 'groups', groupIds: [] },
       createdBy: ada.user.id,
     });

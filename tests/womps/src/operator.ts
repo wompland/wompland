@@ -95,10 +95,23 @@ export class Operator {
 
   /** Approves what a womp asks for, which can be more once the womps it asks are there too. */
   async approve(womp: RunningApp): Promise<void> {
-    const page = this.#adminPages.get(womp);
-    if (page === undefined) throw new Error(`${womp.address} was not added by its address`);
+    const page = this.#pageInAdmin(womp);
     const changes = hiddenField('changes', await this.browser.open(page));
     await this.browser.submit(`${page.href}/approve`, { changes });
+  }
+
+  /** Says in /admin that a womp is part of WompLand, so that AuthWomp asks nobody about it. */
+  async makePartOfWompLand(womp: RunningApp): Promise<void> {
+    const page = this.#pageInAdmin(womp);
+    await this.browser.submit(`${page.href}/access`, {
+      access: 'everyone',
+      part_of_wompland: 'on',
+    });
+  }
+
+  /** The person's own account page. */
+  account(): Promise<Page> {
+    return this.browser.open(`${this.#authWomp.address}/account`);
   }
 
   /** Clicks **Connect** on the page of AuthWomp that a womp sent the person to. */
@@ -113,6 +126,12 @@ export class Operator {
   async stop(): Promise<void> {
     await Promise.all([this.#authWomp, ...this.#womps].map((app) => app.stop()));
     await rm(this.#folder, { recursive: true });
+  }
+
+  #pageInAdmin(womp: RunningApp): URL {
+    const page = this.#adminPages.get(womp);
+    if (page === undefined) throw new Error(`${womp.address} was not added by its address`);
+    return page;
   }
 
   async #makeAccount(): Promise<void> {

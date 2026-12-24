@@ -411,11 +411,12 @@ describe('connecting the womp', () => {
   const LISTS = 'opmlwomp.lists.read';
   let kept: NewConnection[];
   let cookie: string;
+  let client: OidcClient;
 
   beforeEach(async () => {
     cookie = cookiesFrom(await signIn());
     kept = [];
-    const client = new OidcClient({
+    client = new OidcClient({
       config,
       cookiePrefix: 'app',
       connectionScopes: [LISTS, 'riverwomp.rivers.read'],
@@ -438,7 +439,12 @@ describe('connecting the womp', () => {
       `/auth/callback?${answer}&state=${searchParams.get('state')}`,
       { headers: { cookie: `${session}; ${cookiesFrom(start)}` } },
     );
-    return { asked: searchParams.get('scope'), response, to: response.headers.get('location') };
+    return {
+      asked: searchParams.get('scope'),
+      askedFor: searchParams.get('login_hint'),
+      response,
+      to: response.headers.get('location'),
+    };
   }
 
   it('keeps a connection of the person signed in, and leaves their sign-in as it is', async () => {
@@ -465,6 +471,12 @@ describe('connecting the womp', () => {
     assert.deepEqual(kept, []);
   });
 
+  it('says whose connection it wants, so that the provider can refuse to make another', async () => {
+    const { askedFor, to } = await connect('error=account_selection_required');
+    assert.equal(askedFor, ADA.sub);
+    assert.equal(to, '/settings?connect=other-person');
+  });
+
   it('does not take a sign-in for a connection when the provider made none', async () => {
     for (const scope of ['openid profile email', undefined]) {
       provider.scope = scope;
@@ -486,6 +498,64 @@ describe('connecting the womp', () => {
       response.headers.get('location'),
       '/auth/login?return_to=%2Fauth%2Fconnect%3Freturn_to%3D%252Fsettings',
     );
+  });
+
+  describe('without showing the person anything', () => {
+    const NAVIGATION = { ...PAGE, 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' };
+
+    beforeEach(() => {
+      app.get(
+        '/reader',
+        client.requireUser,
+        async (c) => (await client.connectSilently(c)) ?? c.text('The page'),
+      );
+    });
+
+    const open = (path: string, jar = cookie, headers: Record<string, string> = NAVIGATION) =>
+      app.request(path, { headers: { ...headers, cookie: jar } });
+
+    /** Opens the page and has the provider answer. Gives where that led, and the cookies after it. */
+    async function comeBack(answer: string) {
+      const start = await open('/reader?feed=3');
+      const { searchParams } = new URL(start.headers.get('location') ?? '');
+      assert.equal(searchParams.get('prompt'), 'none');
+      assert.equal(searchParams.get('login_hint'), ADA.sub);
+      provider.codeChallenge = searchParams.get('code_challenge') ?? '';
+      provider.nonce = searchParams.get('nonce') ?? '';
+      const jar = `${cookie}; ${cookiesFrom(start)}`;
+      const end = await app.request(`/auth/callback?${answer}&state=${searchParams.get('state')}`, {
+        headers: { cookie: jar },
+      });
+      return { to: end.headers.get('location') ?? '', jar };
+    }
+
+    it('keeps the connection and goes back to the page', async () => {
+      assert.equal((await comeBack('code=the-code')).to, '/reader?feed=3');
+      assert.equal(kept.length, 1);
+    });
+
+    it('does not try again at once, whatever came of it', async () => {
+      const { to, jar } = await comeBack('code=the-code');
+      assert.equal(await (await open(to, jar)).text(), 'The page');
+      const failed = await comeBack('error=server_error');
+      assert.equal(failed.to, '/reader?feed=3&connect=failed');
+      assert.equal(await (await open(failed.to)).text(), 'The page', 'also without the cookie');
+    });
+
+    it('tells apart that the provider wants to show a page', async () => {
+      for (const error of ['consent_required', 'login_required']) {
+        assert.equal((await comeBack(`error=${error}`)).to, '/reader?feed=3&connect=needs-person');
+      }
+      assert.equal(
+        (await comeBack('error=access_denied')).to,
+        '/reader?feed=3&connect=failed',
+        'nobody cancelled',
+      );
+    });
+
+    it('leaves requests of scripts alone, which cannot follow it', async () => {
+      assert.equal(await (await open('/reader', cookie, PAGE)).text(), 'The page');
+    });
   });
 
   it('does not ask for those scopes at a sign-in', async () => {

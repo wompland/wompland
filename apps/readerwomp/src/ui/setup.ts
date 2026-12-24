@@ -7,15 +7,17 @@ import { countFeeds } from './counts.ts';
 import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
 
-const STEP_LABELS: Record<SetupStep, string> = {
-  connect: 'Connect',
+/** Connecting is no step to a person, because it mostly needs nothing from them. */
+type ShownStep = Exclude<SetupStep, 'connect'>;
+
+const STEP_LABELS: Record<ShownStep, string> = {
   'choose-list': 'Choose your list',
   'follow-list': 'Get your posts',
 };
 
 /** One step of setup, under a line that says how far the person is. */
-function setupPage(current: SetupStep, body: Html): Html {
-  const names = Object.keys(STEP_LABELS) as SetupStep[];
+function setupPage(current: ShownStep, body: Html): Html {
+  const names = Object.keys(STEP_LABELS) as ShownStep[];
   return pageLayout(
     'Set up',
     html`${pageHeading('Set up ReaderWomp')}
@@ -34,16 +36,26 @@ function setupPage(current: SetupStep, body: Html): Html {
   );
 }
 
-export function connectPage(notice: Html | undefined): Html {
-  return setupPage(
-    'connect',
-    html`${notice}
+/** For someone whom AuthWomp wants to ask first. */
+export function connectPage(): Html {
+  return pageLayout(
+    'Set up',
+    html`${pageHeading('Set up ReaderWomp')}
       <p class="mb-4">
         ReaderWomp reads your list of feeds in OpmlWomp and gets their posts from RiverWomp, also
         while you are away. AuthWomp shows what that allows, and asks if you agree.
       </p>
       <p class="mb-8">You can end it at any time on your AuthWomp account page.</p>
       <a class="btn btn-primary" href="/auth/connect?return_to=%2Fsetup">Connect</a>`,
+  );
+}
+
+/** Why ReaderWomp cannot get at the person's lists, which it does not try again by itself. */
+export function connectProblemPage(notice: Html): Html {
+  return pageLayout(
+    'Set up',
+    html`${pageHeading('Set up ReaderWomp')} ${notice}
+      <a class="btn btn-primary" href="/auth/connect?return_to=%2Fsetup">Try again</a>`,
   );
 }
 
@@ -59,6 +71,9 @@ export function cannotConnectPage(): Html {
       <p>Whoever runs this ReaderWomp can fix that by using AuthWomp as the sign-in server.</p>`,
   );
 }
+
+/** What OpmlWomp takes. A much longer title would also not fit in the cookie of a new connection. */
+const MAX_TITLE_LENGTH = 200;
 
 export interface ChooseListProps {
   lists: ListSummary[];
@@ -124,6 +139,7 @@ function newList({ title, titleError, isOnlyWay }: NewListProps): Html {
         id="title"
         name="title"
         value="${title}"
+        maxlength="${MAX_TITLE_LENGTH}"
         autocomplete="off"
         required
         ${titleError === undefined ? html`aria-describedby="title-hint"` : invalid}
@@ -148,7 +164,7 @@ export interface FollowListProps {
   list: ListState | undefined;
   /** What went wrong the last time, or stands in the way. */
   notice?: Html | undefined;
-  /** Whether the person has to connect again before this can work. */
+  /** Whether this needs another connection before it can work. */
   needsConnecting: boolean;
   /** Whether RiverWomp has the river already, and only could not read the list. */
   isFollowed: boolean;
@@ -174,7 +190,7 @@ export function followListPage({
         is done so far is kept, so you can do this again at any time.
       </p>
       <div class="flex flex-wrap items-center gap-4">
-        ${needsConnecting && html`<a class="btn btn-primary" href="/auth/connect?return_to=%2Fsetup">Connect again</a>`}
+        ${needsConnecting && html`<a class="btn btn-primary" href="/auth/connect?return_to=%2Fsetup">Try again</a>`}
         <form method="post" action="/setup/river">
           <button class="btn ${needsConnecting ? 'btn-outline' : 'btn-primary'}" type="submit">
             Get my posts

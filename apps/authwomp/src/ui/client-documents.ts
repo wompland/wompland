@@ -9,7 +9,7 @@ import type { StoredDocument } from '../core/client-document.ts';
 import { DOCUMENT_PATH } from '../core/client-document.ts';
 import { DESTINATION_LABELS, meaningOf } from '../core/destinations.ts';
 import type { WompScope } from '@wompland/domain';
-import { accessFieldset, addressInput, dangerCard } from './admin.ts';
+import { accessFieldset, addressInput, dangerCard, partOfWompLandCheckbox } from './admin.ts';
 import { adminPathOf } from './client-path.ts';
 import type { Html } from './layout.ts';
 import { layout, minute } from './layout.ts';
@@ -309,7 +309,7 @@ function approvedItem(words: Html): Html {
 function accessCard(client: Client, groups: Group[]): Html {
   return html`<section class="card bg-base-100 border-base-300 border-2">
     <form class="card-body gap-4" method="post" action="${adminPathOf(client)}/access">
-      ${accessFieldset(client.access, groups)}
+      ${accessFieldset(client.access, groups)} ${partOfWompLandCheckbox(client)}
       <div class="card-actions">
         <button class="btn btn-sm btn-primary" type="submit">Save</button>
       </div>

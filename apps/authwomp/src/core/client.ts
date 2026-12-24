@@ -29,6 +29,12 @@ export interface Client {
   mayAskFor: WompScope[];
   /** Whether people can connect it, so that it can act for them while they are away. */
   mayConnect: boolean;
+  /**
+   * Whether it is one of WompLand's own womps. To people WompLand is one app, so such a womp
+   * connects without asking them, and is not listed as an app that they connected. Only an admin
+   * says so: an app cannot ask for it.
+   */
+  isPartOfWompLand: boolean;
   createdBy: UserId;
   createdAt: string;
 }

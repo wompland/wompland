@@ -32,6 +32,9 @@ export const accessFields = {
   groups: checkboxValues,
 };
 
+/** The checkbox that makes an app part of WompLand. */
+export const partOfWompLandField = { part_of_wompland: z.literal('on').optional() };
+
 export function parseAccess(
   store: Store,
   form: { access: AppAccess['kind']; groups: string[] },

@@ -46,7 +46,8 @@ Do this once, before the first deploy.
    app**. Type the name ReaderWomp and the address `https://reader.wompland.com`, and choose
    who may use it: a new app is open only to admins. AuthWomp then shows what ReaderWomp
    asks for: to use OpmlWomp and RiverWomp for people, and to keep connections. Check it and choose
-   **Approve**. Nobody can sign in before that.
+   **Approve**. Nobody can sign in before that. Then tick **Part of WompLand** and choose **Save**,
+   so that ReaderWomp asks nobody for permission to use the other two.
 
    If AuthWomp shows a client id and secret instead, it could not read
    `https://reader.wompland.com/auth/client.json`. Delete the app, fix that and add it again.
@@ -54,7 +55,7 @@ Do this once, before the first deploy.
    If the page says that OpmlWomp or RiverWomp is not set up here, its API is not approved yet, or
    its address in ReaderWomp's `.env` is not its own `APP_URL`.
 
-8. **Try it.** Sign in at https://reader.wompland.com, connect, and make a list. It is private, so
+8. **Try it.** Sign in at https://reader.wompland.com and make a list. It is private, so
    this tries every setting below. You land in the reader, which says that your list has no feeds
    yet. Add one in OpmlWomp, and its posts come within a few minutes.
 
@@ -89,8 +90,9 @@ ReaderWomp says what is missing:
 | RiverWomp follows your list, but cannot read it | Step 1, and compare the client id in step 2 with the one there |
 | RiverWomp can't give posts yet                  | Deploy a newer RiverWomp. The posts then come by themselves    |
 
-A connection has only what was approved when the person agreed to it. After you approve more,
-each person chooses **Connect again** in ReaderWomp's settings, which says so.
+After you approve more, everyone has it at once, when ReaderWomp is **Part of WompLand** in `/admin`.
+That needs an AuthWomp after 1.13.0. Without it, AuthWomp asks each person before ReaderWomp connects,
+and after you approve more, each person chooses **Try again** in ReaderWomp's settings.
 
 ## With another sign-in server
 
@@ -153,7 +155,7 @@ of feeds, because those can hold a key.
 `data/readerwomp.db` holds which list each person reads, their connections, and their posts with
 what they read and starred. It has app passwords only as hashes that nobody can
 sign in with. The lists themselves are in OpmlWomp. web01's daily DigitalOcean
-backups include it. Without it, each person connects again and chooses their list again, which finds
+backups include it. Without it, each person chooses their list again, which finds
 the same river in RiverWomp, and what they read and starred is lost. RiverWomp has only the posts of the last 30 days.
 
 A post takes about 4.5 KB with 3 KB of text, so 100,000 posts take about 450 MB. The file does not

@@ -405,3 +405,86 @@ describe('connected apps on the account page', () => {
     assert.equal((await useConnection(token)).status, 200);
   });
 });
+
+describe('a womp that says whose connection it wants', () => {
+  it('gets one for that person', async () => {
+    const url = authorizeUrl({ login_hint: ada.user.id });
+    assert.equal((await visit(url)).status, 200);
+    assert.ok(answerOf(await decide('connect', { url })).get('code'));
+  });
+
+  it('gets none of someone else who is signed in, with or without a page', async () => {
+    const bob = signIn(t);
+    for (const isPartOfWompLand of [false, true]) {
+      change(reader, { isPartOfWompLand });
+      for (const prompt of ['', 'none']) {
+        const url = authorizeUrl({ login_hint: ada.user.id, prompt });
+        const answer = answerOf(await visit(url, bob.cookie));
+        assert.equal(answer.get('error'), 'account_selection_required');
+      }
+    }
+  });
+});
+
+describe('an app that is part of WompLand', () => {
+  const both = 'openid offline_access opmlwomp.titles.read tubewomp.titles.read';
+
+  beforeEach(() => change(reader, { isPartOfWompLand: true }));
+
+  /** Connects without a page, and returns the connection's refresh token. */
+  async function connectUnasked(scope = both): Promise<string> {
+    const code = answerOf(await visit(authorizeUrl({ scope, prompt: 'none' }))).get('code');
+    const { body } = await redeem(code ?? assert.fail('no code'));
+    assert.match(String(body['scope']), /offline_access/);
+    return String(body['refresh_token']);
+  }
+
+  it('connects without the connect page', async () => {
+    const answer = answerOf(await visit(authorizeUrl()));
+    assert.ok(answer.get('code'));
+    assert.equal(t.store.connections.listFor(ada.user.id).length, 0);
+    assert.equal((await redeem(answer.get('code')!)).status, 200);
+    assert.equal(t.store.connections.listFor(ada.user.id).length, 1);
+  });
+
+  it('gets a code with prompt=none, and a connection that works', async () => {
+    assert.equal((await useConnection(await connectUnasked())).status, 200);
+  });
+
+  it('gets a scope that an admin approves later in the connection it has', async () => {
+    change(reader, { mayAskFor: ['opmlwomp.titles.read'], isPartOfWompLand: true });
+    const token = await connectUnasked();
+    await assertRefused(useConnection(token, TUBE), 'invalid_scope');
+    change(reader, { isPartOfWompLand: true });
+    const { status, body } = await useConnection(token, TUBE);
+    assert.deepEqual([status, body['scope']], [200, 'tubewomp.titles.read']);
+  });
+
+  it('gets the same for a connection from before it was part of WompLand', async () => {
+    change(reader, {});
+    const token = await connect();
+    await assertRefused(useConnection(token, TUBE), 'invalid_scope');
+    change(reader, { isPartOfWompLand: true });
+    assert.equal((await useConnection(token, TUBE)).status, 200);
+  });
+
+  it('loses a scope at once when an admin takes it away', async () => {
+    const token = await connectUnasked();
+    change(reader, { mayAskFor: ['opmlwomp.titles.read'], isPartOfWompLand: true });
+    await assertRefused(useConnection(token, TUBE), 'invalid_scope');
+  });
+
+  it('gets nothing for someone who may not use it', async () => {
+    const token = await connectUnasked();
+    change(reader, { access: { kind: 'groups', groupIds: [] }, isPartOfWompLand: true });
+    await assertRefused(useConnection(token));
+    assert.equal(answerOf(await visit(authorizeUrl())).get('error'), 'access_denied');
+  });
+
+  it('is not under Connected apps, while other apps are', async () => {
+    await connectUnasked();
+    assert.doesNotMatch(await (await visit('/account')).text(), /Connected apps/);
+    change(reader, {});
+    assert.match(await (await visit('/account')).text(), /Connected apps[\s\S]*ReaderWomp/);
+  });
+});

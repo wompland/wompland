@@ -73,7 +73,8 @@ describe('ReaderWomp', () => {
       RIVERWOMP_URL: await freeAddress(),
     });
     const setup = await ada.browser.open(address);
-    assert.equal(setup.url.href, `${address}/setup`);
+    assert.equal(setup.url.href, `${address}/setup?connect=needs-person`);
+    assert.match(setup.body, /asks if you agree[\s\S]*>Connect</);
     const question = await ada.browser.open(`${address}/auth/connect?return_to=/setup`);
     assert.match(question.body, /Connect ReaderWomp\?/);
     const chooseList = await ada.agree(question);
@@ -83,6 +84,34 @@ describe('ReaderWomp', () => {
     const last = await ada.browser.submit(`${address}/setup/new-list`, { title: 'My feeds' });
     assert.match(last.body, /cannot let RiverWomp read the list[\s\S]*RiverWomp: read your rivers/);
     assert.match((await ada.browser.open(opmlWomp.address)).body, /My feeds/);
+  });
+
+  it('asks a new person only which list to read when it is part of WompLand', async () => {
+    const { opmlWomp, readerWomp } = await addAllThree();
+    await ada.makePartOfWompLand(readerWomp);
+    const setup = await ada.browser.open(readerWomp.address);
+    assert.equal(setup.url.href, `${readerWomp.address}/setup`);
+    assert.match(setup.body, /1\. Choose your list[\s\S]*You have no lists yet/);
+    assert.doesNotMatch(setup.body, /connect/i);
+    const reader = await ada.browser.submit(`${readerWomp.address}/setup/new-list`, {
+      title: 'My feeds',
+    });
+    assert.match(reader.body, /id="posts"/);
+    assert.match((await ada.browser.open(opmlWomp.address)).body, /My feeds/);
+    assert.doesNotMatch((await ada.account()).body, /Connected apps/);
+  });
+
+  it('stays connected, unseen, for someone who connected before it was part of WompLand', async () => {
+    const { readerWomp } = await addAllThree();
+    const { address } = readerWomp;
+    await ada.agree(await ada.browser.open(`${address}/auth/connect?return_to=/setup`));
+    await ada.browser.submit(`${address}/setup/new-list`, { title: 'My feeds' });
+    assert.match((await ada.account()).body, /Connected apps/);
+    await ada.makePartOfWompLand(readerWomp);
+    assert.doesNotMatch((await ada.account()).body, /Connected apps/);
+    const reader = await ada.browser.open(address);
+    assert.equal(reader.url.href, `${address}/`);
+    assert.doesNotMatch(reader.body, /stopped working/);
   });
 
   it('keeps a private list and its river to the person, and takes only the river away again', async () => {

@@ -1,5 +1,6 @@
 export type OAuthErrorCode =
   | 'access_denied'
+  | 'account_selection_required'
   | 'consent_required'
   | 'invalid_request'
   | 'invalid_client'

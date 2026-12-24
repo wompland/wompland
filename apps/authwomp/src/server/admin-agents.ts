@@ -59,6 +59,7 @@ export function adminAgentRoutes({ store, agentDocuments }: AppDeps): Hono<Admin
         access: values.access,
         mayAskFor: values.mayAskFor,
         mayConnect: false,
+        isPartOfWompLand: false,
         createdBy: user.id,
       });
       return c.redirect(adminPathOf(agent));

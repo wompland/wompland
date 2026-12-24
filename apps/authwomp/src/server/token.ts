@@ -6,7 +6,7 @@ import { isAgent } from '../core/agent.ts';
 import type { Client } from '../core/client.ts';
 import { allowedScopes, authenticateClient } from '../core/client.ts';
 import type { Connection } from '../core/connection.ts';
-import { CONNECT_SCOPE } from '../core/connection.ts';
+import { CONNECT_SCOPE, scopesOf } from '../core/connection.ts';
 import { OAuthError } from '../core/errors.ts';
 import type { Proof } from '../core/client-authentication.ts';
 import { verifyPkce } from '../core/pkce.ts';
@@ -169,7 +169,7 @@ async function tokenFromConnection(
     throw new OAuthError('invalid_grant', 'The refresh token is not yours, or no longer allowed.');
   }
   const user = authorizedUser(deps, client, connection);
-  const { wompScopes } = connection;
+  const wompScopes = scopesOf(connection, client);
   const request = { client, resources: resource, scope };
   const token = await tokenForPerson(deps, request, { user, wompScopes });
   deps.store.connections.recordUse(connection);

@@ -1,8 +1,7 @@
 import { html } from 'hono/html';
 
 import { isHiddenFrom, listPageUrl, type ListsProblem, type ListSummary } from '../opml-lists.ts';
-import { missingFrom } from '../permissions.ts';
-import type { Connection, LinkedRiver } from '../setup.ts';
+import { isComplete, type Connection, type LinkedRiver } from '../setup.ts';
 import { apps, type AppsProps } from './app-passwords.ts';
 import { countFeeds } from './counts.ts';
 import { pageHeading } from './heading.ts';
@@ -35,11 +34,7 @@ export function settingsPage(props: SettingsProps): Html {
         <h2 class="text-h3 mb-3 font-bold">Your list</h2>
         ${props.list === undefined ? noList() : linkedList(props.list, props)}
       </section>
-      ${props.sync && posts(props.sync)} ${apps(props.apps)}
-      <section class="border-base-content border-2 p-6">
-        <h2 class="text-h3 mb-3 font-bold">Connection</h2>
-        ${connectionState(props)}
-      </section>`,
+      ${props.sync && posts(props.sync)} ${apps(props.apps)} ${connection(props)}`,
   );
 }
 
@@ -104,30 +99,29 @@ function details({ id, title, url, feedCount }: ListSummary, opmlWompUrl: string
     <p class="text-small mb-5 text-(--muted)">${countFeeds(feedCount)}, at ${url}</p>`;
 }
 
-function connectionState({ list, connection, issuer }: SettingsProps): Html {
+/** Only for a connection that ReaderWomp could not get or renew by itself. */
+function connection({ list, connection, issuer }: SettingsProps): Html | undefined {
   const hasEnded = list !== undefined && 'problem' in list && list.problem === 'disconnected';
-  const isComplete = connection !== undefined && missingFrom(connection.scopes).length === 0;
-  return html`<p class="mb-5">${stateText(connection, hasEnded)}</p>
+  if (isComplete(connection) && !hasEnded) return undefined;
+  const { text, button } = whatConnectingTakes(connection, hasEnded);
+  return html`<section class="border-base-content border-2 p-6">
+    <h2 class="text-h3 mb-3 font-bold">Connection</h2>
+    <p class="mb-5">${text}</p>
     <div class="flex flex-wrap items-center gap-6">
-      <a
-        class="btn ${isComplete && !hasEnded ? 'btn-outline' : 'btn-primary'}"
-        href="/auth/connect?return_to=%2Fsettings"
-        >${connection === undefined ? 'Connect' : 'Connect again'}</a
-      >
+      <a class="btn btn-primary" href="/auth/connect?return_to=%2Fsettings">${button}</a>
       <a class="link" href="${issuer}/account">Your AuthWomp account</a>
-    </div>`;
+    </div>
+  </section>`;
 }
 
-function stateText(connection: Connection | undefined, hasEnded: boolean): Html {
-  if (connection === undefined) return html`ReaderWomp is not connected.`;
-  if (hasEnded)
-    return html`The connection has ended. Connect again to go on with your list and your apps.`;
-  const day = connection.connectedAt.toISOString().slice(0, 10);
-  const since = html`Connected since <time datetime="${day}">${day}</time>.`;
-  if (missingFrom(connection.scopes).length > 0) {
-    return html`${since} This connection cannot do everything that ReaderWomp needs. When it is
-    approved, you have to connect again.`;
+function whatConnectingTakes(connection: Connection | undefined, hasEnded: boolean) {
+  if (connection === undefined) {
+    return { text: 'ReaderWomp is not connected.', button: 'Connect' };
   }
-  return html`${since} ReaderWomp can use OpmlWomp and RiverWomp for you, also while you are away.
-  To end that, disconnect it on your AuthWomp account page.`;
+  if (hasEnded) {
+    const text = 'The connection has ended. Connect again to go on with your list and your apps.';
+    return { text, button: 'Connect again' };
+  }
+  const text = 'ReaderWomp may not do everything yet that it needs to. Try again once it may.';
+  return { text, button: 'Try again' };
 }

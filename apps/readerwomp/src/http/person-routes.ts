@@ -9,7 +9,7 @@ import { ListsError } from '../opml-lists.ts';
 import { CONNECTION_SCOPES, missingFrom } from '../permissions.ts';
 import { personId } from '../person.ts';
 import { RiverError } from '../rivers.ts';
-import { nextStep, type Connection, type Setup } from '../setup.ts';
+import { isComplete, nextStep, type Connection, type Setup } from '../setup.ts';
 import { MAX_NAME_LENGTH, newPasswordPage, type AppSignIn } from '../ui/app-passwords.ts';
 import { Calendar } from '../ui/calendar.ts';
 import type { Html } from '../ui/layout.ts';
@@ -26,14 +26,17 @@ import { settingsPage, type ListState } from '../ui/settings.ts';
 import {
   chooseListPage,
   connectPage,
+  connectProblemPage,
   followListPage,
   listsUnavailablePage,
   type ChooseListProps,
 } from '../ui/setup.ts';
 import type { AppDeps } from './app.ts';
+import { connectFailureOf } from './connect-failure-of.ts';
 import { formText } from './form-text.ts';
 import { listsProblemOf } from './lists-problem-of.ts';
 import { pageCsp, setPageHeaders } from './page-headers.ts';
+import { syncAfterConnecting } from './sync-after-connecting.ts';
 import { syncForAWhile } from './sync-for-a-while.ts';
 import { syncStatusOf } from './sync-status-of.ts';
 import { timeZoneOf } from './time-zone.ts';
@@ -47,7 +50,7 @@ type Status = 200 | 400 | 404 | 409 | 503;
 
 /** What a signed-in person sees besides their posts: setup, where they land after it, and settings. */
 export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
-  const { store, config, opmlLists, following, syncs, clock } = deps;
+  const { store, config, signIn, opmlLists, following, syncs, clock } = deps;
   const { setups, appPasswords } = store;
   const { issuer } = config.signIn;
   const { opmlWompUrl, riverWompUrl } = config;
@@ -64,11 +67,28 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
     c: PersonContext,
     connection: Connection | undefined,
   ): Html | undefined => {
-    const problem = connectProblemOf(c);
-    if (problem !== undefined && problem !== 'not-allowed') return connectProblemNotice(problem);
-    const allowed = problem === 'not-allowed' ? [] : (connection?.scopes ?? CONNECTION_SCOPES);
+    const failure = connectFailureOf(c);
+    if (failure !== undefined) return connectProblemNotice(failure);
+    const allowed =
+      connectProblemOf(c) === 'not-allowed' ? [] : (connection?.scopes ?? CONNECTION_SCOPES);
     const missing = missingFrom(allowed);
     return missing.length === 0 ? undefined : notAllowedNotice(missing, issuer);
+  };
+
+  /**
+   * Gets a new connection in place of one that has ended, and comes back to choosing a list with
+   * the title that was typed. When that did not work, the page says why.
+   */
+  const reconnect = async (
+    c: PersonContext,
+    connection: Connection,
+    title?: string,
+  ): Promise<Response> => {
+    const typed = title === undefined ? '' : `?${new URLSearchParams({ title }).toString()}`;
+    const connecting = await signIn.connectSilently(c, `/setup${typed}`);
+    if (connecting) return connecting;
+    const ended = notice(listsProblemText('disconnected'));
+    return page(c, connectProblemPage(html`${ended} ${connectionNotice(c, connection)}`));
   };
 
   const showLists = async (
@@ -83,10 +103,10 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
       return page(c, chooseListPage(shown), status);
     } catch (error) {
       const problem = listsProblemOf(error);
+      if (problem === 'disconnected') return reconnect(c, connection, props.title);
       const text = notice(listsProblemText(problem));
-      return problem === 'unavailable'
-        ? page(c, listsUnavailablePage(text), 503)
-        : page(c, connectPage(text));
+      if (problem === 'unavailable') return page(c, listsUnavailablePage(text), 503);
+      return page(c, connectProblemPage(text));
     }
   };
 
@@ -103,14 +123,19 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
   /** The last step as a page, with why it did not work if it was just tried. */
   const showFollowing = async (c: PersonContext, problem?: FollowProblem): Promise<Response> => {
     const setup = setupOf(c);
+    // After a failure nobody should wait for another answer of OpmlWomp.
+    const list = problem === undefined ? await linkedList(setup) : undefined;
+    const hasEnded = problem?.hasEnded || isDisconnected(list);
+    const connecting = hasEnded && (await signIn.connectSilently(c, '/setup'));
+    if (connecting) return connecting;
     const missing = connectionNotice(c, setup.connection);
+    const ended = problem === undefined && hasEnded && notice(listsProblemText('disconnected'));
     const props = {
-      // After a failure nobody should wait for another answer of OpmlWomp.
-      list: problem === undefined ? await linkedList(setup) : undefined,
+      list,
       // The missing permissions say the same as a refusal, and name them.
-      notice: html`${problem?.isRefusal && missing ? '' : problem?.notice} ${missing}`,
+      notice: html`${problem?.isRefusal && missing ? '' : problem?.notice} ${ended} ${missing}`,
       isFollowed: setup.river !== undefined,
-      needsConnecting: problem?.needsConnecting || missing !== undefined,
+      needsConnecting: hasEnded || problem?.isRefusal || missing !== undefined,
     };
     return page(c, followListPage(props), problem === undefined ? 200 : 503);
   };
@@ -122,7 +147,7 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
       const listError = await following.start(person);
       if (listError !== undefined) {
         const unread = listUnreadNotice(listError, issuer);
-        return showFollowing(c, { notice: unread, needsConnecting: false, isRefusal: false });
+        return showFollowing(c, { notice: unread, hasEnded: false, isRefusal: false });
       }
     } catch (error) {
       return showFollowing(c, followProblemOf(error));
@@ -156,17 +181,24 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
   /** The reader answers this for everyone who has set ReaderWomp up. */
   routes.get('/', (c) => c.redirect('/setup'));
 
-  routes.get('/setup', (c) => {
+  routes.get('/setup', async (c) => {
     const setup = setupOf(c);
     const { connection } = setup;
     const step = nextStep(setup);
     if (step === undefined) return c.redirect('/');
+    const connecting = !isComplete(connection) && (await signIn.connectSilently(c));
+    if (connecting) return connecting;
     if (step === 'connect' || connection === undefined) {
-      return page(c, connectPage(connectionNotice(c, connection)));
+      const problem = connectionNotice(c, connection);
+      return page(c, problem === undefined ? connectPage() : connectProblemPage(problem));
     }
     if (step === 'follow-list') return showFollowing(c);
     const left = unlinkNotice(c);
-    return showLists(c, connection, left && { notice: left });
+    const title = c.req.query('title');
+    return showLists(c, connection, {
+      ...(left === undefined ? {} : { notice: left }),
+      ...(title === undefined ? {} : { title }),
+    });
   });
 
   routes.post('/setup/river', follow);
@@ -181,6 +213,7 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
         setups.linkList(personOf(c), id);
       } catch (error) {
         const problem = listsProblemOf(error);
+        if (problem === 'disconnected') return reconnect(c, connection);
         const status = problem === 'no-such-list' ? 404 : 503;
         return showLists(c, connection, { status, notice: notice(listsProblemText(problem)) });
       }
@@ -197,6 +230,7 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
         setups.linkList(personOf(c), id);
       } catch (error) {
         const problem = listsProblemOf(error);
+        if (problem === 'disconnected') return reconnect(c, connection, title);
         const text = listsProblemText(problem);
         if (problem === 'title-taken' || problem === 'title-refused') {
           const status = problem === 'title-taken' ? 409 : 400;
@@ -217,10 +251,15 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
   const showSettings = async (c: PersonContext, { needsName = false } = {}) => {
     const setup = setupOf(c);
     const { connection } = setup;
+    const list = await linkedList(setup);
+    const canConnect = !needsName && (!isComplete(connection) || isDisconnected(list));
+    const connecting = canConnect && (await signIn.connectSilently(c));
+    if (connecting) return connecting;
+    await syncAfterConnecting(store, syncs, personOf(c));
     return page(
       c,
       settingsPage({
-        list: await linkedList(setup),
+        list,
         river: setup.river,
         sync: setup.river && syncStatusOf(store, personOf(c), config),
         connection,
@@ -261,9 +300,15 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
   return routes;
 }
 
+/** Whether the list could not be read because the connection has ended. */
+function isDisconnected(list: ListState | undefined): boolean {
+  return list !== undefined && 'problem' in list && list.problem === 'disconnected';
+}
+
 interface FollowProblem {
   notice: Html;
-  needsConnecting: boolean;
+  /** Whether the connection has ended. */
+  hasEnded: boolean;
   /** Whether AuthWomp does not allow it. */
   isRefusal: boolean;
 }
@@ -274,7 +319,9 @@ function followProblemOf(error: unknown): FollowProblem {
   log.error('A list could not be followed', error);
   const text =
     error instanceof RiverError ? riverProblemText(error.problem) : listsProblemText(error.problem);
-  const isRefusal = error.problem === 'not-allowed';
-  const needsConnecting = isRefusal || error.problem === 'disconnected';
-  return { notice: notice(text), needsConnecting, isRefusal };
+  return {
+    notice: notice(text),
+    hasEnded: error.problem === 'disconnected',
+    isRefusal: error.problem === 'not-allowed',
+  };
 }

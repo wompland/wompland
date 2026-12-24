@@ -87,7 +87,9 @@ export function googleReaderRoutes(deps: GoogleReaderDeps): Hono<AppEnv> {
     if (error instanceof UnreadChangeError) return c.text(UNREAD_CHANGE, 503);
     if (error instanceof ListsError) {
       log.error('An app could not change a list', error);
-      return c.text(listsProblemText(error.problem), error.problem === 'unavailable' ? 503 : 409);
+      const text = listsProblemText(error.problem);
+      if (error.problem === 'disconnected') return c.text(`${text} ${OPEN_IN_BROWSER}`, 409);
+      return c.text(text, error.problem === 'unavailable' ? 503 : 409);
     }
     log.error(`${c.req.method} ${c.req.path} failed`, error);
     return c.text('Internal server error.', 500);
@@ -259,6 +261,9 @@ const PROBLEM_TEXT: Record<AccessProblem, string> = {
   refused: 'AuthWomp no longer lets ReaderWomp in for you. Open ReaderWomp to see what to do.',
   'not-ready': 'Your feeds are not here yet. Open ReaderWomp and finish setting it up.',
 };
+
+/** Opening it gets a new connection. */
+const OPEN_IN_BROWSER = 'Open ReaderWomp in a browser to go on.';
 
 const UNREAD_CHANGE = 'OpmlWomp saved this, but ReaderWomp could not read the list after that.';
 

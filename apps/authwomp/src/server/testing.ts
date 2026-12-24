@@ -188,6 +188,7 @@ export function registerClient(
         : { kind: 'public' },
     mayAskFor: [],
     mayConnect: false,
+    isPartOfWompLand: false,
     access: { kind: 'everyone' },
     createdBy: t.store.accounts.create({ name: 'Admin', isAdmin: true }).id,
     ...settings,

@@ -179,6 +179,7 @@ interface Client {
   api?: ClientApi; // which womp API it is, and the address tokens name
   mayAskFor: WompScope[]; // at other womps; empty for a public client that is not an agent
   mayConnect: boolean; // whether people can connect it; false for a public client
+  isPartOfWompLand: boolean; // connects without asking; only an admin sets it
   createdBy: UserId;
   createdAt: string;
 }
@@ -202,7 +203,7 @@ interface AuthorizationRequest {
   redirectUri: string;
   scopes: Scope[]; // always includes 'openid'
   wompScopes: WompScope[]; // what it asks to do at other womps, allowed or not
-  connects: boolean; // asks for a connection, so the connect page is shown
+  connects: boolean; // asks for a connection, so the connect page may be shown
   state?: string;
   nonce?: string;
   codeChallenge: string; // S256 only
@@ -331,10 +332,18 @@ AuthWomp](../../docs/app-registration.md) has the whole design. In short:
 A sign-in's refresh token lasts 30 days. An app that works for a person while they
 are away, such as one that syncs in the background, asks for `offline_access` too.
 When an admin has ticked "May keep a connection" and the app gets at least one womp
-scope, `/authorize` shows a page that says what the app will be able to do. **Connect**
+scope, `/authorize` starts a connection.
+
+For an app that an admin has made "Part of WompLand", it answers with a code at once, because
+[WompLand is one app](../../docs/authorization.md#one-app-with-different-parts). `/token` gives
+its connections every scope that is approved now, and `/account` does not list them.
+
+For any other app it first shows a page that says what the app will be able to do. **Connect**
 posts back to the same `/authorize` URL, which is checked again and answered with a
-code, or with the page again when the person or the scopes are not the ones it showed. **Cancel** answers `access_denied`. For any other app `offline_access` is left
-out and the sign-in goes on as usual.
+code, or with the page again when the person or the scopes are not the ones it showed. **Cancel** answers `access_denied`.
+
+When the app may not keep a connection, or gets no womp scope, `offline_access` is left out and
+the sign-in goes on as usual.
 
 The code starts a connection in place of a sign-in refresh token. It has no expiry
 and its refresh token, stored hashed, stays the same. There is one for each person
@@ -380,7 +389,7 @@ An agent is an outside app, such as Claude, that a person connects to a womp's M
   `/account/welcome?return_to=<this /authorize URL>` (see
   [Finishing an account](#finishing-an-account)). Otherwise it issues a
   code. Registered clients are first-party, so a sign-in has no consent screen.
-  Only a [connection](#connections) and an [agent](#agents) ask first. Every redirect back to a client has
+  Only an [agent](#agents) and the [connection](#connections) of an app that is not part of WompLand ask first. Every redirect back to a client has
   `iss` (RFC 9207).
   `prompt=none` never shows a page (see [Silent sign-in](#silent-sign-in)).
   Other `prompt` values, such as `login` and `consent`, are ignored.
@@ -417,7 +426,7 @@ An agent is an outside app, such as Claude, that a person connects to a womp's M
   - `/authorize` keeps the person scopes that a sign-in asks for, also those the app may
     not have, so that a missing setting never stops people from signing in. `/token`
     refuses them until an admin allows them, which then needs no new sign-in. A
-    connection keeps only what its page named.
+    connection keeps only what its page named, unless the app is part of WompLand.
   - ID tokens and these are signed with the same key. The `typ` header tells them
     apart, and `/end-session` accepts only an ID token as a hint.
 - **Apps** (`GET /apps`, named by `wompland_apps_endpoint` in discovery) is not
@@ -506,7 +515,7 @@ one of:
 | No session, or the session's account is blocked           | `error=login_required`                     |
 | Signed in, but the account is missing a username or email | `error=interaction_required`               |
 | Signed in, but not allowed to use the client              | `error=access_denied`, as without `prompt` |
-| Asks for a connection                                     | `error=consent_required`                   |
+| Asks for a connection, and is not part of WompLand        | `error=consent_required`                   |
 | Any other request error, such as bad PKCE parameters      | the same error as without `prompt`         |
 | `prompt` names `none` with another value                  | `error=invalid_request`                    |
 

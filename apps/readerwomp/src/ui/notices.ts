@@ -21,26 +21,30 @@ export function notAllowedNotice(missing: string[], issuer: string): Html {
       </ul>
       <p>
         An admin of AuthWomp can approve it on ReaderWomp’s page at
-        <a class="link" href="${issuer}/admin">${issuer}/admin</a>. Then connect again here. When
-        that page does not offer it, AuthWomp, OpmlWomp or RiverWomp needs an update first, by
-        whoever runs them.
+        <a class="link" href="${issuer}/admin">${issuer}/admin</a>. Then try again here. When that
+        page does not offer it, AuthWomp, OpmlWomp or RiverWomp needs an update first, by whoever
+        runs them.
       </p>`,
   );
 }
 
-const CONNECT_PROBLEM_TEXT: Record<Exclude<ConnectProblem, 'not-allowed'>, string> = {
+/** The problems that say nothing about what is allowed. */
+export type ConnectFailure = Exclude<ConnectProblem, 'not-allowed' | 'needs-person'>;
+
+const CONNECT_PROBLEM_TEXT: Record<ConnectFailure, string> = {
   cancelled: 'You did not connect ReaderWomp, so nothing has changed.',
   'other-person':
-    'You agreed at AuthWomp as someone other than the person signed in here, so nothing has changed. Sign out, sign in as the account you want, and connect again.',
-  failed: 'AuthWomp could not finish the connection. Try again in a moment.',
+    'You are signed in to AuthWomp as someone other than the person signed in here, so nothing has changed. Sign out, and sign in as the account you want.',
+  failed:
+    'ReaderWomp could not get access to OpmlWomp and RiverWomp from AuthWomp. Try again in a moment.',
 };
 
-export function connectProblemNotice(problem: Exclude<ConnectProblem, 'not-allowed'>): Html {
+export function connectProblemNotice(problem: ConnectFailure): Html {
   return notice(CONNECT_PROBLEM_TEXT[problem]);
 }
 
 const LISTS_PROBLEM_TEXT: Record<ListsProblem, string> = {
-  disconnected: 'ReaderWomp’s connection has ended. Connect it again to go on.',
+  disconnected: 'ReaderWomp’s connection has ended.',
   'not-allowed':
     'AuthWomp does not let ReaderWomp use OpmlWomp for you. An admin of AuthWomp can allow that, for ReaderWomp and for your account.',
   'no-such-list': 'That list is no longer in OpmlWomp.',

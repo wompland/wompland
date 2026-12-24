@@ -16,6 +16,7 @@ import {
   checkboxValues,
   parseAccess,
   parseClientName,
+  partOfWompLandField,
 } from './admin-form.ts';
 import type { ClientSettings } from './store/clients.ts';
 import type { Store } from './store/store.ts';
@@ -34,6 +35,7 @@ const clientFormSchema = z.object({
   api_address: z.string().trim().default(''),
   scopes: checkboxValues,
   may_connect: z.literal('on').optional(),
+  ...partOfWompLandField,
 });
 
 const NEW_CLIENT: ClientFormValues = {
@@ -47,6 +49,7 @@ const NEW_CLIENT: ClientFormValues = {
   apiAddress: '',
   mayAskFor: [],
   mayConnect: false,
+  isPartOfWompLand: false,
 };
 
 export function adminClientRoutes(store: Store): Hono<AdminEnv> {
@@ -157,6 +160,7 @@ async function clientForm(c: Context, store: Store): Promise<ClientFormValues> {
     apiAddress: form.api_address,
     mayAskFor: form.scopes.filter(isWompScope),
     mayConnect: form.may_connect === 'on',
+    isPartOfWompLand: form.part_of_wompland === 'on',
   };
 }
 
@@ -174,6 +178,7 @@ function parseClientForm(values: ClientFormValues): TypedSettings {
     api: parseApi(values),
     mayAskFor: values.mayAskFor,
     mayConnect: values.mayConnect,
+    isPartOfWompLand: values.isPartOfWompLand,
   };
 }
 
@@ -207,6 +212,7 @@ function formValuesOf(client: Client): ClientFormValues {
     apiAddress: client.api?.address ?? '',
     mayAskFor: client.mayAskFor,
     mayConnect: client.mayConnect,
+    isPartOfWompLand: client.isPartOfWompLand,
   };
 }
 
