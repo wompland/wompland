@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -37,6 +37,22 @@ describe('the packages of a site', () => {
     assert.equal(await installs(), false);
     write({ 'package-lock.json': `${SITE_FILES['package-lock.json']}\n` });
     assert.equal(await installs(), true);
+  });
+
+  it('bring the lockfile up to date when package.json changed without it', async () => {
+    const workspaceDir = mkdtempSync(join(tmpdir(), 'sitewomp-'));
+    const folder = join(workspaceDir, BLOG);
+    const manifest = JSON.parse(SITE_FILES['package.json']) as object;
+    writeFiles(folder, {
+      ...SITE_FILES,
+      'local/package.json': '{"name":"local","version":"1.0.0"}',
+      'package.json': JSON.stringify({ ...manifest, dependencies: { local: 'file:local' } }),
+    });
+    const build = () => buildSite(ORDER, { workspaceDir, end: endGroup });
+    const first = await build();
+    assert.equal(first.works, true, first.log);
+    assert.match(readFileSync(join(folder, 'package-lock.json'), 'utf8'), /"local"/);
+    assert.doesNotMatch((await build()).log, /npm (ci|install)/);
   });
 });
 
