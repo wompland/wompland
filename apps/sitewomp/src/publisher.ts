@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { log } from '@wompland/telemetry';
 
 import type { Builder } from './builder/builder.ts';
@@ -6,10 +7,12 @@ import { realFolderIn, refuseNestedRepository, type Folders } from './folders.ts
 import type { SiteGit } from './git.ts';
 import type { LiveSites } from './live-sites.ts';
 import type { Releases } from './releases.ts';
-import { readSiteConfig } from './site-config.ts';
+import { outputOf, readSiteConfig, USUAL_OUTPUT } from './site-config.ts';
 import { SiteProblem } from './site-problem.ts';
 import type { ReleaseId, Site, SiteName } from './site.ts';
 import { Turns } from './turns.ts';
+
+const POLL_MS = 100;
 
 export interface PublisherDeps {
   sites: Sites;
@@ -38,7 +41,7 @@ export class Publisher {
 
   /** Shows every site as it was, and finishes what a restart cut short. */
   async start(): Promise<void> {
-    const { sites, releases, live, gitOf } = this.#deps;
+    const { sites, releases, live, builder, gitOf } = this.#deps;
     for (const { name, liveRelease } of sites.all()) {
       if (liveRelease === undefined) continue;
       try {
@@ -48,6 +51,10 @@ export class Publisher {
       }
     }
     for (const site of sites.all()) await gitOf(site).unlock();
+    // A build from before a restart can still run, and nothing may touch its workspace until it ends.
+    void this.#workspaces
+      .take(() => builder.idle())
+      .catch((error: unknown) => log.error('The builder did not say when it is idle', error));
     void this.#work();
     for (const site of sites.all()) void this.#push(site.name);
   }
@@ -55,6 +62,21 @@ export class Publisher {
   /** Whether a build or an update is still to come. */
   isBusy({ name, savedAt, builtAt }: Site): boolean {
     return savedAt > builtAt || this.#updating.has(name);
+  }
+
+  /** The site once nothing is left to build, or as it is after `withinMs`. */
+  async settled(name: SiteName, withinMs: number): Promise<Site | undefined> {
+    const giveUpAt = Date.now() + withinMs;
+    for (;;) {
+      const site = this.#deps.sites.get(name);
+      if (site === undefined || !this.isBusy(site) || Date.now() >= giveUpAt) return site;
+      await delay(POLL_MS);
+    }
+  }
+
+  /** Runs `work` in the folder of a site. No build runs until it is done. */
+  withWorkspace<T>(site: Site, work: (folder: string) => Promise<T>): Promise<T> {
+    return this.#workspaces.take(async () => work(await this.#workspaceOf(site)));
   }
 
   /** Builds what is in the workspace. `author` is whose changes those are. */
@@ -99,8 +121,8 @@ export class Publisher {
       for (;;) {
         const toBuild = sites.nextToBuild();
         const toCommit = toBuild === undefined ? sites.nextToCommit() : undefined;
-        if (toBuild !== undefined) await this.#workspaces.take(() => this.#build(toBuild));
-        else if (toCommit !== undefined) await this.#commit(toCommit);
+        if (toBuild !== undefined) await this.#workspaces.take(() => this.#build(toBuild.name));
+        else if (toCommit !== undefined) await this.#commit(toCommit.name);
         else return;
       }
     } finally {
@@ -108,11 +130,14 @@ export class Publisher {
     }
   }
 
-  async #build(site: Site): Promise<void> {
+  async #build(name: SiteName): Promise<void> {
     const { sites, folders, builder } = this.#deps;
+    // A save that had its turn before this one is in this build too.
+    const site = sites.get(name);
+    if (site === undefined) return;
     try {
       const { build, output } = await this.#configOf(site);
-      const result = await builder({ site: site.name, build, output });
+      const result = await builder.build({ site: site.name, build, output });
       if (!result.works) return sites.buildFailed(site, result.log);
       await this.#switches.take(() => this.#release(site, output));
     } catch (error) {
@@ -133,20 +158,23 @@ export class Publisher {
     await releases.prune(site.name, release);
   }
 
-  async #commit(site: Site): Promise<void> {
+  async #commit(name: SiteName): Promise<void> {
     const { sites, gitOf } = this.#deps;
     try {
       await this.#workspaces.take(async () => {
+        // A save that had its turn before this one needs its build first.
+        const site = sites.ifNeedsCommit(name);
+        if (site === undefined) return;
         const { output } = await this.#configOf(site);
-        await refuseNestedRepository(await this.#workspaceOf(site), output);
+        await refuseNestedRepository(await this.#workspaceOf(site));
         await gitOf(site).commit(site.uncommittedBy.join(', '), output);
+        sites.committed(site);
       });
-      sites.committed(site);
     } catch (error) {
-      this.#keepProblem(site.name, error);
+      this.#keepProblem(name, error);
       return;
     }
-    void this.#push(site.name);
+    void this.#push(name);
   }
 
   /** Sends what the repository does not have. If it has newer commits, those come in first. */
@@ -184,14 +212,12 @@ export class Publisher {
       let hasEdits = false;
       if (await git.hasFiles()) {
         // A site that cannot say what its output is can still get the change that repairs it.
-        const output = await this.#configOf(site).then(
-          (config) => config.output,
-          () => '_site',
-        );
-        await refuseNestedRepository(await this.#workspaceOf(site), output);
+        const workspace = await this.#workspaceOf(site);
+        const output = await outputOf(workspace);
+        await refuseNestedRepository(workspace);
         hasEdits = await git.bringIn(output, willChange);
       } else {
-        await git.bringIn('_site', willChange);
+        await git.bringIn(USUAL_OUTPUT, willChange);
       }
       // Someone changed files over SSH and did not build them. Those get a commit too.
       const isNobodys = hasEdits && site.uncommittedBy.length === 0;
@@ -213,8 +239,9 @@ export class Publisher {
   }
 }
 
-/** What the person can do something with: what git or the builder said, and not where in the code. */
+/** What the person can do something with. Other errors are in the log, and can name files of SiteWomp. */
 function messageOf(error: unknown): string {
-  const { stderr, message } = error as { stderr?: unknown; message?: unknown };
-  return typeof stderr === 'string' && stderr !== '' ? stderr.trim() : String(message);
+  if (error instanceof SiteProblem) return error.message;
+  const { stderr } = error as { stderr?: unknown };
+  return typeof stderr === 'string' && stderr !== '' ? stderr.trim() : 'SiteWomp had a problem.';
 }

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { after, describe, it } from 'node:test';
 
+import { builderApp } from '../src/builder/app.ts';
 import type { BuildOrder } from '../src/builder/build-order.ts';
 import { buildSite } from '../src/builder/build-site.ts';
 import { remoteBuilder } from '../src/builder/builder.ts';
@@ -38,6 +40,52 @@ describe('the packages of a site', () => {
     write({ 'package-lock.json': `${SITE_FILES['package-lock.json']}\n` });
     assert.equal(await installs(), true);
   });
+
+  it('bring the lockfile up to date when package.json changed without it', async () => {
+    const workspaceDir = mkdtempSync(join(tmpdir(), 'sitewomp-'));
+    const folder = join(workspaceDir, BLOG);
+    const manifest = JSON.parse(SITE_FILES['package.json']) as object;
+    writeFiles(folder, {
+      ...SITE_FILES,
+      'local/package.json': '{"name":"local","version":"1.0.0"}',
+      'package.json': JSON.stringify({ ...manifest, dependencies: { local: 'file:local' } }),
+    });
+    const build = () => buildSite(ORDER, { workspaceDir, end: endGroup });
+    const first = await build();
+    assert.equal(first.works, true, first.log);
+    assert.match(readFileSync(join(folder, 'package-lock.json'), 'utf8'), /"local"/);
+    assert.doesNotMatch((await build()).log, /npm (ci|install)/);
+  });
+
+  describe('with an npm that fails', () => {
+    const { PATH = '' } = process.env;
+    after(() => (process.env.PATH = PATH));
+
+    /** Builds with an npm whose `npm ci` runs `script`. */
+    async function buildWith(script: string) {
+      const folder = mkdtempSync(join(tmpdir(), 'sitewomp-'));
+      writeFiles(folder, { ...prefixed(SITE_FILES), 'bin/npm': fakeNpm(script) });
+      chmodSync(join(folder, 'bin/npm'), 0o755);
+      process.env.PATH = `${join(folder, 'bin')}:${PATH}`;
+      return buildSite(ORDER, { workspaceDir: folder, end: endGroup });
+    }
+    const prefixed = (files: Record<string, string>) =>
+      Object.fromEntries(Object.entries(files).map(([path, text]) => [`${BLOG}/${path}`, text]));
+    const fakeNpm = (script: string) => `#!/bin/sh\nif [ "$1" = ci ]; then ${script}; exit 1; fi\n`;
+
+    it('are installed also when it has much to say about the lockfile', async () => {
+      const result = await buildWith("echo 'npm error code EUSAGE'; seq 1 20000");
+      assert.equal(result.works, true, result.log);
+      assert.match(result.log, /\$ npm install/);
+    });
+
+    it('are not tried again when something else is wrong', async () => {
+      const result = await buildWith("echo 'npm error code E404'");
+      assert.equal(result.works, false);
+      assert.match(result.log, /E404/);
+      assert.doesNotMatch(result.log, /\$ npm install/);
+    });
+  });
 });
 
 describe('a builder', () => {
@@ -60,20 +108,33 @@ describe('a builder', () => {
   it('is waited for while it is not there', async () => {
     const port = await listen(0);
     servers.pop()?.close();
-    const result = remoteBuilder(`http://127.0.0.1:${port}`)(ORDER);
+    const result = remoteBuilder(`http://127.0.0.1:${port}`).build(ORDER);
     setTimeout(() => void listen(0, port), 700);
     assert.equal((await result).works, true);
   });
 
   it('gets a build again that its restart cut off', async () => {
     const port = await listen(1);
-    const result = await remoteBuilder(`http://127.0.0.1:${port}`)(ORDER);
+    const result = await remoteBuilder(`http://127.0.0.1:${port}`).build(ORDER);
     assert.equal(result.log, 'build 2');
+  });
+
+  it('says when it is idle, also when it runs a build that nobody waits for', async () => {
+    const workspaceDir = mkdtempSync(join(tmpdir(), 'sitewomp-'));
+    const done = join(workspaceDir, BLOG, 'done');
+    writeFiles(join(workspaceDir, BLOG), SITE_FILES);
+    const app = builderApp({ workspaceDir, end: endGroup });
+    const body = JSON.stringify({ ...ORDER, build: 'sleep 0.5; touch done' });
+    void app.request('/builds', { method: 'POST', body });
+    await delay(50);
+    assert.equal(await (await app.request('/idle')).text(), 'ok');
+    assert.equal(existsSync(done), true);
+    await remoteBuilder('http://127.0.0.1:9').idle();
   });
 
   it('does not get a build for ever that stops it each time', async () => {
     const port = await listen(100);
-    const result = remoteBuilder(`http://127.0.0.1:${port}`)(ORDER);
+    const result = remoteBuilder(`http://127.0.0.1:${port}`).build(ORDER);
     await assert.rejects(result, /stopped 3 times during this build/);
   });
 });

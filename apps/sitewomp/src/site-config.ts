@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { SiteProblem } from './site-problem.ts';
 
 export const CONFIG_FILE = 'wompland.json';
+export const USUAL_OUTPUT = '_site';
 const MAX_BYTES = 64 * 1024;
 
 /**
@@ -33,6 +34,16 @@ export function parseSiteConfig(text: string): SiteConfig {
   if (result.success) return result.data;
   const problems = result.error.issues.map(({ path, message }) => [...path, message].join(' '));
   throw new SiteProblem(`${CONFIG_FILE}: ${problems.join('. ')}.`);
+}
+
+/** The output folder, or the usual one for a site that cannot say it until someone repairs its config. */
+export async function outputOf(workspace: string): Promise<string> {
+  try {
+    return (await readSiteConfig(workspace)).output;
+  } catch (error) {
+    if (!(error instanceof SiteProblem)) throw error;
+    return USUAL_OUTPUT;
+  }
 }
 
 export async function readSiteConfig(workspace: string): Promise<SiteConfig> {

@@ -63,6 +63,16 @@ const MEANINGS: Record<PersonScope, ScopeMeaning & { kind: 'person' }> &
     kind: 'person',
     allows: 'See which of your OpmlWomp lists you read',
   },
+  'sitewomp.sites.read': {
+    destination: 'sitewomp',
+    kind: 'person',
+    allows: 'See your sites and read their files',
+  },
+  'sitewomp.sites.write': {
+    destination: 'sitewomp',
+    kind: 'person',
+    allows: 'Change and delete the files of your sites, and put that live',
+  },
   'riverwomp.lists.notify': {
     destination: 'riverwomp',
     kind: 'app',
@@ -75,6 +85,7 @@ export const DESTINATION_LABELS: Record<DestinationName, string> = {
   tubewomp: 'TubeWomp',
   riverwomp: 'RiverWomp',
   readerwomp: 'ReaderWomp',
+  sitewomp: 'SiteWomp',
 };
 
 export function isWompScope(name: string): name is WompScope {

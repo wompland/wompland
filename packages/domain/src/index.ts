@@ -358,7 +358,7 @@ export interface ClientPublicKey {
 }
 
 /** A womp that accepts tokens from other womps. */
-export type DestinationName = 'opmlwomp' | 'tubewomp' | 'riverwomp' | 'readerwomp';
+export type DestinationName = 'opmlwomp' | 'tubewomp' | 'riverwomp' | 'readerwomp' | 'sitewomp';
 
 /** What a womp may do at another one for a person. See docs/authorization.md. */
 export type PersonScope =
@@ -370,7 +370,9 @@ export type PersonScope =
   | 'riverwomp.list-uses.read'
   | 'riverwomp.rivers.read'
   | 'riverwomp.rivers.write'
-  | 'readerwomp.list-uses.read';
+  | 'readerwomp.list-uses.read'
+  | 'sitewomp.sites.read'
+  | 'sitewomp.sites.write';
 
 /** What a womp may do at another one as itself, which is never enough to read a person's data. */
 export type AppScope = 'opmlwomp.shared-lists.read' | 'riverwomp.lists.notify';

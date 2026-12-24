@@ -49,17 +49,27 @@ Do this once, before the first deploy.
 
 ## Adding a site
 
-The repository needs these in its root:
-
-- `wompland.json`, which names the build command and the output folder. See
-  [the site's config](../ARCHITECTURE.md#the-sites-config).
-- `package-lock.json`.
+The repository needs a `package.json`, and a `wompland.json` that names the build command and the
+output folder. See [the site's config](../ARCHITECTURE.md#the-sites-config).
 
 Then add the site:
 
 1. Open https://site.wompland.com and choose **Add a site**.
 2. Add the key that SiteWomp shows to the repository on GitHub, with **Allow write access** ticked.
 3. Choose **Get the files**. SiteWomp installs the packages, builds the site and puts it live.
+
+## Connecting an agent
+
+Claude and other agents can read and change sites at `https://site.wompland.com/mcp`.
+
+1. At https://auth.wompland.com/admin, open SiteWomp and approve that it is an API.
+2. Choose **Add an agent**, or open the agent if it is there already. Tick what it may do in SiteWomp.
+   `docs/agents.md` in the repository root has the addresses of Claude's documents.
+3. In Claude, add a connector with the address above, and agree to what AuthWomp shows. For Claude
+   Code, run `claude mcp add --transport http sitewomp https://site.wompland.com/mcp`.
+
+An agent that may change files can also change the build command, so it can run any program in the
+builder.
 
 ## Changing a site over SSH
 

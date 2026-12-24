@@ -1,7 +1,10 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 
-import type { LogTail } from './log-tail.ts';
+/** Where the output of a command goes. */
+export interface Log {
+  add: (text: string) => void;
+}
 
 export interface Command {
   line: string;
@@ -34,7 +37,7 @@ function endAll(target: number): void {
 /** Runs a command to its end, and nothing of it runs after that. Gives whether it worked. */
 export async function runCommand(
   { line, folder, timeoutMs }: Command,
-  log: LogTail,
+  log: Log,
   end: EndProcesses,
 ): Promise<boolean> {
   log.add(`$ ${line}\n`);
@@ -59,7 +62,10 @@ export async function runCommand(
   clearTimeout(timer);
   end(pid);
   await closed;
-  if (isLate) log.add(`\nStopped, because it took longer than ${timeoutMs / 1000} seconds.\n`);
+  if (isLate)
+    log.add(
+      `\nStopped, because it took longer than ${Math.round(timeoutMs / 100) / 10} seconds.\n`,
+    );
   else if (exitCode !== 0) log.add(`\nIt ended with exit code ${exitCode}.\n`);
   return exitCode === 0 && !isLate;
 }

@@ -43,6 +43,8 @@ describe('discovery', () => {
       'riverwomp.rivers.read',
       'riverwomp.rivers.write',
       'readerwomp.list-uses.read',
+      'sitewomp.sites.read',
+      'sitewomp.sites.write',
       'riverwomp.lists.notify',
     ]);
     assert.ok((body['claims_supported'] as string[]).includes('groups'));

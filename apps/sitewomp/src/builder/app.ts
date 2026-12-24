@@ -14,6 +14,11 @@ export function builderApp(options: BuilderOptions): Hono {
     const order = buildOrderSchema.parse(await c.req.json());
     return c.json(await turns.take(() => buildSite(order, options)));
   });
+  /** Answers when no build runs any more, also one that nobody waits for since SiteWomp restarted. */
+  app.get('/idle', async (c) => {
+    await turns.take(() => Promise.resolve());
+    return c.text('ok');
+  });
   app.onError((error, c) => {
     log.error('A build could not run', error);
     return c.text('The build could not run.', 500);

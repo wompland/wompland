@@ -38,12 +38,31 @@ export class Sites {
     return this.#first('SELECT * FROM sites WHERE name = ?', name);
   }
 
+  /** Someone else's site is as if it were not there. */
+  ownedBy(owner: PersonId, name: string): Site | undefined {
+    return this.#first('SELECT * FROM sites WHERE owner = ? AND name = ?', owner, name);
+  }
+
+  nameOwner(owner: PersonId, name: string): void {
+    this.#db.run(
+      'UPDATE sites SET owner_name = ? WHERE owner = ? AND owner_name IS NOT ?',
+      name,
+      owner,
+      name,
+    );
+  }
+
   nextToBuild(): Site | undefined {
     return this.#first('SELECT * FROM sites WHERE saved_at > built_at ORDER BY saved_at LIMIT 1');
   }
 
   nextToCommit(): Site | undefined {
     return this.#first(`SELECT * FROM sites WHERE ${NEEDS_COMMIT} ORDER BY saved_at LIMIT 1`);
+  }
+
+  /** The site as it is now, if it is still one that needs a commit. */
+  ifNeedsCommit(name: SiteName): Site | undefined {
+    return this.#first(`SELECT * FROM sites WHERE name = ? AND ${NEEDS_COMMIT}`, name);
   }
 
   /** Marks the site as needing a build. `author` is whose changes they are, if they need a commit. */
@@ -115,6 +134,7 @@ function toSite(row: Row): Site {
   return {
     name: row.name as SiteName,
     owner: row.owner as PersonId,
+    ownerName: (row.owner_name ?? undefined) as string | undefined,
     remote: row.remote as string,
     savedAt: row.saved_at as number,
     builtAt: row.built_at as number,

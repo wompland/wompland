@@ -39,11 +39,9 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
     return c.html(body, status);
   };
 
-  /** Someone else's site is as if it were not there. */
   const withSite = (handle: SiteHandler) => (c: PersonContext) => {
-    const name = parseSiteName(c.req.param('name') ?? '');
-    const site = name === undefined ? undefined : sites.get(name);
-    if (site === undefined || site.owner !== personIdOf(c.var.user.sub)) return c.notFound();
+    const site = sites.ownedBy(personIdOf(c.var.user.sub), c.req.param('name') ?? '');
+    if (site === undefined) return c.notFound();
     return handle(c, site);
   };
 
@@ -105,9 +103,8 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
   routes.post(
     '/sites/:name/build',
     withSite((c, site) => {
-      const { name, username } = c.var.user;
       // Before the first update there is nothing to build.
-      if (site.savedAt > 0) publisher.publish(site.name, name ?? username ?? 'SiteWomp');
+      if (site.savedAt > 0) publisher.publish(site.name, site.ownerName ?? 'SiteWomp');
       return backToSite(c, site);
     }),
   );

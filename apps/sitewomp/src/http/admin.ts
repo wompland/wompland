@@ -7,16 +7,18 @@ import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
 
 import type { Config } from '../config.ts';
+import { personIdOf } from '../site.ts';
 import { homePage } from '../ui/home.ts';
+import { answerAgent, type AgentDeps } from './mcp.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 import { siteRoutes, type SiteRoutesDeps } from './site-routes.ts';
 
 const MAX_BODY_BYTES = 16 * 1024;
 
 /** The part of the sign-in client the admin uses. */
-export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'signedIn'>;
+export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'requireAgentToken' | 'signedIn'>;
 
-export interface AdminDeps extends SiteRoutesDeps {
+export interface AdminDeps extends SiteRoutesDeps, AgentDeps {
   config: Pick<Config, 'signIn'>;
   signIn: SignIn;
   /** The built style sheet, script and brand files, served at /. */
@@ -35,7 +37,15 @@ export function createAdmin(deps: AdminDeps): Hono<OidcEnv> {
     setPageHeaders(c, HOMEPAGE_CSP);
     return c.html(homePage());
   });
+  app.all('/mcp', signIn.requireAgentToken(), (c) => answerAgent(c.req.raw, c.var.caller, deps));
   app.use(signIn.requireUser);
+  app.use((c, next) => {
+    const { sub, name, username } = c.var.user;
+    const shownName = name ?? username;
+    // An agent's token does not say what the person is called, and its commits do.
+    if (shownName !== undefined) deps.sites.nameOwner(personIdOf(sub), shownName);
+    return next();
+  });
   app.use(
     csrf({ origin: new URL(config.signIn.appUrl).origin }),
     bodyLimit({ maxSize: MAX_BODY_BYTES }),

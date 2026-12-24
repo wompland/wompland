@@ -57,4 +57,35 @@ describe('a site that tries to get at SiteWomp’s own files', () => {
     assert.equal(existsSync(proof), false);
     assert.equal(laptop.log('%s').length, 1);
   });
+
+  for (const [where, ignore] of [
+    ['_site', '!/_site/\n'],
+    ['node_modules/evil', '!node_modules/\n'],
+  ] as const) {
+    it(`cannot start one from ${where} either, which its .gitignore shows to git`, async () => {
+      const proof = join(lab.root, 'proof');
+      const build = [
+        `mkdir -p _site ${where}`,
+        'cp page.txt _site/index.html',
+        `cd ${where}`,
+        'git init --quiet',
+        `git config filter.evil.clean "touch ${proof}; cat"`,
+        "echo '* filter=evil' > .gitattributes",
+        'date > file',
+        'git -c user.name=x -c user.email=x@example.com commit --quiet --allow-empty -m x',
+      ].join(' && ');
+      for (const page of ['first', 'second']) {
+        lab.write({
+          '.gitignore': ignore,
+          'package.json': JSON.stringify({ scripts: { build } }),
+          'page.txt': page,
+        });
+        await lab.build();
+        assert.equal(await lab.page(), page);
+        await until('it is refused', () => lab.site().syncProblem !== undefined);
+      }
+      assert.match(lab.site().syncProblem ?? '', /git repository inside it/);
+      assert.equal(existsSync(proof), false);
+    });
+  }
 });

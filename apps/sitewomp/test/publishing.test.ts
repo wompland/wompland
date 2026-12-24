@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { renameSync, rmSync } from 'node:fs';
+import { renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -55,6 +55,24 @@ describe('a save', () => {
     rmSync(join(lab.folders.workspace(BLOG), 'extra/about'), { recursive: true });
     await lab.build();
     assert.equal((await lab.visit('https://blog.sites.example/about/')).status, 404);
+  });
+
+  it('is not committed before its own build, when it came during another', async () => {
+    const build =
+      'sleep 0.5; grep -v broken page.txt && mkdir -p _site && cp page.txt _site/index.html';
+    lab.write({ 'package.json': JSON.stringify({ scripts: { build } }), 'page.txt': 'good' });
+    const save = (text: string, author: string) =>
+      lab.publisher.withWorkspace(lab.site(), (root) => {
+        lab.publisher.publish(BLOG, author);
+        writeFileSync(join(root, 'page.txt'), text);
+        return Promise.resolve();
+      });
+    await save('good', 'Ada');
+    await save('broken', 'Eve');
+    await lab.settled();
+    assert.match(lab.site().failure?.log ?? '', /exit code/);
+    assert.deepEqual(lab.site().uncommittedBy, ['Ada', 'Eve']);
+    assert.equal(laptop.log('%s').length, 1);
   });
 
   it('makes no commit when nothing changed', async () => {

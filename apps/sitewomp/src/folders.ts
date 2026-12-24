@@ -51,9 +51,10 @@ export async function realFolderIn(root: string, path = ''): Promise<string> {
 
 /**
  * Throws when a git repository is inside the site. Its settings can name a program, which the git of
- * SiteWomp would run next to the deploy keys. Git does not look into `ignored` and node_modules.
+ * SiteWomp would run next to the deploy keys. It looks in every folder, also in the output and in
+ * node_modules, because the site has a say in what git ignores.
  */
-export async function refuseNestedRepository(root: string, ignored: string): Promise<void> {
+export async function refuseNestedRepository(root: string): Promise<void> {
   const folders = [''];
   for (const folder of folders) {
     for (const entry of await readdir(join(root, folder), { withFileTypes: true })) {
@@ -61,9 +62,7 @@ export async function refuseNestedRepository(root: string, ignored: string): Pro
       if (entry.name === '.git') {
         throw new SiteProblem(`The site has a git repository inside it, at ${path}. Remove it.`);
       }
-      if (entry.isDirectory() && entry.name !== 'node_modules' && path !== ignored) {
-        folders.push(path);
-      }
+      if (entry.isDirectory()) folders.push(path);
     }
   }
 }
