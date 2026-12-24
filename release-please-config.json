@@ -27,6 +27,10 @@
       "component": "readerwomp",
       "changelog-path": "CHANGELOG.md"
     },
+    "apps/sitewomp": {
+      "component": "sitewomp",
+      "changelog-path": "CHANGELOG.md"
+    },
     "packages/domain": {
       "component": "domain",
       "changelog-path": "CHANGELOG.md"
