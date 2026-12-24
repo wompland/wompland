@@ -93,13 +93,13 @@ A build runs code from the site and from its npm packages. That code must not re
 SiteWomp's secrets or change another site's live pages. So SiteWomp runs as two
 containers from one image:
 
-|              | `sitewomp`                                      | `builder`                |
-| ------------ | ----------------------------------------------- | ------------------------ |
-| Does         | Admin, MCP, git, serves every site              | Runs `npm ci` and builds |
-| Has          | Database, sign-in key, deploy keys, access keys | No secrets               |
-| Mounts       | `/data` and `/workspace`                        | `/workspace`             |
-| Networks     | Its own with the builder, and `telemetry`       | Its own with `sitewomp`  |
-| Memory limit | 256 MB                                          | 550 MB                   |
+|              | `sitewomp`                                | `builder`                |
+| ------------ | ----------------------------------------- | ------------------------ |
+| Does         | Admin, MCP, git, serves every site        | Runs `npm ci` and builds |
+| Has          | Database, sign-in key, deploy keys        | No secrets               |
+| Mounts       | `/data` and `/workspace`                  | `/workspace`             |
+| Networks     | Its own with the builder, and `telemetry` | Its own with `sitewomp`  |
+| Memory limit | 256 MB                                    | 550 MB                   |
 
 The builder has one job behind a small HTTP API: build this site, and send back the log
 and the result. It stops a build after two minutes and ends every process that the build
@@ -192,7 +192,7 @@ Each site has a remote repository, usually on GitHub, and a deploy key that Site
 for it. The owner adds the public half to the repository with write access.
 
 - **After a build works, SiteWomp commits and pushes.** The commit names who made the
-  change: the person, or the access key. A change that fails to build stays in the
+  change: the person, and the agent if one did it. A change that fails to build stays in the
   workspace, uncommitted, until it is fixed.
 - **Update** in the admin brings in changes that were pushed from elsewhere, such as from
   a laptop. SiteWomp fetches also when a push is refused.
@@ -230,7 +230,7 @@ site belongs to an AuthWomp account id, and another person's site answers 404.
 - **All sites:** the address, the last build, how long it took, and whether something
   needs attention.
 - **One site:** the build log, the releases, and **Build**, **Update** and **Rollback**. It
-  also has the domains, the deploy key and the access keys.
+  also has the domains and the deploy key.
 - **Add a site:** a repository address and a name.
 
 It has to work well on a phone.
@@ -241,6 +241,7 @@ It has to work well on a phone.
 
 | Tool           | Does                                                          |
 | -------------- | ------------------------------------------------------------- |
+| `list_sites`   | Names the person's sites                                      |
 | `list_files`   | Names the files of the site                                   |
 | `read_file`    | Gives a file and its version                                  |
 | `save_files`   | Writes and deletes files as one save, and waits for the build |
@@ -251,16 +252,14 @@ It has to work well on a phone.
 file since, nothing is saved, and the agent has to read it again. The answer says whether the
 change is live or why the build failed, so the agent can fix its own mistake.
 
-**An agent signs in with an access key.** The owner makes one in the admin, for one site.
-SiteWomp shows it once, stores only its hash, and can end it at any time.
+Every tool but `list_sites` names the site that it works on.
 
-Sign-in through AuthWomp would be better, and does not work yet. MCP clients must name the
-server in a `resource` parameter when they ask a person to sign in, and AuthWomp's
-`/authorize` refuses that parameter. Its apps are also all approved by an admin first. An
-app that can send its own header, such as Claude Code, works with a key. One that only
-offers OAuth sign-in does not.
+**An agent signs in through AuthWomp.** `docs/agents.md` in the repository root has the design,
+which comes with #205 and #206. A person connects Claude once, and it can then work on all
+of their sites. There are two scopes, `sitewomp.sites.read` and `sitewomp.sites.write`. The
+person ends it on their AuthWomp account page.
 
-**A key is as strong as a shell in the builder,** since an agent can change the build
+**Write access is as strong as a shell in the builder,** since an agent can change the build
 command. That is why the builder has no secrets.
 
 ## The editor
@@ -309,14 +308,12 @@ Each step ends with something to check on web01.
 1. **Hosting.** bonnieshell.com as it is today, with a `wompland.json` and a lockfile, at
    `bonnieshell.womp.land`. Netlify still serves the real domain. Check that an edit in the
    workspace followed by **Build** is live in under 3 seconds.
-2. **Agents.** Access keys and MCP. The redesign of bonnieshell.com and its move to the
+2. **Agents.** The scopes and MCP. The redesign of bonnieshell.com and its move to the
    current Eleventy are done through them. Then the domain moves from Netlify.
 3. **The editor,** with stories as the first collection.
 
 ## Open questions
 
-- **Should agents sign in through AuthWomp?** It needs work there, and the access keys may be
-  enough. Decide after step 2.
 - **Can a build reach DigitalOcean's metadata address?** The builder needs the internet for
   `npm ci`, but should not reach `169.254.169.254`. Settle it in step 1.
 - **What happens to the site when web01 restarts?** Sites are down until `sitewomp` is up.
