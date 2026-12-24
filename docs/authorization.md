@@ -547,8 +547,9 @@ sign-in`. The line is written for each old token.
 
 ## Third-party apps later
 
-All apps are first-party today, and admins register them. Opening this to others needs
-the following. None of it changes the token or a receiver's checks.
+All apps that sign people in are first-party today, and admins register them. Agents such as
+Claude are the one kind of outside app, and [How agents sign in to a womp](agents.md) has their
+rules. Opening sign-in to others needs the following. None of it changes the token or a receiver's checks.
 
 - **A consent screen for every sign-in**, not only for connections. The **Connect** page
   and the plain words for each scope are the start of it. It would remember what a

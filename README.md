@@ -6,7 +6,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 
 - `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
 - `apps/`: womps such as `tubewomp`, `riverwomp`, `opmlwomp`, `readerwomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
-- `docs/`: designs that several womps share, such as [how they authorize calls to each other](docs/authorization.md) and [how they register with AuthWomp](docs/app-registration.md).
+- `docs/`: designs that several womps share, such as [how they authorize calls to each other](docs/authorization.md) [how they register with AuthWomp](docs/app-registration.md), and [how agents such as Claude sign in to them](docs/agents.md).
 
 ## Requirements
 
