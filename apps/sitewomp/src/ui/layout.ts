@@ -17,15 +17,14 @@ export function homeLayout(title: string, body: Html): Html {
   return layout({ title, head: html``, account: html`` }, column(body));
 }
 
-/** Every other page, whose header holds the app menu. `refreshes` loads it again each second. */
-export function pageLayout(title: string, body: Html, { refreshes = false } = {}): Html {
-  const again = refreshes ? html`<meta http-equiv="refresh" content="1" />` : '';
-  const head = html`${again}${appMenuScript()}`;
+/** Every other page, whose header holds the app menu. `isWaiting` shows it again when that ends. */
+export function pageLayout(title: string, body: Html, { isWaiting = false } = {}): Html {
+  const head = html`${script('app-menu.js')}${isWaiting ? script('waiting.js') : ''}`;
   return layout({ title, head, account: appMenu() }, column(body));
 }
 
-function appMenuScript(): Html {
-  return html`<script type="module" src="${assetUrl('app-menu.js')}"></script>`;
+function script(file: string): Html {
+  return html`<script type="module" src="${assetUrl(file)}"></script>`;
 }
 
 function column(body: Html): Html {
