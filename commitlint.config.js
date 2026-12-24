@@ -12,6 +12,7 @@
  * - `riverwomp`   apps/riverwomp
  * - `opmlwomp`    apps/opmlwomp
  * - `readerwomp`  apps/readerwomp
+ * - `sitewomp`    apps/sitewomp
  * - `domain`      packages/domain
  * - `oidc-client` packages/oidc-client
  * - `outbound`    packages/outbound
@@ -38,6 +39,7 @@ export default {
         'riverwomp',
         'opmlwomp',
         'readerwomp',
+        'sitewomp',
         'domain',
         'oidc-client',
         'outbound',

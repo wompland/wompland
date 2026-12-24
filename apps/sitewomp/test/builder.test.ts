@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
+
+import type { BuildOrder } from '../src/builder/build-order.ts';
+import { buildSite } from '../src/builder/build-site.ts';
+import { remoteBuilder } from '../src/builder/builder.ts';
+import { LogTail } from '../src/builder/log-tail.ts';
+import { endGroup, runCommand } from '../src/builder/run-command.ts';
+import { BLOG, SITE_FILES, writeFiles } from './lab.ts';
+
+const ORDER: BuildOrder = { site: BLOG, build: 'npm run build', output: '_site' };
+
+describe('a command', () => {
+  it('is stopped with everything it started when it takes too long', async () => {
+    const log = new LogTail();
+    const command = { line: 'sleep 20 & sleep 20', folder: tmpdir(), timeoutMs: 200 };
+    const from = Date.now();
+    assert.equal(await runCommand(command, log, endGroup), false);
+    assert.ok(Date.now() - from < 10_000);
+    assert.match(log.toString(), /took longer than 0\.2 seconds/);
+  });
+});
+
+describe('the packages of a site', () => {
+  it('are installed again only when they changed', async () => {
+    const workspaceDir = mkdtempSync(join(tmpdir(), 'sitewomp-'));
+    const write = (files: Record<string, string>) => writeFiles(join(workspaceDir, BLOG), files);
+    const installs = async () =>
+      (await buildSite(ORDER, { workspaceDir, end: endGroup })).log.includes('$ npm ci');
+    write(SITE_FILES);
+    assert.equal(await installs(), true);
+    assert.equal(await installs(), false);
+    write({ 'package-lock.json': `${SITE_FILES['package-lock.json']}\n` });
+    assert.equal(await installs(), true);
+  });
+});
+
+describe('a builder', () => {
+  const servers: Server[] = [];
+  after(() => servers.forEach((server) => server.close()));
+
+  /** Cuts off the first `lost` builds, as a restart does, and answers the ones after. */
+  function listen(lost: number, port = 0): Promise<number> {
+    let builds = 0;
+    const server = createServer((request, response) => {
+      if (++builds <= lost) request.socket.destroy();
+      else response.end(JSON.stringify({ works: true, log: `build ${builds}` }));
+    });
+    servers.push(server);
+    return new Promise((resolve) => {
+      server.listen(port, '127.0.0.1', () => resolve((server.address() as AddressInfo).port));
+    });
+  }
+
+  it('is waited for while it is not there', async () => {
+    const port = await listen(0);
+    servers.pop()?.close();
+    const result = remoteBuilder(`http://127.0.0.1:${port}`)(ORDER);
+    setTimeout(() => void listen(0, port), 700);
+    assert.equal((await result).works, true);
+  });
+
+  it('gets a build again that its restart cut off', async () => {
+    const port = await listen(1);
+    const result = await remoteBuilder(`http://127.0.0.1:${port}`)(ORDER);
+    assert.equal(result.log, 'build 2');
+  });
+
+  it('does not get a build for ever that stops it each time', async () => {
+    const port = await listen(100);
+    const result = remoteBuilder(`http://127.0.0.1:${port}`)(ORDER);
+    await assert.rejects(result, /stopped 3 times during this build/);
+  });
+});

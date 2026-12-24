@@ -6,7 +6,8 @@ import { resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export type AppName = 'authwomp' | 'opmlwomp' | 'readerwomp' | 'riverwomp' | 'tubewomp';
+export type AppName =
+  'authwomp' | 'opmlwomp' | 'readerwomp' | 'riverwomp' | 'sitewomp' | 'tubewomp';
 
 const APPS = resolve(import.meta.dirname, '../../../apps');
 const ENTRY: Record<AppName, string> = {
@@ -14,6 +15,7 @@ const ENTRY: Record<AppName, string> = {
   opmlwomp: 'src/index.ts',
   readerwomp: 'src/index.ts',
   riverwomp: 'src/index.ts',
+  sitewomp: 'src/index.ts',
   tubewomp: 'src/main.ts',
 };
 const START_TIMEOUT_MS = 30_000;

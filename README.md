@@ -5,7 +5,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 ## Layout
 
 - `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
-- `apps/`: womps such as `tubewomp`, `riverwomp`, `opmlwomp`, `readerwomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
+- `apps/`: womps such as `tubewomp`, `riverwomp`, `opmlwomp`, `readerwomp`, `sitewomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
 - `docs/`: designs that several womps share, such as [how they authorize calls to each other](docs/authorization.md) [how they register with AuthWomp](docs/app-registration.md), and [how agents such as Claude sign in to them](docs/agents.md).
 
 ## Requirements
@@ -33,6 +33,8 @@ pnpm --filter opmlwomp start   # server, serving the built assets
 pnpm --filter readerwomp dev   # server on :8793, with the settings in apps/readerwomp/.env, rebuilding its styles and script
 pnpm --filter readerwomp build # build the styles and script into apps/readerwomp/dist
 pnpm --filter readerwomp start # server, serving the built assets
+pnpm --filter sitewomp dev     # server on :8794 and its builder on :8795, with the settings in apps/sitewomp/.env
+pnpm --filter sitewomp build   # build the styles and script into apps/sitewomp/dist
 pnpm --filter authwomp dev     # server on :8788, rebuilding its styles and passkey script
 pnpm --filter authwomp build   # build the styles and passkey script into apps/authwomp/dist
 pnpm --filter authwomp start   # server, serving the built assets
@@ -99,6 +101,31 @@ AuthWomp's `/admin`. Add it to AuthWomp and approve it there. It also reads `POR
 8793), `READERWOMP_DB` (default `data/readerwomp.db`), `READERWOMP_TRUST_PROXY=1`
 (behind a reverse proxy, to limit wrong app passwords by the client's address), and the `OTEL_*` variables, as AuthWomp
 does.
+
+## SiteWomp
+
+SiteWomp hosts static websites, such as Eleventy sites. It builds the files of a site on the server,
+puts the result live in seconds, and then commits and pushes the change to the site's repository on
+GitHub. `apps/sitewomp/ARCHITECTURE.md` describes the design.
+
+It has two programs. The server needs `OIDC_ISSUER` and `APP_URL`, as TubeWomp does, `BUILDER_URL`, the
+address of the builder, and `SITES_URL`. Each site gets a subdomain of `SITES_URL`, which has to be another
+domain than `APP_URL`. The server also reads `PORT` (default 8794), `SITEWOMP_DATA` (default `data`),
+`SITEWOMP_WORKSPACE` (default `workspace`) and the `OTEL_*` variables, as AuthWomp does.
+
+The builder runs the code of the sites. It reads `PORT` (default 8795) and `SITEWOMP_WORKSPACE`.
+**Set `BUILDER_ALONE=1` only in a container of its own.** The builder then ends every other process of
+its user after each build.
+
+To try it locally, put these in `apps/sitewomp/.env`, and open `http://<name>.sites.localhost:8794`
+for a site:
+
+```sh
+OIDC_ISSUER=http://localhost:8788
+APP_URL=http://localhost:8794
+SITES_URL=http://sites.localhost:8794
+BUILDER_URL=http://localhost:8795
+```
 
 ## AuthWomp
 

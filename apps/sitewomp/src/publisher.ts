@@ -1,0 +1,220 @@
+import { log } from '@wompland/telemetry';
+
+import type { Builder } from './builder/builder.ts';
+import type { Sites } from './db/sites.ts';
+import { realFolderIn, refuseNestedRepository, type Folders } from './folders.ts';
+import type { SiteGit } from './git.ts';
+import type { LiveSites } from './live-sites.ts';
+import type { Releases } from './releases.ts';
+import { readSiteConfig } from './site-config.ts';
+import { SiteProblem } from './site-problem.ts';
+import type { ReleaseId, Site, SiteName } from './site.ts';
+import { Turns } from './turns.ts';
+
+export interface PublisherDeps {
+  sites: Sites;
+  folders: Folders;
+  releases: Releases;
+  live: LiveSites;
+  builder: Builder;
+  gitOf: (site: Site) => SiteGit;
+}
+
+/** Takes each save live, and then to the repository. */
+export class Publisher {
+  readonly #deps: PublisherDeps;
+  /** Everything that touches a workspace, so that no build runs while SiteWomp does. */
+  readonly #workspaces = new Turns();
+  /** Everything that talks to a repository. Going live never waits for it. */
+  readonly #remotes = new Turns();
+  /** Everything that changes which release is live. It is short, so going back never waits for a build. */
+  readonly #switches = new Turns();
+  readonly #updating = new Set<SiteName>();
+  #isWorking = false;
+
+  constructor(deps: PublisherDeps) {
+    this.#deps = deps;
+  }
+
+  /** Shows every site as it was, and finishes what a restart cut short. */
+  async start(): Promise<void> {
+    const { sites, releases, live, gitOf } = this.#deps;
+    for (const { name, liveRelease } of sites.all()) {
+      if (liveRelease === undefined) continue;
+      try {
+        live.show(name, await releases.files(name, liveRelease));
+      } catch (error) {
+        log.error(`The release ${liveRelease} of ${name} cannot be shown`, error);
+      }
+    }
+    for (const site of sites.all()) await gitOf(site).unlock();
+    void this.#work();
+    for (const site of sites.all()) void this.#push(site.name);
+  }
+
+  /** Whether a build or an update is still to come. */
+  isBusy({ name, savedAt, builtAt }: Site): boolean {
+    return savedAt > builtAt || this.#updating.has(name);
+  }
+
+  /** Builds what is in the workspace. `author` is whose changes those are. */
+  publish(site: SiteName, author: string): void {
+    this.#deps.sites.markSaved(site, author);
+    void this.#work();
+  }
+
+  /** Brings in what was pushed to the repository from elsewhere, and publishes that. */
+  async update(name: SiteName): Promise<void> {
+    if (this.#updating.has(name)) return;
+    this.#updating.add(name);
+    try {
+      this.#deps.sites.setSyncProblem(name, null);
+      await this.#bringIn(name);
+    } catch (error) {
+      this.#keepProblem(name, error);
+      return;
+    } finally {
+      this.#updating.delete(name);
+      void this.#work();
+    }
+    await this.#push(name);
+  }
+
+  /** Shows an earlier release. The files of the site stay as they are. */
+  async rollBack(name: SiteName, release: ReleaseId): Promise<void> {
+    const { sites, releases, live } = this.#deps;
+    await this.#switches.take(async () => {
+      const files = await releases.files(name, release);
+      sites.goBackTo(name, release);
+      live.show(name, files);
+    });
+  }
+
+  /** Builds and commits until nothing is left to do. Whoever saves meanwhile need not wait. */
+  async #work(): Promise<void> {
+    if (this.#isWorking) return;
+    this.#isWorking = true;
+    const { sites } = this.#deps;
+    try {
+      for (;;) {
+        const toBuild = sites.nextToBuild();
+        const toCommit = toBuild === undefined ? sites.nextToCommit() : undefined;
+        if (toBuild !== undefined) await this.#workspaces.take(() => this.#build(toBuild));
+        else if (toCommit !== undefined) await this.#commit(toCommit);
+        else return;
+      }
+    } finally {
+      this.#isWorking = false;
+    }
+  }
+
+  async #build(site: Site): Promise<void> {
+    const { sites, folders, builder } = this.#deps;
+    try {
+      const { build, output } = await this.#configOf(site);
+      const result = await builder({ site: site.name, build, output });
+      if (!result.works) return sites.buildFailed(site, result.log);
+      await this.#switches.take(() => this.#release(site, output));
+    } catch (error) {
+      if (!(error instanceof SiteProblem)) {
+        log.error(`${site.name} could not be built in ${folders.workspace(site.name)}`, error);
+      }
+      sites.buildFailed(site, messageOf(error));
+    }
+  }
+
+  async #release(site: Site, output: string): Promise<void> {
+    const { sites, releases, live } = this.#deps;
+    const release = await releases.add(site.name, output);
+    const files = await releases.files(site.name, release);
+    if (!sites.buildWorked(site, release)) return;
+    live.show(site.name, files);
+    log.info(`${site.name} is live ${Date.now() - site.savedAt} ms after the save`);
+    await releases.prune(site.name, release);
+  }
+
+  async #commit(site: Site): Promise<void> {
+    const { sites, gitOf } = this.#deps;
+    try {
+      await this.#workspaces.take(async () => {
+        const { output } = await this.#configOf(site);
+        await refuseNestedRepository(await this.#workspaceOf(site), output);
+        await gitOf(site).commit(site.uncommittedBy.join(', '), output);
+      });
+      sites.committed(site);
+    } catch (error) {
+      this.#keepProblem(site.name, error);
+      return;
+    }
+    void this.#push(site.name);
+  }
+
+  /** Sends what the repository does not have. If it has newer commits, those come in first. */
+  async #push(name: SiteName): Promise<void> {
+    const site = this.#deps.sites.get(name);
+    if (site === undefined) return;
+    const git = this.#deps.gitOf(site);
+    try {
+      if (!(await git.hasFiles()) || !(await git.isAhead())) return;
+      await this.#remotes.take(async () => {
+        await git.fetch();
+        if (await git.isBehind()) return;
+        await git.push();
+        // A commit that was refused during the push has a problem of its own.
+        const { sites } = this.#deps;
+        if (sites.get(name)?.syncProblem === site.syncProblem) sites.setSyncProblem(name, null);
+      });
+      if (await git.isBehind()) await this.update(name);
+    } catch (error) {
+      this.#keepProblem(name, error);
+    }
+  }
+
+  async #bringIn(name: SiteName): Promise<void> {
+    const { sites, gitOf } = this.#deps;
+    const site = sites.get(name);
+    if (site === undefined) return;
+    const git = gitOf(site);
+    await this.#remotes.take(() => git.fetch());
+    if (!(await git.isBehind())) return;
+    // Before the files change, so that a crash still leads to a build. The mark after that is for a
+    // build that started in between.
+    const willChange = () => sites.markSaved(name);
+    await this.#workspaces.take(async () => {
+      let hasEdits = false;
+      if (await git.hasFiles()) {
+        // A site that cannot say what its output is can still get the change that repairs it.
+        const output = await this.#configOf(site).then(
+          (config) => config.output,
+          () => '_site',
+        );
+        await refuseNestedRepository(await this.#workspaceOf(site), output);
+        hasEdits = await git.bringIn(output, willChange);
+      } else {
+        await git.bringIn('_site', willChange);
+      }
+      // Someone changed files over SSH and did not build them. Those get a commit too.
+      const isNobodys = hasEdits && site.uncommittedBy.length === 0;
+      sites.markSaved(name, isNobodys ? 'SiteWomp' : undefined);
+    });
+  }
+
+  #workspaceOf({ name }: Site): Promise<string> {
+    return realFolderIn(this.#deps.folders.workspace(name));
+  }
+
+  async #configOf(site: Site) {
+    return readSiteConfig(await this.#workspaceOf(site));
+  }
+
+  #keepProblem(name: SiteName, error: unknown): void {
+    if (!(error instanceof SiteProblem)) log.error(`${name} and its repository differ`, error);
+    this.#deps.sites.setSyncProblem(name, messageOf(error));
+  }
+}
+
+/** What the person can do something with: what git or the builder said, and not where in the code. */
+function messageOf(error: unknown): string {
+  const { stderr, message } = error as { stderr?: unknown; message?: unknown };
+  return typeof stderr === 'string' && stderr !== '' ? stderr.trim() : String(message);
+}

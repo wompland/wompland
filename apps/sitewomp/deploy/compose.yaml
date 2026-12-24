@@ -1,0 +1,41 @@
+# Dockge stack for /opt/stacks/sitewomp/compose.yaml on web01.
+# scripts/deploy-app rewrites both image lines to the release it deploys.
+# The telemetry network reaches OpenObserve (docker network create telemetry).
+services:
+  sitewomp:
+    image: ghcr.io/wompland/sitewomp:1.0.0
+    restart: unless-stopped
+    init: true
+    # On shutdown SiteWomp gives telemetry 5 seconds.
+    stop_grace_period: 10s
+    mem_limit: 256m
+    ports:
+      - '127.0.0.1:8794:8794'
+    env_file: .env
+    environment:
+      BUILDER_URL: http://builder:8795
+    volumes:
+      - ./data:/data
+      - ./workspace:/workspace
+    networks:
+      - default
+      - telemetry
+  # Runs the code of the sites. It gets no .env, no /data and no way to the other stacks.
+  builder:
+    image: ghcr.io/wompland/sitewomp:1.0.0
+    command: ['node', 'src/builder/index.ts']
+    restart: unless-stopped
+    # Without init, the builder is the first process, which cannot end what a build left running.
+    init: true
+    mem_limit: 550m
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      PORT: 8795
+      BUILDER_ALONE: '1'
+    volumes:
+      - ./workspace:/workspace
+networks:
+  telemetry:
+    external: true

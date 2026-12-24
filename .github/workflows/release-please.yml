@@ -38,6 +38,8 @@ jobs:
       opmlwomp-tag: ${{ steps.release.outputs['apps/opmlwomp--tag_name'] }}
       readerwomp: ${{ steps.release.outputs['apps/readerwomp--release_created'] }}
       readerwomp-tag: ${{ steps.release.outputs['apps/readerwomp--tag_name'] }}
+      sitewomp: ${{ steps.release.outputs['apps/sitewomp--release_created'] }}
+      sitewomp-tag: ${{ steps.release.outputs['apps/sitewomp--tag_name'] }}
     steps:
       - uses: googleapis/release-please-action@v5
         id: release
@@ -105,3 +107,14 @@ jobs:
     with:
       app: readerwomp
       tag: ${{ needs.release-please.outputs.readerwomp-tag }}
+
+  sitewomp-image:
+    needs: release-please
+    if: needs.release-please.outputs.sitewomp == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/app-image.yml
+    with:
+      app: sitewomp
+      tag: ${{ needs.release-please.outputs.sitewomp-tag }}

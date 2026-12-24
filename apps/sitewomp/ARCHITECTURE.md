@@ -1,6 +1,7 @@
 # SiteWomp architecture
 
-**Status: design. Nothing here is built yet.**
+**Status: hosting is built. [Agents](#agents), [the editor](#the-editor) and domains other than
+`womp.land` are still a design.**
 
 SiteWomp hosts static websites and edits them. Each site is a folder of files with
 a build command, such as an Eleventy site. When someone saves a change, SiteWomp
@@ -21,7 +22,7 @@ These rules keep SiteWomp fast:
 2. **The files on the server are the live source.** Git is their history and
    backup.
 3. **The builder keeps running.** A build starts no container, clones nothing and
-   installs packages only when `package-lock.json` changed.
+   installs packages only when `package.json` or `package-lock.json` changed.
 4. **A failed build changes nothing that visitors see.**
 5. **The admin shows how long each save took to go live,** so that a slowdown gets
    noticed.
@@ -42,6 +43,10 @@ wait for that.
 Builds run one at a time, because web01 has one CPU. A save during a build does not
 start a second one. It marks the site again, and one more build follows with
 everything saved by then. Ten quick saves make at most two builds.
+
+Git and copies of files take turns with the builds, in the same queue. So no code of a site runs while
+SiteWomp works in a workspace. Fetches and pushes have a queue of their own, because going live never
+waits for a repository.
 
 ```ts
 /** One row per site. The build loop takes sites whose `savedAt` is newer than `builtAt`. */
@@ -110,8 +115,8 @@ containers from one image:
 | Memory limit | 256 MB                                    | 550 MB                   |
 
 The builder has one job behind a small HTTP API: build this site, and send back the log
-and the result. It stops a build after two minutes and ends every process that the build
-started before it answers.
+and the result. It stops a build after two minutes, and an `npm ci` after five. Before it answers, it
+ends every other process in its container, also those that a build moved out of its process group.
 
 ```
 /data                        sitewomp only
@@ -134,6 +139,9 @@ started before it answers.
   with `-c core.fsmonitor=false`, which stopped the script, in case a build adds one after
   the check.
 - **Releases are outside the workspace,** so a build cannot change what is live.
+- **A build can read DigitalOcean's metadata address,** `169.254.169.254`. We looked at what web01
+  gives there. It has the host name, public SSH keys and DigitalOcean's own setup scripts, and no
+  secret, so nothing blocks it. The droplet's user data has to stay empty.
 - **SiteWomp does not follow symbolic links out of a site's workspace** when it reads,
   writes or copies files. Otherwise a build could publish a file from `/data`. A check
   before the write is not enough, because a running build could put a link there in
@@ -151,18 +159,21 @@ anyone else can add a site, each site needs a builder of its own.
 One port serves everything. The host name says what to answer:
 
 - The host of `APP_URL` gets the admin and MCP.
-- A site's domain gets that site's live release.
+- The address of a site gets that site's live release.
 - Any other host gets 404. The exception is `/domain-check`, which Caddy asks at
   `127.0.0.1:8794`.
 
-Every site has an address on `womp.land`, such as `bonnieshell.womp.land`, and can have
-domains of its own. One of a site's addresses is the main one, and the others redirect
+Every site has an address on `womp.land`, such as `bonnieshell.womp.land`. In step 2 it can also have
+domains of its own. One of a site's addresses is then the main one, and the others redirect
 to it. Sites are on `womp.land` and not on `wompland.com`, so that the scripts of a site
 never run on the domain where people sign in.
 
 `/about/` answers with `about/index.html`, and `/about` redirects to `/about/`. A path
 with no file gets the site's `404.html` with status 404. The live release of each site is
 kept in memory, so a switch is one assignment and no request sees half of a release.
+
+Browsers ask for each file again and get a 304 when it did not change, so a visitor never sees an old
+page. SiteWomp does not answer requests for a part of a file yet, which Safari needs to play a video.
 
 ### Caddy
 
@@ -205,22 +216,25 @@ usually cannot have one, and uses an A record.
 
 ## Git
 
-Each site has a remote repository, usually on GitHub, and a deploy key that SiteWomp makes
-for it. The owner adds the public half to the repository with write access.
+Each site has a repository on GitHub, and a deploy key that SiteWomp makes for it. No key opens a
+second repository. The owner adds the public half to the repository with write access.
 
 - **After a build works, SiteWomp commits and pushes.** The commit names who made the
-  change: the person, and the agent if one did it. A change that fails to build stays in the
+  change: the person, and the agent if one did it. Its email address is SiteWomp's own, because the
+  repository can be public. A change that fails to build stays in the
   workspace, uncommitted, until it is fixed.
 - **Update** in the admin brings in changes that were pushed from elsewhere, such as from
   a laptop. SiteWomp fetches also when a push is refused.
 - **SiteWomp never overwrites either side.** It tries the merge apart from the workspace
   first. When both sides changed the same lines, it stops, names the files and leaves the
   workspace as it was. The live site is not affected. Changes that are not committed yet,
-  because their build failed, count as SiteWomp's side.
+  because their build failed, count as SiteWomp's side. It also stops when the repository adds a file
+  where the site has one that it ignores.
 - **SiteWomp never force-pushes.**
 
 **Rollback** points the site at an earlier release at once. It does not change the files, so
-the admin says that the next save publishes them again. The five newest releases of each
+the admin says that the next save publishes them again. A build that runs at that moment changes
+nothing that visitors see. The five newest releases of each
 site are kept.
 
 ## The site's config
@@ -241,7 +255,7 @@ from it, so `../../data/keys` would publish the deploy keys. Both containers che
 An unknown field is an error, so that a typing mistake does not pass in silence. The site
 also needs a `package-lock.json`, so that each install gets the same packages.
 
-**Domains and secrets are never in this file.** They are set in the admin. Anyone who can
+**Domains and secrets are never in this file.** They belong in the admin. Anyone who can
 change a repository, also an agent, could otherwise claim the domain of another site.
 
 ## The admin
@@ -251,9 +265,10 @@ site belongs to an AuthWomp account id, and another person's site answers 404.
 
 - **All sites:** the address, the last build, how long it took, and whether something
   needs attention.
-- **One site:** the build log, the releases, and **Build**, **Update** and **Rollback**. It
-  also has the domains and the deploy key.
-- **Add a site:** a repository address and a name.
+- **One site:** the log of a failed build, the releases, and **Build** and **Update**. **Go back** next
+  to a release is the rollback. The domains come here in step 2.
+- **Add a site:** a repository address and a name. The page then shows the deploy key and where on
+  GitHub to add it. A site that was never live can be removed.
 
 It has to work well on a phone.
 
@@ -336,7 +351,5 @@ Each step ends with something to check on web01.
 
 ## Open questions
 
-- **Can a build reach DigitalOcean's metadata address?** The builder needs the internet for
-  `npm ci`, but should not reach `169.254.169.254`. Settle it in step 1.
 - **What happens to the site when web01 restarts?** Sites are down until `sitewomp` is up.
   A static site on Netlify does not have that problem.
