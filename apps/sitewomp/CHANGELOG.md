@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0](https://github.com/wompland/wompland/compare/sitewomp-v1.0.1...sitewomp-v1.1.0) (2026-12-24)
+
+
+### Features
+
+* **sitewomp:** bring the lockfile up to date when package.json changed ([b8dd104](https://github.com/wompland/wompland/commit/b8dd1046d07171e8877611f430aa6b7aed6f065c))
+* **sitewomp:** give sites domains of their own ([fa4d0b2](https://github.com/wompland/wompland/commit/fa4d0b2f2a66e8835195c07d6f6a1802ca131f3a))
+* **sitewomp:** give sites domains of their own ([30ca5a0](https://github.com/wompland/wompland/commit/30ca5a091d5a88d5e6a3e5d5d12dad75bbd44860))
+* **sitewomp:** let agents read and change sites over MCP ([17ab797](https://github.com/wompland/wompland/commit/17ab7970cfee9b09f62ce4817ec3b55e3588730c))
+* **sitewomp:** let agents read and change sites over MCP ([f47ba1b](https://github.com/wompland/wompland/commit/f47ba1b66199385071b653539f2ad74785c2d9aa))
+
+
+### Bug Fixes
+
+* **sitewomp:** keep sites from running programs next to the deploy keys ([fd294f5](https://github.com/wompland/wompland/commit/fd294f54ce91a66f996bd8d72b2888c3f0b05edf))
+* **sitewomp:** start also when the builder does not say that it is idle ([c01c1f2](https://github.com/wompland/wompland/commit/c01c1f20e299ebda1fca8d9d7d6c807ca4685a2d))
+
 ## [1.0.1](https://github.com/wompland/wompland/compare/sitewomp-v1.0.0...sitewomp-v1.0.1) (2026-12-24)
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.16.0](https://github.com/wompland/wompland/compare/authwomp-v1.15.0...authwomp-v1.16.0) (2026-12-24)
+
+
+### Features
+
+* **authwomp:** let agents ask for access to sites ([8add386](https://github.com/wompland/wompland/commit/8add38632c4eda48d3a95db7d83e90aae5c4eeda))
+* **sitewomp:** let agents read and change sites over MCP ([17ab797](https://github.com/wompland/wompland/commit/17ab7970cfee9b09f62ce4817ec3b55e3588730c))
+
 ## [1.15.0](https://github.com/wompland/wompland/compare/authwomp-v1.14.0...authwomp-v1.15.0) (2026-12-24)
 
 
