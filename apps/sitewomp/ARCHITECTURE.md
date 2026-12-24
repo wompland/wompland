@@ -16,7 +16,8 @@ a push and a wait of more than a minute.
 These rules keep SiteWomp fast:
 
 1. **Nothing between a save and the live site waits for another service.** GitHub
-   can be down and a save still goes live.
+   can be down and a save still goes live. The one exception is a save that changes
+   `package-lock.json`, because its packages come from npm.
 2. **The files on the server are the live source.** Git is their history and
    backup.
 3. **The builder keeps running.** A build starts no container, clones nothing and
@@ -45,7 +46,7 @@ everything saved by then. Ten quick saves make at most two builds.
 ```ts
 /** One row per site. The build loop takes sites whose `savedAt` is newer than `builtAt`. */
 interface SiteState {
-  /** When the workspace last changed. Set before the files are written. */
+  /** When the workspace last changed. Set before the files are written, and again after. */
   savedAt: number;
   /** The `savedAt` that the last finished build started from, whether it failed or not. */
   builtAt: number;
@@ -53,11 +54,18 @@ interface SiteState {
   liveRelease?: ReleaseId;
   /** Undefined when the last build worked. */
   failure?: { log: string; at: number };
+  /** Who made the changes that no commit has yet. Empty when everything is committed. */
+  uncommittedBy: Author[];
 }
 ```
 
+`savedAt` is set twice for two reasons. The first time means that a crash during the write
+still leads to a build. The second time means that a build which started during the write,
+and so may have read half of it, is followed by another.
+
 A restart needs no special recovery. The build loop finds every site whose last save
-has no finished build, and each push sends whatever is not on the remote yet.
+has no finished build. A site whose last build worked and that still has names in
+`uncommittedBy` gets its commit, and each push sends whatever is not on the remote yet.
 
 ### Why every build is a full build
 
@@ -119,9 +127,17 @@ started before it answers.
 - **The git folder is outside the workspace.** Git runs programs that its folder names,
   such as hooks. A build that could write there could run code next to the deploy keys.
   The cost is that a build cannot ask git for dates or authors.
+- **SiteWomp refuses a site with a git repository inside it.** Moving the site's own git
+  folder is not enough. We tried a build that makes a repository in a subfolder and names a
+  script as its `core.fsmonitor`. SiteWomp's next `git add` or `git status` ran that script.
+  So SiteWomp looks for a nested `.git` before it runs git. It also runs every git command
+  with `-c core.fsmonitor=false`, which stopped the script, in case a build adds one after
+  the check.
 - **Releases are outside the workspace,** so a build cannot change what is live.
 - **SiteWomp does not follow symbolic links out of a site's workspace** when it reads,
-  writes or copies files. Otherwise a build could publish a file from `/data`.
+  writes or copies files. Otherwise a build could publish a file from `/data`. A check
+  before the write is not enough, because a running build could put a link there in
+  between. The code has to open each file in a way that cannot follow a link.
 - **Caches survive between builds,** because only the output folder is emptied. A site
   that resizes images writes them to an ignored folder such as `.cache` and copies them
   to the output.
@@ -136,7 +152,8 @@ One port serves everything. The host name says what to answer:
 
 - The host of `APP_URL` gets the admin and MCP.
 - A site's domain gets that site's live release.
-- Any other host gets 404.
+- Any other host gets 404. The exception is `/domain-check`, which Caddy asks at
+  `127.0.0.1:8794`.
 
 Every site has an address on `womp.land`, such as `bonnieshell.womp.land`, and can have
 domains of its own. One of a site's addresses is the main one, and the others redirect
@@ -198,7 +215,8 @@ for it. The owner adds the public half to the repository with write access.
   a laptop. SiteWomp fetches also when a push is refused.
 - **SiteWomp never overwrites either side.** It tries the merge apart from the workspace
   first. When both sides changed the same lines, it stops, names the files and leaves the
-  workspace as it was. The live site is not affected.
+  workspace as it was. The live site is not affected. Changes that are not committed yet,
+  because their build failed, count as SiteWomp's side.
 - **SiteWomp never force-pushes.**
 
 **Rollback** points the site at an earlier release at once. It does not change the files, so
@@ -215,6 +233,10 @@ site are kept.
   "output": "_site"
 }
 ```
+
+`output` has to be a folder inside the site, and not the site itself. The builder empties
+it, so `.` or `../other-site` would delete files that are the live source. SiteWomp copies
+from it, so `../../data/keys` would publish the deploy keys. Both containers check it.
 
 An unknown field is an error, so that a typing mistake does not pass in silence. The site
 also needs a `package-lock.json`, so that each install gets the same packages.
