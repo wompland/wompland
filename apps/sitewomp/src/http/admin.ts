@@ -19,7 +19,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'requireAgentToken' | 'signedIn'>;
 
 export interface AdminDeps extends SiteRoutesDeps, AgentDeps {
-  config: Pick<Config, 'signIn'>;
+  config: Pick<Config, 'signIn' | 'sitesUrl'>;
   signIn: SignIn;
   /** The built style sheet, script and brand files, served at /. */
   assetsDir?: string | undefined;

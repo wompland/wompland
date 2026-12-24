@@ -1,7 +1,9 @@
 import { html } from 'hono/html';
 
+import type { SiteDomain } from '../db/domains.ts';
 import { publishedAt } from '../releases.ts';
 import type { BuildFailure, ReleaseId, Site } from '../site.ts';
+import { addresses, type NewDomain } from './addresses.ts';
 import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
 import { moment, seconds } from './moments.ts';
@@ -10,7 +12,13 @@ import { waiting } from './waiting.ts';
 
 export interface SitePageProps {
   site: Site;
+  /** The main one. */
   address: string;
+  /** The one that it always has. */
+  ownAddress: string;
+  domains: SiteDomain[];
+  /** What the person typed, when it could not be added. */
+  newDomain?: NewDomain | undefined;
   /** Whether a build or an update is still to come. */
   isBusy: boolean;
   publicKey: string;
@@ -91,7 +99,7 @@ function overview(props: SitePageProps): Html {
       <b>Build</b> puts the files on the server live. <b>Update</b> first gets what was pushed to
       the repository.
     </p>
-    ${releases.length === 0 ? '' : releaseList(site, releases)}`;
+    ${releases.length === 0 ? '' : releaseList(site, releases)} ${addresses(props)}`;
 }
 
 function releaseList(site: Site, releases: ReleaseId[]): Html {

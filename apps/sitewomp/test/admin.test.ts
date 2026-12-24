@@ -38,7 +38,15 @@ describe('the admin', () => {
 
   it('answers for someone else’s site as if it were not there', async () => {
     assert.equal((await lab.open('/sites/blog', 'eve')).status, 404);
-    for (const action of ['build', 'update', 'rollback', 'remove']) {
+    for (const action of [
+      'build',
+      'update',
+      'rollback',
+      'remove',
+      'domains',
+      'main-domain',
+      'remove-domain',
+    ]) {
       const path = `/sites/blog/${action}`;
       assert.equal((await lab.submit(path, {}, { person: 'eve' })).status, 404);
     }

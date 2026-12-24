@@ -13,6 +13,8 @@ import { Hono } from 'hono';
 import { builderApp } from '../src/builder/app.ts';
 import { remoteBuilder } from '../src/builder/builder.ts';
 import { endGroup } from '../src/builder/run-command.ts';
+import { Database } from '../src/db/database.ts';
+import { Domains } from '../src/db/domains.ts';
 import { Sites } from '../src/db/sites.ts';
 import { DeployKeys } from '../src/deploy-keys.ts';
 import { Folders } from '../src/folders.ts';
@@ -27,6 +29,7 @@ import { SiteRegistry } from '../src/site-registry.ts';
 import { parseSiteName, personIdOf, type Site, type SiteName } from '../src/site.ts';
 
 export const APP_URL = 'https://site.example';
+const SITES_URL = 'https://sites.example';
 export const EMAIL = 'sitewomp@site.example';
 /** Only a test that fails waits this long. A build on a busy CI machine takes seconds. */
 const WAIT_MS = 30_000;
@@ -168,11 +171,13 @@ export class Lab {
       this.sites.nextToCommit = () => undefined;
     }
     whileStopped();
-    this.sites = new Sites(join(root, 'data', 'sitewomp.db'));
+    const db = new Database(join(root, 'data', 'sitewomp.db'));
+    this.sites = new Sites(db);
+    const domains = new Domains(db);
     const { sites } = this;
     const keys = new DeployKeys(folders);
     const releases = new Releases(folders);
-    const live = new LiveSites('https://sites.example');
+    const live = new LiveSites(SITES_URL, domains);
     const { port } = this.#builder.address() as AddressInfo;
     const gitOf = ({ name, remote }: Site) =>
       new SiteGit({
@@ -192,13 +197,17 @@ export class Lab {
     });
     const admin = createAdmin({
       sites,
+      domains,
       registry: new SiteRegistry(sites, folders, keys),
       keys,
       releases,
       live,
       publisher: this.publisher,
       editor: new SiteEditor({ publisher: this.publisher, gitOf }),
-      config: { signIn: { issuer: 'https://auth.example', clientId: 'sitewomp', appUrl: APP_URL } },
+      config: {
+        sitesUrl: SITES_URL,
+        signIn: { issuer: 'https://auth.example', clientId: 'sitewomp', appUrl: APP_URL },
+      },
       signIn: headerSignIn,
     });
     this.#fetch = byHost({ appUrl: APP_URL, admin: admin.fetch, live });

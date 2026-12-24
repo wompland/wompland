@@ -1,5 +1,5 @@
 import type { BuildFailure, PersonId, ReleaseId, Site, SiteName } from '../site.ts';
-import { Database, type Row } from './database.ts';
+import type { Database, Row } from './database.ts';
 
 const NEEDS_COMMIT = `built_at = saved_at AND failed_at IS NULL AND sync_problem IS NULL
   AND uncommitted_by <> '[]'`;
@@ -8,12 +8,8 @@ const NEEDS_COMMIT = `built_at = saved_at AND failed_at IS NULL AND sync_problem
 export class Sites {
   readonly #db: Database;
 
-  constructor(path: string) {
-    this.#db = new Database(path);
-  }
-
-  close(): void {
-    this.#db.close();
+  constructor(db: Database) {
+    this.#db = db;
   }
 
   /** False when another site has the name. */

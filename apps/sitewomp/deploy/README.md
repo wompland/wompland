@@ -58,6 +58,19 @@ Then add the site:
 2. Add the key that SiteWomp shows to the repository on GitHub, with **Allow write access** ticked.
 3. Choose **Get the files**. SiteWomp installs the packages, builds the site and puts it live.
 
+## Giving a site its own domain
+
+1. On the page of the site, under **Addresses**, add the domain, and also its `www` subdomain if it has
+   one.
+2. Choose **Make main** next to the domain. `<name>.womp.land` now leads there, so nobody sees another
+   address during the move.
+3. At the DNS provider, note the old records. Then point the bare domain at web01's IP address with an
+   A record, and `www` at `<name>.womp.land` with a CNAME record. Delete any other A, AAAA and CNAME
+   records of those two names, and leave records such as MX and TXT.
+4. Open the domain. The first visit takes a few seconds, because Caddy gets the certificate then.
+
+To go back, restore the old records.
+
 ## Connecting an agent
 
 Claude and other agents can read and change sites at `https://site.wompland.com/mcp`.

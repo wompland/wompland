@@ -19,4 +19,13 @@ export const MIGRATIONS = [
   CREATE INDEX sites_owner ON sites(owner);
   `,
   'ALTER TABLE sites ADD COLUMN owner_name TEXT',
+  `
+  CREATE TABLE domains (
+    domain TEXT PRIMARY KEY,
+    site TEXT NOT NULL REFERENCES sites(name) ON DELETE CASCADE,
+    -- The other addresses of the site lead to this one. At most one of a site has it.
+    is_main INTEGER NOT NULL DEFAULT 0
+  ) STRICT;
+  CREATE INDEX domains_site ON domains(site);
+  `,
 ];
