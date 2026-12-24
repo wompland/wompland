@@ -231,6 +231,32 @@ still has to check that the item belongs to the person, or is shared with the ap
 Tokens are checked here, against AuthWomp's published keys. The keys are fetched every
 10 minutes, and when a token names a new one. A short AuthWomp outage stops nothing.
 
+## Offering an MCP server
+
+An agent, such as Claude, can use a womp for a person through the womp's own MCP server at `/mcp`.
+`docs/agents.md` in the repository root is the design.
+
+```ts
+const signIn = new OidcClient({
+  config,
+  cookiePrefix: 'mywomp',
+  app: { name: 'MyWomp', api: 'mywomp' },
+  agentScopes: ['mywomp.things.read', 'mywomp.things.write'],
+});
+app.route('/', signIn.routes);
+app.all('/mcp', signIn.requireAgentToken(), (c) => {
+  const { sub, clientId, scopes } = c.var.caller; // the person, the agent, and what they agreed to
+  return answerMcp(c.req.raw, toolsFor(sub, scopes));
+});
+```
+
+- With `agentScopes`, `routes` also serves `/.well-known/oauth-protected-resource`, where an agent
+  finds AuthWomp.
+- `requireAgentToken` lets an agent through that has at least one of `agentScopes`. Offer only the
+  tools that `scopes` allows.
+- Register `/mcp` before `requireUser`, which wants a person's session.
+- An admin of AuthWomp has to add the agent, and tick these scopes for it.
+
 ## With another sign-in server
 
 The womp can sign people in with any OpenID Connect server. Register the womp there, as a web

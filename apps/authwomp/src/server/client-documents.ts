@@ -1,5 +1,4 @@
 import type { OutboundFetch } from '@wompland/outbound';
-import { describeNetworkError, readLimited, ResponseTooLarge } from '@wompland/outbound';
 import { log } from '@wompland/telemetry';
 import type { Change, DocumentState, Review } from '../core/client-changes.ts';
 import {
@@ -19,10 +18,8 @@ import {
 } from '../core/client-document.ts';
 import type { Client } from '../core/client.ts';
 import type { ClientId } from '../core/ids.ts';
+import { fetchDocument } from './fetch-document.ts';
 import type { Store } from './store/store.ts';
-
-const TIMEOUT_MS = 5_000;
-const MAX_BYTES = 16 * 1024;
 
 /** The documents of the apps that have an address: reads them, and compares them with what is approved. */
 export class ClientDocuments {
@@ -65,7 +62,7 @@ export class ClientDocuments {
   async read(stored: StoredDocument): Promise<void> {
     const askedAt = new Date(this.#now()).toISOString();
     try {
-      const text = await this.#fetchFrom(stored.address);
+      const text = await fetchDocument(this.#fetch, stored.address + DOCUMENT_PATH);
       const request = this.#parse(stored, text);
       if (!this.#store.clientDocuments.recordRead(stored, text, askedAt)) return;
       logDifferences(stored, request);
@@ -83,7 +80,8 @@ export class ClientDocuments {
   async ownIdAt(address: string): Promise<ClientId | undefined> {
     const source = { clientId: (address + DOCUMENT_PATH) as ClientId, origin: address };
     try {
-      const { keys } = parseClientDocument(await this.#fetchFrom(address), source);
+      const text = await fetchDocument(this.#fetch, source.clientId);
+      const { keys } = parseClientDocument(text, source);
       return keys.length > 0 ? source.clientId : undefined;
     } catch (error) {
       if (!(error instanceof InvalidDocumentError)) throw error;
@@ -124,26 +122,6 @@ export class ClientDocuments {
     const own = changes.filter((change) => appliesByItself(change, address));
     if (own.length > 0) this.#store.clients.update(clientId, approve(client, own));
   }
-
-  /** Throws an InvalidDocumentError when there is nothing to read, whatever the reason. */
-  async #fetchFrom(address: string): Promise<string> {
-    let response: Response;
-    let body: Buffer;
-    try {
-      response = await this.#fetch(address + DOCUMENT_PATH, {
-        headers: { accept: 'application/json' },
-        redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      body = await readLimited(response, MAX_BYTES);
-    } catch (error) {
-      throw new InvalidDocumentError(reasonFor(error));
-    }
-    if (response.status !== 200) {
-      throw new InvalidDocumentError(`${DOCUMENT_PATH} answered ${response.status}.`);
-    }
-    return body.toString('utf8');
-  }
 }
 
 /** An app whose document is gone may be back at a version that knows only its secret. */
@@ -173,12 +151,4 @@ function logDifferences(stored: StoredDocument, request: AppRequest): void {
   for (const difference of differencesBetween(before, request)) {
     log.info(`The document of ${request.name} (${stored.clientId}) ${difference}`);
   }
-}
-
-function reasonFor(error: unknown): string {
-  if (error instanceof Error && error.name === 'TimeoutError') {
-    return `It did not answer within ${TIMEOUT_MS / 1000} seconds.`;
-  }
-  if (error instanceof ResponseTooLarge) return `It is larger than ${MAX_BYTES / 1024} KB.`;
-  return `It could not be reached: ${describeNetworkError(error)}.`;
 }

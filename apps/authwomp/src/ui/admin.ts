@@ -61,7 +61,10 @@ function clientsCard({
     <div class="card-body gap-4">
       <div class="flex items-center justify-between gap-4">
         <h2 class="text-h3 font-bold">Apps</h2>
-        <a class="btn btn-sm btn-primary" href="/admin/clients/new">Add an app</a>
+        <span class="flex gap-2">
+          <a class="btn btn-sm btn-outline" href="/admin/clients/new/agent">Add an agent</a>
+          <a class="btn btn-sm btn-primary" href="/admin/clients/new">Add an app</a>
+        </span>
       </div>
       ${
         clients.length === 0
@@ -360,25 +363,7 @@ function scopesFieldset(
   return html`<fieldset class="flex flex-col gap-2">
     <legend class="caps-label mb-1">May ask other womps for</legend>
     ${offered.length === 0 ? html`<p>No app here offers other womps anything yet.</p>` : ''}
-    ${offered.map(
-      (scope) =>
-        html`<label class="flex items-start gap-2">
-          <input
-            class="checkbox checkbox-sm mt-1"
-            type="checkbox"
-            name="scopes"
-            value="${scope}"
-            ${mayAskFor.includes(scope) ? 'checked' : ''}
-          />
-          <span class="flex flex-col">
-            <span>${meaningOf(scope).allows}</span>
-            <span class="text-label text-base-content/70">
-              <code class="font-mono">${scope}</code> ·
-              ${meaningOf(scope).kind === 'person' ? 'for a signed-in person' : 'as the app itself'}
-            </span>
-          </span>
-        </label>`,
-    )}
+    ${offered.map((scope) => scopeCheckbox(scope, mayAskFor.includes(scope)))}
     <label class="mt-2 flex items-start gap-2">
       <input
         class="checkbox checkbox-sm mt-1"
@@ -395,6 +380,26 @@ function scopesFieldset(
     </label>
     <span class="text-label text-base-content/70">Only a confidential app can have these.</span>
   </fieldset>`;
+}
+
+export function scopeCheckbox(scope: WompScope, isChecked: boolean): Html {
+  const { allows, kind } = meaningOf(scope);
+  return html`<label class="flex items-start gap-2">
+    <input
+      class="checkbox checkbox-sm mt-1"
+      type="checkbox"
+      name="scopes"
+      value="${scope}"
+      ${isChecked ? 'checked' : ''}
+    />
+    <span class="flex flex-col">
+      <span>${allows}</span>
+      <span class="text-label text-base-content/70">
+        <code class="font-mono">${scope}</code> ·
+        ${kind === 'person' ? 'for a signed-in person' : 'as the app itself'}
+      </span>
+    </span>
+  </label>`;
 }
 
 /** Turns an app whose settings were typed into one that describes itself. */

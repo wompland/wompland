@@ -3,6 +3,8 @@ import type { AuthorizationRequest } from '../core/authorize.ts';
 import { parseAuthorizationRequest } from '../core/authorize.ts';
 import type { OAuthErrorCode } from '../core/errors.ts';
 import { OAuthError } from '../core/errors.ts';
+import type { Client } from '../core/client.ts';
+import { connectAgentPage } from '../ui/agents.ts';
 import { connectPage } from '../ui/connections.ts';
 import { messagePage } from '../ui/layout.ts';
 import type { AppDeps } from './app.ts';
@@ -40,7 +42,7 @@ export async function answerConnectPage(
   const form = await c.req.parseBody();
   return withValidRequest(c, deps, (request) => {
     if (form['decision'] === 'cancel') {
-      return c.redirect(errorRedirect(request, 'access_denied', 'The person did not agree.'));
+      return c.redirect(errorRedirect(deps, request, 'access_denied', 'The person did not agree.'));
     }
     const step = nextStep(deps, request, sessions.current(c), continuationOf(c));
     if (step.kind !== 'connect') return answer(c, deps, request, step);
@@ -70,6 +72,7 @@ function withValidRequest(
     request = parseAuthorizationRequest(
       params,
       deps.store.clients.find(params.get('client_id') ?? ''),
+      deps.store.clients.list(),
     );
   } catch (error) {
     if (!(error instanceof OAuthError)) throw error;
@@ -79,7 +82,7 @@ function withValidRequest(
         400,
       );
     }
-    return c.redirect(redirectWithError(params, error));
+    return c.redirect(redirectWithError(deps, params, error));
   }
   return respond(request);
 }
@@ -93,27 +96,31 @@ function answer(
   switch (step.kind) {
     case 'sign_in':
       if (request.silent) {
-        return c.redirect(errorRedirect(request, 'login_required', 'No one is signed in.'));
+        return c.redirect(errorRedirect(deps, request, 'login_required', 'No one is signed in.'));
       }
       return c.redirect(`/login?return_to=${encodeURIComponent(continuationOf(c))}`);
     case 'finish_account':
       if (request.silent) {
         const message = 'The account must be finished on AuthWomp first.';
-        return c.redirect(errorRedirect(request, 'interaction_required', message));
+        return c.redirect(errorRedirect(deps, request, 'interaction_required', message));
       }
       return c.redirect(step.location);
     case 'connect': {
       if (request.silent) {
         const message = 'The person must agree to the connection first.';
-        return c.redirect(errorRedirect(request, 'consent_required', message));
+        return c.redirect(errorRedirect(deps, request, 'consent_required', message));
       }
-      const { client, wompScopes } = request;
-      const { user } = step.session;
-      return c.html(connectPage({ user, client, wompScopes, action: continuationOf(c) }));
+      const { client, wompScopes, mcp, redirectUri } = request;
+      const page = { user: step.session.user, wompScopes, action: continuationOf(c) };
+      return c.html(
+        mcp === undefined
+          ? connectPage({ ...page, client })
+          : connectAgentPage({ ...page, agent: client, mcp, redirectUri }),
+      );
     }
     case 'denied':
       return c.redirect(
-        errorRedirect(request, 'access_denied', `This account may not use ${request.client.name}.`),
+        errorRedirect(deps, request, 'access_denied', `This account may not use ${step.app.name}.`),
       );
     case 'code':
       return c.redirect(issueCode(deps, request, step.session));
@@ -124,7 +131,7 @@ function answer(
 type Step =
   | { kind: 'sign_in' }
   | { kind: 'finish_account'; location: string }
-  | { kind: 'denied' }
+  | { kind: 'denied'; app: Client }
   | { kind: 'connect'; session: CurrentSession }
   | { kind: 'code'; session: CurrentSession };
 
@@ -135,7 +142,9 @@ function nextStep(
   continuation: string,
 ): Step {
   if (session === undefined) return { kind: 'sign_in' };
-  if (!userMayUse(deps, session.user, request.client)) return { kind: 'denied' };
+  const apps = request.mcp === undefined ? [request.client] : [request.client, request.mcp.womp];
+  const app = apps.find((candidate) => !userMayUse(deps, session.user, candidate));
+  if (app !== undefined) return { kind: 'denied', app };
   // No app gets a code for an account that is missing a username or email.
   const next = continueAfterSignIn(deps, session.user, continuation);
   if (next !== continuation) return { kind: 'finish_account', location: next };
@@ -158,11 +167,12 @@ function silentResult(step: Step): SilentSignInResult {
 }
 
 function errorRedirect(
+  deps: AppDeps,
   request: AuthorizationRequest,
   code: OAuthErrorCode,
   description: string,
 ): string {
-  return withParams(request.redirectUri, {
+  return answerUrl(deps, request.redirectUri, {
     error: code,
     error_description: description,
     state: request.state,
@@ -170,8 +180,8 @@ function errorRedirect(
 }
 
 /** Only called for a redirectable error, whose redirect_uri is registered. */
-function redirectWithError(params: URLSearchParams, error: OAuthError): string {
-  return withParams(params.get('redirect_uri') ?? '', {
+function redirectWithError(deps: AppDeps, params: URLSearchParams, error: OAuthError): string {
+  return answerUrl(deps, params.get('redirect_uri') ?? '', {
     error: error.code,
     error_description: error.message,
     state: params.get('state') ?? undefined,
@@ -189,15 +199,22 @@ function issueCode(deps: AppDeps, request: AuthorizationRequest, session: Curren
     codeChallenge: request.codeChallenge,
     authTime: session.authTime,
   };
-  const code = deps.store.grants.createCode(
-    request.nonce === undefined ? grant : { ...grant, nonce: request.nonce },
-  );
-  return withParams(request.redirectUri, { code, state: request.state });
+  const code = deps.store.grants.createCode({
+    ...grant,
+    ...(request.nonce === undefined ? {} : { nonce: request.nonce }),
+    ...(request.mcp === undefined ? {} : { resource: request.mcp.address }),
+  });
+  return answerUrl(deps, request.redirectUri, { code, state: request.state });
 }
 
-function withParams(uri: string, params: Record<string, string | undefined>): string {
-  const url = new URL(uri);
-  for (const [name, value] of Object.entries(params)) {
+/** Where the browser takes an answer. Each says that it is from here (RFC 9207). */
+function answerUrl(
+  { issuer }: AppDeps,
+  redirectUri: string,
+  params: Record<string, string | undefined>,
+): string {
+  const url = new URL(redirectUri);
+  for (const [name, value] of Object.entries({ ...params, iss: issuer })) {
     if (value !== undefined) url.searchParams.set(name, value);
   }
   return url.toString();

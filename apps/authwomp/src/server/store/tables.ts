@@ -131,6 +131,22 @@ export const TABLES = `
     last_used_at TEXT,
     PRIMARY KEY (user_id, client_id)
   );
+  CREATE TABLE IF NOT EXISTS agent_grants (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    client_id TEXT NOT NULL REFERENCES clients (id) ON DELETE CASCADE,
+    resource TEXT NOT NULL,
+    womp_scopes TEXT NOT NULL,
+    token_hash TEXT NOT NULL,
+    previous_hash TEXT,
+    renewal_key TEXT NOT NULL,
+    renewed_at INTEGER NOT NULL,
+    code_hash TEXT NOT NULL,
+    connected_at TEXT NOT NULL,
+    last_used_at TEXT,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS agent_grants_by_user ON agent_grants (user_id);
   CREATE TABLE IF NOT EXISTS email_sends (
     email TEXT NOT NULL,
     ip TEXT NOT NULL,
@@ -185,6 +201,7 @@ export const ADDED_COLUMNS = [
   // Beside `scopes`, not in it, so that an older AuthWomp can still read these rows after a rollback.
   ['codes', 'womp_scopes', "TEXT NOT NULL DEFAULT '[]'"],
   ['refresh_tokens', 'womp_scopes', "TEXT NOT NULL DEFAULT '[]'"],
+  ['codes', 'resource', 'TEXT'],
   // 0 marks a key made before keys could be rotated.
   ['signing_keys', 'signs_from', 'INTEGER NOT NULL DEFAULT 0'],
   ['access_tokens', 'code_hash', "TEXT NOT NULL DEFAULT ''"],
@@ -201,10 +218,13 @@ export const ADDED_INDEXES = `
 export const EXPIRING_TABLES = [
   'sessions',
   'codes',
-  'redeemed_codes',
   'access_tokens',
   'refresh_tokens',
+  'agent_grants',
   'email_sends',
   'template_sends',
   'tickets',
 ] as const;
+
+/** What a redeemed code led to. While any of it is left, using the code again has to end it. */
+export const TABLES_FROM_A_CODE = ['refresh_tokens', 'connections', 'agent_grants'] as const;

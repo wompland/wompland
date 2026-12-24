@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { messagePage } from '../ui/layout.ts';
 import { accountRoutes } from './account.ts';
 import { adminRoutes } from './admin.ts';
+import type { AgentDocuments } from './agent-documents.ts';
 import type { ClientDocuments } from './client-documents.ts';
 import { endSessionRoutes } from './end-session.ts';
 import { AccountBlockedError, NotFoundError } from './errors.ts';
@@ -27,6 +28,7 @@ export interface AppDeps {
   store: Store;
   signingKeys: SigningKeys;
   clientDocuments: ClientDocuments;
+  agentDocuments: AgentDocuments;
   /** Milliseconds since the epoch; the same clock the store uses. */
   now: () => number;
   /** The address a request came from, for limits on email links. */

@@ -2,16 +2,17 @@ import type { Context } from 'hono';
 import { decodeJwt } from 'jose';
 import { z } from 'zod';
 import type { User } from '../core/account.ts';
+import { isAgent } from '../core/agent.ts';
 import type { Client } from '../core/client.ts';
 import { allowedScopes, authenticateClient } from '../core/client.ts';
 import type { Connection } from '../core/connection.ts';
 import { CONNECT_SCOPE } from '../core/connection.ts';
 import { OAuthError } from '../core/errors.ts';
-import type { UserId } from '../core/ids.ts';
 import type { Proof } from '../core/client-authentication.ts';
 import { verifyPkce } from '../core/pkce.ts';
+import { connectAgent, refreshAgent } from './agent-token.ts';
 import type { AppDeps } from './app.ts';
-import { userMayUse } from './apps.ts';
+import { authorizedUser } from './apps.ts';
 import { claimsOf } from './claims.ts';
 import { requireConfidential, tokenForApp, tokenForPerson } from './destination-token.ts';
 import type { CodeGrant, RedeemedCode, RefreshGrant } from './store/grants.ts';
@@ -88,6 +89,11 @@ async function redeemCode(
     throw new OAuthError('invalid_grant', 'The code is invalid, expired, used or not yours.');
   }
   const user = authorizedUser(deps, client, grant);
+  const { resource } = grant;
+  if (resource !== undefined) {
+    const request = { agent: client, user, resources: form.resource };
+    return sendTokens(c, await connectAgent(deps, request, { ...grant, resource }));
+  }
   // The tokens are stored before anything is awaited, so that the code cannot
   // be used again before there is something to revoke. A public client would
   // need each refresh token replaced on use (RFC 9700), so it gets none.
@@ -118,8 +124,8 @@ async function appToken(
 
 /**
  * Lets an app check that a person may still use it, with fresh claims about
- * them, or act for them at the womp that `resource` names. The refresh token stays the same: only a confidential client has one,
- * and it has to prove itself to use it.
+ * them, or act for them at the womp that `resource` names. The refresh token of a confidential
+ * client stays the same, because it has to prove itself to use it. An agent gets a new one.
  */
 async function refresh(
   c: Context,
@@ -127,6 +133,10 @@ async function refresh(
   client: Client,
   form: TokenForm,
 ): Promise<Response> {
+  if (isAgent(client)) {
+    const { refresh_token: refreshToken, resource: resources } = form;
+    return sendTokens(c, await refreshAgent(deps, client, { refreshToken, resources }));
+  }
   if (form.resource.length > 0) requireConfidential(client);
   if (form.refresh_token === undefined) {
     throw new OAuthError('invalid_request', 'refresh_token is required.');
@@ -164,15 +174,6 @@ async function tokenFromConnection(
   const token = await tokenForPerson(deps, request, { user, wompScopes });
   deps.store.connections.recordUse(connection);
   return token;
-}
-
-/** The person a grant is for, if they may still use the app. */
-function authorizedUser(deps: AppDeps, client: Client, grant: { userId: UserId }): User {
-  const user = deps.store.accounts.get(grant.userId);
-  if (!userMayUse(deps, user, client)) {
-    throw new OAuthError('invalid_grant', `This account may not use ${client.name}.`);
-  }
-  return user;
 }
 
 interface SignInGrant {

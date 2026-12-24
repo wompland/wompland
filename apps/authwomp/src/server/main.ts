@@ -4,6 +4,7 @@ import { serve } from '@hono/node-server';
 import { metrics } from '@opentelemetry/api';
 import { outboundFetchFor } from '@wompland/outbound';
 import { log, startTelemetry } from '@wompland/telemetry';
+import { AgentDocuments } from './agent-documents.ts';
 import { createApp } from './app.ts';
 import { ClientDocuments } from './client-documents.ts';
 import { clientIpResolver } from './client-ip.ts';
@@ -30,12 +31,15 @@ const assetsDir = resolve(import.meta.dirname, '../../dist');
 mkdirSync(dirname(config.databasePath), { recursive: true });
 const store = new Store(config.databasePath);
 const signingKeys = await SigningKeys.open(store.signingKeys, Date.now);
-const clientDocuments = new ClientDocuments(store, outboundFetchFor(config), Date.now);
+const outbound = outboundFetchFor(config);
+const clientDocuments = new ClientDocuments(store, outbound, Date.now);
+const agentDocuments = new AgentDocuments(store, outbound);
 const app = createApp({
   issuer: config.issuer,
   store,
   signingKeys,
   clientDocuments,
+  agentDocuments,
   now: Date.now,
   clientIp: clientIpResolver(config.trustProxy),
   providers: providersOf(config),
@@ -45,6 +49,7 @@ const app = createApp({
 });
 everyDay(() => signingKeys.rotateWhenDue(), 'Could not rotate the signing key');
 everyDay(() => clientDocuments.readAll(), 'Could not read the documents of the apps');
+everyDay(() => agentDocuments.refreshAll(), 'Could not read the documents of the agents');
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   log.info(
     `AuthWomp listening on http://localhost:${info.port} as ${config.issuer} (database ${config.databasePath})${stopTelemetry === undefined ? '' : ', sending telemetry'}`,

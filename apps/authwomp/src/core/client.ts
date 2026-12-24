@@ -25,7 +25,7 @@ export interface Client {
   logoUrl?: string;
   /** Set when other womps may call this one with a token. */
   api?: ClientApi;
-  /** What it may ask other womps for. Always empty for a public client. */
+  /** What it may ask womps for. Always empty for a public client that is not an agent. */
   mayAskFor: WompScope[];
   /** Whether people can connect it, so that it can act for them while they are away. */
   mayConnect: boolean;
@@ -100,7 +100,7 @@ export function parseOrigin(label: string, text: string): string {
   return origin;
 }
 
-function isLoopbackHttp(url: URL): boolean {
+export function isLoopbackHttp(url: URL): boolean {
   return url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
 }
 

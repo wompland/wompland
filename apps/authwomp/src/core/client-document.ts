@@ -70,7 +70,7 @@ export interface DocumentSource {
 
 /** Reads an app's document. Throws an InvalidDocumentError when any of it cannot be used. */
 export function parseClientDocument(text: string, source: DocumentSource): AppRequest {
-  const document = parseFields(text);
+  const document = parseFields(text, documentSchema);
   if (document.client_id !== source.clientId) {
     throw new InvalidDocumentError(`It is for another client id, ${start(document.client_id)}.`);
   }
@@ -134,19 +134,20 @@ export function isSameName(a: string, b: string): boolean {
 }
 
 /** Enough of a value to recognize it in a message, which also goes to the log, on one line. */
-function start(value: string): string {
+export function start(value: string): string {
   const line = value.replaceAll(/\p{C}/gu, ' ');
   return line.length > 100 ? `${line.slice(0, 100)}…` : line;
 }
 
-function parseFields(text: string): z.infer<typeof documentSchema> {
+/** The fields of a document that `schema` knows. */
+export function parseFields<T>(text: string, schema: z.ZodType<T, unknown>): T {
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
     throw new InvalidDocumentError('It is not JSON.');
   }
-  const result = documentSchema.safeParse(json);
+  const result = schema.safeParse(json);
   if (!result.success) {
     const fields = new Set(result.error.issues.map(({ path }) => path[0] ?? 'the document'));
     throw new InvalidDocumentError(`Missing or wrong in it: ${[...fields].join(', ')}.`);
@@ -172,7 +173,7 @@ function parseKeys(jwks: object[]): ClientKey[] {
 const INVISIBLE = /[\p{C}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
 /** Invisible characters are refused, because they could make a name look like another app's. */
-function parseName(raw: string): string {
+export function parseName(raw: string): string {
   const name = parseDisplayName(raw);
   if (name === undefined || INVISIBLE.test(name)) {
     throw new InvalidDocumentError('The name in it cannot be used.');
@@ -191,7 +192,7 @@ function urlOn(origin: string, text: string): string {
 }
 
 /** Sign-ins must name a redirect URI exactly, so it is kept as it is written. */
-function redirectOn(origin: string, uri: string): string {
+export function redirectOn(origin: string, uri: string): string {
   if (urlOn(origin, uri) !== uri) {
     throw new InvalidDocumentError(`A redirect URI in it is not written in full: ${start(uri)}`);
   }

@@ -20,7 +20,10 @@ export function oidcRoutes(deps: AppDeps, sessions: Sessions): Hono {
   // A page that is told to wait reads how long from Retry-After.
   routes.use('/email/*', cors({ exposeHeaders: ['Retry-After'] }));
 
-  routes.get('/.well-known/openid-configuration', (c) => c.json(discovery(deps.issuer)));
+  // MCP clients may ask for the second, which is for servers that sign nobody in (RFC 8414).
+  for (const name of ['openid-configuration', 'oauth-authorization-server']) {
+    routes.get(`/.well-known/${name}`, (c) => c.json(discovery(deps.issuer)));
+  }
   routes.get('/jwks', (c) => c.json(deps.signingKeys.jwks()));
   routes.get('/authorize', (c) => authorize(c, deps, sessions));
   routes.post('/authorize', csrf({ origin: new URL(deps.issuer).origin }), (c) =>
@@ -47,6 +50,9 @@ function discovery(issuer: string) {
     grant_types_supported: ['authorization_code', 'refresh_token', 'client_credentials'],
     subject_types_supported: ['public'],
     code_challenge_methods_supported: ['S256'],
+    authorization_response_iss_parameter_supported: true,
+    // An agent names itself by the address of its document, once an admin has added it.
+    client_id_metadata_document_supported: true,
     // Only none changes anything. login, consent and select_account are accepted and ignored.
     prompt_values_supported: ['none'],
     scopes_supported: [...SCOPES, CONNECT_SCOPE, ...WOMP_SCOPES],

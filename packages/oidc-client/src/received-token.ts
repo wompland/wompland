@@ -4,6 +4,7 @@ import type { JWTVerifyGetKey } from 'jose';
 import { errors, jwtVerify } from 'jose';
 import { z } from 'zod';
 import type { OidcConfig } from './config.ts';
+import type { McpServer } from './mcp-server.ts';
 import type { PublishedKeys } from './published-keys.ts';
 import { KeysUnavailableError } from './published-keys.ts';
 
@@ -19,6 +20,17 @@ export interface AppCaller {
 export interface PersonCaller extends AppCaller {
   /** The account id of the person. */
   sub: string;
+}
+
+/** An agent, such as Claude, that a person connected to this womp. */
+export interface AgentCaller extends PersonCaller {
+  /** What the person agreed to. A tool that needs something else has to refuse. */
+  scopes: PersonScope[];
+}
+
+/** The Hono environment of routes behind `requireAgentToken`, which sets `c.var.caller`. */
+export interface AgentCallerEnv {
+  Variables: { caller: AgentCaller };
 }
 
 /** The Hono environment of routes behind `requirePersonToken`, which sets `c.var.caller`. */
@@ -76,16 +88,52 @@ export class ReceivedTokens {
     };
   }
 
+  /**
+   * Lets an agent through that has any of the womp's `agentScopes`. The answer that refuses one
+   * tells it where to sign in (RFC 9728, section 5.1).
+   */
+  requireAgent({ resource, metadataUrl, scopes }: McpServer): MiddlewareHandler<AgentCallerEnv> {
+    const signIn = `resource_metadata="${metadataUrl}", scope="${scopes.join(' ')}"`;
+    return async (c, next) => {
+      const token = bearerToken(c);
+      // An agent that sent nothing did nothing wrong, so it gets no error (RFC 6750, section 3.1).
+      if (token === undefined) return refuse(c, 401, signIn);
+      const claims = await this.#claimsOrUnavailable(c, token, resource);
+      if (claims instanceof Response) return claims;
+      if (claims === undefined) return refuse(c, 401, `error="invalid_token", ${signIn}`);
+      const granted = claims.scope.split(' ');
+      const allowed = scopes.filter((scope) => granted.includes(scope));
+      if (allowed.length === 0 || claims.sub === claims.client_id) {
+        return refuse(c, 403, `error="insufficient_scope", ${signIn}`);
+      }
+      c.set('caller', { sub: claims.sub, clientId: claims.client_id, scopes: allowed });
+      return next();
+    };
+  }
+
   /** The claims of the request's token, or the answer that refuses it. */
   async #check(c: Context, needed: Needed): Promise<Claims | Response> {
     const token = bearerToken(c);
+    const claims =
+      token === undefined
+        ? undefined
+        : await this.#claimsOrUnavailable(c, token, this.#config.appUrl);
+    if (claims instanceof Response) return claims;
+    if (claims === undefined) return refuse(c, 401, 'error="invalid_token"');
+    if (!allows(claims, needed)) {
+      return refuse(c, 403, `error="insufficient_scope", scope="${needed.scope}"`);
+    }
+    return claims;
+  }
+
+  /** The claims of a good token, undefined for a bad one, or the answer when nobody can tell. */
+  async #claimsOrUnavailable(
+    c: Context,
+    token: string,
+    audience: string,
+  ): Promise<Claims | Response | undefined> {
     try {
-      const claims = token === undefined ? undefined : await this.#claimsOf(token);
-      if (claims === undefined) return refuse(c, 401, 'error="invalid_token"');
-      if (!allows(claims, needed)) {
-        return refuse(c, 403, `error="insufficient_scope", scope="${needed.scope}"`);
-      }
-      return claims;
+      return await this.#claimsOf(token, audience);
     } catch (error) {
       if (!(error instanceof KeysUnavailableError)) throw error;
       c.header('Cache-Control', 'no-store');
@@ -99,14 +147,14 @@ export class ReceivedTokens {
     return this.#keys.find(header, token);
   };
 
-  /** Undefined for a token that is not good here. */
-  async #claimsOf(token: string): Promise<Claims | undefined> {
+  /** Undefined for a token that is not good at `audience`. */
+  async #claimsOf(token: string, audience: string): Promise<Claims | undefined> {
     const now = this.#now();
     try {
       const { payload } = await jwtVerify(token, this.#keyOfAccessToken, {
         algorithms: ['RS256'],
         issuer: this.#config.issuer,
-        audience: this.#config.appUrl,
+        audience,
         currentDate: now,
         clockTolerance: CLOCK_TOLERANCE_SECONDS,
       });

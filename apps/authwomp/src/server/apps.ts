@@ -2,6 +2,8 @@ import type { MenuApp } from '../core/access.ts';
 import { mayUse } from '../core/access.ts';
 import type { User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
+import { OAuthError } from '../core/errors.ts';
+import type { UserId } from '../core/ids.ts';
 import type { AppDeps } from './app.ts';
 import type { Store } from './store/store.ts';
 
@@ -16,4 +18,13 @@ export function appsFor(store: Store, user: User): MenuApp[] {
 
 export function userMayUse(deps: AppDeps, user: User, client: Client): boolean {
   return mayUse(user, deps.store.groups.idsOf(user.id), client.access);
+}
+
+/** The person a grant is for, if they may still use the app. */
+export function authorizedUser(deps: AppDeps, client: Client, grant: { userId: UserId }): User {
+  const user = deps.store.accounts.get(grant.userId);
+  if (!userMayUse(deps, user, client)) {
+    throw new OAuthError('invalid_grant', `This account may not use ${client.name}.`);
+  }
+  return user;
 }
