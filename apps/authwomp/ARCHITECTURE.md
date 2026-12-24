@@ -49,6 +49,8 @@ src/
     signing-key.ts        statusOfKeys(): what each signing key is for now
     destinations.ts       what each womp scope means, personScopesIn(),
                           scopesForToken()
+    agent.ts              isAgent(), AgentGrant, parseAgentDocument(), and which MCP
+                          server and redirect URI an agent may name
     connection.ts         Connection, startsConnection(), and permissionsOf():
                           scopes in words, for each womp
     pkce.ts               verifyPkce()
@@ -65,7 +67,8 @@ src/
                           store.ts opens the database and holds one class for
                           each kind of data: accounts, groups, clients,
                           client documents,
-                          sessions, grants, connections, tickets, email
+                          sessions, grants, connections, agent grants,
+                          tickets, email
                           sends, email templates, template sends, signing
                           keys
     client-documents.ts   ClientDocuments: fetches the documents of apps and
@@ -78,6 +81,9 @@ src/
                           routes of the next three
     authorize.ts          /authorize, and the answer to its connect page
     token.ts              /token
+    agent-token.ts        tokens for agents, for /token
+    agent-documents.ts    AgentDocuments: reads the documents of agents
+    fetch-document.ts     fetchDocument(): for both kinds of documents
     destination-token.ts  tokens for calling another womp, for /token
     bearer.ts             /userinfo and /apps, for an access token
     claims.ts             claimsOf(): gathers what claimsFor needs from the store
@@ -97,7 +103,8 @@ src/
     account.ts            /account: profile, linked sign-ins, passkeys
     notices.ts            the messages /account shows after a change
     admin.ts              /admin, for admins only; its parts are
-                          admin-clients.ts, admin-client-documents.ts,
+                          admin-agents.ts, admin-clients.ts,
+                          admin-client-documents.ts,
                           admin-email-templates.ts,
                           admin-groups.ts, admin-keys.ts, admin-people.ts
     providers/            github.ts, wordpress.ts: OAuthProvider
@@ -170,7 +177,7 @@ interface Client {
   homeUrl?: string; // where the app menu sends people
   logoUrl?: string;
   api?: ClientApi; // which womp API it is, and the address tokens name
-  mayAskFor: WompScope[]; // at other womps; empty for a public client
+  mayAskFor: WompScope[]; // at other womps; empty for a public client that is not an agent
   mayConnect: boolean; // whether people can connect it; false for a public client
   createdBy: UserId;
   createdAt: string;
@@ -260,7 +267,7 @@ treated like any new sign-in.
 
 An admin can block a person from their page in `/admin`, to stop spam and
 keep a way back. A blocked person is one whose `blockedAt` is set; there is
-no other status. Blocking ends their sessions and connections and revokes their
+no other status. Blocking ends their sessions, connections and agent grants and revokes their
 codes, access tokens and refresh tokens, in one transaction, so every app's next call with
 those tokens gets `invalid_token` or `invalid_grant`. Every way to sign in
 (a provider, an email link, a passkey) ends in `Sessions.start`, which throws
@@ -270,7 +277,7 @@ person then signs in as before, and connects their apps again.
 
 Deleting is for good, such as to reset a test account. After a confirmation
 page, `Store.deleteAccount` removes the user, their identities, passkeys,
-group memberships, sessions, codes and tokens, connections, template sends and tickets, in
+group memberships, sessions, codes and tokens, connections, agent grants, template sends and tickets, in
 one transaction. The apps and email templates they created stay, and
 `created_by` passes to the admin who deleted them, so it always names an
 account that exists. Signing in again with the same provider or email makes a
@@ -337,10 +344,27 @@ account or the app is deleted or the account is blocked. While the person may no
 use the app, or the app may not keep connections, it gives no tokens. Signing out in
 the browser does not end it.
 
+### Agents
+
+An agent is an outside app, such as Claude, that a person connects to a womp's MCP server.
+[How agents sign in to a womp](../../docs/agents.md) has the whole design. In short:
+
+- It is a public client whose id is the address of its document (`isAgent` in `core/agent.ts`).
+  An admin adds it in `/admin`. `AgentDocuments` reads the document again once a day, for new
+  redirect URIs.
+- `/authorize` needs a `resource`, which is the `/mcp` address of one womp, and always shows a page.
+  It does not need `openid`, and gives no ID token.
+- Each time a person agrees makes one row in `agent_grants`. The refresh token is the id of that
+  row and a secret. Each use replaces it. The next one is an HMAC of the last one with a key in the
+  row, so an agent that lost the answer gets the same one again for a minute. Any other
+  old one ends the grant.
+- The access token lasts 15 minutes and has the `/mcp` address as `aud`.
+
 ## Protocol
 
-- **Discovery** lists only what is implemented: `response_types_supported:
-["code"]`, `grant_types_supported: ["authorization_code", "refresh_token",
+- **Discovery** is at `/.well-known/openid-configuration`, and the same at
+  `/.well-known/oauth-authorization-server` for MCP clients. It lists only what is implemented: `response_types_supported:
+["code"]`, `authorization_response_iss_parameter_supported`, `client_id_metadata_document_supported`, `grant_types_supported: ["authorization_code", "refresh_token",
 "client_credentials"]`,
   `code_challenge_methods_supported: ["S256"]`, `prompt_values_supported:
 ["none"]`, scopes `openid profile email groups offline_access` and every womp scope,
@@ -356,7 +380,8 @@ the browser does not end it.
   `/account/welcome?return_to=<this /authorize URL>` (see
   [Finishing an account](#finishing-an-account)). Otherwise it issues a
   code. Registered clients are first-party, so a sign-in has no consent screen.
-  Only a [connection](#connections) asks first.
+  Only a [connection](#connections) and an [agent](#agents) ask first. Every redirect back to a client has
+  `iss` (RFC 9207).
   `prompt=none` never shows a page (see [Silent sign-in](#silent-sign-in)).
   Other `prompt` values, such as `login` and `consent`, are ignored.
 - **Codes** are random, stored as a SHA-256 hash, single use, and expire after
@@ -375,8 +400,8 @@ the browser does not end it.
   not the keys.
 - **Refresh** (`grant_type=refresh_token`) lets an app check that a person may
   still use it. It returns a new ID token, with current claims and the
-  original `auth_time`, and a new access token. Only confidential clients get
-  a refresh token. It is stored hashed, lasts 30 days, and stays the same when
+  original `auth_time`, and a new access token. Of the public clients only [agents](#agents) get
+  a refresh token, with rules of its own. That of a confidential client is stored hashed, lasts 30 days, and stays the same when
   used: replacing it on every use protects public clients (RFC 9700), but a
   confidential client already proves itself, and womps that
   keep tokens in a cookie would race with themselves.

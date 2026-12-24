@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 
 export type UserId = string & { readonly __brand: 'UserId' };
 export type ClientId = string & { readonly __brand: 'ClientId' };
@@ -24,4 +24,9 @@ export function randomToken(bytes = 32): string {
 /** How a secret token is stored: only its SHA-256, so a leaked database holds no usable token. */
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('base64url');
+}
+
+/** The token that replaces `token`. The same one each time, and only `key` and `token` together tell it. */
+export function successorOf(token: string, key: string): string {
+  return createHmac('sha256', key).update(token).digest('base64url');
 }

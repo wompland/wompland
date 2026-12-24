@@ -23,6 +23,8 @@ export interface CodeGrant {
   /** Whether it starts a connection instead of a sign-in grant. */
   connects: boolean;
   nonce?: string;
+  /** The MCP server that an agent asked for. Only an agent's code has it. */
+  resource?: string;
   codeChallenge: string;
   authTime: number;
 }
@@ -59,8 +61,9 @@ export class GrantStore {
     this.#db
       .prepare(
         `INSERT INTO codes (code_hash, client_id, user_id, redirect_uri, scopes, nonce,
-           code_challenge, auth_time, expires_at, womp_scopes, connects)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           code_challenge, auth_time, expires_at, womp_scopes, connects,
+           resource)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         hashToken(code),
@@ -74,6 +77,7 @@ export class GrantStore {
         this.#db.now() + CODE_LIFETIME_MS,
         JSON.stringify(grant.wompScopes),
         grant.connects ? 1 : 0,
+        grant.resource ?? null,
       );
     return code;
   }
@@ -93,6 +97,7 @@ export class GrantStore {
       this.#db.prepare('DELETE FROM access_tokens WHERE code_hash = ?').run(codeHash);
       this.#db.prepare('DELETE FROM refresh_tokens WHERE code_hash = ?').run(codeHash);
       this.#db.prepare('DELETE FROM connections WHERE code_hash = ?').run(codeHash);
+      this.#db.prepare('DELETE FROM agent_grants WHERE code_hash = ?').run(codeHash);
       return undefined;
     }
     const row = this.#db.prepare('DELETE FROM codes WHERE code_hash = ? RETURNING *').get(codeHash);

@@ -6,6 +6,7 @@ import type { Client } from '../core/client.ts';
 import { hashToken } from '../core/ids.ts';
 import { pkceChallenge } from '../core/pkce.ts';
 import type { OutboundFetch } from '@wompland/outbound';
+import { AgentDocuments } from './agent-documents.ts';
 import { createApp } from './app.ts';
 import { ClientDocuments } from './client-documents.ts';
 import { SigningKeys } from './keys.ts';
@@ -36,6 +37,7 @@ export interface TestApp {
   clock: TestClock;
   signingKeys: SigningKeys;
   clientDocuments: ClientDocuments;
+  agentDocuments: AgentDocuments;
   /** The address every request comes from; a test may change it. */
   client: { ip: string };
   /** The total a counter has recorded with exactly these attributes. */
@@ -54,7 +56,9 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const clock = new TestClock();
   const store = new Store(':memory:', clock.now);
   const signingKeys = await SigningKeys.open(store.signingKeys, clock.now);
-  const clientDocuments = new ClientDocuments(store, options.outbound ?? nothingThere, clock.now);
+  const outbound = options.outbound ?? nothingThere;
+  const clientDocuments = new ClientDocuments(store, outbound, clock.now);
+  const agentDocuments = new AgentDocuments(store, outbound);
   const client = { ip: '192.0.2.1' };
   const reader = new TestMetricReader();
   const app = createApp({
@@ -62,6 +66,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     store,
     signingKeys,
     clientDocuments,
+    agentDocuments,
     now: clock.now,
     clientIp: () => client.ip,
     providers: options.providers ?? [],
@@ -75,6 +80,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     clock,
     signingKeys,
     clientDocuments,
+    agentDocuments,
     client,
     counted: (name, attributes) => counted(reader, name, attributes),
   };

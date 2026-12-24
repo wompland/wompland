@@ -1,5 +1,6 @@
 import type { UserId } from '../../core/ids.ts';
 import { AccountStore } from './accounts.ts';
+import { AgentGrantStore } from './agent-grants.ts';
 import { ClientDocumentStore } from './client-documents.ts';
 import { ClientStore } from './clients.ts';
 import { ConnectionStore } from './connections.ts';
@@ -22,6 +23,7 @@ export class Store {
   readonly sessions: SessionStore;
   readonly grants: GrantStore;
   readonly connections: ConnectionStore;
+  readonly agentGrants: AgentGrantStore;
   readonly tickets: TicketStore;
   readonly emailSends: EmailSendStore;
   readonly emailTemplates: EmailTemplateStore;
@@ -39,6 +41,7 @@ export class Store {
     this.sessions = new SessionStore(this.#db);
     this.grants = new GrantStore(this.#db);
     this.connections = new ConnectionStore(this.#db);
+    this.agentGrants = new AgentGrantStore(this.#db);
     this.tickets = new TicketStore(this.#db);
     this.emailSends = new EmailSendStore(this.#db);
     this.emailTemplates = new EmailTemplateStore(this.#db);
@@ -75,6 +78,7 @@ export class Store {
     this.sessions.deleteAllFor(id);
     this.grants.revokeAllFor(id);
     this.connections.disconnectAllFor(id);
+    this.agentGrants.endAllFor(id);
   }
 
   close(): void {

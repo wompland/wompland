@@ -6,6 +6,7 @@ import { SCOPES } from '../../core/claims.ts';
 import type { StoredDocument } from '../../core/client-document.ts';
 import type { Authentication, ClientKey } from '../../core/client-authentication.ts';
 import type { Client } from '../../core/client.ts';
+import type { AgentGrant } from '../../core/agent.ts';
 import type { Connection } from '../../core/connection.ts';
 import { isDestinationName, isWompScope } from '../../core/destinations.ts';
 import type { EmailTemplate, TemplateKey } from '../../core/email-template.ts';
@@ -209,6 +210,7 @@ export const codeRowSchema: z.ZodType<CodeGrant, unknown> = z
     scopes,
     womp_scopes: wompScopes,
     connects: z.number(),
+    resource: optionalText,
     nonce: optionalText,
     code_challenge: z.string(),
     auth_time: z.number(),
@@ -225,6 +227,7 @@ export const codeRowSchema: z.ZodType<CodeGrant, unknown> = z
       authTime: row.auth_time,
     };
     if (row.nonce !== undefined) grant.nonce = row.nonce;
+    if (row.resource !== undefined) grant.resource = row.resource;
     return grant;
   });
 
@@ -272,6 +275,48 @@ export const connectionRowSchema: z.ZodType<Connection, unknown> = z
     };
     if (row.last_used_at !== undefined) connection.lastUsedAt = row.last_used_at;
     return connection;
+  });
+
+/** A grant with what tells its refresh tokens apart. */
+export interface StoredAgentGrant {
+  grant: AgentGrant;
+  tokenHash: string;
+  previousHash: string | undefined;
+  renewalKey: string;
+  renewedAt: number;
+}
+
+export const agentGrantRowSchema: z.ZodType<StoredAgentGrant, unknown> = z
+  .object({
+    id: z.string(),
+    user_id: userId,
+    client_id: clientId,
+    resource: z.string(),
+    womp_scopes: wompScopes,
+    token_hash: z.string(),
+    previous_hash: optionalText,
+    renewal_key: z.string(),
+    renewed_at: z.number(),
+    connected_at: z.string(),
+    last_used_at: optionalText,
+  })
+  .transform((row) => {
+    const grant: AgentGrant = {
+      id: row.id,
+      userId: row.user_id,
+      clientId: row.client_id,
+      resource: row.resource,
+      wompScopes: row.womp_scopes,
+      connectedAt: row.connected_at,
+    };
+    if (row.last_used_at !== undefined) grant.lastUsedAt = row.last_used_at;
+    return {
+      grant,
+      tokenHash: row.token_hash,
+      previousHash: row.previous_hash,
+      renewalKey: row.renewal_key,
+      renewedAt: row.renewed_at,
+    };
   });
 
 /** `client_ids` is not a column: the store's query gathers it from email_template_clients. */

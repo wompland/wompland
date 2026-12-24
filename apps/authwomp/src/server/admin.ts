@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import { adminPage } from '../ui/admin.ts';
 import { messagePage } from '../ui/layout.ts';
+import { adminAgentRoutes } from './admin-agents.ts';
 import { adminClientDocumentRoutes } from './admin-client-documents.ts';
 import { adminClientRoutes } from './admin-clients.ts';
 import { adminEmailTemplateRoutes } from './admin-email-templates.ts';
@@ -53,6 +54,7 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
     ),
   );
 
+  routes.route('/clients', adminAgentRoutes(deps));
   routes.route('/clients', adminClientDocumentRoutes(deps));
   routes.route('/clients', adminClientRoutes(store));
   routes.route('/email-templates', adminEmailTemplateRoutes(store, deps.mailer !== undefined));

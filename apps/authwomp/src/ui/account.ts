@@ -3,6 +3,8 @@ import type { MenuApp } from '../core/access.ts';
 import type { Identity, Passkey, ProviderId, User } from '../core/account.ts';
 import { DISPLAY_NAME_MAX } from '../core/profile.ts';
 import type { ConnectedApp } from './connections.ts';
+import type { ConnectedAgent } from './agents.ts';
+import { agentsCard } from './agents.ts';
 import { connectionsCard } from './connections.ts';
 import type { Html } from './layout.ts';
 import { layout } from './layout.ts';
@@ -15,6 +17,7 @@ export interface AccountPageProps {
   providers: SignInOption[];
   apps: MenuApp[];
   connectedApps: ConnectedApp[];
+  connectedAgents: ConnectedAgent[];
   /** Every verified email the person has, to choose the primary one from. */
   emails: string[];
   /** The email Womps get, from emailOf. */
@@ -66,7 +69,8 @@ export function accountPage(props: AccountPageProps): Html {
         </div>
       </section>
       ${appsCard(props.apps)} ${profileCard(props)} ${signInsCard(props)}
-      ${passkeysCard(props.passkeys, props.canRemove)} ${connectionsCard(props.connectedApps)}`,
+      ${passkeysCard(props.passkeys, props.canRemove)} ${connectionsCard(props.connectedApps)}
+      ${agentsCard(props.connectedAgents)}`,
   );
 }
 

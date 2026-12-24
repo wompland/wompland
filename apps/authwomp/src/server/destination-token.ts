@@ -1,4 +1,4 @@
-import type { WompScope } from '@wompland/domain';
+import type { DestinationName, WompScope } from '@wompland/domain';
 import type { User } from '../core/account.ts';
 import type { Client, ClientApi } from '../core/client.ts';
 import { allowedScopes } from '../core/client.ts';
@@ -41,7 +41,7 @@ export function tokenForPerson(
     requested: request.scope,
     allowed: allowedScopes(client, wompScopes),
   });
-  return issue(deps, { client, api: destination.api, subject: user.id, scopes });
+  return issueToken(deps, { client, ...tokenAt(destination.api), subject: user.id, scopes });
 }
 
 /** Answers with a token that names only the app, for client credentials. */
@@ -55,7 +55,7 @@ export function tokenForApp(deps: AppDeps, request: DestinationTokenRequest) {
     requested: request.scope,
     allowed: client.mayAskFor,
   });
-  return issue(deps, { client, api, subject: client.id, scopes });
+  return issueToken(deps, { client, ...tokenAt(api), subject: client.id, scopes });
 }
 
 /** A public client cannot prove who it is, so it gets no token for another womp. */
@@ -78,32 +78,40 @@ function destinationOf(
   return { client, api: client.api };
 }
 
-interface DestinationToken {
+function tokenAt({ destination, address }: ClientApi) {
+  return { destination, audience: address, lifetimeSeconds: DESTINATION_TOKEN_LIFETIME_SECONDS };
+}
+
+export interface NewToken {
   client: Client;
-  api: ClientApi;
+  destination: DestinationName;
+  /** The one address where it works. */
+  audience: string;
   /** The person, or the app itself: a token whose `sub` is its `client_id` is an app's own (RFC 9068). */
   subject: string;
   scopes: string[];
+  lifetimeSeconds: number;
 }
 
-async function issue(deps: AppDeps, { client, api, subject, scopes }: DestinationToken) {
+export async function issueToken(deps: AppDeps, token: NewToken) {
+  const { client, destination, lifetimeSeconds } = token;
   const now = Math.floor(deps.now() / 1000);
-  const scope = scopes.join(' ');
+  const scope = token.scopes.join(' ');
   const accessToken = await deps.signingKeys.signAccessToken({
     iss: deps.issuer,
-    aud: api.address,
+    aud: token.audience,
     client_id: client.id,
-    sub: subject,
+    sub: token.subject,
     scope,
     iat: now,
-    exp: now + DESTINATION_TOKEN_LIFETIME_SECONDS,
+    exp: now + lifetimeSeconds,
     jti: randomToken(16),
   });
-  deps.metrics.destinationTokenIssued(client.id, api.destination);
+  deps.metrics.destinationTokenIssued(client.id, destination);
   return {
     access_token: accessToken,
     token_type: 'Bearer',
-    expires_in: DESTINATION_TOKEN_LIFETIME_SECONDS,
+    expires_in: lifetimeSeconds,
     scope,
   };
 }

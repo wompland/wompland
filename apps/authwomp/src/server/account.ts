@@ -2,10 +2,12 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import type { ProviderId, SignInMethods } from '../core/account.ts';
+import { mcpServerAt } from '../core/agent.ts';
 import type { UserId } from '../core/ids.ts';
 import { canRemoveSignIn, PROVIDER_IDS } from '../core/account.ts';
 import { checkName, emailOf, PROFILE_PROBLEMS, verifiedEmailsOf } from '../core/profile.ts';
 import { accountPage } from '../ui/account.ts';
+import type { ConnectedAgent } from '../ui/agents.ts';
 import { usernamePage } from '../ui/username.ts';
 import type { AppDeps } from './app.ts';
 import { appsFor } from './apps.ts';
@@ -19,6 +21,7 @@ import { PasskeyError, passkeyResponseSchema } from './passkeys.ts';
 import { savePrimaryEmail, saveUsername, suggestedUsername, usernameCheck } from './profile.ts';
 import { startUpstreamSignIn } from './provider-login.ts';
 import type { CurrentSession, Sessions } from './session.ts';
+import type { Store } from './store/store.ts';
 import { welcomeRoutes } from './welcome.ts';
 
 type AccountEnv = { Variables: { session: CurrentSession } };
@@ -59,6 +62,7 @@ export function accountRoutes(
           connection,
           client: deps.store.clients.get(connection.clientId),
         })),
+        connectedAgents: agentsOf(deps.store, user.id),
         emailEnabled: deps.mailer !== undefined,
         notice: findNotice(c.req.query('notice')),
       }),
@@ -147,6 +151,11 @@ export function accountRoutes(
     return c.redirect(accountWith('disconnected'));
   });
 
+  routes.post('/agents/:id/disconnect', (c) => {
+    deps.store.agentGrants.end(c.var.session.user.id, c.req.param('id'));
+    return c.redirect(accountWith('agent-disconnected'));
+  });
+
   routes.post('/link/email', async (c) => {
     if (deps.mailer === undefined) return c.notFound();
     const email = parseEmail(stringField(await c.req.parseBody(), 'email'));
@@ -196,4 +205,13 @@ function removeSignIn(
 
 function parseProviderId(value: string | undefined): ProviderId | undefined {
   return PROVIDER_IDS.find((id) => id === value);
+}
+
+function agentsOf(store: Store, userId: UserId): ConnectedAgent[] {
+  const clients = store.clients.list();
+  return store.agentGrants.listFor(userId).map((grant) => ({
+    grant,
+    agent: store.clients.get(grant.clientId),
+    womp: mcpServerAt(grant.resource, clients)?.womp,
+  }));
 }

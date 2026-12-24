@@ -29,6 +29,10 @@ const NOTICES = {
     tone: 'success',
     text: 'App disconnected. What it already started may finish within 5 minutes.',
   },
+  'agent-disconnected': {
+    tone: 'success',
+    text: 'Agent disconnected. It may still work for up to 15 minutes.',
+  },
   'last-sign-in': {
     tone: 'warning',
     text: 'That is your only way to sign in, so it stays. Add another one first.',
