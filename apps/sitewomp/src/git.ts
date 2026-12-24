@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -15,6 +15,8 @@ const SAFE = [
   'core.hooksPath=/dev/null',
   'submodule.recurse=false',
   'commit.gpgSign=false',
+  // Git reads files below this size whole, which can be more than the memory of the container.
+  'core.bigFileThreshold=16m',
 ].flatMap((setting) => ['-c', setting]);
 
 export interface GitOptions {
@@ -35,6 +37,16 @@ export class SiteGit {
     this.#options = options;
   }
 
+  /** Takes away the locks of a git that was stopped in the middle. Only for when none runs. */
+  async unlock(): Promise<void> {
+    const { gitDir } = this.#options;
+    for (const folder of [gitDir, join(gitDir, 'refs')]) {
+      const recursive = folder !== gitDir;
+      const names = await readdir(folder, { recursive }).catch(() => []);
+      for (const name of names) if (name.endsWith('.lock')) await rm(join(folder, name));
+    }
+  }
+
   async hasFiles(): Promise<boolean> {
     return this.#succeeds('rev-parse', '--verify', '--quiet', 'HEAD^{commit}');
   }
@@ -42,6 +54,7 @@ export class SiteGit {
   /** Gets the newest commits of the remote, without changing the workspace. */
   async fetch(): Promise<void> {
     if (!(await this.hasFiles())) await this.#prepare();
+    await this.#followMainBranch();
     const branch = await this.#branch();
     await this.#git('fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${tracking(branch)}`);
   }
@@ -59,14 +72,15 @@ export class SiteGit {
 
   /**
    * Brings the fetched commits into the workspace. Changes there that have no commit yet stay
-   * without one. When both sides changed the same lines, it throws and changes nothing.
+   * without one, and the answer is whether there are any. When both sides changed the same lines, it
+   * throws and changes nothing. `willChange` runs before the first change.
    */
-  async bringIn(ignored: string): Promise<void> {
+  async bringIn(ignored: string, willChange: () => void): Promise<boolean> {
     const theirs = await this.#read('rev-parse', tracking(await this.#branch()));
     if (!(await this.hasFiles())) {
-      await mkdir(this.#options.workspace, { recursive: true });
+      willChange();
       await this.#git('reset', '--hard', theirs);
-      return;
+      return false;
     }
     const head = await this.#read('rev-parse', 'HEAD');
     await this.#stage(ignored);
@@ -75,8 +89,11 @@ export class SiteGit {
       ? theirs
       : await this.#commitTree(await this.#merge(head, theirs), [head, theirs]);
     const files = await this.#merge(ours, theirs);
+    await this.#refuseToOverwrite(ours, files);
+    willChange();
     await this.#git('read-tree', '-m', '-u', `${ours}^{tree}`, files);
     await this.#git('update-ref', 'HEAD', newHead);
+    return !(await this.#succeeds('diff', '--cached', '--quiet', 'HEAD'));
   }
 
   /** Commits everything in the workspace, if anything changed. */
@@ -96,23 +113,41 @@ export class SiteGit {
     await this.#git('push', 'origin', `HEAD:refs/heads/${await this.#branch()}`);
   }
 
-  /** Starts the git folder on the branch that the remote names as its main one. */
-  async #prepare(): Promise<void> {
-    const { gitDir, workspace, remote } = this.#options;
-    for (const folder of [gitDir, workspace]) await mkdir(folder, { recursive: true });
-    await this.#git('init', '--quiet');
-    await this.#git('config', 'remote.origin.url', remote);
+  /** Follows the main branch of the remote, which can get another name. */
+  async #followMainBranch(): Promise<void> {
     const answer = await this.#read('ls-remote', '--symref', 'origin', 'HEAD');
     const branch = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(answer)?.[1];
     if (branch === undefined) throw new SiteProblem('The repository has no commits yet.');
-    await this.#git('symbolic-ref', 'HEAD', `refs/heads/${branch}`);
-    await mkdir(join(gitDir, 'info'), { recursive: true });
+    if (branch === (await this.#branch())) return;
+    if (await this.hasFiles()) await this.#git('branch', '--move', branch);
+    else await this.#git('symbolic-ref', 'HEAD', `refs/heads/${branch}`);
+  }
+
+  async #prepare(): Promise<void> {
+    const { gitDir, workspace, remote } = this.#options;
+    for (const folder of [join(gitDir, 'info'), workspace]) {
+      await mkdir(folder, { recursive: true });
+    }
+    await this.#git('init', '--quiet');
+    await this.#git('config', 'remote.origin.url', remote);
   }
 
   async #stage(ignored: string): Promise<void> {
     const exclude = join(this.#options.gitDir, 'info', 'exclude');
     await writeFile(exclude, `node_modules/\n/${ignored}/\n`);
     await this.#git('add', '--all');
+  }
+
+  /** A file that the site ignores is in no commit, so git would replace it without a word. */
+  async #refuseToOverwrite(ours: string, files: string): Promise<void> {
+    const added = await this.#read('diff', '--name-only', '--diff-filter=A', '-z', ours, files);
+    for (const path of added.split('\0').filter(Boolean)) {
+      const existing = await lstat(join(this.#options.workspace, path)).catch(() => undefined);
+      if (existing === undefined) continue;
+      throw new SiteProblem(
+        `The repository has a new file ${path}, and the site has one there that it ignores. Move or delete the one of the site, and then update again.`,
+      );
+    }
   }
 
   /** Merges two commits apart from the workspace, and gives the files that come of it. */

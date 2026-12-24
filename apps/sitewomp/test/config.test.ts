@@ -27,7 +27,11 @@ describe('the settings', () => {
   });
 
   it('keep sites off the domain where people sign in', () => {
-    for (const SITES_URL of ['https://site.wompland.com', 'https://wompland.com']) {
+    for (const SITES_URL of [
+      'https://site.wompland.com',
+      'https://wompland.com',
+      'https://x.site.wompland.com',
+    ]) {
       assert.throws(() => loadConfig({ ...env, SITES_URL }), /another domain/);
     }
   });

@@ -47,7 +47,7 @@ export async function buildSite(
   }
 }
 
-/** Changes with the lockfile, and with the Node.js that packages were installed for. */
+/** Changes with package.json and the lockfile, and with the Node.js that packages were installed for. */
 async function packagesOf(folder: string): Promise<string> {
   const lockfile = await readText(join(folder, 'package-lock.json'));
   if (lockfile === undefined) {
@@ -55,7 +55,8 @@ async function packagesOf(folder: string): Promise<string> {
       'The site has no package-lock.json. Run npm install on your computer, and commit the file.',
     );
   }
-  return createHash('sha256').update(`${process.version}\n${lockfile}`).digest('hex');
+  const manifest = await readText(join(folder, 'package.json'));
+  return createHash('sha256').update(`${process.version}\n${manifest}\n${lockfile}`).digest('hex');
 }
 
 /** So that pages of deleted files do not stay online. */

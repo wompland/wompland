@@ -8,10 +8,12 @@ import { BLOG, Lab, Laptop, siteName } from './lab.ts';
 const NEW = { name: 'notes', repository: 'https://github.com/ada/notes' };
 const NOTES = siteName('notes');
 let lab: Lab;
+let laptop: Laptop;
 
 before(async () => {
   lab = await Lab.start();
-  await lab.add(new Laptop(join(lab.root, 'ada')));
+  laptop = new Laptop(join(lab.root, 'ada'));
+  await lab.add(laptop);
 });
 after(() => lab.stop());
 
@@ -47,6 +49,14 @@ describe('the admin', () => {
     assert.equal((await lab.submit('/sites/blog/build', {}, { origin })).status, 403);
   });
 
+  it('updates a site from its repository', async () => {
+    laptop.push({ 'other.txt': 'from the laptop' });
+    await lab.submit('/sites/blog/update');
+    assert.match(await (await lab.open('/sites/blog')).text(), /SiteWomp is working on it/);
+    await lab.settled();
+    assert.equal(lab.read('other.txt'), 'from the laptop');
+  });
+
   it('builds a site, and says so until that is done', async () => {
     lab.write({ 'page.txt': 'built from the admin' });
     assert.equal((await lab.submit('/sites/blog/build')).headers.get('location'), '/sites/blog');
@@ -79,6 +89,12 @@ describe('the admin', () => {
     await lab.build();
   });
 
+  it('says why a site and its repository differ', async () => {
+    lab.sites.setSyncProblem(BLOG, 'Permission <denied>');
+    const page = await (await lab.open('/sites/blog')).text();
+    assert.match(page, /are not the same[\s\S]*Permission &lt;denied&gt;/);
+  });
+
   it('does not remove a site that was live', async () => {
     await lab.submit('/sites/blog/remove');
     assert.ok(lab.sites.get(BLOG));
@@ -93,6 +109,12 @@ describe('adding a site', () => {
     assert.match(page, /ssh-ed25519 \S+ sitewomp notes/);
     assert.match(page, /https:\/\/github\.com\/ada\/notes\/settings\/keys\/new/);
     assert.doesNotMatch(page, /PRIVATE KEY/);
+
+    lab.sites.markSaved(NOTES);
+    await lab.submit('/sites/notes/remove');
+    assert.ok(lab.sites.get(NOTES), 'a site is not removed during a build');
+    lab.sites.buildFailed(lab.site(NOTES), 'no wompland.json');
+    assert.doesNotMatch(await (await lab.open('/sites/notes')).text(), /Visitors still see/);
 
     await lab.submit('/sites/notes/remove');
     assert.equal(lab.sites.get(NOTES), undefined);

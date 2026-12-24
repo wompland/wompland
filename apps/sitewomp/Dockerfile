@@ -1,7 +1,7 @@
 # Builds SiteWomp from the repository root, at a release tag:
 #
-#   git checkout sitewomp-v0.1.0
-#   docker build -f apps/sitewomp/Dockerfile -t sitewomp:0.1.0 .
+#   git checkout sitewomp-v1.0.0
+#   docker build -f apps/sitewomp/Dockerfile -t sitewomp:1.0.0 .
 #
 # Releases are built by the app-image workflow; see deploy/README.md.
 # The image has two programs: SiteWomp, and with `node src/builder/index.ts` its builder.

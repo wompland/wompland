@@ -62,8 +62,11 @@ export async function runCommand(
   return exitCode === 0 && !isLate;
 }
 
-/** Only what a build needs. NODE_ENV stays out, because npm then leaves out what builds the site. */
+/**
+ * Only what a build needs. NODE_ENV stays out, because npm then leaves out what builds the site.
+ * Puppeteer is a part of some plugins, and downloads a Chrome that cannot run in this container.
+ */
 function buildEnvironment(): NodeJS.ProcessEnv {
   const { PATH, HOME } = process.env;
-  return { PATH, HOME, LANG: 'C.UTF-8', CI: 'true', NO_COLOR: '1' };
+  return { PATH, HOME, LANG: 'C.UTF-8', CI: 'true', NO_COLOR: '1', PUPPETEER_SKIP_DOWNLOAD: '1' };
 }

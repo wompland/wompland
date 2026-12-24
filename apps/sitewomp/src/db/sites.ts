@@ -62,20 +62,23 @@ export class Sites {
     });
   }
 
-  buildWorked({ name, savedAt }: Site, release: ReleaseId): void {
-    this.#db.run(
+  /** False when the person went back to an earlier release during the build. That one stays live. */
+  buildWorked({ name, savedAt }: Site, release: ReleaseId): boolean {
+    const changes = this.#db.run(
       `UPDATE sites SET built_at = ?, live_release = ?, took_ms = ?, failure_log = NULL,
-         failed_at = NULL WHERE name = ?`,
+         failed_at = NULL WHERE name = ? AND built_at < ?`,
       savedAt,
       release,
       Date.now() - savedAt,
       name,
+      savedAt,
     );
+    return changes === 1;
   }
 
   buildFailed({ name, savedAt }: Site, log: string): void {
     this.#db.run(
-      'UPDATE sites SET built_at = ?, failure_log = ?, failed_at = ? WHERE name = ?',
+      'UPDATE sites SET built_at = max(built_at, ?), failure_log = ?, failed_at = ? WHERE name = ?',
       savedAt,
       log,
       Date.now(),
@@ -83,8 +86,10 @@ export class Sites {
     );
   }
 
+  /** Counts as built, so that only a later save takes the place of the release. */
   goBackTo(name: SiteName, release: ReleaseId): void {
-    this.#db.run('UPDATE sites SET live_release = ? WHERE name = ?', release, name);
+    const sql = 'UPDATE sites SET live_release = ?, built_at = saved_at WHERE name = ?';
+    this.#db.run(sql, release, name);
   }
 
   /** `site` is as it was before the commit, so that who saved since is not forgotten. */

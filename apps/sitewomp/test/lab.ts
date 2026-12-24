@@ -115,7 +115,7 @@ export class Lab {
     dataDir: join(this.root, 'data'),
     workspaceDir: join(this.root, 'workspace'),
   });
-  sites!: Sites;
+  sites: Sites = undefined as unknown as Sites;
   publisher!: Publisher;
   #fetch!: ReturnType<typeof byHost>;
   readonly #builder: ServerType;
@@ -143,9 +143,14 @@ export class Lab {
     return lab;
   }
 
-  /** Starts SiteWomp again on the same data. */
-  async restart(): Promise<void> {
+  /** Stops SiteWomp at once, and starts it again on the same data. */
+  async restart(whileStopped = () => {}): Promise<void> {
     const { folders, root } = this;
+    if (this.sites !== undefined) {
+      this.sites.nextToBuild = () => undefined;
+      this.sites.nextToCommit = () => undefined;
+    }
+    whileStopped();
     this.sites = new Sites(join(root, 'data', 'sitewomp.db'));
     const { sites } = this;
     const keys = new DeployKeys(folders);

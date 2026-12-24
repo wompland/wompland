@@ -23,8 +23,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const dataDir = resolve(env.SITEWOMP_DATA || 'data');
   const sitesUrl = originIn(env, 'SITES_URL');
-  // A page on a subdomain can set cookies for the domains above it.
-  if (`.${new URL(signIn.appUrl).host}`.endsWith(`.${new URL(sitesUrl).host}`)) {
+  if (canSetCookiesFor(new URL(sitesUrl), new URL(signIn.appUrl))) {
     throw new Error(
       'SITES_URL must be another domain than APP_URL, away from where people sign in.',
     );
@@ -40,6 +39,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     builderUrl: originIn(env, 'BUILDER_URL'),
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
   };
+}
+
+/** A page can set cookies for the domains above its own. Browsers make an exception of localhost. */
+function canSetCookiesFor({ hostname: sites }: URL, { hostname: app }: URL): boolean {
+  return `.${app}`.endsWith(`.${sites}`) || (app !== 'localhost' && sites.endsWith(`.${app}`));
 }
 
 export interface BuilderConfig {

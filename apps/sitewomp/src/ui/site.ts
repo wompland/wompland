@@ -30,8 +30,8 @@ export function sitePage(props: SitePageProps): Html {
   );
 }
 
-function problems({ failure, syncProblem }: Site): Html {
-  return html`${failure && failedBuild(failure)}
+function problems({ failure, syncProblem, liveRelease }: Site): Html {
+  return html`${failure && failedBuild(failure, liveRelease !== undefined)}
   ${
     syncProblem &&
     notice(
@@ -41,10 +41,10 @@ function problems({ failure, syncProblem }: Site): Html {
   }`;
 }
 
-function failedBuild({ at, log }: BuildFailure): Html {
+function failedBuild({ at, log }: BuildFailure, isLive: boolean): Html {
   return notice(
     html`<p class="font-semibold">The build failed on ${moment(new Date(at))}.</p>
-      <p>Visitors still see what was live before.</p>
+      ${isLive ? html`<p>Visitors still see what was live before.</p>` : ''}
       <pre class="text-small bg-base-200 mt-3 max-h-96 overflow-auto p-3 whitespace-pre-wrap">
 ${log}</pre>`,
   );

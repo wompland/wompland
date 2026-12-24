@@ -6,7 +6,7 @@ image, built by GitHub Actions and pushed to `ghcr.io/wompland/sitewomp:<version
 the server the same way as AuthWomp's; see `apps/authwomp/deploy/README.md`.
 
 ```sh
-scripts/deploy-app sitewomp sitewomp-v0.1.0
+scripts/deploy-app sitewomp sitewomp-v1.0.0
 ```
 
 Sites are offline for a few seconds during a deploy, because SiteWomp itself serves them. A build that

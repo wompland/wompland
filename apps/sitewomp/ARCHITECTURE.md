@@ -22,7 +22,7 @@ These rules keep SiteWomp fast:
 2. **The files on the server are the live source.** Git is their history and
    backup.
 3. **The builder keeps running.** A build starts no container, clones nothing and
-   installs packages only when `package-lock.json` changed.
+   installs packages only when `package.json` or `package-lock.json` changed.
 4. **A failed build changes nothing that visitors see.**
 5. **The admin shows how long each save took to go live,** so that a slowdown gets
    noticed.
@@ -228,11 +228,13 @@ second repository. The owner adds the public half to the repository with write a
 - **SiteWomp never overwrites either side.** It tries the merge apart from the workspace
   first. When both sides changed the same lines, it stops, names the files and leaves the
   workspace as it was. The live site is not affected. Changes that are not committed yet,
-  because their build failed, count as SiteWomp's side.
+  because their build failed, count as SiteWomp's side. It also stops when the repository adds a file
+  where the site has one that it ignores.
 - **SiteWomp never force-pushes.**
 
 **Rollback** points the site at an earlier release at once. It does not change the files, so
-the admin says that the next save publishes them again. The five newest releases of each
+the admin says that the next save publishes them again. A build that runs at that moment changes
+nothing that visitors see. The five newest releases of each
 site are kept.
 
 ## The site's config

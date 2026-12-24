@@ -3,7 +3,7 @@
 # The telemetry network reaches OpenObserve (docker network create telemetry).
 services:
   sitewomp:
-    image: ghcr.io/wompland/sitewomp:0.1.0
+    image: ghcr.io/wompland/sitewomp:1.0.0
     restart: unless-stopped
     init: true
     # On shutdown SiteWomp gives telemetry 5 seconds.
@@ -22,7 +22,7 @@ services:
       - telemetry
   # Runs the code of the sites. It gets no .env, no /data and no way to the other stacks.
   builder:
-    image: ghcr.io/wompland/sitewomp:0.1.0
+    image: ghcr.io/wompland/sitewomp:1.0.0
     command: ['node', 'src/builder/index.ts']
     restart: unless-stopped
     # Without init, the builder is the first process, which cannot end what a build left running.

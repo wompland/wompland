@@ -27,6 +27,8 @@ export class Publisher {
   readonly #workspaces = new Turns();
   /** Everything that talks to a repository. Going live never waits for it. */
   readonly #remotes = new Turns();
+  /** Everything that changes which release is live. It is short, so going back never waits for a build. */
+  readonly #switches = new Turns();
   readonly #updating = new Set<SiteName>();
   #isWorking = false;
 
@@ -36,7 +38,7 @@ export class Publisher {
 
   /** Shows every site as it was, and finishes what a restart cut short. */
   async start(): Promise<void> {
-    const { sites, releases, live } = this.#deps;
+    const { sites, releases, live, gitOf } = this.#deps;
     for (const { name, liveRelease } of sites.all()) {
       if (liveRelease === undefined) continue;
       try {
@@ -45,6 +47,7 @@ export class Publisher {
         log.error(`The release ${liveRelease} of ${name} cannot be shown`, error);
       }
     }
+    for (const site of sites.all()) await gitOf(site).unlock();
     void this.#work();
     for (const site of sites.all()) void this.#push(site.name);
   }
@@ -72,15 +75,15 @@ export class Publisher {
       return;
     } finally {
       this.#updating.delete(name);
+      void this.#work();
     }
-    void this.#work();
     await this.#push(name);
   }
 
   /** Shows an earlier release. The files of the site stay as they are. */
   async rollBack(name: SiteName, release: ReleaseId): Promise<void> {
     const { sites, releases, live } = this.#deps;
-    await this.#workspaces.take(async () => {
+    await this.#switches.take(async () => {
       const files = await releases.files(name, release);
       sites.goBackTo(name, release);
       live.show(name, files);
@@ -106,23 +109,28 @@ export class Publisher {
   }
 
   async #build(site: Site): Promise<void> {
-    const { sites, folders, releases, live, builder } = this.#deps;
+    const { sites, folders, builder } = this.#deps;
     try {
       const { build, output } = await this.#configOf(site);
       const result = await builder({ site: site.name, build, output });
       if (!result.works) return sites.buildFailed(site, result.log);
-      const release = await releases.add(site.name, output);
-      const files = await releases.files(site.name, release);
-      sites.buildWorked(site, release);
-      live.show(site.name, files);
-      log.info(`${site.name} is live ${Date.now() - site.savedAt} ms after the save`);
-      await releases.prune(site.name, release);
+      await this.#switches.take(() => this.#release(site, output));
     } catch (error) {
       if (!(error instanceof SiteProblem)) {
         log.error(`${site.name} could not be built in ${folders.workspace(site.name)}`, error);
       }
       sites.buildFailed(site, messageOf(error));
     }
+  }
+
+  async #release(site: Site, output: string): Promise<void> {
+    const { sites, releases, live } = this.#deps;
+    const release = await releases.add(site.name, output);
+    const files = await releases.files(site.name, release);
+    if (!sites.buildWorked(site, release)) return;
+    live.show(site.name, files);
+    log.info(`${site.name} is live ${Date.now() - site.savedAt} ms after the save`);
+    await releases.prune(site.name, release);
   }
 
   async #commit(site: Site): Promise<void> {
@@ -150,7 +158,9 @@ export class Publisher {
       if (!(await git.hasFiles()) || !(await git.isAhead())) return;
       await this.#remotes.take(async () => {
         await git.fetch();
-        if (!(await git.isBehind())) await git.push();
+        if (await git.isBehind()) return;
+        await git.push();
+        this.#deps.sites.setSyncProblem(name, null);
       });
       if (await git.isBehind()) await this.update(name);
     } catch (error) {
@@ -165,7 +175,11 @@ export class Publisher {
     const git = gitOf(site);
     await this.#remotes.take(() => git.fetch());
     if (!(await git.isBehind())) return;
+    // Before the files change, so that a crash still leads to a build. The mark after that is for a
+    // build that started in between.
+    const willChange = () => sites.markSaved(name);
     await this.#workspaces.take(async () => {
+      let hasEdits = false;
       if (await git.hasFiles()) {
         // A site that cannot say what its output is can still get the change that repairs it.
         const output = await this.#configOf(site).then(
@@ -173,11 +187,13 @@ export class Publisher {
           () => '_site',
         );
         await refuseNestedRepository(await this.#workspaceOf(site), output);
-        await git.bringIn(output);
+        hasEdits = await git.bringIn(output, willChange);
       } else {
-        await git.bringIn('_site');
+        await git.bringIn('_site', willChange);
       }
-      sites.markSaved(name);
+      // Someone changed files over SSH and did not build them. Those get a commit too.
+      const isNobodys = hasEdits && site.uncommittedBy.length === 0;
+      sites.markSaved(name, isNobodys ? 'SiteWomp' : undefined);
     });
   }
 
