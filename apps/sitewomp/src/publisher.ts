@@ -52,7 +52,9 @@ export class Publisher {
     }
     for (const site of sites.all()) await gitOf(site).unlock();
     // A build from before a restart can still run, and nothing may touch its workspace until it ends.
-    void this.#workspaces.take(() => builder.idle());
+    void this.#workspaces
+      .take(() => builder.idle())
+      .catch((error: unknown) => log.error('The builder did not say when it is idle', error));
     void this.#work();
     for (const site of sites.all()) void this.#push(site.name);
   }
