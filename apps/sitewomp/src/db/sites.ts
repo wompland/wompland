@@ -60,6 +60,11 @@ export class Sites {
     return this.#first(`SELECT * FROM sites WHERE ${NEEDS_COMMIT} ORDER BY saved_at LIMIT 1`);
   }
 
+  /** The site as it is now, if it is still one that needs a commit. */
+  ifNeedsCommit(name: SiteName): Site | undefined {
+    return this.#first(`SELECT * FROM sites WHERE name = ? AND ${NEEDS_COMMIT}`, name);
+  }
+
   /** Marks the site as needing a build. `author` is whose changes they are, if they need a commit. */
   markSaved(name: SiteName, author?: string): void {
     this.#db.transaction(() => {

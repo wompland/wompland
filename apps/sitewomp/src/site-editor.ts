@@ -22,7 +22,7 @@ export interface FileWrite {
   path: FilePath;
   text: string;
   /** The version that this replaces. Undefined for a new file. */
-  version: string | undefined;
+  version?: string | undefined;
 }
 
 export interface FileDeletion {
@@ -35,7 +35,7 @@ export interface ListedFile {
   size: number;
 }
 
-/** Reads and changes the files of sites. Everyone who changes a site does it here. */
+/** Reads and changes the files of sites. Agents do it here, and so will the editor. */
 export class SiteEditor {
   readonly #deps: SiteEditorDeps;
 
@@ -46,13 +46,12 @@ export class SiteEditor {
   /** Every file but those that git ignores, such as the output. */
   list(site: Site): Promise<ListedFile[]> {
     return this.#deps.publisher.withWorkspace(site, async (root) => {
-      const output = await outputOf(root);
-      await refuseNestedRepository(root, output);
+      await refuseNestedRepository(root);
       const files = new WorkspaceFiles(root);
       const listed: ListedFile[] = [];
-      for (const path of await this.#deps.gitOf(site).files(output)) {
+      for (const path of await this.#deps.gitOf(site).files(await outputOf(root))) {
         // Git still names a file that was deleted since the last commit, and it names links.
-        const size = await files.sizeOf(path).catch(() => undefined);
+        const size = await files.sizeOf(path).catch(undefinedWhenNotNormal);
         if (size !== undefined) listed.push({ path, size });
       }
       return listed;
@@ -76,6 +75,10 @@ export class SiteEditor {
       for (const { path, text } of save.writes) await files.write(path, text);
     });
   }
+}
+
+function undefinedWhenNotNormal(error: unknown): undefined {
+  if (!(error instanceof SiteProblem)) throw error;
 }
 
 /** Nothing can be two things, or both a file and a folder. */

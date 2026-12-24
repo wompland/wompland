@@ -18,7 +18,7 @@ These rules keep SiteWomp fast:
 
 1. **Nothing between a save and the live site waits for another service.** GitHub
    can be down and a save still goes live. The one exception is a save that changes
-   `package-lock.json`, because its packages come from npm.
+   `package.json` or `package-lock.json`, because its packages come from npm.
 2. **The files on the server are the live source.** Git is their history and
    backup.
 3. **The builder keeps running.** A build starts no container, clones nothing and
@@ -106,16 +106,18 @@ A build runs code from the site and from its npm packages. That code must not re
 SiteWomp's secrets or change another site's live pages. So SiteWomp runs as two
 containers from one image:
 
-|              | `sitewomp`                                | `builder`                |
-| ------------ | ----------------------------------------- | ------------------------ |
-| Does         | Admin, MCP, git, serves every site        | Runs `npm ci` and builds |
-| Has          | Database, sign-in key, deploy keys        | No secrets               |
-| Mounts       | `/data` and `/workspace`                  | `/workspace`             |
-| Networks     | Its own with the builder, and `telemetry` | Its own with `sitewomp`  |
-| Memory limit | 256 MB                                    | 550 MB                   |
+|              | `sitewomp`                                | `builder`               |
+| ------------ | ----------------------------------------- | ----------------------- |
+| Does         | Admin, MCP, git, serves every site        | Installs and builds     |
+| Has          | Database, sign-in key, deploy keys        | No secrets              |
+| Mounts       | `/data` and `/workspace`                  | `/workspace`            |
+| Networks     | Its own with the builder, and `telemetry` | Its own with `sitewomp` |
+| Memory limit | 256 MB                                    | 550 MB                  |
 
 The builder has one job behind a small HTTP API: build this site, and send back the log
-and the result. It stops a build after two minutes, and an `npm ci` after five. Before it answers, it
+and the result. It stops a build after two minutes, and the installing of packages after five. SiteWomp waits for
+eight, so it never touches a workspace while code of a site runs. After a restart it first waits until
+the builder is idle. Before the builder answers, it
 ends every other process in its container, also those that a build moved out of its process group.
 
 ```
@@ -135,7 +137,9 @@ ends every other process in its container, also those that a build moved out of 
 - **SiteWomp refuses a site with a git repository inside it.** Moving the site's own git
   folder is not enough. We tried a build that makes a repository in a subfolder and names a
   script as its `core.fsmonitor`. SiteWomp's next `git add` or `git status` ran that script.
-  So SiteWomp looks for a nested `.git` before it runs git. It also runs every git command
+  So SiteWomp looks for a nested `.git` before it runs git. It looks in every folder, also in the output
+  and `node_modules`: a site can show those to git with its own `.gitignore`, and a filter in such a
+  repository ran a program too. It also runs every git command
   with `-c core.fsmonitor=false`, which stopped the script, in case a build adds one after
   the check.
 - **Releases are outside the workspace,** so a build cannot change what is live.
@@ -223,7 +227,8 @@ second repository. The owner adds the public half to the repository with write a
   change: the person, and the agent if one did it, such as `Ada Lovelace with claude.ai`. An agent's token
   has no name in it, so SiteWomp remembers what the owner was called at their last visit. Its email address is SiteWomp's own, because the
   repository can be public. A change that fails to build stays in the
-  workspace, uncommitted, until it is fixed.
+  workspace, uncommitted, until it is fixed. A save that arrives during a build waits for its own build
+  before it is committed.
 - **Update** in the admin brings in changes that were pushed from elsewhere, such as from
   a laptop. SiteWomp fetches also when a push is refused.
 - **SiteWomp never overwrites either side.** It tries the merge apart from the workspace
@@ -292,7 +297,7 @@ It has to work well on a phone.
 `save_files` names the version of each file that it changes. When someone else changed the
 file since, nothing is saved, and the agent has to read it again. The answer says whether the
 change is live or why the build failed, so the agent can fix its own mistake. After 45 seconds it
-says that the build is not done yet, because agents give up on slow answers.
+says that the build is not done yet, because agents give up on slow answers. A request can have 1 MB.
 
 Reads and saves take turns with the builds, as git does. So they can look for symbolic links first and
 trust what they find. The cost is that a read waits while packages are installed.

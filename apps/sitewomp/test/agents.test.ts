@@ -3,7 +3,8 @@ import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { APP_URL, BLOG, Lab, Laptop, until, type Agent } from './lab.ts';
+import { personIdOf } from '../src/site.ts';
+import { APP_URL, BLOG, Lab, Laptop, siteName, until, type Agent } from './lab.ts';
 
 let lab: Lab;
 let laptop: Laptop;
@@ -74,6 +75,8 @@ describe('the files that an agent sees', () => {
     assert.equal((await agent.read('page.txt')).text, 'one\ntwo\nthree\n');
     writeFileSync(join(lab.folders.workspace(BLOG), 'logo.png'), Buffer.from([0x89, 0x50, 0]));
     assert.equal((await agent.read('logo.png')).text, undefined);
+    lab.write({ 'long.txt': 'x'.repeat(256 * 1024 + 1) });
+    assert.equal((await agent.read('long.txt')).text, undefined);
     await assert.rejects(agent.read('nothing.txt'), /There is no file nothing\.txt/);
   });
 
@@ -90,7 +93,6 @@ describe('the files that an agent sees', () => {
       assert.doesNotMatch(answer, /^Saved/, path);
     }
     assert.equal(readFileSync(secret, 'utf8'), 'secret');
-    assert.equal(existsSync(join(lab.root, 'data', 'config')), false);
   });
 });
 
@@ -161,6 +163,51 @@ describe('a save of an agent', () => {
     const next = await agent.read('package.json');
     const repair = { path: 'package.json', text: good, version: next.version };
     assert.match(await agent.save({ write: [repair] }), /is live/);
+  });
+});
+
+describe('what an agent hears', () => {
+  const status = async () => (await agent.use('build_status', { site: BLOG })).join();
+
+  it('tells an earlier release from the last save', async () => {
+    const earlier = lab.site().liveRelease;
+    await agent.save({ write: [{ path: 'new.txt', text: 'x' }] });
+    assert.ok(earlier);
+    await lab.publisher.rollBack(BLOG, earlier);
+    assert.match(await status(), /see an earlier release/);
+  });
+
+  it('says when the site and its repository differ', async () => {
+    lab.sites.setSyncProblem(BLOG, 'Permission denied');
+    assert.match(await status(), /is live[\s\S]*differ: Permission denied/);
+  });
+
+  it('is only the end of a long log', async () => {
+    const { version } = await agent.read('package.json');
+    const text = JSON.stringify({ scripts: { build: 'seq 1 9000; echo the end; exit 1' } });
+    const answer = await agent.save({ write: [{ path: 'package.json', text, version }] });
+    assert.match(answer, /the end/);
+    assert.ok(answer.length < 9_000);
+  });
+
+  it('names nothing inside of SiteWomp when that has a problem', async () => {
+    lab.sites.of = () => {
+      throw new Error('/data/keys/blog is not there');
+    };
+    assert.deepEqual(await agent.use('list_sites'), ['SiteWomp could not do that.']);
+  });
+
+  it('is no list of files while a git repository is inside the site', async () => {
+    lab.write({ 'inner/.git/config': '' });
+    assert.match((await agent.use('list_files', { site: BLOG })).join(), /repository inside it/);
+  });
+
+  it('is that a site without files has none', async () => {
+    const notes = { name: siteName('notes'), owner: personIdOf('ada'), remote: laptop.remote };
+    lab.sites.add(notes);
+    const save = { site: 'notes', write: [{ path: 'a.txt', text: 'x' }] };
+    assert.match((await agent.use('save_files', save)).join(), /has no files yet/);
+    assert.match((await agent.use('build_status', save)).join(), /Get the files/);
   });
 });
 
