@@ -25,7 +25,8 @@ import { parseSiteName, personIdOf, type Site, type SiteName } from '../src/site
 
 export const APP_URL = 'https://site.example';
 export const EMAIL = 'sitewomp@site.example';
-const WAIT_MS = 5_000;
+/** Only a test that fails waits this long. A build on a busy CI machine takes seconds. */
+const WAIT_MS = 30_000;
 
 export const siteName = (text: string): SiteName => {
   const name = parseSiteName(text);
