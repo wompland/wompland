@@ -198,7 +198,8 @@ const signIn = new OidcClient({
   to `/auth/connect?return_to=/settings`. AuthWomp shows what the womp asks for, and the person
   agrees or not. A sign-in does not ask for these scopes.
 - `keepConnection` stores the connection in place of the person's earlier one. It is called only
-  when the person signed in to AuthWomp is the one signed in to the womp. `scopes` has only what an admin
+  when the person signed in to AuthWomp is the one signed in to the womp. The womp sends that
+  person's id as `login_hint`, and AuthWomp makes no connection for anyone else. `scopes` has only what an admin
   allows, so it can lack some.
 - Otherwise the person comes back to the same page with a reason. `connectProblemOf(c)` gives it:
   `cancelled`, `not-allowed` (an admin of AuthWomp has not approved the womp's connections or any

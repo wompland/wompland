@@ -75,6 +75,22 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
     return missing.length === 0 ? undefined : notAllowedNotice(missing, issuer);
   };
 
+  /**
+   * Gets a new connection in place of one that has ended, and comes back to choosing a list with
+   * the title that was typed. When that did not work, the page says why.
+   */
+  const reconnect = async (
+    c: PersonContext,
+    connection: Connection,
+    title?: string,
+  ): Promise<Response> => {
+    const typed = title === undefined ? '' : `?${new URLSearchParams({ title }).toString()}`;
+    const connecting = await signIn.connectSilently(c, `/setup${typed}`);
+    if (connecting) return connecting;
+    const ended = notice(listsProblemText('disconnected'));
+    return page(c, connectProblemPage(connectionNotice(c, connection) ?? ended));
+  };
+
   const showLists = async (
     c: PersonContext,
     connection: Connection,
@@ -87,10 +103,10 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
       return page(c, chooseListPage(shown), status);
     } catch (error) {
       const problem = listsProblemOf(error);
+      if (problem === 'disconnected') return reconnect(c, connection, props.title);
       const text = notice(listsProblemText(problem));
       if (problem === 'unavailable') return page(c, listsUnavailablePage(text), 503);
-      const connecting = problem === 'disconnected' && (await signIn.connectSilently(c, '/setup'));
-      return connecting || page(c, connectProblemPage(text));
+      return page(c, connectProblemPage(text));
     }
   };
 
@@ -178,7 +194,11 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
     }
     if (step === 'follow-list') return showFollowing(c);
     const left = unlinkNotice(c);
-    return showLists(c, connection, left && { notice: left });
+    const title = c.req.query('title');
+    return showLists(c, connection, {
+      ...(left === undefined ? {} : { notice: left }),
+      ...(title === undefined ? {} : { title }),
+    });
   });
 
   routes.post('/setup/river', follow);
@@ -193,6 +213,7 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
         setups.linkList(personOf(c), id);
       } catch (error) {
         const problem = listsProblemOf(error);
+        if (problem === 'disconnected') return reconnect(c, connection);
         const status = problem === 'no-such-list' ? 404 : 503;
         return showLists(c, connection, { status, notice: notice(listsProblemText(problem)) });
       }
@@ -209,6 +230,7 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
         setups.linkList(personOf(c), id);
       } catch (error) {
         const problem = listsProblemOf(error);
+        if (problem === 'disconnected') return reconnect(c, connection, title);
         const text = listsProblemText(problem);
         if (problem === 'title-taken' || problem === 'title-refused') {
           const status = problem === 'title-taken' ? 409 : 400;

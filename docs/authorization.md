@@ -279,6 +279,11 @@ document cannot ask for it.
    ReaderWomp, then stores the refresh token in its database. Without that check,
    someone could attach their connection to another person's account.
 
+In step 1, ReaderWomp also sends the person's account id as `login_hint`. If someone else is
+signed in to AuthWomp in that browser, AuthWomp answers `account_selection_required` and
+makes nothing. Without that, the other person's connection would be replaced by one that
+ReaderWomp then throws away in step 4.
+
 `@wompland/oidc-client` does this with `connectSilently` for a womp that names
 `connectionScopes`. The womp's sign-ins do not ask for those scopes. It tries once a minute
 at most, so a connection that keeps failing shows what is wrong and never goes round for ever.

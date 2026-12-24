@@ -99,6 +99,10 @@ function answer(
         return c.redirect(errorRedirect(deps, request, 'login_required', 'No one is signed in.'));
       }
       return c.redirect(`/login?return_to=${encodeURIComponent(continuationOf(c))}`);
+    case 'other_person': {
+      const message = 'Someone else is signed in.';
+      return c.redirect(errorRedirect(deps, request, 'account_selection_required', message));
+    }
     case 'finish_account':
       if (request.silent) {
         const message = 'The account must be finished on AuthWomp first.';
@@ -130,6 +134,7 @@ function answer(
 /** What /authorize does for a valid request, whether or not the person may be shown a page. */
 type Step =
   | { kind: 'sign_in' }
+  | { kind: 'other_person' }
   | { kind: 'finish_account'; location: string }
   | { kind: 'denied'; app: Client }
   | { kind: 'connect'; session: CurrentSession }
@@ -142,6 +147,8 @@ function nextStep(
   continuation: string,
 ): Step {
   if (session === undefined) return { kind: 'sign_in' };
+  const { connectsOnly = session.user.id } = request;
+  if (connectsOnly !== session.user.id) return { kind: 'other_person' };
   const apps = request.mcp === undefined ? [request.client] : [request.client, request.mcp.womp];
   const app = apps.find((candidate) => !userMayUse(deps, session.user, candidate));
   if (app !== undefined) return { kind: 'denied', app };
@@ -160,6 +167,8 @@ function silentResult(step: Step): SilentSignInResult {
   switch (step.kind) {
     case 'sign_in':
       return 'login_required';
+    case 'other_person':
+      return 'account_selection_required';
     case 'finish_account':
       return 'interaction_required';
     case 'connect':

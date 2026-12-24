@@ -165,6 +165,13 @@ describe('a connection that is not allowed, or not there', () => {
   it('says so when the person did not agree', async () => {
     assert.match((await lab.open('/setup?connect=cancelled')).body, /did not connect/);
     assert.match((await lab.open('/setup?connect=other-person')).body, /someone other than/);
+    lab.connect('ada');
+    lab.opmlWomp.refusal = 'invalid_grant';
+    assert.match(
+      (await lab.open('/setup?connect=other-person')).body,
+      /someone other than/,
+      'also when the connection of before has ended',
+    );
   });
 
   it('offers to connect again once it has ended and there was no new one', async () => {
@@ -236,10 +243,11 @@ describe('a connection that ReaderWomp gets by itself', () => {
   it('is replaced when it has ended, also when a form finds that out', async () => {
     lab.connect('ada');
     lab.opmlWomp.refusal = 'invalid_grant';
-    const { location } = await lab.submit('/setup/new-list', { title: 'My feeds' });
+    const { location } = await lab.submit('/setup/new-list', { title: 'Birds' });
     assert.equal(location, '/via-authwomp');
-    assert.deepEqual(returnsTo, ['/setup']);
-    assert.match((await lab.open('/setup')).body, /Create list/);
+    assert.deepEqual(returnsTo, ['/setup?title=Birds']);
+    const { body } = await lab.open('/setup?title=Birds');
+    assert.match(body, /value="Birds"[\s\S]*Create list/, 'keeps what was typed');
   });
 
   it('is replaced from the reader, which then says nothing about it', async () => {

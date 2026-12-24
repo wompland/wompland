@@ -39,12 +39,7 @@ const SILENT_RETRY_SECONDS = 10;
 /** How long the womp waits before it tries again to connect silently for the same person. */
 const SILENT_CONNECT_RETRY_SECONDS = 60;
 /** What OpenID Connect Core 3.1.2.6 has a provider answer when only a page of its own could help. */
-const NEEDS_PERSON = [
-  'login_required',
-  'consent_required',
-  'interaction_required',
-  'account_selection_required',
-];
+const NEEDS_PERSON = ['login_required', 'consent_required', 'interaction_required'];
 
 /** The Hono environment of routes behind `requireUser`, which sets `c.var.user`. */
 export interface OidcEnv {
@@ -261,11 +256,15 @@ export class OidcClient {
     });
     const url = new URL(c.req.url);
     try {
-      return await this.#sendToProvider(c, {
-        returnTo: safeReturnTo(returnTo ?? url.pathname + url.search),
-        silent: true,
-        connects: true,
-      });
+      return await this.#sendToProvider(
+        c,
+        {
+          returnTo: safeReturnTo(returnTo ?? url.pathname + url.search),
+          silent: true,
+          connects: true,
+        },
+        sub,
+      );
     } catch (error) {
       log.error('Could not reach the provider to connect', error);
       return undefined;
@@ -306,10 +305,10 @@ export class OidcClient {
   }
 
   /** AuthWomp shows the person what the womp asks for, and they agree or not. */
-  #startConnection(c: Context): Response | Promise<Response> {
+  #startConnection(c: Context<OidcEnv>): Response | Promise<Response> {
     const returnTo = safeReturnTo(c.req.query('return_to'));
     if (!this.connectsWomps) return this.#goBackUnconnected(c, { returnTo }, 'not-allowed');
-    return this.#sendToProvider(c, { returnTo, connects: true });
+    return this.#sendToProvider(c, { returnTo, connects: true }, c.var.user.sub);
   }
 
   /**
@@ -345,10 +344,12 @@ export class OidcClient {
     });
   }
 
+  /** `person` is whose connection it has to be, so that AuthWomp makes none for anyone else. */
   async #sendToProvider(
     c: Context,
     goal: Pick<SignInAttempt, 'returnTo'> &
       Partial<Pick<SignInAttempt, 'silent' | 'connects' | 'consents'>>,
+    person?: string,
   ): Promise<Response> {
     const attempt: SignInAttempt = {
       state: randomToken(),
@@ -366,6 +367,7 @@ export class OidcClient {
       code_challenge: await s256(attempt.codeVerifier),
       ...(attempt.silent ? { prompt: 'none' } : {}),
       ...(attempt.consents ? { prompt: 'consent' } : {}),
+      ...(person === undefined ? {} : { login_hint: person }),
     });
     setCookie(
       c,
@@ -617,6 +619,7 @@ function isNavigation(c: Context): boolean {
 }
 
 function problemWithoutCode(error: string | undefined, silent: boolean): ConnectProblem {
+  if (error === 'account_selection_required') return 'other-person';
   if (NEEDS_PERSON.includes(error ?? '')) return 'needs-person';
   return error === 'access_denied' && !silent ? 'cancelled' : 'failed';
 }

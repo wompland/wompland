@@ -406,6 +406,26 @@ describe('connected apps on the account page', () => {
   });
 });
 
+describe('a womp that says whose connection it wants', () => {
+  it('gets one for that person', async () => {
+    const url = authorizeUrl({ login_hint: ada.user.id });
+    assert.equal((await visit(url)).status, 200);
+    assert.ok(answerOf(await decide('connect', { url })).get('code'));
+  });
+
+  it('gets none of someone else who is signed in, with or without a page', async () => {
+    const bob = signIn(t);
+    for (const isPartOfWompLand of [false, true]) {
+      change(reader, { isPartOfWompLand });
+      for (const prompt of ['', 'none']) {
+        const url = authorizeUrl({ login_hint: ada.user.id, prompt });
+        const answer = answerOf(await visit(url, bob.cookie));
+        assert.equal(answer.get('error'), 'account_selection_required');
+      }
+    }
+  });
+});
+
 describe('an app that is part of WompLand', () => {
   const both = 'openid offline_access opmlwomp.titles.read tubewomp.titles.read';
 

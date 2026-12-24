@@ -8,6 +8,7 @@ import { allowedScopes, isRegisteredRedirect } from './client.ts';
 import { startsConnection } from './connection.ts';
 import { meaningOf, personScopesIn } from './destinations.ts';
 import { OAuthError } from './errors.ts';
+import type { UserId } from './ids.ts';
 
 export interface AuthorizationRequest {
   client: Client;
@@ -22,6 +23,11 @@ export interface AuthorizationRequest {
   wompScopes: WompScope[];
   /** Asks for a connection. The person has to agree first, unless the app is part of WompLand. */
   connects: boolean;
+  /**
+   * The account id that a womp wants a connection of, from `login_hint`. A new connection replaces
+   * the person's earlier one, so nobody else who is signed in may get one instead.
+   */
+  connectsOnly?: UserId;
   /** The MCP server that an agent asks for. Always there for an agent, and never for a womp. */
   mcp?: McpServer;
   state?: string;
@@ -42,6 +48,7 @@ const SINGLE_VALUE_PARAMS = [
   'code_challenge',
   'code_challenge_method',
   'prompt',
+  'login_hint',
 ];
 const S256_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 
@@ -91,7 +98,10 @@ export function parseAuthorizationRequest(
   return request;
 }
 
-type Asked = Pick<AuthorizationRequest, 'scopes' | 'wompScopes' | 'connects' | 'mcp'>;
+type Asked = Pick<
+  AuthorizationRequest,
+  'scopes' | 'wompScopes' | 'connects' | 'connectsOnly' | 'mcp'
+>;
 
 function askedByWomp(params: URLSearchParams, client: Client): Asked {
   if (params.has('resource')) {
@@ -103,7 +113,14 @@ function askedByWomp(params: URLSearchParams, client: Client): Asked {
   const asked = personScopesIn(requested);
   const allowed = allowedScopes(client, asked);
   const connects = startsConnection(requested, client, allowed);
-  return { scopes, wompScopes: connects ? allowed : asked, connects };
+  if (!connects) return { scopes, wompScopes: asked, connects };
+  const person = params.get('login_hint');
+  return {
+    scopes,
+    wompScopes: allowed,
+    connects,
+    ...(person === null ? {} : { connectsOnly: person as UserId }),
+  };
 }
 
 /** An agent names one MCP server (RFC 8707), and gets nothing for any other womp. */

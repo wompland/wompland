@@ -439,7 +439,12 @@ describe('connecting the womp', () => {
       `/auth/callback?${answer}&state=${searchParams.get('state')}`,
       { headers: { cookie: `${session}; ${cookiesFrom(start)}` } },
     );
-    return { asked: searchParams.get('scope'), response, to: response.headers.get('location') };
+    return {
+      asked: searchParams.get('scope'),
+      askedFor: searchParams.get('login_hint'),
+      response,
+      to: response.headers.get('location'),
+    };
   }
 
   it('keeps a connection of the person signed in, and leaves their sign-in as it is', async () => {
@@ -464,6 +469,12 @@ describe('connecting the womp', () => {
     provider.claims = ADA;
     assert.equal((await connect('code=the-code', '')).to, '/settings?connect=other-person');
     assert.deepEqual(kept, []);
+  });
+
+  it('says whose connection it wants, so that the provider can refuse to make another', async () => {
+    const { askedFor, to } = await connect('error=account_selection_required');
+    assert.equal(askedFor, ADA.sub);
+    assert.equal(to, '/settings?connect=other-person');
   });
 
   it('does not take a sign-in for a connection when the provider made none', async () => {
@@ -508,6 +519,7 @@ describe('connecting the womp', () => {
       const start = await open('/reader?feed=3');
       const { searchParams } = new URL(start.headers.get('location') ?? '');
       assert.equal(searchParams.get('prompt'), 'none');
+      assert.equal(searchParams.get('login_hint'), ADA.sub);
       provider.codeChallenge = searchParams.get('code_challenge') ?? '';
       provider.nonce = searchParams.get('nonce') ?? '';
       const jar = `${cookie}; ${cookiesFrom(start)}`;
