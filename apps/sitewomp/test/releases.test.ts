@@ -34,6 +34,8 @@ describe('releases', () => {
   it('can be gone back to at once while a build runs, which then changes nothing', async () => {
     const first = lab.site().liveRelease;
     assert.ok(first);
+    lab.write({ 'package.json': '{"scripts":{"build":"exit 1"}}' });
+    await lab.build();
     lab.write({
       'package.json': JSON.stringify({
         scripts: {
@@ -50,6 +52,7 @@ describe('releases', () => {
     await until('the work is done', () => lab.site().uncommittedBy.length === 0);
     assert.equal(await lab.page(), 'one\ntwo\nthree\n');
     assert.equal(lab.site().liveRelease, first);
+    assert.equal(lab.site().failure, undefined);
   });
 });
 
@@ -63,12 +66,17 @@ describe('old releases', () => {
 
 describe('after a restart', () => {
   it('shows what was live, and finishes the save that was not', async () => {
-    lab.write({ 'page.txt': 'saved before the crash' });
+    lab.write({
+      'page.txt': 'saved before the crash',
+      'package.json': JSON.stringify({
+        scripts: { build: 'sleep 0.5; mkdir -p _site; cp page.txt _site/index.html' },
+      }),
+    });
     await lab.restart(() => lab.sites.markSaved(BLOG, 'Ada Lovelace'));
     assert.equal(await lab.page(), 'one\ntwo\nthree\n');
     await lab.settled();
     assert.equal(await lab.page(), 'saved before the crash');
-    await pushed('Update page.txt');
+    await pushed('Update 2 files');
   });
 
   it('goes on when git was stopped in the middle of its work', async () => {

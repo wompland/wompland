@@ -25,7 +25,9 @@ function endAll(target: number): void {
   try {
     process.kill(target, 'SIGKILL');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+    // Nothing is left to end. macOS says EPERM when the last process of a group has just ended.
+    const { code = '' } = error as NodeJS.ErrnoException;
+    if (!['ESRCH', 'EPERM'].includes(code)) throw error;
   }
 }
 

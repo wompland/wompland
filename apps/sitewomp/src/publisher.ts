@@ -160,7 +160,9 @@ export class Publisher {
         await git.fetch();
         if (await git.isBehind()) return;
         await git.push();
-        this.#deps.sites.setSyncProblem(name, null);
+        // A commit that was refused during the push has a problem of its own.
+        const { sites } = this.#deps;
+        if (sites.get(name)?.syncProblem === site.syncProblem) sites.setSyncProblem(name, null);
       });
       if (await git.isBehind()) await this.update(name);
     } catch (error) {

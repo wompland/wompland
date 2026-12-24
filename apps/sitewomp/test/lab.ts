@@ -98,6 +98,13 @@ export class Laptop {
     git(this.#folder, 'push', '--quiet', 'origin', 'trunk');
   }
 
+  /** Deletes a file, and pushes that. */
+  remove(path: string): void {
+    git(this.#folder, 'rm', '--quiet', path);
+    git(this.#folder, 'commit', '--quiet', '-m', 'From the laptop');
+    git(this.#folder, 'push', '--quiet', 'origin', 'trunk');
+  }
+
   /** What `git log` says about the repository, from new to old. */
   log(format: string): string[] {
     return git(this.remote, 'log', `--format=${format}`, 'trunk').trimEnd().split('\n');

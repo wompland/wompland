@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { BLOG, git, Lab, Laptop, until } from './lab.ts';
+import { BLOG, git, Lab, Laptop, SITE_FILES, until } from './lab.ts';
 
 let lab: Lab;
 let laptop: Laptop;
@@ -76,14 +76,46 @@ describe('changes in the repository', () => {
     assert.equal(lab.site().syncProblem, undefined);
   });
 
-  it('do not overwrite a file that the site ignores', async () => {
-    laptop.push({ '.gitignore': 'notes.txt\n' });
+  for (const [what, ignored, change] of [
+    ['a new file', 'notes', () => laptop.push({ '.gitignore': '', notes: 'theirs' })],
+    [
+      'a renamed file',
+      'notes',
+      () => {
+        laptop.push({ '.gitignore': '', notes: SITE_FILES['page.txt'] });
+        laptop.remove('page.txt');
+      },
+    ],
+    ['a new folder', 'notes', () => laptop.push({ '.gitignore': '', 'notes/a.txt': 'theirs' })],
+    [
+      'a file in place of a folder',
+      'notes/a.txt',
+      () => laptop.push({ '.gitignore': '', notes: 'x' }),
+    ],
+  ] as [string, string, () => void][]) {
+    it(`do not replace a file that the site ignores with ${what}`, async () => {
+      laptop.push({ '.gitignore': 'notes\n' });
+      await lab.publisher.update(BLOG);
+      lab.write({ [ignored]: 'mine' });
+      change();
+      await lab.publisher.update(BLOG);
+      assert.equal(lab.read(ignored), 'mine');
+      assert.match(lab.site().syncProblem ?? '', /the site has notes\S*, which it ignores/);
+    });
+  }
+
+  it('can make a file of a folder, and a folder of a file', async () => {
+    laptop.push({ 'docs/a.txt': 'a' });
     await lab.publisher.update(BLOG);
-    lab.write({ 'notes.txt': 'mine' });
-    laptop.push({ '.gitignore': '', 'notes.txt': 'theirs' });
+    laptop.remove('docs/a.txt');
+    laptop.push({ docs: 'now a file' });
     await lab.publisher.update(BLOG);
-    assert.equal(lab.read('notes.txt'), 'mine');
-    assert.match(lab.site().syncProblem ?? '', /notes\.txt/);
+    assert.equal(lab.read('docs'), 'now a file');
+    laptop.remove('docs');
+    laptop.push({ 'docs/b.txt': 'b' });
+    await lab.publisher.update(BLOG);
+    assert.equal(lab.read('docs/b.txt'), 'b');
+    assert.equal(lab.site().syncProblem, undefined);
   });
 
   it('bring an edit that nobody built yet to the repository too', async () => {

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { lstat, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -99,8 +99,7 @@ export class SiteGit {
   /** Commits everything in the workspace, if anything changed. */
   async commit(author: string, ignored: string): Promise<void> {
     await this.#stage(ignored);
-    const names = await this.#read('diff', '--cached', '--name-only', '-z', 'HEAD');
-    const files = names.split('\0').filter(Boolean);
+    const files = await this.#paths('diff', '--cached', '--name-only', '-z', 'HEAD');
     if (files.length === 0) return;
     const message = files.length === 1 ? `Update ${files[0]}` : `Update ${files.length} files`;
     // Git reads a name up to the first `<`, and people choose their own names.
@@ -140,14 +139,15 @@ export class SiteGit {
 
   /** A file that the site ignores is in no commit, so git would replace it without a word. */
   async #refuseToOverwrite(ours: string, files: string): Promise<void> {
-    const added = await this.#read('diff', '--name-only', '--diff-filter=A', '-z', ours, files);
-    for (const path of added.split('\0').filter(Boolean)) {
-      const existing = await lstat(join(this.#options.workspace, path)).catch(() => undefined);
-      if (existing === undefined) continue;
-      throw new SiteProblem(
-        `The repository has a new file ${path}, and the site has one there that it ignores. Move or delete the one of the site, and then update again.`,
-      );
-    }
+    const changes = ['--no-renames', '--name-only', '--diff-filter=A'];
+    const added = await this.#paths('diff', ...changes, '-z', ours, files);
+    if (added.length === 0) return;
+    const ignored = await this.#paths('ls-files', '--others', '-z');
+    const path = firstInTheWay(added, ignored);
+    if (path === undefined) return;
+    throw new SiteProblem(
+      `The repository has a new file where the site has ${path}, which it ignores. Move or delete the one of the site, and then update again.`,
+    );
   }
 
   /** Merges two commits apart from the workspace, and gives the files that come of it. */
@@ -168,6 +168,11 @@ export class SiteGit {
   #commitTree(tree: string, parents: string[]): Promise<string> {
     const from = parents.flatMap((parent) => ['-p', parent]);
     return this.#read('commit-tree', tree, ...from, '-m', 'Merge the changes from the repository');
+  }
+
+  /** What a command with `-z` prints. */
+  async #paths(...args: string[]): Promise<string[]> {
+    return (await this.#read(...args)).split('\0').filter(Boolean);
   }
 
   async #branch(): Promise<string> {
@@ -211,3 +216,21 @@ export class SiteGit {
 }
 
 const tracking = (branch: string) => `refs/remotes/origin/${branch}`;
+
+/** The first of `existing` that is at the place of a new file, or of a folder that one needs. */
+function firstInTheWay(added: string[], existing: string[]): string | undefined {
+  const newFiles = new Set(added);
+  const newFolders = new Set(added.flatMap(foldersOf));
+  return existing.find(
+    (path) =>
+      newFiles.has(path) ||
+      newFolders.has(path) ||
+      foldersOf(path).some((folder) => newFiles.has(folder)),
+  );
+}
+
+/** Such as `a` and `a/b` for `a/b/c.txt`. */
+function foldersOf(path: string): string[] {
+  const parts = path.split('/').slice(0, -1);
+  return parts.map((_, index) => parts.slice(0, index + 1).join('/'));
+}

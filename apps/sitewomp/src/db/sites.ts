@@ -73,7 +73,10 @@ export class Sites {
       name,
       savedAt,
     );
-    return changes === 1;
+    if (changes === 1) return true;
+    // The files are good, so they still get their commit.
+    this.#db.run('UPDATE sites SET failure_log = NULL, failed_at = NULL WHERE name = ?', name);
+    return false;
   }
 
   buildFailed({ name, savedAt }: Site, log: string): void {
