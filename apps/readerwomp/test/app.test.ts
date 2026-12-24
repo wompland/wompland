@@ -185,6 +185,13 @@ describe('a connection that is not allowed, or not there', () => {
     assert.match((await lab.open('/settings')).body, /connection has ended[\s\S]*Connect again/);
   });
 
+  it('says that it has ended also when it lacked a permission', async () => {
+    lab.connect('ada', ['opmlwomp.lists.read', 'opmlwomp.lists.write', 'opmlwomp.lists.share']);
+    lab.opmlWomp.refusal = 'invalid_grant';
+    const { body } = await lab.open('/setup');
+    assert.match(body, /connection has ended[\s\S]*RiverWomp: read your rivers/);
+  });
+
   it('says that an admin can help when AuthWomp refuses a token for OpmlWomp', async () => {
     lab.connect('ada');
     lab.opmlWomp.refusal = 'invalid_scope';
@@ -272,6 +279,7 @@ describe('a connection that ReaderWomp gets by itself', () => {
     await lab.submit('/refresh');
     assert.equal((await lab.open('/')).location, '/via-authwomp');
     assert.match((await lab.open('/')).body, /connection has ended[\s\S]*Connect again/);
+    assert.match((await lab.open('/?connect=other-person')).body, /someone other than/);
     assert.match((await lab.open('/settings')).body, /connection has ended[\s\S]*Connect again/);
   });
 });

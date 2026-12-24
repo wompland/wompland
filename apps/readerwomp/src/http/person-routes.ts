@@ -32,6 +32,7 @@ import {
   type ChooseListProps,
 } from '../ui/setup.ts';
 import type { AppDeps } from './app.ts';
+import { connectFailureOf } from './connect-failure-of.ts';
 import { formText } from './form-text.ts';
 import { listsProblemOf } from './lists-problem-of.ts';
 import { pageCsp, setPageHeaders } from './page-headers.ts';
@@ -66,11 +67,10 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
     c: PersonContext,
     connection: Connection | undefined,
   ): Html | undefined => {
-    const problem = connectProblemOf(c);
-    if (problem !== undefined && problem !== 'not-allowed' && problem !== 'needs-person') {
-      return connectProblemNotice(problem);
-    }
-    const allowed = problem === 'not-allowed' ? [] : (connection?.scopes ?? CONNECTION_SCOPES);
+    const failure = connectFailureOf(c);
+    if (failure !== undefined) return connectProblemNotice(failure);
+    const allowed =
+      connectProblemOf(c) === 'not-allowed' ? [] : (connection?.scopes ?? CONNECTION_SCOPES);
     const missing = missingFrom(allowed);
     return missing.length === 0 ? undefined : notAllowedNotice(missing, issuer);
   };
@@ -88,7 +88,7 @@ export function personRoutes(deps: AppDeps): Hono<OidcEnv> {
     const connecting = await signIn.connectSilently(c, `/setup${typed}`);
     if (connecting) return connecting;
     const ended = notice(listsProblemText('disconnected'));
-    return page(c, connectProblemPage(connectionNotice(c, connection) ?? ended));
+    return page(c, connectProblemPage(html`${ended} ${connectionNotice(c, connection)}`));
   };
 
   const showLists = async (

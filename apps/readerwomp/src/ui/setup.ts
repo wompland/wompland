@@ -72,6 +72,9 @@ export function cannotConnectPage(): Html {
   );
 }
 
+/** What OpmlWomp takes. A much longer title would also not fit in the cookie of a new connection. */
+const MAX_TITLE_LENGTH = 200;
+
 export interface ChooseListProps {
   lists: ListSummary[];
   notice?: Html | undefined;
@@ -136,6 +139,7 @@ function newList({ title, titleError, isOnlyWay }: NewListProps): Html {
         id="title"
         name="title"
         value="${title}"
+        maxlength="${MAX_TITLE_LENGTH}"
         autocomplete="off"
         required
         ${titleError === undefined ? html`aria-describedby="title-hint"` : invalid}

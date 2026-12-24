@@ -18,6 +18,7 @@ import { openPost } from '../ui/open-post.ts';
 import { postRows } from '../ui/post-list.ts';
 import { readerPage, type MarkedRead } from '../ui/reader.ts';
 import type { AppDeps } from './app.ts';
+import { connectFailureOf } from './connect-failure-of.ts';
 import { readerCsp, setPageHeaders } from './page-headers.ts';
 import { hasEnded, syncAfterConnecting } from './sync-after-connecting.ts';
 import { syncForAWhile } from './sync-for-a-while.ts';
@@ -89,6 +90,7 @@ export function readerRoutes({ store, config, signIn, syncs, icons }: AppDeps): 
       titleOfFeed: titlesOfFeeds(person, sync.subscriptions),
       calendar: new Calendar(timeZone, new Date()),
       markedRead: markedReadAt(person, c.req.query('marked')),
+      connectFailure: connectFailureOf(c),
     });
     return send(c, page);
   });

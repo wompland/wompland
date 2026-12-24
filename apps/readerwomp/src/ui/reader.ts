@@ -5,6 +5,7 @@ import { unreadIn } from '../subscriptions.ts';
 import { count } from './counts.ts';
 import { readerLayout, type Html } from './layout.ts';
 import { postRows, type PostListProps } from './post-list.ts';
+import { connectProblemNotice, type ConnectFailure } from './notices.ts';
 import { shortcutsDialog } from './shortcuts.ts';
 import { sidebar, unreadCount } from './sidebar.ts';
 import { symbol } from './symbols.ts';
@@ -22,10 +23,12 @@ export interface ReaderPageProps extends PostListProps {
   listUrl: string;
   timeZone: string;
   markedRead: MarkedRead | undefined;
+  /** Why the person just came back without a new connection. */
+  connectFailure: ConnectFailure | undefined;
 }
 
 export function readerPage(props: ReaderPageProps): Html {
-  const { shown, list, sync, listUrl, timeZone, markedRead } = props;
+  const { shown, list, sync, listUrl, timeZone, markedRead, connectFailure } = props;
   const title = titleOf(props);
   return readerLayout(
     { title, timeZone },
@@ -37,7 +40,9 @@ export function readerPage(props: ReaderPageProps): Html {
             <span data-unread="shown">${unreadCount(unreadIn(shown, sync.subscriptions))}</span>
           </div>
           ${toolbar(shown, list.until, markedRead)}
-          <div class="reader-problems">${syncProblems(sync)}</div>
+          <div class="reader-problems">
+            ${syncProblems(sync)} ${connectFailure && connectProblemNotice(connectFailure)}
+          </div>
           <form id="marks" method="post" action="/marks">${backTo(shown)}</form>
           <div
             id="posts"
