@@ -20,7 +20,7 @@ export interface AuthorizationRequest {
    * later. A connection has only those it may have, because its page names no others.
    */
   wompScopes: WompScope[];
-  /** Asks for a connection, which the person has to agree to first. */
+  /** Asks for a connection. The person has to agree first, unless the app is part of WompLand. */
   connects: boolean;
   /** The MCP server that an agent asks for. Always there for an agent, and never for a womp. */
   mcp?: McpServer;

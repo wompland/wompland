@@ -160,6 +160,17 @@ describe('adding an app by its address', () => {
     assert.match(await pageOf(river), /Nothing to review/);
   });
 
+  it('is part of WompLand only once an admin says so, and stays so when more is approved', async () => {
+    const river = await addRiverWomp();
+    publish(RIVER, river);
+    assert.doesNotMatch(await pageOf(river), /name="part_of_wompland"\s+checked/);
+    await post(`/admin/clients/${river.id}/access`, { access: 'everyone', part_of_wompland: 'on' });
+    const page = await pageOf(river);
+    assert.match(page, /name="part_of_wompland"\s+checked/);
+    await approve(river, page);
+    assert.equal(reload(river).isPartOfWompLand, true);
+  });
+
   it('shows the first home page for approval, because it puts the app in the menu', async () => {
     const river = await addRiverWomp();
     publish(RIVER, river);

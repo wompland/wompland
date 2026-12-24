@@ -172,6 +172,7 @@ describe('an app with keys', () => {
       access: { kind: 'everyone' },
       mayAskFor: [],
       mayConnect: false,
+      isPartOfWompLand: false,
       authentication: { kind: 'keys', keys },
       createdBy: accounts.create({ name: 'Admin', isAdmin: true }).id,
     });

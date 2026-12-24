@@ -197,6 +197,7 @@ export const ADDED_COLUMNS = [
   ['clients', 'api_destination', 'TEXT'],
   ['clients', 'api_address', 'TEXT'],
   ['clients', 'may_connect', 'INTEGER NOT NULL DEFAULT 0'],
+  ['clients', 'part_of_wompland', 'INTEGER NOT NULL DEFAULT 0'],
   ['codes', 'connects', 'INTEGER NOT NULL DEFAULT 0'],
   // Beside `scopes`, not in it, so that an older AuthWomp can still read these rows after a rollback.
   ['codes', 'womp_scopes', "TEXT NOT NULL DEFAULT '[]'"],

@@ -61,6 +61,7 @@ beforeEach(async () => {
     access: { kind: 'everyone' },
     mayAskFor: [READ_LISTS, 'riverwomp.rivers.read'],
     mayConnect: false,
+    isPartOfWompLand: false,
     createdBy: ada.user.id,
   });
 });

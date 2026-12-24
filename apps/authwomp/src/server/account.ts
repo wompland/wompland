@@ -8,6 +8,7 @@ import { canRemoveSignIn, PROVIDER_IDS } from '../core/account.ts';
 import { checkName, emailOf, PROFILE_PROBLEMS, verifiedEmailsOf } from '../core/profile.ts';
 import { accountPage } from '../ui/account.ts';
 import type { ConnectedAgent } from '../ui/agents.ts';
+import type { ConnectedApp } from '../ui/connections.ts';
 import { usernamePage } from '../ui/username.ts';
 import type { AppDeps } from './app.ts';
 import { appsFor } from './apps.ts';
@@ -58,10 +59,7 @@ export function accountRoutes(
         canRemove: canRemoveSignIn(signInMethods(deps, user.id)),
         providers: deps.providers.map(({ id, label }) => ({ id, label })),
         apps: appsFor(deps.store, user),
-        connectedApps: deps.store.connections.listFor(user.id).map((connection) => ({
-          connection,
-          client: deps.store.clients.get(connection.clientId),
-        })),
+        connectedApps: connectedApps(deps.store, user.id),
         connectedAgents: agentsOf(deps.store, user.id),
         emailEnabled: deps.mailer !== undefined,
         notice: findNotice(c.req.query('notice')),
@@ -205,6 +203,14 @@ function removeSignIn(
 
 function parseProviderId(value: string | undefined): ProviderId | undefined {
   return PROVIDER_IDS.find((id) => id === value);
+}
+
+/** The apps that the person agreed to connect. Nobody was asked about those that are part of WompLand. */
+function connectedApps(store: Store, userId: UserId): ConnectedApp[] {
+  return store.connections
+    .listFor(userId)
+    .map((connection) => ({ connection, client: store.clients.get(connection.clientId) }))
+    .filter(({ client }) => !client.isPartOfWompLand);
 }
 
 function agentsOf(store: Store, userId: UserId): ConnectedAgent[] {

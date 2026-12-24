@@ -189,6 +189,7 @@ export interface ClientFormValues {
   apiAddress: string;
   mayAskFor: WompScope[];
   mayConnect: boolean;
+  isPartOfWompLand: boolean;
 }
 
 export interface ClientFormProps {
@@ -257,6 +258,7 @@ ${values.redirectUris}</textarea>
           ${urlField('Logo URL', 'logo_url', values.logoUrl, 'A square image for the app menu. Without one, the menu shows the first letter of the name.')}
           ${apiFields(values)}
           ${client?.authentication.kind === 'public' ? '' : scopesFieldset(values, props.installed)}
+          ${partOfWompLandCheckbox(values)}
           <div class="card-actions">
             <button class="btn btn-primary" type="submit">
               ${client === undefined ? 'Register' : 'Save'}
@@ -380,6 +382,26 @@ function scopesFieldset(
     </label>
     <span class="text-label text-base-content/70">Only a confidential app can have these.</span>
   </fieldset>`;
+}
+
+export function partOfWompLandCheckbox({
+  isPartOfWompLand,
+}: Pick<Client, 'isPartOfWompLand'>): Html {
+  return html`<label class="flex items-start gap-2">
+    <input
+      class="checkbox checkbox-sm mt-1"
+      type="checkbox"
+      name="part_of_wompland"
+      ${isPartOfWompLand ? 'checked' : ''}
+    />
+    <span class="flex flex-col">
+      <span>Part of WompLand</span>
+      <span class="text-label text-base-content/70">
+        Only for WompLand's own womps. People are not asked before it connects, and do not see it
+        under Connected apps. It still gets only what you approve.
+      </span>
+    </span>
+  </label>`;
 }
 
 export function scopeCheckbox(scope: WompScope, isChecked: boolean): Html {

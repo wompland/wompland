@@ -12,6 +12,7 @@ const client: Client = {
   authentication: { kind: 'public' },
   mayAskFor: [],
   mayConnect: false,
+  isPartOfWompLand: false,
   access: { kind: 'everyone' },
   createdBy: 'admin' as UserId,
   createdAt: '2026-01-01T00:00:00.000Z',

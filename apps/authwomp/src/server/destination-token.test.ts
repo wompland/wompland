@@ -41,8 +41,8 @@ beforeEach(async () => {
 });
 
 function settingsOf(client: Client) {
-  const { name, redirectUris, access, api, mayAskFor, mayConnect, authentication } = client;
-  return { name, redirectUris, access, api, mayAskFor, mayConnect, authentication };
+  const { id: _id, createdBy: _createdBy, createdAt: _createdAt, ...settings } = client;
+  return settings;
 }
 
 interface TokenAnswer {

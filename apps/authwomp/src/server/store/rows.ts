@@ -147,6 +147,7 @@ export const clientRowSchema: z.ZodType<Client, unknown> = z
     may_ask_for: wompScopes,
     keys: jsonColumn(z.array(z.object({ kid: z.string(), x: z.string(), y: z.string() }))),
     may_connect: z.number(),
+    part_of_wompland: z.number(),
     created_by: userId,
     created_at: z.string(),
   })
@@ -162,6 +163,7 @@ export const clientRowSchema: z.ZodType<Client, unknown> = z
           : { kind: 'groups', groupIds: row.group_ids },
       mayAskFor: row.may_ask_for,
       mayConnect: row.may_connect === 1,
+      isPartOfWompLand: row.part_of_wompland === 1,
       createdBy: row.created_by,
       createdAt: row.created_at,
     };

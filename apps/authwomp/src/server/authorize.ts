@@ -148,7 +148,12 @@ function nextStep(
   // No app gets a code for an account that is missing a username or email.
   const next = continueAfterSignIn(deps, session.user, continuation);
   if (next !== continuation) return { kind: 'finish_account', location: next };
-  return { kind: request.connects ? 'connect' : 'code', session };
+  return { kind: mustAsk(request) ? 'connect' : 'code', session };
+}
+
+/** An agent is never part of WompLand, so it always asks. */
+function mustAsk({ connects, mcp, client }: AuthorizationRequest): boolean {
+  return connects && (mcp !== undefined || !client.isPartOfWompLand);
 }
 
 function silentResult(step: Step): SilentSignInResult {

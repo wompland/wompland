@@ -18,6 +18,7 @@ export interface ClientSettings {
   api?: ClientApi | undefined;
   mayAskFor: WompScope[];
   mayConnect: boolean;
+  isPartOfWompLand: boolean;
   authentication: Authentication;
 }
 
@@ -56,8 +57,9 @@ export class ClientStore {
       this.#db
         .prepare(
           `INSERT INTO clients (id, name, redirect_uris, secret_hash, created_by, created_at,
-             access, home_url, logo_url, api_destination, api_address, may_connect)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             access, home_url, logo_url, api_destination, api_address, may_connect,
+             part_of_wompland)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           id,
@@ -72,6 +74,7 @@ export class ClientStore {
           draft.api?.destination ?? null,
           draft.api?.address ?? null,
           draft.mayConnect ? 1 : 0,
+          draft.isPartOfWompLand ? 1 : 0,
         );
       this.#setClientGroups(id, draft.access);
       this.#setScopes(id, draft.mayAskFor);
@@ -110,7 +113,7 @@ export class ClientStore {
       this.#db
         .prepare(
           `UPDATE clients SET name = ?, redirect_uris = ?, secret_hash = ?, access = ?, home_url = ?, logo_url = ?,
-             api_destination = ?, api_address = ?, may_connect = ?
+             api_destination = ?, api_address = ?, may_connect = ?, part_of_wompland = ?
            WHERE id = ?`,
         )
         .run(
@@ -123,6 +126,7 @@ export class ClientStore {
           settings.api?.destination ?? null,
           settings.api?.address ?? null,
           settings.mayConnect ? 1 : 0,
+          settings.isPartOfWompLand ? 1 : 0,
           id,
         );
       this.#setClientGroups(id, settings.access);

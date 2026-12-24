@@ -10,15 +10,24 @@ export const CONNECT_SCOPE = 'offline_access';
 export interface Connection {
   userId: UserId;
   clientId: ClientId;
-  /** What the person agreed to. An admin may since have taken some of it from the app. */
+  /** What it was started with. An admin may since have taken some of it from the app. */
   wompScopes: WompScope[];
   connectedAt: string;
   lastUsedAt?: string;
 }
 
-/** Whether a sign-in that asks for `requested` starts a connection, which a page must ask about first. */
+/** Whether a sign-in that asks for `requested` starts a connection, which a page asks about first when the app is not part of WompLand. */
 export function startsConnection(requested: string, client: Client, allowed: WompScope[]): boolean {
   return client.mayConnect && allowed.length > 0 && requested.split(' ').includes(CONNECT_SCOPE);
+}
+
+/**
+ * What `connection` lets the app do, as far as the app may still have it. Nobody was asked about
+ * the scopes of an app that is part of WompLand, so it has every one that an admin approves,
+ * also later.
+ */
+export function scopesOf(connection: Connection, client: Client): WompScope[] {
+  return client.isPartOfWompLand ? client.mayAskFor : connection.wompScopes;
 }
 
 export interface PermissionGroup {

@@ -14,13 +14,21 @@ import { addAppPage, appPage } from '../ui/client-documents.ts';
 import { adminPathOf } from '../ui/client-path.ts';
 import { messagePage } from '../ui/layout.ts';
 import type { AdminEnv } from './admin-form.ts';
-import { accessFields, assertNameIsFree, parseAccess, parseClientName } from './admin-form.ts';
+import {
+  accessFields,
+  assertNameIsFree,
+  parseAccess,
+  parseClientName,
+  partOfWompLandField,
+} from './admin-form.ts';
 import type { AppDeps } from './app.ts';
 import type { Store } from './store/store.ts';
 
 const addressField = z.object({ address: z.string().trim().default('') });
 const accessForm = z.object(accessFields);
 const addForm = accessForm.extend({ name: z.string().trim().default(''), ...addressField.shape });
+/** What an admin decides about an app, and its document cannot ask for. */
+const ownSettingsForm = accessForm.extend(partOfWompLandField);
 const approveForm = z.object({ changes: z.string() });
 const takeAwayForm = z.object({ item: z.string() });
 
@@ -56,6 +64,7 @@ export function adminClientDocumentRoutes({ store, clientDocuments }: AppDeps): 
         access: values.access,
         mayAskFor: [],
         mayConnect: false,
+        isPartOfWompLand: false,
         createdBy: user.id,
       };
       if (ownId !== undefined) {
@@ -112,9 +121,13 @@ export function adminClientDocumentRoutes({ store, clientDocuments }: AppDeps): 
   });
 
   routes.post('/:id/access', async (c) => {
-    const form = accessForm.parse(await c.req.parseBody({ all: true }));
+    const form = ownSettingsForm.parse(await c.req.parseBody({ all: true }));
     const client = store.clients.get(c.req.param('id'));
-    store.clients.update(client.id, { ...client, access: parseAccess(store, form) });
+    store.clients.update(client.id, {
+      ...client,
+      access: parseAccess(store, form),
+      isPartOfWompLand: form.part_of_wompland === 'on',
+    });
     return c.redirect(adminPathOf(client));
   });
 

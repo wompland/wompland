@@ -131,6 +131,16 @@ describe('what an app offers and may ask other womps for', () => {
     assert.equal(t.store.clients.get(id).mayConnect, false);
   });
 
+  it('saves whether it is part of WompLand, and shows it again', async () => {
+    await post('/admin/clients', { ...opmlWomp, part_of_wompland: 'on' });
+    const { id, isPartOfWompLand } = t.store.clients.list()[0] ?? assert.fail();
+    assert.equal(isPartOfWompLand, true);
+    const page = await t.app.request(`/admin/clients/${id}`, { headers: { cookie: admin.cookie } });
+    assert.match(await page.text(), /name="part_of_wompland"\s+checked/);
+    await post(`/admin/clients/${id}`, opmlWomp);
+    assert.equal(t.store.clients.get(id).isPartOfWompLand, false);
+  });
+
   it('starts an app with neither', async () => {
     await post('/admin/clients', { name: 'App', redirect_uris: 'https://app.example/cb' });
     const [client] = t.store.clients.list();

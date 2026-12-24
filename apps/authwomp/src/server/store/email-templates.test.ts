@@ -29,6 +29,7 @@ function addClient(): ClientId {
     authentication: { kind: 'public' },
     mayAskFor: [],
     mayConnect: false,
+    isPartOfWompLand: false,
     access: { kind: 'everyone' },
     createdBy: adminId,
   }).id;
