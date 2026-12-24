@@ -12,6 +12,7 @@ const LABEL: Record<WompName, string> = {
   opmlwomp: 'OpmlWomp',
   readerwomp: 'ReaderWomp',
   riverwomp: 'RiverWomp',
+  sitewomp: 'SiteWomp',
   tubewomp: 'TubeWomp',
 };
 

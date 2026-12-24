@@ -16,6 +16,7 @@
     "opmlwomp": "workspace:*",
     "readerwomp": "workspace:*",
     "riverwomp": "workspace:*",
+    "sitewomp": "workspace:*",
     "tubewomp": "workspace:*",
     "typescript": "^7.0.2"
   }
