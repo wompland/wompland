@@ -95,10 +95,11 @@ function followAgain(label: string): Html {
   </form>`;
 }
 
-/** For a problem that connecting again can solve. */
+/** For a problem that a new connection can solve, when ReaderWomp could not get one by itself. */
 function connectAgain(problem: ListsProblem | RiverProblem): Html | undefined {
   if (problem !== 'disconnected' && problem !== 'not-allowed') return undefined;
-  return html`<a class="link" href="/auth/connect?return_to=%2F">Connect again</a>`;
+  const label = problem === 'disconnected' ? 'Connect again' : 'Try again';
+  return html`<a class="link" href="/auth/connect?return_to=%2F">${label}</a>`;
 }
 
 /** Why the list cannot be read now, unless the sync's status on the same page says it already. */

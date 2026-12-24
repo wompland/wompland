@@ -2,7 +2,7 @@
 
 ReaderWomp is a feed reader built on two other womps. OpmlWomp keeps the list of feeds a person
 follows, and RiverWomp gathers their posts. ReaderWomp keeps a copy of each person's posts, with
-what they read and starred. A person signs in, connects ReaderWomp and chooses a list. ReaderWomp has
+what they read and starred. A person signs in and chooses a list. ReaderWomp has
 RiverWomp follow that list, syncs its posts, and shows them on the web and in apps such as
 NetNewsWire. The person changes the list in OpmlWomp or in such an app.
 
@@ -10,17 +10,23 @@ NetNewsWire. The person changes the list in OpmlWomp or in such an app.
 
 `@wompland/oidc-client` does both, and `src/http/sign-in.ts` says what ReaderWomp is. A sign-in
 says who someone is and asks for nothing else. A **connection** lets ReaderWomp act for them at
-OpmlWomp and RiverWomp, also while they are away. The person agrees to it on AuthWomp's page.
-See [How womps authorize calls to each other](../../docs/authorization.md).
+OpmlWomp and RiverWomp, also while they are away. ReaderWomp gets it by itself, and the person
+sees nothing of it, because WompLand is one app with different parts. See [How womps authorize calls to each other](../../docs/authorization.md).
+
+A page that finds no connection, one that lacks a scope, or one that has ended, sends the browser to
+AuthWomp and back with `connectSilently`. That is tried once a minute at most. When it does not help,
+the page says what is wrong and offers a link to try again. An AuthWomp where ReaderWomp is not
+**Part of WompLand** wants to ask the person first, so the link then says **Connect** and leads to
+its page.
 
 - `src/permissions.ts` lists what a connection asks for, in words. When an admin of AuthWomp
   has not approved something, the pages name it and say who can.
-- A connection has only what was approved when the person agreed. They connect again to add
-  what was approved later.
+- The database has the scopes that a connection got. AuthWomp may allow more by now, so setup and
+  settings get a new connection when some are missing.
 - The refresh token of each connection is in the database. It is of no use without
   ReaderWomp's own key, which is in a file beside it.
 - Nothing asks AuthWomp whether a connection still works. ReaderWomp finds out when it uses
-  it, and the person can connect again. A connection that is refused is kept, because AuthWomp
+  it, and gets a new one when the person opens a page. A connection that is refused is kept, because AuthWomp
   can let it work again, such as when the person gets back their access to ReaderWomp.
 
 ## Setup
@@ -37,7 +43,7 @@ is there:
 The next step is the first one whose fact is missing. No table says how far a person is, so
 nothing can disagree with the facts. A step that failed is run again from its start:
 
-- Connecting again replaces the connection.
+- `connect` runs by itself. A new connection replaces the one before.
 - Creating a list whose name the person has already gives that list, so a try that failed
   after OpmlWomp made the list does not leave two.
 - Linking a list does nothing while one is linked, so a form that is sent twice, or from two
@@ -158,7 +164,8 @@ Unlinking a list deletes no posts. Linking the same list again brings them back 
 `src/syncs.ts` syncs everyone who has a river every 5 minutes, one person after the other, also
 while they are away. In the first 10 minutes after RiverWomp began to follow a list it is every 15
 seconds, because RiverWomp is still reading the feeds and someone is waiting. Until the first posts
-are there, the reader says that they are on their way, and shows them by itself. A refused connection is tried once an hour until the person connects again.
+are there, the reader says that they are on their way, and shows them by itself. A refused connection is tried once an hour until there is a new one. When the reader or settings
+opens with a new one, it syncs first, so that the page does not go on about the old one.
 A second request for the same person waits for the sync that is running.
 
 `src/person-sync.ts` does one sync:
@@ -328,7 +335,7 @@ person's apps get 401, and signing in again gets 403.
 - **While AuthWomp is away**, its last answer counts, however long that is. Working apps go on, and
   refused ones stay refused.
 - **When access is back**, signing in from an app asks AuthWomp at once. After a block or a
-  disconnect the person has to connect again in ReaderWomp first.
+  disconnect the person has to open ReaderWomp in a browser first, which gets a new connection.
 - Losing access to only OpmlWomp or RiverWomp does not stop the apps. They show what is here.
 
 ### Changing the list from an app

@@ -117,19 +117,16 @@ describe('a list that could not be followed', () => {
     assert.deepEqual(riverUrls(), []);
   });
 
-  it('asks to connect again when that was not approved', async () => {
+  it('says what to do when that was not approved', async () => {
     lab.connect('ada', ['opmlwomp.lists.read', 'opmlwomp.lists.write', 'opmlwomp.lists.share']);
     lab.riverWomp.refusal = 'invalid_scope';
     const { body } = await choose('private');
-    assert.match(
-      body,
-      /RiverWomp: create private rivers[\s\S]*\/auth\/connect[\s\S]*Connect again/,
-    );
+    assert.match(body, /RiverWomp: create private rivers[\s\S]*\/auth\/connect[\s\S]*Try again/);
     assert.doesNotMatch(body, /does not let ReaderWomp use RiverWomp/, 'said twice');
-    assert.match((await lab.open('/settings')).body, /you have to connect again/);
+    assert.match((await lab.open('/settings')).body, /may not do everything yet[\s\S]*Try again/);
     lab.connect('ada');
     lab.riverWomp.refusal = undefined;
-    assert.doesNotMatch((await lab.open('/setup')).body, /Connect again/);
+    assert.doesNotMatch((await lab.open('/setup')).body, /Try again/);
     await assertCanGoOn();
   });
 

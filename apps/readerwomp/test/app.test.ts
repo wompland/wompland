@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
+import type { SignIn } from '../src/http/app.ts';
 import { OpmlLists } from '../src/opml-lists.ts';
+import { CONNECTION_SCOPES } from '../src/permissions.ts';
 import { personId } from '../src/person.ts';
 import { AppLab } from './app-lab.ts';
 import { headerSignIn, listFeed } from './support.ts';
@@ -35,7 +37,7 @@ describe('with a sign-in server that cannot connect it to other apps', () => {
 });
 
 describe('setting up', () => {
-  it('starts with connecting', async () => {
+  it('starts with connecting where AuthWomp wants to ask', async () => {
     assert.equal((await lab.open('/')).location, '/setup');
     const { body } = await lab.open('/setup');
     assert.match(body, /href="\/auth\/connect\?return_to=%2Fsetup"/);
@@ -165,10 +167,13 @@ describe('a connection that is not allowed, or not there', () => {
     assert.match((await lab.open('/setup?connect=other-person')).body, /someone other than/);
   });
 
-  it('offers to connect again once it has ended', async () => {
+  it('offers to connect again once it has ended and there was no new one', async () => {
     lab.connect('ada');
     lab.opmlWomp.refusal = 'invalid_grant';
-    assert.match((await lab.open('/setup')).body, /connection has ended[\s\S]*\/auth\/connect/);
+    assert.match(
+      (await lab.open('/setup')).body,
+      /connection has ended[\s\S]*\/auth\/connect[\s\S]*Try again/,
+    );
     lab.store.setups.linkList(personId('ada'), 'blogs');
     assert.match((await lab.open('/settings')).body, /connection has ended[\s\S]*Connect again/);
   });
@@ -180,6 +185,89 @@ describe('a connection that is not allowed, or not there', () => {
   });
 });
 
+describe('a connection that ReaderWomp gets by itself', () => {
+  let returnsTo: (string | undefined)[];
+
+  /** Stands for AuthWomp: `connect` is what happens on the way there and back. */
+  const connectingWith = (connect: () => void): SignIn => {
+    let hasTried = false;
+    return {
+      ...headerSignIn,
+      connectSilently: (c, returnTo) => {
+        if (hasTried) return Promise.resolve(undefined);
+        hasTried = true;
+        returnsTo.push(returnTo);
+        connect();
+        return Promise.resolve(c.redirect('/via-authwomp'));
+      },
+    };
+  };
+  const renewed = () => {
+    lab.opmlWomp.refusal = undefined;
+    lab.riverWomp.refusal = undefined;
+    lab.store.setups.keepConnection(personId('ada'), {
+      refreshToken: 'connection of ada',
+      scopes: CONNECTION_SCOPES,
+      connectedAt: new Date(Date.now() + 1000),
+    });
+  };
+
+  beforeEach(() => {
+    returnsTo = [];
+    lab = new AppLab(connectingWith(renewed));
+  });
+
+  it('lets setup start at choosing a list', async () => {
+    assert.equal((await lab.open('/setup')).location, '/via-authwomp');
+    const { body } = await lab.open('/setup');
+    assert.match(body, /aria-current="step"[\s\S]*1\. Choose your list/);
+    assert.doesNotMatch(body, /connect/i);
+  });
+
+  it('is replaced when it lacks a scope, in setup and in settings', async () => {
+    for (const path of ['/setup', '/settings']) {
+      lab = new AppLab(connectingWith(renewed));
+      lab.connect('ada', ['opmlwomp.lists.read', 'opmlwomp.lists.write']);
+      assert.equal((await lab.open(path)).location, '/via-authwomp');
+      assert.doesNotMatch((await lab.open(path)).body, /does not let ReaderWomp/);
+    }
+  });
+
+  it('is replaced when it has ended, also when a form finds that out', async () => {
+    lab.connect('ada');
+    lab.opmlWomp.refusal = 'invalid_grant';
+    const { location } = await lab.submit('/setup/new-list', { title: 'My feeds' });
+    assert.equal(location, '/via-authwomp');
+    assert.deepEqual(returnsTo, ['/setup']);
+    assert.match((await lab.open('/setup')).body, /Create list/);
+  });
+
+  it('is replaced from the reader, which then says nothing about it', async () => {
+    lab.connect('ada');
+    lab.opmlWomp.lists.ada = [{ id: 'blogs', title: 'Blogs' }];
+    await lab.submit('/setup/list', { list: 'blogs' });
+    lab.opmlWomp.refusal = 'invalid_grant';
+    lab.riverWomp.refusal = 'invalid_grant';
+    await lab.submit('/refresh');
+    assert.equal((await lab.open('/')).location, '/via-authwomp');
+    const { status, body } = await lab.open('/');
+    assert.equal(status, 200);
+    assert.doesNotMatch(body, /stopped working|Connect again/);
+  });
+
+  it('is asked for once, and the page then says what is wrong', async () => {
+    lab = new AppLab(connectingWith(() => undefined));
+    lab.connect('ada');
+    lab.opmlWomp.lists.ada = [{ id: 'blogs', title: 'Blogs' }];
+    await lab.submit('/setup/list', { list: 'blogs' });
+    lab.opmlWomp.refusal = 'invalid_grant';
+    await lab.submit('/refresh');
+    assert.equal((await lab.open('/')).location, '/via-authwomp');
+    assert.match((await lab.open('/')).body, /connection has ended[\s\S]*Connect again/);
+    assert.match((await lab.open('/settings')).body, /connection has ended[\s\S]*Connect again/);
+  });
+});
+
 describe('settings', () => {
   beforeEach(() => {
     lab.connect('ada');
@@ -187,16 +275,16 @@ describe('settings', () => {
     lab.store.setups.linkList(personId('ada'), 'blogs');
   });
 
-  it('shows the list and the connection', async () => {
+  it('shows the list, and says nothing of a connection that works', async () => {
     const { body } = await lab.open('/settings');
     assert.match(body, /Blogs[\s\S]*https:\/\/opml\.example\/l\/blogs\.opml/);
-    assert.match(body, /Connected since[\s\S]*2026-12-01/);
+    assert.doesNotMatch(body, /connect/i);
   });
 
   it('unlinks the list, which stays in OpmlWomp, and keeps the connection', async () => {
     assert.equal((await lab.submit('/settings/unlink')).location, '/settings');
     assert.equal((await lab.submit('/settings/unlink')).location, '/settings');
-    assert.match((await lab.open('/settings')).body, /not chosen a list[\s\S]*Connected since/);
+    assert.match((await lab.open('/settings')).body, /not chosen a list/);
     assert.equal(lab.opmlWomp.lists.ada?.length, 1);
     assert.match((await lab.open('/setup')).body, /Blogs/);
   });

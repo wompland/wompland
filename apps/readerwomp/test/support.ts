@@ -32,6 +32,7 @@ export const headerSignIn: SignIn = {
     return next();
   },
   connectsWomps: true,
+  connectSilently: () => Promise.resolve(undefined),
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
 };
 

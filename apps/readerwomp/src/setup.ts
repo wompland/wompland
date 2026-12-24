@@ -1,7 +1,7 @@
 import type { PersonScope } from '@wompland/domain';
 import type { Grant } from '@wompland/oidc-client';
 
-import { LIST_SCOPES } from './permissions.ts';
+import { LIST_SCOPES, missingFrom } from './permissions.ts';
 
 /** What lets ReaderWomp act for a person at OpmlWomp and RiverWomp until they end it. */
 export interface Connection extends Grant {
@@ -25,7 +25,15 @@ export interface LinkedRiver {
   isOurs: boolean;
 }
 
-/** Setup's steps, in order. One is done when its fact is there, so a step can always be run again. */
+/** Whether the connection can do everything that ReaderWomp asks for. */
+export function isComplete(connection: Connection | undefined): connection is Connection {
+  return connection !== undefined && missingFrom(connection.scopes).length === 0;
+}
+
+/**
+ * Setup's steps, in order. One is done when its fact is there, so a step can always be run again.
+ * ReaderWomp tries the first one by itself, so people see it only when it takes something from them.
+ */
 const STEPS = [
   {
     name: 'connect',

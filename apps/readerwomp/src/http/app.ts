@@ -29,7 +29,7 @@ const MAX_BODY_BYTES = 16 * 1024;
 /** The part of the sign-in client the app uses. */
 export type SignIn = Pick<
   OidcClient,
-  'routes' | 'requireUser' | 'requirePersonToken' | 'signedIn' | 'connectsWomps'
+  'routes' | 'requireUser' | 'requirePersonToken' | 'signedIn' | 'connectsWomps' | 'connectSilently'
 >;
 
 export interface AppDeps {
