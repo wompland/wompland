@@ -1,6 +1,6 @@
 # SiteWomp architecture
 
-**Status: hosting is built. [Agents](#agents), [the editor](#the-editor) and domains other than
+**Status: hosting and [agents](#agents) are built. [The editor](#the-editor) and domains other than
 `womp.land` are still a design.**
 
 SiteWomp hosts static websites and edits them. Each site is a folder of files with
@@ -220,7 +220,8 @@ Each site has a repository on GitHub, and a deploy key that SiteWomp makes for i
 second repository. The owner adds the public half to the repository with write access.
 
 - **After a build works, SiteWomp commits and pushes.** The commit names who made the
-  change: the person, and the agent if one did it. Its email address is SiteWomp's own, because the
+  change: the person, and the agent if one did it, such as `Ada Lovelace with claude.ai`. An agent's token
+  has no name in it, so SiteWomp remembers what the owner was called at their last visit. Its email address is SiteWomp's own, because the
   repository can be public. A change that fails to build stays in the
   workspace, uncommitted, until it is fixed.
 - **Update** in the admin brings in changes that were pushed from elsewhere, such as from
@@ -252,8 +253,11 @@ site are kept.
 it, so `.` or `../other-site` would delete files that are the live source. SiteWomp copies
 from it, so `../../data/keys` would publish the deploy keys. Both containers check it.
 
-An unknown field is an error, so that a typing mistake does not pass in silence. The site
-also needs a `package-lock.json`, so that each install gets the same packages.
+An unknown field is an error, so that a typing mistake does not pass in silence.
+
+`package-lock.json` makes each install get the same packages. When it is missing or does not fit
+`package.json`, the builder runs `npm install`, which brings it up to date, and the next commit has it.
+An agent can so change the version of a package without running npm itself.
 
 **Domains and secrets are never in this file.** They belong in the admin. Anyone who can
 change a repository, also an agent, could otherwise claim the domain of another site.
@@ -279,20 +283,25 @@ It has to work well on a phone.
 | Tool           | Does                                                          |
 | -------------- | ------------------------------------------------------------- |
 | `list_sites`   | Names the person's sites                                      |
-| `list_files`   | Names the files of the site                                   |
-| `read_file`    | Gives a file and its version                                  |
+| `list_files`   | Names the files of the site, without those that git ignores   |
+| `read_file`    | Gives a text file and its version                             |
 | `save_files`   | Writes and deletes files as one save, and waits for the build |
 | `build_status` | Gives the last build, with its log when it failed             |
 | `update_site`  | Does what **Update** does                                     |
 
 `save_files` names the version of each file that it changes. When someone else changed the
 file since, nothing is saved, and the agent has to read it again. The answer says whether the
-change is live or why the build failed, so the agent can fix its own mistake.
+change is live or why the build failed, so the agent can fix its own mistake. After 45 seconds it
+says that the build is not done yet, because agents give up on slow answers.
+
+Reads and saves take turns with the builds, as git does. So they can look for symbolic links first and
+trust what they find. The cost is that a read waits while packages are installed.
+
+Agents write text only. Pictures come in through the repository and **Update**.
 
 Every tool but `list_sites` names the site that it works on.
 
-**An agent signs in through AuthWomp.** `docs/agents.md` in the repository root has the design,
-which comes with #205 and #206. A person connects Claude once, and it can then work on all
+**An agent signs in through AuthWomp.** `docs/agents.md` in the repository root has the design. A person connects Claude once, and it can then work on all
 of their sites. There are two scopes, `sitewomp.sites.read` and `sitewomp.sites.write`. The
 person ends it on their AuthWomp account page.
 

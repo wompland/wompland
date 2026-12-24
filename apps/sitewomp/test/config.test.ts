@@ -51,6 +51,7 @@ it('tells AuthWomp what SiteWomp is', async () => {
     logo_uri: `${env.APP_URL}/favicon.svg`,
     redirect_uris: [`${env.APP_URL}/auth/callback`],
     scope: 'openid profile email',
+    wompland_api: 'sitewomp',
   });
 });
 

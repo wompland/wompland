@@ -1,10 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { copyFile, mkdir, readdir, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
 
 import { realFolderIn, type Folders } from './folders.ts';
+import { hashOfFile } from './hash.ts';
 import { SiteProblem } from './site-problem.ts';
 import type { ReleaseId, SiteName } from './site.ts';
 
@@ -63,7 +62,7 @@ export class Releases {
     for (const path of await filesIn(folder)) {
       const location = join(folder, path);
       const { size } = await stat(location);
-      files.set(path, { location, size, etag: await etagOf(location) });
+      files.set(path, { location, size, etag: `"${await hashOfFile(location)}"` });
     }
     return files;
   }
@@ -80,13 +79,6 @@ export class Releases {
 }
 
 export const publishedAt = (release: ReleaseId) => new Date(Number(release.split('-')[0]));
-
-/** Reads the file in parts, because it can be larger than the memory of the container. */
-async function etagOf(location: string): Promise<string> {
-  const hash = createHash('sha256');
-  await pipeline(createReadStream(location), hash);
-  return `"${hash.digest('base64url').slice(0, 22)}"`;
-}
 
 async function filesIn(root: string, folder = ''): Promise<string[]> {
   const paths: string[] = [];

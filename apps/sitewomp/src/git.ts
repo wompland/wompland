@@ -3,6 +3,7 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
+import { parseFilePath, type FilePath } from './file-path.ts';
 import { SiteProblem } from './site-problem.ts';
 
 const run = promisify(execFile);
@@ -108,6 +109,20 @@ export class SiteGit {
     await this.#git('commit', '--quiet', '--author', from, '-m', message);
   }
 
+  /** Every file of the site, also those that no commit has yet. */
+  async files(ignored: string): Promise<FilePath[]> {
+    await this.#ignore(ignored);
+    const paths = await this.#paths(
+      'ls-files',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '--deduplicate',
+      '-z',
+    );
+    return paths.toSorted().flatMap((path) => parseFilePath(path) ?? []);
+  }
+
   async push(): Promise<void> {
     await this.#git('push', 'origin', `HEAD:refs/heads/${await this.#branch()}`);
   }
@@ -132,9 +147,14 @@ export class SiteGit {
   }
 
   async #stage(ignored: string): Promise<void> {
+    await this.#ignore(ignored);
+    await this.#git('add', '--all');
+  }
+
+  /** Keeps the output and the packages out of what git sees. */
+  async #ignore(ignored: string): Promise<void> {
     const exclude = join(this.#options.gitDir, 'info', 'exclude');
     await writeFile(exclude, `node_modules/\n/${ignored}/\n`);
-    await this.#git('add', '--all');
   }
 
   /** A file that the site ignores is in no commit, so git would replace it without a word. */

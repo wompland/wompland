@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { serve, type ServerType } from '@hono/node-server';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import type { PersonScope } from '@wompland/domain';
 import type { OidcEnv } from '@wompland/oidc-client';
 import { Hono } from 'hono';
 
@@ -20,6 +22,7 @@ import { byHost } from '../src/http/hosts.ts';
 import { LiveSites } from '../src/live-sites.ts';
 import { Publisher } from '../src/publisher.ts';
 import { Releases } from '../src/releases.ts';
+import { SiteEditor } from '../src/site-editor.ts';
 import { SiteRegistry } from '../src/site-registry.ts';
 import { parseSiteName, personIdOf, type Site, type SiteName } from '../src/site.ts';
 
@@ -63,6 +66,13 @@ const headerSignIn: SignIn = {
     const sub = c.req.header('x-person');
     if (!sub) return c.redirect('/auth/login');
     c.set('user', { sub, name: `${sub} Lovelace`, confirmedAt: 0 });
+    await next();
+  },
+  requireAgentToken: () => async (c, next) => {
+    const sub = c.req.header('x-person');
+    if (!sub) return c.text('Sign in', 401);
+    const scopes = (c.req.header('x-scopes') ?? '').split(' ') as PersonScope[];
+    c.set('caller', { sub, clientId: 'https://claude.example/client.json', scopes });
     await next();
   },
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
@@ -164,20 +174,21 @@ export class Lab {
     const releases = new Releases(folders);
     const live = new LiveSites('https://sites.example');
     const { port } = this.#builder.address() as AddressInfo;
+    const gitOf = ({ name, remote }: Site) =>
+      new SiteGit({
+        gitDir: folders.git(name),
+        workspace: folders.workspace(name),
+        remote,
+        ssh: 'false',
+        email: EMAIL,
+      });
     this.publisher = new Publisher({
       sites,
       folders,
       releases,
       live,
       builder: remoteBuilder(`http://127.0.0.1:${port}`),
-      gitOf: ({ name, remote }) =>
-        new SiteGit({
-          gitDir: folders.git(name),
-          workspace: folders.workspace(name),
-          remote,
-          ssh: 'false',
-          email: EMAIL,
-        }),
+      gitOf,
     });
     const admin = createAdmin({
       sites,
@@ -186,6 +197,7 @@ export class Lab {
       releases,
       live,
       publisher: this.publisher,
+      editor: new SiteEditor({ publisher: this.publisher, gitOf }),
       config: { signIn: { issuer: 'https://auth.example', clientId: 'sitewomp', appUrl: APP_URL } },
       signIn: headerSignIn,
     });
@@ -246,6 +258,20 @@ export class Lab {
     return this.visit(`${APP_URL}${path}`, { headers: { 'x-person': person } });
   }
 
+  /** An agent that Ada, or someone else, connected. */
+  async agent(
+    scopes: PersonScope[] = ['sitewomp.sites.read', 'sitewomp.sites.write'],
+    person = 'ada',
+  ): Promise<Agent> {
+    const client = new Client({ name: 'test', version: '1.0.0' });
+    const transport = new StreamableHTTPClientTransport(new URL('/mcp', APP_URL), {
+      requestInit: { headers: { 'x-person': person, 'x-scopes': scopes.join(' ') } },
+      fetch: (address, init) => this.visit(String(address), init),
+    });
+    await client.connect(transport);
+    return new Agent(client);
+  }
+
   submit(
     path: string,
     fields: Record<string, string> = {},
@@ -256,6 +282,35 @@ export class Lab {
       headers: { 'x-person': person, origin },
       body: new URLSearchParams(fields),
     });
+  }
+}
+
+/** Uses the tools of SiteWomp, and gives what they say. */
+export class Agent {
+  readonly #client: Client;
+
+  constructor(client: Client) {
+    this.#client = client;
+  }
+
+  async tools(): Promise<string[]> {
+    return (await this.#client.listTools()).tools.map(({ name }) => name);
+  }
+
+  async use(tool: string, input: Record<string, unknown> = {}): Promise<string[]> {
+    const { content } = await this.#client.callTool({ name: tool, arguments: input });
+    return content.map((part) => (part.type === 'text' ? part.text : part.type));
+  }
+
+  async read(path: string): Promise<{ version: string; text: string | undefined }> {
+    const [about = '', text] = await this.use('read_file', { site: BLOG, path });
+    const version = /^version: (\S+)/.exec(about)?.[1];
+    if (version === undefined) throw new Error(about);
+    return { version, text };
+  }
+
+  async save(changes: { write?: object[]; delete?: object[] }): Promise<string> {
+    return (await this.use('save_files', { site: BLOG, ...changes })).join('\n');
   }
 }
 

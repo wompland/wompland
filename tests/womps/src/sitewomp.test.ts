@@ -26,5 +26,11 @@ it('SiteWomp signs in with AuthWomp and adds a site, with no other womp', async 
   const site = await ada.browser.submit(`${address}/new`, { name: 'blog', repository });
   assert.equal(site.url.pathname, '/sites/blog');
   assert.match(site.body, /ssh-ed25519 \S+ sitewomp blog/);
+  const metadata = `${address}/.well-known/oauth-protected-resource/mcp`;
+  const refusal = await fetch(`${address}/mcp`, { method: 'POST' });
+  assert.equal(refusal.status, 401);
+  assert.ok(refusal.headers.get('www-authenticate')?.includes(`resource_metadata="${metadata}"`));
+  const { resource } = (await (await fetch(metadata)).json()) as { resource: string };
+  assert.equal(resource, `${address}/mcp`);
   assert.doesNotMatch(site.body, /(Opml|River|Reader|Tube)Womp/);
 });

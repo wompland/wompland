@@ -15,7 +15,9 @@ import { createSignIn } from './http/sign-in.ts';
 import { LiveSites } from './live-sites.ts';
 import { Publisher } from './publisher.ts';
 import { Releases } from './releases.ts';
+import { SiteEditor } from './site-editor.ts';
 import { SiteRegistry } from './site-registry.ts';
+import type { Site } from './site.ts';
 
 /** Below compose's `stop_grace_period`, so the database closes before SIGKILL. */
 const TELEMETRY_DEADLINE_MS = 5_000;
@@ -35,20 +37,21 @@ async function main(): Promise<void> {
   const releases = new Releases(folders);
   const live = new LiveSites(config.sitesUrl);
   const { appUrl } = config.signIn;
+  const gitOf = ({ name, remote }: Site) =>
+    new SiteGit({
+      gitDir: folders.git(name),
+      workspace: folders.workspace(name),
+      remote,
+      ssh: keys.ssh(name),
+      email: `sitewomp@${new URL(appUrl).hostname}`,
+    });
   const publisher = new Publisher({
     sites,
     folders,
     releases,
     live,
     builder: remoteBuilder(config.builderUrl),
-    gitOf: ({ name, remote }) =>
-      new SiteGit({
-        gitDir: folders.git(name),
-        workspace: folders.workspace(name),
-        remote,
-        ssh: keys.ssh(name),
-        email: `sitewomp@${new URL(appUrl).hostname}`,
-      }),
+    gitOf,
   });
   const admin = createAdmin({
     sites,
@@ -57,6 +60,7 @@ async function main(): Promise<void> {
     releases,
     live,
     publisher,
+    editor: new SiteEditor({ publisher, gitOf }),
     config,
     signIn: createSignIn(config),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,

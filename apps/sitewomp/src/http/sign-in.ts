@@ -8,6 +8,7 @@ export function createSignIn({ signIn, dbPath }: Pick<Config, 'signIn' | 'dbPath
     config: withOwnSecrets(signIn, `${dbPath}.sign-in.json`),
     cookiePrefix: 'sitewomp',
     silentSignIn: true,
-    app: { name: 'SiteWomp', logoPath: '/favicon.svg' },
+    app: { name: 'SiteWomp', logoPath: '/favicon.svg', api: 'sitewomp' },
+    agentScopes: ['sitewomp.sites.read', 'sitewomp.sites.write'],
   });
 }

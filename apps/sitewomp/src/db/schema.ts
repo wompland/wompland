@@ -18,4 +18,5 @@ export const MIGRATIONS = [
   ) STRICT;
   CREATE INDEX sites_owner ON sites(owner);
   `,
+  'ALTER TABLE sites ADD COLUMN owner_name TEXT',
 ];

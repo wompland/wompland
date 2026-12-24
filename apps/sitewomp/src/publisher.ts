@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { log } from '@wompland/telemetry';
 
 import type { Builder } from './builder/builder.ts';
@@ -6,10 +7,12 @@ import { realFolderIn, refuseNestedRepository, type Folders } from './folders.ts
 import type { SiteGit } from './git.ts';
 import type { LiveSites } from './live-sites.ts';
 import type { Releases } from './releases.ts';
-import { readSiteConfig } from './site-config.ts';
+import { outputOf, readSiteConfig, USUAL_OUTPUT } from './site-config.ts';
 import { SiteProblem } from './site-problem.ts';
 import type { ReleaseId, Site, SiteName } from './site.ts';
 import { Turns } from './turns.ts';
+
+const POLL_MS = 100;
 
 export interface PublisherDeps {
   sites: Sites;
@@ -55,6 +58,21 @@ export class Publisher {
   /** Whether a build or an update is still to come. */
   isBusy({ name, savedAt, builtAt }: Site): boolean {
     return savedAt > builtAt || this.#updating.has(name);
+  }
+
+  /** The site once nothing is left to build, or as it is after `withinMs`. */
+  async settled(name: SiteName, withinMs: number): Promise<Site | undefined> {
+    const giveUpAt = Date.now() + withinMs;
+    for (;;) {
+      const site = this.#deps.sites.get(name);
+      if (site === undefined || !this.isBusy(site) || Date.now() >= giveUpAt) return site;
+      await delay(POLL_MS);
+    }
+  }
+
+  /** Runs `work` in the folder of a site. No build runs until it is done. */
+  withWorkspace<T>(site: Site, work: (folder: string) => Promise<T>): Promise<T> {
+    return this.#workspaces.take(async () => work(await this.#workspaceOf(site)));
   }
 
   /** Builds what is in the workspace. `author` is whose changes those are. */
@@ -184,14 +202,12 @@ export class Publisher {
       let hasEdits = false;
       if (await git.hasFiles()) {
         // A site that cannot say what its output is can still get the change that repairs it.
-        const output = await this.#configOf(site).then(
-          (config) => config.output,
-          () => '_site',
-        );
-        await refuseNestedRepository(await this.#workspaceOf(site), output);
+        const workspace = await this.#workspaceOf(site);
+        const output = await outputOf(workspace);
+        await refuseNestedRepository(workspace, output);
         hasEdits = await git.bringIn(output, willChange);
       } else {
-        await git.bringIn('_site', willChange);
+        await git.bringIn(USUAL_OUTPUT, willChange);
       }
       // Someone changed files over SSH and did not build them. Those get a commit too.
       const isNobodys = hasEdits && site.uncommittedBy.length === 0;

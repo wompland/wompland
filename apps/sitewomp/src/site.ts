@@ -13,6 +13,8 @@ export const personIdOf = (sub: string) => sub as PersonId;
 export interface Site {
   name: SiteName;
   owner: PersonId;
+  /** What the owner is called, as of their last visit to the admin. */
+  ownerName: string | undefined;
   /** Where git gets and sends the files, such as `git@github.com:ada/blog.git`. */
   remote: string;
   /** When the workspace last changed, in milliseconds since 1970. Later saves have later times. */
