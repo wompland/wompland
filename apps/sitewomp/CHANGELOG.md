@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/wompland/wompland/compare/sitewomp-v1.0.0...sitewomp-v1.0.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **sitewomp:** show a spinner in place of a page that reloads each second ([9a01f30](https://github.com/wompland/wompland/commit/9a01f303442f89ec091c36604d9d6c7bb4b720a0))
+* **sitewomp:** show a spinner in place of a page that reloads each second ([bfd9798](https://github.com/wompland/wompland/commit/bfd9798704b62bd2a8db0b9459ea238a91f08a73))
+
 ## 1.0.0 (2026-12-24)
 
 
