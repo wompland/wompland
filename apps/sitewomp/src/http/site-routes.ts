@@ -3,14 +3,17 @@ import { log } from '@wompland/telemetry';
 import { Hono, type Context } from 'hono';
 
 import type { Config } from '../config.ts';
+import type { Domains } from '../db/domains.ts';
 import type { Sites } from '../db/sites.ts';
 import type { SiteRegistry } from '../site-registry.ts';
+import { isWithin, parseDomain } from '../domain.ts';
 import type { DeployKeys } from '../deploy-keys.ts';
 import type { LiveSites } from '../live-sites.ts';
 import type { Publisher } from '../publisher.ts';
 import type { Releases } from '../releases.ts';
 import { parseRepository, parseSiteName, personIdOf, remoteOf, type Site } from '../site.ts';
 import { newSitePage, type NewSiteErrors } from '../ui/new-site.ts';
+import type { NewDomain } from '../ui/addresses.ts';
 import type { Html } from '../ui/layout.ts';
 import { sitePage } from '../ui/site.ts';
 import { sitesPage } from '../ui/sites.ts';
@@ -24,7 +27,8 @@ export interface SiteRoutesDeps {
   releases: Releases;
   live: LiveSites;
   publisher: Publisher;
-  config: Pick<Config, 'signIn'>;
+  domains: Domains;
+  config: Pick<Config, 'signIn' | 'sitesUrl'>;
 }
 
 type PersonContext = Context<OidcEnv>;
@@ -32,12 +36,26 @@ type SiteHandler = (c: PersonContext, site: Site) => Response | Promise<Response
 
 /** What a signed-in person does with their sites. */
 export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
-  const { sites, registry, keys, releases, live, publisher, config } = deps;
+  const { sites, domains, registry, keys, releases, live, publisher, config } = deps;
+  const { appUrl, issuer } = config.signIn;
+  const ourHosts = [config.sitesUrl, appUrl, issuer].map((url) => new URL(url).hostname);
 
   const page = (c: Context, body: Html, status: 200 | 400 | 409 = 200) => {
     setPageHeaders(c, pageCsp(config.signIn.issuer));
     return c.html(body, status);
   };
+
+  const pageOf = async (site: Site, newDomain?: NewDomain) =>
+    sitePage({
+      site,
+      address: live.addressOf(site.name),
+      ownAddress: live.ownAddressOf(site.name),
+      domains: domains.of(site.name),
+      newDomain,
+      isBusy: publisher.isBusy(site),
+      publicKey: await keys.publicKey(site.name),
+      releases: await releases.list(site.name),
+    });
 
   const withSite = (handle: SiteHandler) => (c: PersonContext) => {
     const site = sites.ownedBy(personIdOf(c.var.user.sub), c.req.param('name') ?? '');
@@ -86,18 +104,38 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
 
   routes.get(
     '/sites/:name',
-    withSite(async (c, site) =>
-      page(
-        c,
-        sitePage({
-          site,
-          address: live.addressOf(site.name),
-          isBusy: publisher.isBusy(site),
-          publicKey: await keys.publicKey(site.name),
-          releases: await releases.list(site.name),
-        }),
-      ),
-    ),
+    withSite(async (c, site) => page(c, await pageOf(site))),
+  );
+
+  routes.post(
+    '/sites/:name/domains',
+    withSite(async (c, site) => {
+      const typed = await formText(c, 'domain');
+      const refuse = async (error: string, status: 400 | 409) =>
+        page(c, await pageOf(site, { typed, error }), status);
+      const domain = parseDomain(typed);
+      if (domain === undefined || ourHosts.some((host) => isWithin(domain, host))) {
+        return refuse('Use a domain of your own, such as www.example.com.', 400);
+      }
+      if (!domains.add(site.name, domain)) return refuse('A site here has this domain.', 409);
+      return backToSite(c, site);
+    }),
+  );
+
+  routes.post(
+    '/sites/:name/main-domain',
+    withSite(async (c, site) => {
+      domains.setMain(site.name, await formText(c, 'domain'));
+      return backToSite(c, site);
+    }),
+  );
+
+  routes.post(
+    '/sites/:name/remove-domain',
+    withSite(async (c, site) => {
+      domains.remove(site.name, await formText(c, 'domain'));
+      return backToSite(c, site);
+    }),
   );
 
   routes.post(

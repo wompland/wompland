@@ -1,7 +1,6 @@
 # SiteWomp architecture
 
-**Status: hosting and [agents](#agents) are built. [The editor](#the-editor) and domains other than
-`womp.land` are still a design.**
+**Status: hosting and [agents](#agents) are built. [The editor](#the-editor) is still a design.**
 
 SiteWomp hosts static websites and edits them. Each site is a folder of files with
 a build command, such as an Eleventy site. When someone saves a change, SiteWomp
@@ -167,9 +166,11 @@ One port serves everything. The host name says what to answer:
 - Any other host gets 404. The exception is `/domain-check`, which Caddy asks at
   `127.0.0.1:8794`.
 
-Every site has an address on `womp.land`, such as `bonnieshell.womp.land`. In step 2 it can also have
-domains of its own. One of a site's addresses is then the main one, and the others redirect
-to it. Sites are on `womp.land` and not on `wompland.com`, so that the scripts of a site
+Every site has an address on `womp.land`, such as `bonnieshell.womp.land`. It can also have
+domains of its own. One of a site's addresses is the main one, and the others redirect
+to it. The person chooses which one that is. SiteWomp does not check who owns a domain, because one person
+owns every site. The redirect is a temporary one (302). Browsers remember a permanent one, which would send
+visitors in circles after the main address changed. Sites are on `womp.land` and not on `wompland.com`, so that the scripts of a site
 never run on the domain where people sign in.
 
 `/about/` answers with `about/index.html`, and `/about` redirects to `/about/`. A path
@@ -275,7 +276,7 @@ site belongs to an AuthWomp account id, and another person's site answers 404.
 - **All sites:** the address, the last build, how long it took, and whether something
   needs attention.
 - **One site:** the log of a failed build, the releases, and **Build** and **Update**. **Go back** next
-  to a release is the rollback. The domains come here in step 2.
+  to a release is the rollback. The domains of the site are here too.
 - **Add a site:** a repository address and a name. The page then shows the deploy key and where on
   GitHub to add it. A site that was never live can be removed.
 

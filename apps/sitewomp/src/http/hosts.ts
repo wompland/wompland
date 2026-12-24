@@ -16,8 +16,9 @@ export function byHost({ appUrl, admin, live }: HostsOptions): Fetch {
     const url = new URL(request.url);
     if (url.host === adminHost) return admin(request);
     if (url.hostname === '127.0.0.1') return answerServer(url, live);
-    const files = live.at(url.host);
-    return files === undefined ? notFound() : serveSite(request, files);
+    const site = live.at(url.host);
+    if (site === undefined) return notFound();
+    return site.movedTo === undefined ? serveSite(request, site.files) : lead(url, site.movedTo);
   };
 }
 
@@ -29,6 +30,12 @@ function answerServer({ pathname, searchParams }: URL, live: LiveSites): Respons
     return new Response('ok');
   }
   return notFound();
+}
+
+/** Not for ever, because browsers would remember it after the main address of the site changed. */
+function lead({ pathname, search }: URL, address: string): Response {
+  const location = new URL(address).origin + pathname + search;
+  return new Response(null, { status: 302, headers: { location, 'cache-control': 'no-cache' } });
 }
 
 const notFound = () => new Response('Not found.\n', { status: 404 });

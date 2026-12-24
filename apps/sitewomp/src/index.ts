@@ -5,6 +5,8 @@ import { log, startTelemetry } from '@wompland/telemetry';
 
 import { remoteBuilder } from './builder/builder.ts';
 import { loadConfig, type Config } from './config.ts';
+import { Database } from './db/database.ts';
+import { Domains } from './db/domains.ts';
 import { Sites } from './db/sites.ts';
 import { DeployKeys } from './deploy-keys.ts';
 import { Folders } from './folders.ts';
@@ -31,11 +33,13 @@ async function main(): Promise<void> {
     ? startTelemetry(new URL('../package.json', import.meta.url))
     : undefined;
   mkdirSync(config.dataDir, { recursive: true });
-  const sites = new Sites(config.dbPath);
+  const db = new Database(config.dbPath);
+  const sites = new Sites(db);
+  const domains = new Domains(db);
   const folders = new Folders(config);
   const keys = new DeployKeys(folders);
   const releases = new Releases(folders);
-  const live = new LiveSites(config.sitesUrl);
+  const live = new LiveSites(config.sitesUrl, domains);
   const { appUrl } = config.signIn;
   const gitOf = ({ name, remote }: Site) =>
     new SiteGit({
@@ -55,6 +59,7 @@ async function main(): Promise<void> {
   });
   const admin = createAdmin({
     sites,
+    domains,
     registry: new SiteRegistry(sites, folders, keys),
     keys,
     releases,
