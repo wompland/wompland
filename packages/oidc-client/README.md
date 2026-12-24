@@ -189,16 +189,22 @@ const signIn = new OidcClient({
 });
 ```
 
-- Link to `/auth/connect?return_to=/settings`. AuthWomp shows what the womp asks for, and the
-  person agrees or not. A sign-in does not ask for these scopes.
+- When a page needs a connection and there is none, or it was refused, answer with
+  `await signIn.connectSilently(c)` behind `requireUser`. The browser goes to AuthWomp and back, and
+  the person sees nothing. It gives undefined when that was tried in the last minute, so that the
+  page says what is wrong and never goes round for ever.
+- That works for a womp that an admin has made **Part of WompLand**. For any other, or when the
+  person has to sign in to AuthWomp again, they come back with the reason `needs-person`. Then link
+  to `/auth/connect?return_to=/settings`. AuthWomp shows what the womp asks for, and the person
+  agrees or not. A sign-in does not ask for these scopes.
 - `keepConnection` stores the connection in place of the person's earlier one. It is called only
-  when the person who agreed is the one signed in to the womp. `scopes` has only what an admin
+  when the person signed in to AuthWomp is the one signed in to the womp. `scopes` has only what an admin
   allows, so it can lack some.
 - Otherwise the person comes back to the same page with a reason. `connectProblemOf(c)` gives it:
   `cancelled`, `not-allowed` (an admin of AuthWomp has not approved the womp's connections or any
-  of the scopes, or that AuthWomp does not know them), `other-person` or `failed`.
+  of the scopes, or that AuthWomp does not know them), `other-person`, `needs-person` or `failed`.
 - `{ refreshToken }` is the grant for `forPerson`. A `TokenRefusedError` with the code
-  `invalid_grant` means that the person has to connect again.
+  `invalid_grant` means that the womp needs a new connection.
 
 With a sign-in server that is not AuthWomp, womps cannot call each other. `signInGrant` then gives
 nothing, a call throws `NoWompTokensError`, and `/auth/connect` comes back with `not-allowed`.

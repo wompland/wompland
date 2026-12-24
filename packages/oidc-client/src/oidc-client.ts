@@ -36,6 +36,15 @@ const SILENT_ANSWER_SECONDS = 5 * 60;
  * back to, and so short that signing in at AuthWomp carries over to the womps.
  */
 const SILENT_RETRY_SECONDS = 10;
+/** How long the womp waits before it tries again to connect silently for the same person. */
+const SILENT_CONNECT_RETRY_SECONDS = 60;
+/** What OpenID Connect Core 3.1.2.6 has a provider answer when only a page of its own could help. */
+const NEEDS_PERSON = [
+  'login_required',
+  'consent_required',
+  'interaction_required',
+  'account_selection_required',
+];
 
 /** The Hono environment of routes behind `requireUser`, which sets `c.var.user`. */
 export interface OidcEnv {
@@ -54,12 +63,20 @@ export interface NewConnection extends Grant {
  * Why a person came back without a new connection, in the query parameter `connect`:
  * - `cancelled`: they did not agree.
  * - `not-allowed`: AuthWomp does not let the womp have any of what it asks for, or keep connections.
- * - `other-person`: they agreed as someone else than the person signed in to the womp.
+ * - `other-person`: AuthWomp has someone else signed in than the person signed in to the womp.
+ * - `needs-person`: nobody was asked, and AuthWomp wants to show them a page first. A link to
+ *   `/auth/connect` leads there.
  * - `failed`: AuthWomp gave no usable answer.
  */
 export type ConnectProblem = (typeof CONNECT_PROBLEMS)[number];
 
-const CONNECT_PROBLEMS = ['cancelled', 'not-allowed', 'other-person', 'failed'] as const;
+const CONNECT_PROBLEMS = [
+  'cancelled',
+  'not-allowed',
+  'other-person',
+  'needs-person',
+  'failed',
+] as const;
 
 /** The problem in the address of the page that a person came back to, if there is one. */
 export function connectProblemOf(c: Context): ConnectProblem | undefined {
@@ -99,7 +116,7 @@ const attemptSchema = z.object({
   nonce: z.string(),
   codeVerifier: z.string(),
   returnTo: z.string(),
-  /** Asked with `prompt=none`, so any answer but a code means "not signed in". */
+  /** Asked with `prompt=none`, so the provider shows no page. Without a code, a sign-in found nobody. */
   silent: z.boolean(),
   /** Connects the womp for the person signed in, instead of signing someone in. */
   connects: z.boolean().default(false),
@@ -128,6 +145,8 @@ export class OidcClient {
   readonly #signInCookie: string;
   /** While set, the womp makes no silent sign-in, so people stay signed out. */
   readonly #staySignedOutCookie: string;
+  /** Holds whom the womp just tried to connect silently for, so that a failure is not tried for ever. */
+  readonly #connectTriedCookie: string;
   readonly #signsInSilently: boolean;
   readonly #keepConnection: OidcClientOptions['keepConnection'];
   readonly #secure: boolean;
@@ -153,6 +172,7 @@ export class OidcClient {
     this.#sessionCookie = `${options.cookiePrefix}_session`;
     this.#signInCookie = `${options.cookiePrefix}_sign_in`;
     this.#staySignedOutCookie = `${options.cookiePrefix}_stay_signed_out`;
+    this.#connectTriedCookie = `${options.cookiePrefix}_connect_tried`;
     this.#signsInSilently = options.silentSignIn ?? false;
     this.#keepConnection = options.keepConnection;
     this.#secure = options.config.appUrl.startsWith('https:');
@@ -222,6 +242,34 @@ export class OidcClient {
   async signInGrant(c: Context): Promise<Grant | undefined> {
     const refreshToken = (await this.#currentSession(c))?.refreshToken;
     return refreshToken === undefined || !this.connectsWomps ? undefined : { refreshToken };
+  }
+
+  /**
+   * Gets a connection for the person signed in without showing them anything, when their page load
+   * needs one. Give its answer when there is one: the person comes back to `returnTo`, which is
+   * this page unless named, with a connection or with a reason. Undefined when that was just
+   * tried, so that the page says what is wrong instead of going round for ever.
+   */
+  async connectSilently(c: Context<OidcEnv>, returnTo?: string): Promise<Response | undefined> {
+    const { sub } = c.var.user;
+    const hasTried =
+      connectProblemOf(c) !== undefined || getCookie(c, this.#connectTriedCookie) === sub;
+    if (hasTried || !isNavigation(c) || !this.connectsWomps) return undefined;
+    setCookie(c, this.#connectTriedCookie, sub, {
+      ...this.#cookieOptions('/'),
+      maxAge: SILENT_CONNECT_RETRY_SECONDS,
+    });
+    const url = new URL(c.req.url);
+    try {
+      return await this.#sendToProvider(c, {
+        returnTo: safeReturnTo(returnTo ?? url.pathname + url.search),
+        silent: true,
+        connects: true,
+      });
+    } catch (error) {
+      log.error('Could not reach the provider to connect', error);
+      return undefined;
+    }
   }
 
   /** Another womp to call. `address` comes from this womp's settings, because it is sent tokens. */
@@ -404,15 +452,15 @@ export class OidcClient {
   }
 
   /**
-   * Keeps the connection, or says why there is none. The person who agreed has to be the one
+   * Keeps the connection, or says why there is none. The person who gave it has to be the one
    * signed in here, or someone could attach their connection to another person's account.
    */
   async #connect(
     c: Context,
-    { codeVerifier, nonce }: SignInAttempt,
+    { codeVerifier, nonce, silent }: SignInAttempt,
     { code, error }: { code: string | undefined; error: string | undefined },
   ): Promise<ConnectProblem | undefined> {
-    if (code === undefined) return error === 'access_denied' ? 'cancelled' : 'failed';
+    if (code === undefined) return problemWithoutCode(error, silent);
     const tokens = await this.#redeem({ code, codeVerifier, nonce });
     if (tokens === undefined) return 'failed';
     const { claims, refreshToken, scope = '' } = tokens;
@@ -556,12 +604,21 @@ export class OidcClient {
  * scripts send no `Sec-Fetch-*` headers, so they always get the page itself.
  */
 function isPageLoad(c: Context): boolean {
+  return c.req.method === 'GET' && isNavigation(c);
+}
+
+/** A page load, or a form that a person sent. A script cannot follow a redirect to the provider. */
+function isNavigation(c: Context): boolean {
   return (
-    c.req.method === 'GET' &&
     c.req.header('sec-fetch-mode') === 'navigate' &&
     c.req.header('sec-fetch-dest') === 'document' &&
     c.req.header('sec-purpose') === undefined
   );
+}
+
+function problemWithoutCode(error: string | undefined, silent: boolean): ConnectProblem {
+  if (NEEDS_PERSON.includes(error ?? '')) return 'needs-person';
+  return error === 'access_denied' && !silent ? 'cancelled' : 'failed';
 }
 
 /** Browsers ask for HTML when they load a page; fetch calls from scripts do not. */
