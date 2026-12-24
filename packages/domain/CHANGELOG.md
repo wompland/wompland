@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.0](https://github.com/wompland/wompland/compare/domain-v1.7.0...domain-v1.8.0) (2026-12-24)
+
+
+### Features
+
+* **domain:** name the scopes of SiteWomp ([16da827](https://github.com/wompland/wompland/commit/16da827828d4f2adf9c794520584f6c73a2a4853))
+* **sitewomp:** let agents read and change sites over MCP ([17ab797](https://github.com/wompland/wompland/commit/17ab7970cfee9b09f62ce4817ec3b55e3588730c))
+
 ## [1.7.0](https://github.com/wompland/wompland/compare/domain-v1.6.0...domain-v1.7.0) (2026-12-23)
 
 
