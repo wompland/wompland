@@ -296,6 +296,16 @@ describe('replacing the refresh token of an agent', () => {
     assert.equal((await refresh(refresh_token)).error, 'invalid_grant');
   });
 
+  it('ends the grant when its code is used again months later', async () => {
+    const code = await agree();
+    const first = await redeem(code);
+    t.clock.advance(AGENT_GRANT_LIFETIME_MS - 1);
+    const second = await refresh(first.refresh_token);
+    signIn(t); // Clears out what has expired.
+    assert.equal((await redeem(code)).error, 'invalid_grant');
+    assert.equal((await refresh(second.refresh_token)).error, 'invalid_grant');
+  });
+
   it('refuses it to another client', async () => {
     const { refresh_token } = await connect();
     const other = t.store.clients.create({

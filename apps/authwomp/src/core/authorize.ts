@@ -2,7 +2,7 @@ import type { WompScope } from '@wompland/domain';
 import type { Scope } from './claims.ts';
 import { SCOPES } from './claims.ts';
 import type { McpServer } from './agent.ts';
-import { isAgent, isAgentRedirect, mcpServerAt } from './agent.ts';
+import { isAgent, isAgentAddress, isAgentRedirect, mcpServerAt } from './agent.ts';
 import type { Client } from './client.ts';
 import { allowedScopes, isRegisteredRedirect } from './client.ts';
 import { startsConnection } from './connection.ts';
@@ -154,9 +154,12 @@ function isTrustedRedirect(client: Client, redirectUri: string): boolean {
     : isRegisteredRedirect(client, redirectUri);
 }
 
-/** An agent says who it is by an address, which an admin needs to add it. */
+/**
+ * An agent says who it is by an address, which an admin needs to add it. Anything else is left
+ * out, because whoever made the link chose it.
+ */
 function unknownClient(id: string): string {
-  if (!URL.canParse(id)) return 'Unknown client.';
+  if (!isAgentAddress(id)) return 'Unknown client.';
   return `This app has not been added here. An admin can add it as an agent, by this address: ${id}`;
 }
 
