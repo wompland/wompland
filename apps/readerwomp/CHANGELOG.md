@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.5.0](https://github.com/wompland/wompland/compare/readerwomp-v1.4.0...readerwomp-v1.5.0) (2026-12-24)
+
+
+### Features
+
+* **authwomp:** treat WompLand's own womps as one app ([ab53a67](https://github.com/wompland/wompland/commit/ab53a673d3a34e85b78c422d2e60474d2477058b))
+* **readerwomp:** start setup at choosing a list ([95bd037](https://github.com/wompland/wompland/commit/95bd03718055924002a4500ab623f86ca07d1780)), refs [#207](https://github.com/wompland/wompland/issues/207)
+
+
+### Bug Fixes
+
+* connect only the person who is signed in to the womp ([f62aa41](https://github.com/wompland/wompland/commit/f62aa41bd47d97b12fa2cace4db69b0d786ad41b))
+* **readerwomp:** say why connecting again did not work ([411de49](https://github.com/wompland/wompland/commit/411de492c23c71657c66b4cba6ac56ad815e1e2f))
+
 ## [1.4.0](https://github.com/wompland/wompland/compare/readerwomp-v1.3.0...readerwomp-v1.4.0) (2026-12-23)
 
 
