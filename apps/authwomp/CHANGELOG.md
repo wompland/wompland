@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/wompland/wompland/compare/authwomp-v1.14.0...authwomp-v1.15.0) (2026-12-24)
+
+
+### Features
+
+* **sitewomp:** host static sites and publish saves in seconds ([8c47429](https://github.com/wompland/wompland/commit/8c47429ca93ffcce4f7de424434b8f1335ac754e))
+
 ## [1.14.0](https://github.com/wompland/wompland/compare/authwomp-v1.13.0...authwomp-v1.14.0) (2026-12-24)
 
 
