@@ -86,7 +86,7 @@ export class GrantStore {
    * Redeems a code: it is deleted whether or not it is still valid, so it
    * works at most once. A code presented again means it leaked (RFC 6749
    * 4.1.2), so every token its first use led to is revoked. Redeemed codes
-   * are remembered until those tokens would have expired anyway.
+   * are remembered for as long as anything they led to is left.
    */
   redeemCode(code: string): RedeemedCode | undefined {
     const codeHash = hashToken(code);

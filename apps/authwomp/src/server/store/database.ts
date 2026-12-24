@@ -1,6 +1,12 @@
 import type { StatementSync } from 'node:sqlite';
 import { DatabaseSync } from 'node:sqlite';
-import { ADDED_COLUMNS, ADDED_INDEXES, EXPIRING_TABLES, TABLES } from './tables.ts';
+import {
+  ADDED_COLUMNS,
+  ADDED_INDEXES,
+  EXPIRING_TABLES,
+  TABLES_FROM_A_CODE,
+  TABLES,
+} from './tables.ts';
 
 /** How long to wait while another process writes to the file, before giving up. */
 const LOCK_TIMEOUT_MS = 5_000;
@@ -52,6 +58,12 @@ export class Database {
     for (const table of EXPIRING_TABLES) {
       this.prepare(`DELETE FROM ${table} WHERE expires_at <= ?`).run(now);
     }
+    const unused = TABLES_FROM_A_CODE.map(
+      (table) => `code_hash NOT IN (SELECT code_hash FROM ${table})`,
+    );
+    this.prepare(
+      `DELETE FROM redeemed_codes WHERE expires_at <= ? AND ${unused.join(' AND ')}`,
+    ).run(now);
   }
 
   #addMissingColumns(): void {

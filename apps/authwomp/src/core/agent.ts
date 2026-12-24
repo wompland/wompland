@@ -89,6 +89,14 @@ export function parseAgentAddress(text: string): ClientId {
   return address as ClientId;
 }
 
+export function isAgentAddress(text: string): boolean {
+  try {
+    return parseAgentAddress(text) === text;
+  } catch {
+    return false;
+  }
+}
+
 /** What an agent's document says about it. */
 export interface AgentDescription {
   name: string;

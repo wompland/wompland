@@ -219,7 +219,6 @@ export const ADDED_INDEXES = `
 export const EXPIRING_TABLES = [
   'sessions',
   'codes',
-  'redeemed_codes',
   'access_tokens',
   'refresh_tokens',
   'agent_grants',
@@ -227,3 +226,6 @@ export const EXPIRING_TABLES = [
   'template_sends',
   'tickets',
 ] as const;
+
+/** What a redeemed code led to. While any of it is left, using the code again has to end it. */
+export const TABLES_FROM_A_CODE = ['refresh_tokens', 'connections', 'agent_grants'] as const;
