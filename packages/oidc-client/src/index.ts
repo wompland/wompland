@@ -7,5 +7,12 @@ export type { ConnectProblem, NewConnection, OidcClientOptions, OidcEnv } from '
 export type { SignedInUser } from './session.ts';
 export type { MenuApp } from './provider.ts';
 export { NoWompTokensError, TokenRefusedError } from './provider.ts';
-export type { AppCaller, AppCallerEnv, PersonCaller, PersonCallerEnv } from './received-token.ts';
+export type {
+  AgentCaller,
+  AgentCallerEnv,
+  AppCaller,
+  AppCallerEnv,
+  PersonCaller,
+  PersonCallerEnv,
+} from './received-token.ts';
 export { connectProblemOf, OidcClient } from './oidc-client.ts';

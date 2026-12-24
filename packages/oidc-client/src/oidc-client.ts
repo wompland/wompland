@@ -14,9 +14,11 @@ import { Declaration } from './declaration.ts';
 import type { Grant } from './destination.ts';
 import { Destination, DestinationTokens } from './destination.ts';
 import { noAccessPage, signedOutPage, signInExpiredPage, signInFailedPage } from './pages.ts';
+import type { McpServer } from './mcp-server.ts';
+import { mcpServerOf, metadataRoutes } from './mcp-server.ts';
 import type { CodeRedemption, VerifiedTokens } from './provider.ts';
 import { Provider } from './provider.ts';
-import type { AppCallerEnv, PersonCallerEnv } from './received-token.ts';
+import type { AgentCallerEnv, AppCallerEnv, PersonCallerEnv } from './received-token.ts';
 import { ReceivedTokens } from './received-token.ts';
 import { Rechecker } from './rechecker.ts';
 import { safeReturnTo } from './return-to.ts';
@@ -120,6 +122,7 @@ export class OidcClient {
   readonly #destinationTokens: DestinationTokens;
   readonly #fetch: typeof fetch;
   readonly #declaration: Declaration;
+  readonly #mcpServer: McpServer | undefined;
   readonly #sealer: Sealer;
   readonly #sessionCookie: string;
   readonly #signInCookie: string;
@@ -145,6 +148,7 @@ export class OidcClient {
     this.#receivedTokens = new ReceivedTokens(options.config, this.#provider.keys, this.#now);
     this.#destinationTokens = new DestinationTokens(this.#provider, seconds);
     this.#declaration = new Declaration(options);
+    this.#mcpServer = mcpServerOf(options);
     this.#sealer = new Sealer(options.config.sessionSecret, this.#now);
     this.#sessionCookie = `${options.cookiePrefix}_session`;
     this.#signInCookie = `${options.cookiePrefix}_sign_in`;
@@ -195,6 +199,16 @@ export class OidcClient {
     return this.#receivedTokens.requirePerson(scope);
   }
 
+  /**
+   * Guards the womp's MCP server. Lets an agent through that a person connected, and sets
+   * `c.var.caller`. Any other gets an answer that tells it where to sign in.
+   */
+  requireAgentToken(): MiddlewareHandler<AgentCallerEnv> {
+    if (this.#mcpServer === undefined) throw new Error('Name agentScopes to have an MCP server');
+    for (const scope of this.#mcpServer.scopes) this.#declaration.requireOwnScope(scope);
+    return this.#receivedTokens.requireAgent(this.#mcpServer);
+  }
+
   /** Lets through another womp that may do `scope` here as itself. Sets `c.var.caller`. */
   requireAppToken(scope: AppScope): MiddlewareHandler<AppCallerEnv> {
     this.#declaration.requireOwnScope(scope);
@@ -232,6 +246,7 @@ export class OidcClient {
     routes.get('/auth/me', this.requireUser, (c) => c.json(c.var.user));
     routes.get('/auth/apps', (c) => this.#apps(c));
     routes.get('/auth/signed-out', (c) => c.html(signedOutPage()));
+    if (this.#mcpServer !== undefined) routes.route('/', metadataRoutes(this.#mcpServer));
     routes.use('*', this.silentSignIn);
     return routes;
   }

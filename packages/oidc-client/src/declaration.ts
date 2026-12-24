@@ -37,6 +37,11 @@ export interface Declared {
    * A sign-in does not ask for these.
    */
   connectionScopes?: PersonScope[];
+  /**
+   * What agents, such as Claude, may ask people for at the womp's own MCP server, which is at
+   * `/mcp`. Without them the womp has no MCP server.
+   */
+  agentScopes?: PersonScope[];
 }
 
 const SIGN_IN_SCOPES = ['openid', 'profile', 'email'];
