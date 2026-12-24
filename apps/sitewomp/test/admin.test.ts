@@ -52,7 +52,7 @@ describe('the admin', () => {
   it('updates a site from its repository', async () => {
     laptop.push({ 'other.txt': 'from the laptop' });
     await lab.submit('/sites/blog/update');
-    assert.match(await (await lab.open('/sites/blog')).text(), /SiteWomp is working on it/);
+    assert.match(await (await lab.open('/sites/blog')).text(), /Updating the site/);
     await lab.settled();
     assert.equal(lab.read('other.txt'), 'from the laptop');
   });
@@ -60,9 +60,13 @@ describe('the admin', () => {
   it('builds a site, and says so until that is done', async () => {
     lab.write({ 'page.txt': 'built from the admin' });
     assert.equal((await lab.submit('/sites/blog/build')).headers.get('location'), '/sites/blog');
-    assert.match(await (await lab.open('/sites/blog')).text(), /http-equiv="refresh"/);
+    assert.match(await (await lab.open('/')).text(), /data-waiting="true"[\s\S]*Working…/);
+    assert.match(
+      await (await lab.open('/sites/blog')).text(),
+      /data-waiting="true"[\s\S]*Updating the site/,
+    );
     await lab.settled();
-    assert.doesNotMatch(await (await lab.open('/sites/blog')).text(), /http-equiv="refresh"/);
+    assert.doesNotMatch(await (await lab.open('/sites/blog')).text(), /data-waiting|waiting\.js/);
     assert.equal(await lab.page(), 'built from the admin');
   });
 

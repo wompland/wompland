@@ -6,6 +6,7 @@ import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
 import { moment, seconds } from './moments.ts';
 import { notice } from './notice.ts';
+import { waiting } from './waiting.ts';
 
 export interface SitePageProps {
   site: Site;
@@ -19,15 +20,22 @@ export interface SitePageProps {
 
 export function sitePage(props: SitePageProps): Html {
   const { site, isBusy } = props;
-  const hasFiles = site.savedAt > 0;
-  return pageLayout(
-    site.name,
-    html`${pageHeading(site.name)}
-    ${isBusy ? notice('SiteWomp is working on it. This page shows when it is done.') : ''}
-    ${isBusy ? '' : problems(site)} ${hasFiles ? overview(props) : connecting(props)}
-    ${site.liveRelease === undefined && !isBusy ? removal(site) : ''}`,
-    { refreshes: isBusy },
-  );
+  const body = isBusy ? working(props) : atRest(props);
+  return pageLayout(site.name, html`${pageHeading(site.name)}${body}`, { isWaiting: isBusy });
+}
+
+function working(props: SitePageProps): Html {
+  if (props.site.liveRelease !== undefined) {
+    return html`<div class="mb-6">${waiting('Updating the site…')}</div>
+      ${overview(props)}`;
+  }
+  return waiting('Setting up the site. The first time can take a minute.');
+}
+
+function atRest(props: SitePageProps): Html {
+  const { site } = props;
+  return html`${problems(site)} ${site.savedAt > 0 ? overview(props) : connecting(props)}
+  ${site.liveRelease === undefined ? removal(site) : ''}`;
 }
 
 function problems({ failure, syncProblem, liveRelease }: Site): Html {
