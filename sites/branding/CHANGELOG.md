@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/wompland/wompland/compare/branding-v0.4.0...branding-v0.5.0) (2026-12-24)
+
+
+### Features
+
+* **branding:** add SiteWomp ([036e83f](https://github.com/wompland/wompland/commit/036e83f652b9ceafd006129ef1358e7e872598e7))
+* **branding:** add SiteWomp ([ddd7d6c](https://github.com/wompland/wompland/commit/ddd7d6c5737f4a04ef59ae71c58152ad2477d822))
+
 ## [0.4.0](https://github.com/wompland/wompland/compare/branding-v0.3.0...branding-v0.4.0) (2026-12-21)
 
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.14.0](https://github.com/wompland/wompland/compare/oidc-client-v0.13.0...oidc-client-v0.14.0) (2026-12-24)
+
+
+### Features
+
+* **authwomp:** let agents such as Claude sign in for MCP ([75943d1](https://github.com/wompland/wompland/commit/75943d10796df457f46c631c1554a0421df46bf1))
+* **authwomp:** treat WompLand's own womps as one app ([ab53a67](https://github.com/wompland/wompland/commit/ab53a673d3a34e85b78c422d2e60474d2477058b))
+* **oidc-client:** connect a womp without showing the person anything ([d83a9b9](https://github.com/wompland/wompland/commit/d83a9b901bc22efa767b9d55f583ebb95a43e80a))
+* **oidc-client:** protect a womp's MCP server ([28168b9](https://github.com/wompland/wompland/commit/28168b98518175317491cda1592501f42cb36f9d)), refs [#206](https://github.com/wompland/wompland/issues/206)
+
+
+### Bug Fixes
+
+* connect only the person who is signed in to the womp ([f62aa41](https://github.com/wompland/wompland/commit/f62aa41bd47d97b12fa2cace4db69b0d786ad41b))
+
 ## [0.13.0](https://github.com/wompland/wompland/compare/oidc-client-v0.12.0...oidc-client-v0.13.0) (2026-12-23)
 
 

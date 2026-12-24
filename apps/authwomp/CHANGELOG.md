@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.14.0](https://github.com/wompland/wompland/compare/authwomp-v1.13.0...authwomp-v1.14.0) (2026-12-24)
+
+
+### Features
+
+* **authwomp:** let agents such as Claude sign in for MCP ([75943d1](https://github.com/wompland/wompland/commit/75943d10796df457f46c631c1554a0421df46bf1))
+* **authwomp:** let agents such as Claude sign in for MCP ([252ce73](https://github.com/wompland/wompland/commit/252ce734da256db3c3b721e9360ef76d0317286d)), refs [#205](https://github.com/wompland/wompland/issues/205)
+* **authwomp:** let an admin make an app part of WompLand ([e359230](https://github.com/wompland/wompland/commit/e3592300b5d92ec1ae3c3c95e52318df8dbbf3e9)), refs [#207](https://github.com/wompland/wompland/issues/207)
+* **authwomp:** treat WompLand's own womps as one app ([ab53a67](https://github.com/wompland/wompland/commit/ab53a673d3a34e85b78c422d2e60474d2477058b))
+
+
+### Bug Fixes
+
+* **authwomp:** end an agent's grant whenever its code is used again ([d25931b](https://github.com/wompland/wompland/commit/d25931bbfd3be790a351bef6a59cd143b9624286))
+* connect only the person who is signed in to the womp ([f62aa41](https://github.com/wompland/wompland/commit/f62aa41bd47d97b12fa2cace4db69b0d786ad41b))
+
 ## [1.13.0](https://github.com/wompland/wompland/compare/authwomp-v1.12.0...authwomp-v1.13.0) (2026-12-23)
 
 
