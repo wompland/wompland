@@ -1,0 +1,263 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { serve, type ServerType } from '@hono/node-server';
+import type { OidcEnv } from '@wompland/oidc-client';
+import { Hono } from 'hono';
+
+import { builderApp } from '../src/builder/app.ts';
+import { remoteBuilder } from '../src/builder/builder.ts';
+import { endGroup } from '../src/builder/run-command.ts';
+import { Sites } from '../src/db/sites.ts';
+import { DeployKeys } from '../src/deploy-keys.ts';
+import { Folders } from '../src/folders.ts';
+import { SiteGit } from '../src/git.ts';
+import { createAdmin, type SignIn } from '../src/http/admin.ts';
+import { byHost } from '../src/http/hosts.ts';
+import { LiveSites } from '../src/live-sites.ts';
+import { Publisher } from '../src/publisher.ts';
+import { Releases } from '../src/releases.ts';
+import { SiteRegistry } from '../src/site-registry.ts';
+import { parseSiteName, personIdOf, type Site, type SiteName } from '../src/site.ts';
+
+export const APP_URL = 'https://site.example';
+export const EMAIL = 'sitewomp@site.example';
+const WAIT_MS = 5_000;
+
+export const siteName = (text: string): SiteName => {
+  const name = parseSiteName(text);
+  if (name === undefined) throw new Error(`${text} is not a site name`);
+  return name;
+};
+export const BLOG = siteName('blog');
+
+/** The files of a small site, whose build copies `page.txt` into a page. */
+export const SITE_FILES = {
+  'wompland.json': JSON.stringify({ build: 'npm run build', output: '_site' }),
+  'package.json': JSON.stringify({
+    name: 'blog',
+    version: '1.0.0',
+    scripts: {
+      build: 'mkdir -p _site/about && cp page.txt _site/index.html && cp -r extra/. _site',
+    },
+  }),
+  'package-lock.json': JSON.stringify({
+    name: 'blog',
+    version: '1.0.0',
+    lockfileVersion: 3,
+    requires: true,
+    packages: { '': { name: 'blog', version: '1.0.0' } },
+  }),
+  'page.txt': 'one\ntwo\nthree\n',
+  'extra/about/index.html': 'about',
+};
+
+/** Sign-in is tested in @wompland/oidc-client. Here the `x-person` header says who is asking. */
+const headerSignIn: SignIn = {
+  routes: new Hono<OidcEnv>().get('/auth/login', (c) => c.text('Sign in')),
+  requireUser: async (c, next) => {
+    const sub = c.req.header('x-person');
+    if (!sub) return c.redirect('/auth/login');
+    c.set('user', { sub, name: `${sub} Lovelace`, confirmedAt: 0 });
+    await next();
+  },
+  signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
+};
+
+export function git(folder: string, ...args: string[]): string {
+  const identity = ['-c', 'user.name=Laptop', '-c', 'user.email=laptop@example.com'];
+  return execFileSync('git', ['-C', folder, ...identity, ...args], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+/** A person's own copy of a site, and the repository that they push it to. */
+export class Laptop {
+  readonly remote: string;
+  readonly #folder: string;
+
+  constructor(root: string, files: Record<string, string> = SITE_FILES) {
+    this.remote = join(root, 'remote.git');
+    this.#folder = join(root, 'laptop');
+    mkdirSync(root, { recursive: true });
+    git(root, 'init', '--quiet', '--bare', '--initial-branch=trunk', this.remote);
+    git(root, 'clone', '--quiet', this.remote, this.#folder);
+    git(this.#folder, 'checkout', '--quiet', '-B', 'trunk');
+    this.push(files);
+  }
+
+  push(files: Record<string, string>): void {
+    writeFiles(this.#folder, files);
+    git(this.#folder, 'add', '--all');
+    git(this.#folder, 'commit', '--quiet', '-m', 'From the laptop');
+    git(this.#folder, 'push', '--quiet', 'origin', 'trunk');
+  }
+
+  /** What `git log` says about the repository, from new to old. */
+  log(format: string): string[] {
+    return git(this.remote, 'log', `--format=${format}`, 'trunk').trimEnd().split('\n');
+  }
+
+  read(path: string): string {
+    return git(this.remote, 'show', `trunk:${path}`);
+  }
+}
+
+/** SiteWomp with a real git and a real builder, in a folder of its own. */
+export class Lab {
+  readonly root = mkdtempSync(join(tmpdir(), 'sitewomp-'));
+  readonly folders = new Folders({
+    dataDir: join(this.root, 'data'),
+    workspaceDir: join(this.root, 'workspace'),
+  });
+  sites!: Sites;
+  publisher!: Publisher;
+  #fetch!: ReturnType<typeof byHost>;
+  readonly #builder: ServerType;
+
+  private constructor(builder: ServerType) {
+    this.#builder = builder;
+    mkdirSync(join(this.root, 'data'), { recursive: true });
+    mkdirSync(join(this.root, 'workspace'), { recursive: true });
+  }
+
+  static async start(): Promise<Lab> {
+    let workspaceDir = '';
+    const options = {
+      get workspaceDir() {
+        return workspaceDir;
+      },
+      end: endGroup,
+    };
+    const builder = await new Promise<ServerType>((resolve) => {
+      const server = serve({ fetch: builderApp(options).fetch, port: 0 }, () => resolve(server));
+    });
+    const lab = new Lab(builder);
+    workspaceDir = join(lab.root, 'workspace');
+    await lab.restart();
+    return lab;
+  }
+
+  /** Starts SiteWomp again on the same data. */
+  async restart(): Promise<void> {
+    const { folders, root } = this;
+    this.sites = new Sites(join(root, 'data', 'sitewomp.db'));
+    const { sites } = this;
+    const keys = new DeployKeys(folders);
+    const releases = new Releases(folders);
+    const live = new LiveSites('https://sites.example');
+    const { port } = this.#builder.address() as AddressInfo;
+    this.publisher = new Publisher({
+      sites,
+      folders,
+      releases,
+      live,
+      builder: remoteBuilder(`http://127.0.0.1:${port}`),
+      gitOf: ({ name, remote }) =>
+        new SiteGit({
+          gitDir: folders.git(name),
+          workspace: folders.workspace(name),
+          remote,
+          ssh: 'false',
+          email: EMAIL,
+        }),
+    });
+    const admin = createAdmin({
+      sites,
+      registry: new SiteRegistry(sites, folders, keys),
+      keys,
+      releases,
+      live,
+      publisher: this.publisher,
+      config: { signIn: { issuer: 'https://auth.example', clientId: 'sitewomp', appUrl: APP_URL } },
+      signIn: headerSignIn,
+    });
+    this.#fetch = byHost({ appUrl: APP_URL, admin: admin.fetch, live });
+    await this.publisher.start();
+  }
+
+  /** Leaves the files until the end, because a push in the background can still need them. */
+  stop(): void {
+    this.#builder.close();
+    process.once('exit', () => rmSync(this.root, { recursive: true, force: true }));
+  }
+
+  /** Adds a site of Ada's whose repository is `laptop`'s, and waits until its files are here. */
+  async add(laptop: Laptop, name = BLOG): Promise<void> {
+    this.sites.add({ name, owner: personIdOf('ada'), remote: laptop.remote });
+    mkdirSync(join(this.root, 'data', 'keys'), { recursive: true });
+    writeFileSync(`${this.folders.key(name)}.pub`, 'ssh-ed25519 AAAA\n');
+    await this.publisher.update(name);
+    await this.settled(name);
+  }
+
+  site(name = BLOG): Site {
+    const site = this.sites.get(name);
+    if (site === undefined) throw new Error(`There is no site ${name}`);
+    return site;
+  }
+
+  write(files: Record<string, string>, name = BLOG): void {
+    writeFiles(this.folders.workspace(name), files);
+  }
+
+  read(path: string, name = BLOG): string {
+    return readFileSync(join(this.folders.workspace(name), path), 'utf8');
+  }
+
+  /** Builds what is in the workspace, and waits for that. */
+  async build(name = BLOG): Promise<void> {
+    this.publisher.publish(name, 'Ada Lovelace');
+    await this.settled(name);
+  }
+
+  settled(name = BLOG): Promise<void> {
+    return until(`${name} is built`, () => !this.publisher.isBusy(this.site(name)));
+  }
+
+  /** What a visitor gets at a full address. */
+  async visit(address: string, init?: RequestInit): Promise<Response> {
+    return this.#fetch(new Request(address, init));
+  }
+
+  async page(path = '/'): Promise<string> {
+    return (await this.visit(`https://blog.sites.example${path}`)).text();
+  }
+
+  /** What Ada, or someone else, gets in the admin. */
+  open(path: string, person = 'ada'): Promise<Response> {
+    return this.visit(`${APP_URL}${path}`, { headers: { 'x-person': person } });
+  }
+
+  submit(
+    path: string,
+    fields: Record<string, string> = {},
+    { person = 'ada', origin = APP_URL } = {},
+  ): Promise<Response> {
+    return this.visit(`${APP_URL}${path}`, {
+      method: 'POST',
+      headers: { 'x-person': person, origin },
+      body: new URLSearchParams(fields),
+    });
+  }
+}
+
+/** Waits for something that happens in the background. */
+export async function until(what: string, isTrue: () => boolean): Promise<void> {
+  const giveUpAt = Date.now() + WAIT_MS;
+  while (!isTrue()) {
+    if (Date.now() > giveUpAt) throw new Error(`Waited too long until ${what}`);
+    await delay(10);
+  }
+}
+
+export function writeFiles(folder: string, files: Record<string, string>): void {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), content);
+  }
+}

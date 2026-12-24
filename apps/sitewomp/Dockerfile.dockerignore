@@ -1,0 +1,14 @@
+# Docker reads this file for apps/sitewomp/Dockerfile, whose context is the
+# repository root, so only what the image needs is sent to the build.
+**/node_modules
+**/dist
+**/data
+**/workspace
+**/.turbo
+.git
+.github
+.husky
+.impeccable
+sites
+apps/*
+!apps/sitewomp

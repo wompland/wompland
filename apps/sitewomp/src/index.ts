@@ -1,0 +1,100 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { serve } from '@hono/node-server';
+import { log, startTelemetry } from '@wompland/telemetry';
+
+import { remoteBuilder } from './builder/builder.ts';
+import { loadConfig, type Config } from './config.ts';
+import { Sites } from './db/sites.ts';
+import { DeployKeys } from './deploy-keys.ts';
+import { Folders } from './folders.ts';
+import { SiteGit } from './git.ts';
+import { createAdmin } from './http/admin.ts';
+import { byHost } from './http/hosts.ts';
+import { createSignIn } from './http/sign-in.ts';
+import { LiveSites } from './live-sites.ts';
+import { Publisher } from './publisher.ts';
+import { Releases } from './releases.ts';
+import { SiteRegistry } from './site-registry.ts';
+
+/** Below compose's `stop_grace_period`, so the database closes before SIGKILL. */
+const TELEMETRY_DEADLINE_MS = 5_000;
+
+/** Where `pnpm build` puts the style sheet, the script and the brand files. */
+const ASSETS_DIR = resolve(import.meta.dirname, '../dist');
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const stopTelemetry = config.telemetry
+    ? startTelemetry(new URL('../package.json', import.meta.url))
+    : undefined;
+  mkdirSync(config.dataDir, { recursive: true });
+  const sites = new Sites(config.dbPath);
+  const folders = new Folders(config);
+  const keys = new DeployKeys(folders);
+  const releases = new Releases(folders);
+  const live = new LiveSites(config.sitesUrl);
+  const { appUrl } = config.signIn;
+  const publisher = new Publisher({
+    sites,
+    folders,
+    releases,
+    live,
+    builder: remoteBuilder(config.builderUrl),
+    gitOf: ({ name, remote }) =>
+      new SiteGit({
+        gitDir: folders.git(name),
+        workspace: folders.workspace(name),
+        remote,
+        ssh: keys.ssh(name),
+        email: `sitewomp@${new URL(appUrl).hostname}`,
+      }),
+  });
+  const admin = createAdmin({
+    sites,
+    registry: new SiteRegistry(sites, folders, keys),
+    keys,
+    releases,
+    live,
+    publisher,
+    config,
+    signIn: createSignIn(config),
+    assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
+  });
+  // The sites are there before the first visitor is.
+  await publisher.start();
+  const server = serve(
+    {
+      fetch: byHost({ appUrl, admin: admin.fetch, live }),
+      port: config.port,
+      hostname: config.host,
+    },
+    () => log.info(listeningMessage(config)),
+  );
+  onShutdown(async () => {
+    // The database stays open, because a build or a push can still need it. It survives an exit.
+    server.close();
+    if (stopTelemetry) await Promise.race([stopTelemetry(), delay(TELEMETRY_DEADLINE_MS)]);
+  });
+}
+
+function listeningMessage({ port, dataDir, sitesUrl, signIn }: Config): string {
+  return `SiteWomp listening on http://localhost:${port} (data ${dataDir}), with sites under ${sitesUrl}, signing in with ${signIn.issuer}`;
+}
+
+function onShutdown(cleanup: () => Promise<void>): void {
+  let stopping = false;
+  const stop = async (signal: string) => {
+    if (stopping) return;
+    stopping = true;
+    log.info(`${signal}: shutting down`);
+    await cleanup();
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => void stop('SIGTERM'));
+  process.on('SIGINT', () => void stop('SIGINT'));
+}
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+await main();

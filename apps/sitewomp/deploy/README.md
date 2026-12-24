@@ -1,0 +1,88 @@
+# Deploying SiteWomp
+
+SiteWomp runs on web01 as a Dockge stack in `/opt/stacks/sitewomp`, behind Caddy. Its admin is at
+https://site.wompland.com, and each site is at `https://<name>.womp.land`. Each release has its own
+image, built by GitHub Actions and pushed to `ghcr.io/wompland/sitewomp:<version>`. Releases reach
+the server the same way as AuthWomp's; see `apps/authwomp/deploy/README.md`.
+
+```sh
+scripts/deploy-app sitewomp sitewomp-v0.1.0
+```
+
+Sites are offline for a few seconds during a deploy, because SiteWomp itself serves them. A build that
+the deploy stops starts again by itself.
+
+The stack has two containers from one image. `sitewomp` serves the admin and the sites. `builder`
+runs the code of the sites, so it gets no `.env` and no `/data`.
+
+## Setting up the server
+
+Do this once, before the first deploy.
+
+1. **Point the domains at web01.** Add DNS records for `site.wompland.com` and `*.womp.land`.
+
+2. **Make the image public.** After the first image is pushed, open the `sitewomp` package under the
+   wompland organization's packages, choose **Package settings**, and change its visibility to public.
+
+3. **Create the stack.**
+
+   ```sh
+   ssh wompland01web
+   mkdir -p /opt/stacks/sitewomp/data /opt/stacks/sitewomp/workspace
+   cd /opt/stacks/sitewomp
+   ```
+
+   Copy `compose.yaml` and `env.example` from this folder into it, rename `env.example` to `.env`,
+   fill it in and run `chmod 600 .env`. The image runs as uid 1000, which is `shellab`, so the two
+   folders need no other owner. The `telemetry` network must exist already. AuthWomp's setup
+   creates it.
+
+4. **Deploy.** Run `scripts/deploy-app` with the release tag.
+
+5. **Add the Caddy blocks.** Copy `/etc/caddy/Caddyfile` to a backup. Put the `on_demand_tls` option
+   from `Caddyfile` in this folder into the global options, and add the other two blocks. Take out
+   any other block for `*.womp.land`. Then validate and reload as AuthWomp's README shows.
+
+6. **Add SiteWomp to AuthWomp.** At https://auth.wompland.com/admin, choose **Add an app**. Type the
+   name SiteWomp and the address `https://site.wompland.com`. Keep it open only to admins, because
+   all sites share one builder. Then choose **Approve**.
+
+## Adding a site
+
+The repository needs these in its root:
+
+- `wompland.json`, which names the build command and the output folder. See
+  [the site's config](../ARCHITECTURE.md#the-sites-config).
+- `package-lock.json`.
+
+Then add the site:
+
+1. Open https://site.wompland.com and choose **Add a site**.
+2. Add the key that SiteWomp shows to the repository on GitHub, with **Allow write access** ticked.
+3. Choose **Get the files**. SiteWomp installs the packages, builds the site and puts it live.
+
+## Changing a site over SSH
+
+The files of a site are in `/opt/stacks/sitewomp/workspace/<name>`. Change them there, and then choose
+**Build** in the admin. When the build works, SiteWomp commits the change and pushes it.
+
+## When a site differs from its repository
+
+The page of the site shows what git said. Nothing is lost, and visitors see the last build.
+
+- **Permission denied, or the key is read-only:** add the key again with write access, and choose
+  **Update**. The key is in `/opt/stacks/sitewomp/data/keys/<name>.pub`.
+- **Both changed the same lines:** make the named files equal in both places, then choose **Build**.
+- **A git repository inside the site:** delete the `.git` folder that the page names, then choose
+  **Build**.
+
+## Backups
+
+web01's daily DigitalOcean backups include `data/` and `workspace/`. The files of each site are also in
+its repository, except changes whose build failed.
+
+`data/sitewomp.db.sign-in.json` holds SiteWomp's key and session secret, and `data/keys/` holds the
+keys that can write to the repositories. Treat a copy of either like a password. If someone else may
+have the keys, delete them on GitHub, under **Settings** and then **Deploy keys** of each repository.
+
+Keep the droplet's user data empty. A build can read it at `169.254.169.254`.
