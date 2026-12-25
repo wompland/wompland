@@ -1,14 +1,14 @@
+import type { ShownFile } from '../ui/media.ts';
 import { all, button, create, find } from './dom.ts';
 
-/** As the server gives it, from src/ui/media.ts. */
-export interface LibraryFile {
-  address: string;
-  preview?: string;
-  name: string;
-}
+export type LibraryFile = ShownFile;
 
 const LONGEST_SIDE = 2400;
 const QUALITY = 0.85;
+/** For a picture that is no photo, such as a screenshot. */
+const LARGE_BYTES = 2 * 1024 * 1024;
+/** What the server takes for one file, and with some room for all in one request. */
+const MAX_BATCH_BYTES = 20 * 1024 * 1024;
 /** What a browser can make smaller and send as it was. The others go as they are. */
 const RESIZED = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -40,15 +40,23 @@ export class MediaLibrary {
     return answer<LibraryFile[]>(await fetch(this.#path, { headers: JSON_ONLY }));
   }
 
-  /** Sends files together, so that the site is built once for all of them. */
+  /** Sends files together where they fit, so that the site is built once for them. */
   async add(files: File[]): Promise<LibraryFile[]> {
-    const smaller = await Promise.all(files.map(smallerFile));
+    const ready: File[] = [];
+    // One at a time, because a phone has little memory for photos.
+    for (const file of files) ready.push(await readyToSend(file));
+    const added: LibraryFile[] = [];
+    for (const batch of batchesOf(ready)) added.push(...(await this.#send(batch)));
+    return added;
+  }
+
+  async #send(files: File[]): Promise<LibraryFile[]> {
     const form = new FormData();
-    for (const file of smaller) form.append('file', file);
+    for (const file of files) form.append('file', file);
     const response = await fetch(this.#path, { method: 'POST', body: form, headers: JSON_ONLY });
     const added = await answer<LibraryFile[]>(response);
     added.forEach(({ address, preview }, index) => {
-      const file = smaller[index];
+      const file = files[index];
       if (preview !== undefined && file) sent.set(address, URL.createObjectURL(file));
     });
     return added;
@@ -65,7 +73,10 @@ export class MediaLibrary {
       input.accept = 'image/*';
       input.multiple = true;
       input.ariaLabel = 'Add new pictures';
+      const title = create('h2', 'text-h3 font-bold', 'Choose a picture');
+      title.id = 'choose-picture';
       const dialog = create('dialog', 'modal');
+      dialog.setAttribute('aria-labelledby', title.id);
       let chosen: LibraryFile[] = [];
       const finish = (files: LibraryFile[]) => {
         chosen = files;
@@ -74,7 +85,7 @@ export class MediaLibrary {
       const box = create(
         'div',
         'modal-box border-base-content flex max-w-3xl flex-col gap-4 border-2',
-        create('h2', 'text-h3 font-bold', 'Choose a picture'),
+        title,
         input,
         status,
         grid,
@@ -87,8 +98,11 @@ export class MediaLibrary {
       });
       input.addEventListener('change', () => {
         status.textContent = 'Sending…';
-        this.add([...(input.files ?? [])]).then(finish, (error: Error) => {
+        const files = [...(input.files ?? [])];
+        input.disabled = true;
+        this.add(files).then(finish, (error: Error) => {
           status.textContent = error.message;
+          input.disabled = false;
         });
       });
       document.body.append(dialog);
@@ -132,20 +146,49 @@ async function answer<T>(response: Response): Promise<T> {
 }
 
 /** A phone makes photos of many megabytes that also say where they were taken. A page needs neither. */
-async function smallerFile(file: File): Promise<File> {
-  if (!RESIZED.includes(file.type)) return file;
+async function readyToSend(file: File): Promise<File> {
+  const isPhonePhoto = /\.hei[cf]$/i.test(file.name) || /^image\/hei[cf]$/.test(file.type);
+  if (!isPhonePhoto && !RESIZED.includes(file.type)) return file;
+  // Only Safari reads what an iPhone makes, and so only its visitors would see such a picture.
+  const type = isPhonePhoto ? 'image/jpeg' : file.type;
   const picture = await createImageBitmap(file).catch(() => undefined);
-  if (picture === undefined) return file;
+  if (picture === undefined) {
+    if (!isPhonePhoto) return file;
+    throw new Error(`This browser cannot read ${file.name}. Save it as a JPEG first.`);
+  }
   const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height));
+  // Making one again costs quality, which only a photo needs.
+  if (type !== 'image/jpeg' && scale === 1 && file.size <= LARGE_BYTES) {
+    picture.close();
+    return file;
+  }
   const canvas = create('canvas');
   canvas.width = Math.round(picture.width * scale);
   canvas.height = Math.round(picture.height * scale);
   canvas.getContext('2d')?.drawImage(picture, 0, 0, canvas.width, canvas.height);
   picture.close();
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, file.type, QUALITY),
-  );
-  return blob === null ? file : new File([blob], file.name, { type: blob.type });
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, QUALITY));
+  if (blob === null) return file;
+  const name = isPhonePhoto ? file.name.replace(/\.hei[cf]$/i, '.jpg') : file.name;
+  return new File([blob], name, { type: blob.type });
+}
+
+/** Files that fit in one request, in their order. */
+function batchesOf(files: File[]): File[][] {
+  const batches: File[][] = [];
+  let size = Infinity;
+  for (const file of files) {
+    if (file.size > MAX_BATCH_BYTES) {
+      throw new Error(`${file.name} is too large. A file can have 20 MB.`);
+    }
+    size += file.size;
+    if (size > MAX_BATCH_BYTES) {
+      batches.push([]);
+      size = file.size;
+    }
+    batches.at(-1)?.push(file);
+  }
+  return batches;
 }
 
 export function libraryOf(form: HTMLElement | null): MediaLibrary | undefined {
@@ -166,14 +209,18 @@ export function startMediaPage(): void {
       });
     });
   }
-  if (!form || !input || !status) return;
+  const upload = form?.querySelector<HTMLButtonElement>('button[type=submit]');
+  if (!form || !input || !status || !upload) return;
+  status.textContent = 'Photos get smaller here, and lose the place where they were taken.';
   const send = async () => {
+    upload.disabled = true;
     status.textContent = 'Sending…';
     try {
       await new MediaLibrary({ media: form.action }).add([...(input.files ?? [])]);
       location.reload();
     } catch (error) {
       status.textContent = (error as Error).message;
+      upload.disabled = false;
     }
   };
   form.addEventListener('submit', (event) => {

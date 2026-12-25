@@ -27,7 +27,6 @@ export interface SettingGroup {
 export interface SettingLink {
   label: string;
   url: string;
-  rel: string;
 }
 
 export type SiteSettings = Record<string, unknown>;
@@ -161,10 +160,19 @@ export function settingAt(settings: SiteSettings, path: string): unknown {
     );
 }
 
+/** Whether a form can show the value. Any other one stays as it is. */
+export function isEditable({ type }: Setting, value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (type === 'links') return Array.isArray(value) && value.every(isObject);
+  if (type === 'switch') return typeof value === 'boolean';
+  if (type === 'number') return typeof value === 'number';
+  return typeof value === 'string' || typeof value === 'number';
+}
+
 export const linksIn = (value: unknown): SettingLink[] =>
   (Array.isArray(value) ? value : []).map((link: unknown) => {
-    const { label, url, rel } = isObject(link) ? link : {};
-    return { label: textOf(label), url: textOf(url), rel: textOf(rel) };
+    const { label, url } = isObject(link) ? link : {};
+    return { label: textOf(label), url: textOf(url) };
   });
 
 /** `settings` with another value. The names of a file stay in their order, also those that SiteWomp does not know. */

@@ -11,6 +11,7 @@ import {
   RSVP_ANSWERS,
   textOf,
   writtenCite,
+  writtenPhotos,
   type Cite,
   type PostKind,
 } from '../content/post-kinds.ts';
@@ -21,25 +22,38 @@ import { SiteProblem } from '../site-problem.ts';
 export interface SentEntry {
   collection: Collection;
   form: FormData;
+  /** The front matter that the person saw. What they left alone keeps what someone else made of it. */
+  seen: FrontMatter;
+  isNew: boolean;
   timeZone: string;
   now: Temporal.Instant;
 }
 
 const FIRST_WORDS = 6;
 
-/** The front matter that the person wants. Names that the form does not have are not in it. */
-export function sentData(sent: SentEntry, current: FrontMatter): FrontMatter {
-  const { collection } = sent;
+/** What the person changed in the front matter. Undefined takes a name away. */
+export function sentData(sent: SentEntry): FrontMatter {
+  const { collection, seen } = sent;
   const data = {
-    ...(collection.type === 'posts' ? postData(sent, current) : {}),
-    ...fieldData(sent, current),
+    ...(collection.type === 'posts' ? postData(sent, seen) : {}),
+    ...fieldData(sent, seen),
   };
-  return collection.type === 'custom' ? data : { ...data, ...stateData(sent, current, data) };
+  return collection.type === 'custom' ? data : { ...data, ...stateData(sent, data) };
+}
+
+/** What a page of an entry sent about the version on it. */
+export function seenIn(form: FormData): FrontMatter {
+  try {
+    const seen: unknown = JSON.parse(lastText(form, 'seen') ?? '{}');
+    return typeof seen === 'object' && seen !== null ? (seen as FrontMatter) : {};
+  } catch {
+    return {};
+  }
 }
 
 /** The body, and the front matter of the file with what the person typed in it, to show it again. */
 export function typedEntry(sent: SentEntry, current: FrontMatter): EntryContent {
-  const data = Object.entries({ ...current, ...sentData(sent, current) });
+  const data = Object.entries({ ...current, ...sentData(sent) });
   const known = data.filter(([, value]) => value !== undefined);
   return { data: Object.fromEntries(known), body: bodyIn(sent.form) };
 }
@@ -75,24 +89,25 @@ function postData({ form }: SentEntry, current: FrontMatter): FrontMatter {
     const cite = citeFrom(form);
     data[kind.relation] = isSame(cite, citeIn(cited)) ? cited : writtenCite(cite, cited);
   }
-  data.rsvp = kind.id === 'rsvp' ? answerIn(form, current.rsvp) : undefined;
+  if (kind.id === 'rsvp') data.rsvp = answerIn(form, current.rsvp);
+  else if (before.id === 'rsvp') data.rsvp = undefined;
   if (form.has('photo-url')) data.photo = photosFrom(form, current.photo);
   return data;
 }
 
 /** Whether readers see the entry, and since when. */
-function stateData(
-  { collection, form, now }: SentEntry,
-  current: FrontMatter,
-  data: FrontMatter,
-): FrontMatter {
+function stateData(sent: SentEntry, data: FrontMatter): FrontMatter {
+  const { collection, form, now, seen, isNew } = sent;
   const state: FrontMatter = {};
   const status = lastText(form, 'status');
   if (status === 'draft') state.draft = true;
-  if (status === 'published') state.draft = undefined;
-  const isDraft = 'draft' in state ? state.draft === true : current.draft === true;
-  const date = 'date' in data ? data.date : current.date;
-  if (collection.type === 'posts' && !isDraft && date === undefined) state.date = instantText(now);
+  if (status === 'published' && seen.draft === true) state.draft = undefined;
+  const isDraft = 'draft' in state ? state.draft === true : seen.draft === true;
+  const date = 'date' in data ? data.date : seen.date;
+  // A file that was public without a date has the one in its name.
+  const isFirst = isNew || seen.draft === true;
+  if (collection.type === 'posts' && isFirst && !isDraft && date === undefined)
+    state.date = instantText(now);
   if (lastText(form, 'mark-updated') === 'on') state.updated = instantText(now);
   return state;
 }
@@ -143,7 +158,7 @@ function photosFrom(form: FormData, current: unknown): unknown {
     .filter(({ url }) => url !== '');
   if (JSON.stringify(photos) === JSON.stringify(photosIn(current))) return current;
   if (photos.length === 0) return undefined;
-  return photos.map(({ url, alt }) => (alt === '' ? { url } : { url, alt }));
+  return writtenPhotos(photos, current);
 }
 
 /** A switch sends an empty text first, so that it says something when it is off. */

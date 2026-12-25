@@ -71,6 +71,29 @@ describe('Markdown in the visual editor', () => {
     assert.equal(typed('Say', 'Say', ' *hi* [x](y)'), String.raw`Say \*hi\* \[x\](y)`);
   });
 
+  it('writes what looks like HTML as text', () => {
+    const text = String.raw`Say a \<b> & \&amp; 1 < 2`;
+    assert.equal(typed('Say', 'Say', ' a <b> & &amp; 1 < 2'), text);
+  });
+
+  it('keeps addresses, tasks and callouts in a block that someone edits', () => {
+    for (const markdown of [
+      'See <https://a.example/a_b_c>',
+      '- [ ] See\n- [x] done_it',
+      '> [!NOTE]\n> See',
+    ]) {
+      assert.equal(typed(markdown, 'See', '!'), markdown.replace('See', 'See!'));
+    }
+  });
+
+  it('shows what it would lose as it is written', () => {
+    for (const markdown of ['![*a* b](/a.jpg) See', '[^a](/b) See', 'See {{ page.url_a }}']) {
+      const { document } = new OpenedMarkdown(markdown);
+      assert.equal(document.firstChild?.type.name, 'source');
+      assert.equal(typed(markdown, 'See', '!'), markdown.replace('See', 'See!'));
+    }
+  });
+
   it('writes new blocks apart from the others', () => {
     const opened = new OpenedMarkdown('one\n\ntwo\n');
     const [one, two] = [opened.document.child(0), opened.document.child(1)];

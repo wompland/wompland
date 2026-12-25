@@ -9,9 +9,10 @@ import type { Sites } from '../db/sites.ts';
 import type { Media } from '../site-config.ts';
 import type { Site } from '../site.ts';
 import { mediaPath } from '../ui/admin.ts';
-import { publishingPage } from '../ui/collection.ts';
+import { publishingPage, unreadablePage } from '../ui/collection.ts';
 import { mediaPage, shownFile } from '../ui/media.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
+import { Turns } from '../turns.ts';
 import { formText } from './form-text.ts';
 import { pageSender, siteFinder, type PersonContext } from './own-site.ts';
 import {
@@ -41,6 +42,8 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
   const page = pageSender(config.signIn.issuer);
   const withSite = siteFinder(sites);
   const contentOf = siteContentReader(deps);
+  /** One at a time, because each needs a lot of memory. */
+  const uploading = new Turns();
 
   const withMedia = (handle: MediaHandler) =>
     withSite(async (c, site) => {
@@ -49,9 +52,12 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
         const media = content.config?.media;
         return media === undefined ? c.notFound() : await handle(c, { ...content, site, media });
       } catch (error) {
-        if (!(error instanceof BuildIsRunning)) throw error;
-        if (!wantsJson(c)) return page(c, publishingPage(site), 409);
-        return c.json({ problem: 'The site is going live. Try again in a moment.' }, 409);
+        const isRunning = error instanceof BuildIsRunning;
+        const problem = isRunning
+          ? 'The site is going live. Try again in a moment.'
+          : problemIn(error);
+        if (wantsJson(c)) return c.json({ problem }, 409);
+        return page(c, isRunning ? publishingPage(site) : unreadablePage(site, problem), 409);
       }
     });
 
@@ -72,8 +78,9 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
     '/media',
     withMedia(async (c, { shown, site, media }) => {
       try {
-        const uploads = await uploadsIn(await c.req.formData());
-        const added = await library.add(site, media, uploads, authorOf(site));
+        const added = await uploading.take(async () =>
+          library.add(site, media, await uploadsIn(await c.req.formData()), authorOf(site)),
+        );
         if (wantsJson(c)) return c.json(added.map((file) => shownFile(shown, media, file)));
         return c.redirect(mediaPath(site.name), 303);
       } catch (error) {
@@ -100,7 +107,7 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
     withMedia(async (c, { site, media }) => {
       const file = await library.open(site, media, c.req.param('file') ?? '');
       if (file === undefined) return c.notFound();
-      return c.body(new Uint8Array(file.content), 200, {
+      return c.body(file.content as Uint8Array<ArrayBuffer>, 200, {
         'Content-Type': file.type,
         // A drawing can have a script in it. Here it is only a picture.
         'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",

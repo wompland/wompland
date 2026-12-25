@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
-import { Lab, Laptop, SITE_FILES } from './lab.ts';
+import { BLOG, hiddenOn, Lab, Laptop, SITE_FILES, siteName } from './lab.ts';
 
 const SETTINGS = { title: 'Ada', timezone: 'America/Chicago', extra: { kept: true } };
 const CONFIG = {
@@ -36,7 +36,15 @@ before(async () => {
 after(() => lab.stop());
 
 const pageAt = async (path: string) => (await lab.open(path)).text();
-const versionOn = (page: string) => /name="version"\s+value="([^"]*)"/.exec(page)?.[1] ?? '';
+const POST = (name: string) => `content/posts/${name}.md`;
+/** Changes a post on its page as a person does, and gives its file, or the answer when it is refused. */
+const change = async (name: string, fields: Record<string, string>) => {
+  const path = `${POSTS}/entries/${name}`;
+  const answer = await lab.submit(path, { ...hiddenOn(await pageAt(path)), ...fields });
+  if (answer.status !== 303) return { status: answer.status, text: await answer.text() };
+  await lab.settled();
+  return { status: answer.status, text: lab.read(POST(name)) };
+};
 /** Adds a post, and gives its file. */
 const add = async (fields: Record<string, string>) => {
   const answer = await lab.submit(`${POSTS}/new`, { body: '', status: 'published', ...fields });
@@ -67,7 +75,7 @@ describe('a post', () => {
     assert.match(name, /^\d{4}-\d\d-\d\d-the-sea-is-calm-today-and$/);
     assert.match(
       text,
-      /^---\ndate: '?\d{4}-[^\n]+Z'?\n---\n\nThe sea is calm today, and so am I\n$/,
+      /^---\ndate: '?\d{4}-[^\n]+Z'?\npermalink: \/\d{4}\/\d\d\/the-sea-is-calm-today-and\/\n---\n\nThe sea is calm today, and so am I\n$/,
     );
   });
 
@@ -104,12 +112,9 @@ describe('a post', () => {
   });
 
   it('keeps what the form does not have when it becomes another kind', async () => {
-    const path = `${POSTS}/entries/2026-09-01-hello`;
-    const version = versionOn(await pageAt(path));
     const cite = { kind: 'bookmark', 'cite-url': 'https://sea.example/' };
-    await lab.submit(path, { version, body: '\nText\n', 'field-title': 'Hello', ...cite });
-    await lab.settled();
-    const text = lab.read('content/posts/2026-09-01-hello.md');
+    const fields = { body: '\nText\n', 'field-title': 'Hello', ...cite };
+    const { text } = await change('2026-09-01-hello', fields);
     assert.match(text, /mine: 1 # stays\n/);
     assert.match(text, /date: 2026-09-01T09:00:00-05:00\n/);
     assert.match(text, /bookmark-of: https:\/\/sea\.example\/\n/);
@@ -118,21 +123,79 @@ describe('a post', () => {
   it('can be a draft first', async () => {
     const { name, text } = await add({ kind: 'note', body: 'Not yet', status: 'draft' });
     assert.match(text, /\ndraft: true\n/);
-    const path = `${POSTS}/entries/${name}`;
-    const version = versionOn(await pageAt(path));
-    await lab.submit(path, { version, kind: 'note', body: 'Now', status: 'published' });
-    await lab.settled();
-    assert.doesNotMatch(lab.read(`content/posts/${name}.md`), /draft/);
+    assert.doesNotMatch(text, /permalink/);
+    const now = await change(name, { kind: 'note', body: 'Now', status: 'published' });
+    assert.doesNotMatch(now.text, /draft/);
+    assert.match(now.text, /permalink: /);
+  });
+
+  it('keeps its date and its address when its title changes', async () => {
+    const name = '2026-08-02-old';
+    lab.write({ [POST(name)]: '---\ntitle: Old\n---\n\nText\n' });
+    const fields = { kind: 'article', 'field-title': 'New', body: 'Text', status: 'published' };
+    const { text } = await change(name, fields);
+    assert.equal(text, '---\ntitle: New\npermalink: /2026/08/old/\n---\n\nText\n');
+  });
+
+  it('gets an address of its own', async () => {
+    const texts = [];
+    for (const body of ['Same words', 'Same words']) {
+      texts.push((await add({ kind: 'note', body })).text);
+    }
+    assert.match(texts[0] ?? '', /\/same-words\/\n/);
+    assert.match(texts[1] ?? '', /\/same-words-2\/\n/);
+    const [, taken = ''] = /permalink: (.+)/.exec(texts[0] ?? '') ?? [];
+    const fields = { kind: 'note', body: 'x', status: 'published', 'field-permalink': taken };
+    const answer = await lab.submit(`${POSTS}/new`, fields);
+    assert.equal(answer.status, 409);
+    assert.match(await answer.text(), /already has the address/);
+  });
+
+  it('stays the same when a person saves it without a change', async () => {
+    const files = {
+      '2026-07-01-rsvp':
+        '---\nin-reply-to: https://a.example/\nrsvp: tentative\ndraft: false\n---\n\nText\n',
+      '2026-07-02-photo': '---\nphoto:\n  - url: /a.jpg\n    alt: A\n    width: 4\n---\n\nText\n',
+      '2026-07-03-repost':
+        '---\nrepost-of:\n  url: https://a.example/\n  author: [Bo, Cy]\n---\n\nText\n',
+    };
+    const sent: Record<keyof typeof files, Record<string, string>> = {
+      '2026-07-01-rsvp': { kind: 'reply', 'cite-url': 'https://a.example/' },
+      '2026-07-02-photo': { kind: 'photo', 'photo-url': '/a.jpg', 'photo-alt': 'A' },
+      '2026-07-03-repost': { kind: 'repost', 'cite-url': 'https://a.example/' },
+    };
+    for (const [name, file] of Object.entries(files)) {
+      lab.write({ [POST(name)]: file });
+      const page = await pageAt(`${POSTS}/entries/${name}`);
+      const [, kind = ''] = /value="(\w+)"\s+checked/.exec(page) ?? [];
+      const fields = { ...sent[name as keyof typeof files], kind, status: 'published' };
+      assert.equal((await change(name, { ...fields, body: 'Text' })).text, file);
+    }
+    const name = '2026-07-02-photo';
+    const photo = { kind: 'photo', 'photo-url': '/a.jpg', 'photo-alt': 'A cat', body: 'Text' };
+    assert.match(
+      (await change(name, photo)).text,
+      /alt: A cat[\s\S]*width: '?4|width: '?4[\s\S]*A cat/,
+    );
+    const repost = '2026-07-03-repost';
+    const cite = { kind: 'repost', 'cite-url': 'https://a.example/', 'cite-name': 'Sea' };
+    assert.match((await change(repost, { ...cite, body: 'Text' })).text, /Bo[\s\S]*Cy/);
   });
 
   it('goes to the trash, and comes back', async () => {
     const { name } = await add({ kind: 'note', body: 'Oops' });
     const list = `${POSTS}?view=trash`;
-    const version = versionOn(await pageAt(`${POSTS}/entries/${name}`));
+    const { version } = hiddenOn(await pageAt(`${POSTS}/entries/${name}`));
     await lab.submit(`${POSTS}/entries/${name}/delete`, { version });
     await lab.settled();
     assert.match(lab.read(`content/_trash/posts/${name}.md`), /Oops/);
     assert.match(await pageAt(list), /Oops/);
+    const other = await add({ kind: 'note', body: 'Oops' });
+    const refused = await lab.submit(`${POSTS}/trash/${name}/restore`, { version });
+    assert.match(await refused.text(), /already has the address/);
+    const newer = hiddenOn(await pageAt(`${POSTS}/entries/${other.name}`));
+    await lab.submit(`${POSTS}/entries/${other.name}/delete`, { version: newer.version });
+    await lab.settled();
     await lab.submit(`${POSTS}/trash/${name}/restore`, { version });
     await lab.settled();
     assert.match(lab.read(`content/posts/${name}.md`), /Oops/);
@@ -141,12 +204,56 @@ describe('a post', () => {
   it('is published when its date comes', async () => {
     const date = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
     await add({ kind: 'note', body: 'Tomorrow', 'field-date': date });
-    const { savedAt } = lab.site();
+    const { liveRelease } = lab.site();
     await lab.schedule.publishDue();
-    assert.equal(lab.site().savedAt, savedAt);
-    await lab.schedule.publishDue(Date.now() + 3 * 86_400_000);
-    assert.notEqual(lab.site().savedAt, savedAt);
     await lab.settled();
+    assert.equal(lab.site().liveRelease, liveRelease);
+    await lab.schedule.publishDue(Date.now() + 3 * 86_400_000);
+    await lab.settled();
+    assert.notEqual(lab.site().liveRelease, liveRelease);
+  });
+});
+
+describe('the schedule', () => {
+  const inThreeDays = () => Date.now() + 3 * 86_400_000;
+
+  it('publishes the posts of a site when another one cannot be read', async () => {
+    // The sites are asked by name, so this one is before the blog.
+    const other = siteName('a-broken-one');
+    const folder = 'content/_data/site.json';
+    const collections = { posts: { type: 'posts', folder } };
+    const files = { ...SITE_FILES, 'content/_data/site.json': '{}' };
+    const config = JSON.stringify({ build: 'npm run build', output: '_site', collections });
+    await lab.add(new Laptop(`${lab.root}/bo`, { ...files, 'wompland.json': config }), other);
+    const date = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
+    await add({ kind: 'note', body: 'Later', 'field-date': date });
+    const { liveRelease } = lab.site();
+    await lab.schedule.publishDue(inThreeDays());
+    await lab.settled();
+    assert.notEqual(lab.site().liveRelease, liveRelease);
+  });
+
+  it('leaves a site alone whose owner went back to an earlier release', async () => {
+    const date = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
+    const { liveRelease: earlier } = lab.site();
+    assert.ok(earlier);
+    await add({ kind: 'note', body: 'After that', 'field-date': date });
+    await lab.publisher.rollBack(BLOG, earlier);
+    await lab.schedule.publishDue(inThreeDays());
+    await lab.settled();
+    assert.equal(lab.site().liveRelease, earlier);
+  });
+});
+
+describe('the desk', () => {
+  it('opens the editor with what the person wrote, which is not saved yet', async () => {
+    const text = 'https://sea.example/ Look';
+    const answer = await lab.submit(`${POSTS}/compose`, { kind: 'bookmark', body: text });
+    const page = await answer.text();
+    assert.match(page, /data-unsaved/);
+    assert.match(page, /name="cite-url"\s+value="https:\/\/sea\.example\/"/);
+    assert.match(page, />\nLook<\/textarea>/);
+    assert.doesNotMatch(await pageAt(`${POSTS}/new`), /data-unsaved/);
   });
 });
 
@@ -185,6 +292,12 @@ describe('the media of a site', () => {
     assert.equal(outside.status, 404);
   });
 
+  it('refuses more than its memory can take', async () => {
+    const answer = await upload({ 'large.jpg': Buffer.alloc(26 * 1024 * 1024) });
+    assert.equal(answer.status, 413);
+    assert.match(await answer.text(), /20 MB/);
+  });
+
   it('is only for the owner', async () => {
     assert.equal((await lab.open(`${SITE}/media`, 'eve')).status, 404);
   });
@@ -193,7 +306,7 @@ describe('the media of a site', () => {
 describe('the settings', () => {
   it('of the site keep what the form does not have', async () => {
     const path = `${SITE}/settings/site`;
-    const version = versionOn(await pageAt(path));
+    const { version } = hiddenOn(await pageAt(path));
     await lab.submit(path, { version, 'set-title': 'Ada writes' });
     await lab.settled();
     const saved = JSON.parse(lab.read('content/_data/site.json')) as typeof SETTINGS;
@@ -201,18 +314,73 @@ describe('the settings', () => {
     assert.deepEqual(saved.extra, { kept: true });
   });
 
+  it('of the site keep what the form cannot show', async () => {
+    const path = `${SITE}/settings/site`;
+    const settings = {
+      title: 'Ada',
+      tagline: { en: 'Hi' },
+      icon: false,
+      menus: {
+        primary: [
+          { label: 'A', url: '/a', new: true },
+          { label: 'B', url: '/b' },
+        ],
+      },
+    };
+    lab.write({ 'content/_data/site.json': JSON.stringify(settings) });
+    const page = await pageAt(path);
+    assert.match(page, /that this page cannot show/);
+    const form = new FormData();
+    const links = 'set-menus.primary';
+    const sent: [string, string][] = [
+      ['version', hiddenOn(page).version],
+      ['set-title', 'Ada'],
+      ...['label', 'url', 'from'].map(
+        (part, index) => [`${links}.${part}`, ['B', '/b', '1'][index]] as [string, string],
+      ),
+      ...['label', 'url', 'from'].map(
+        (part, index) => [`${links}.${part}`, ['A!', '/a', '0'][index]] as [string, string],
+      ),
+    ];
+    for (const [name, value] of sent) form.append(name, value);
+    await lab.submit(path, form);
+    await lab.settled();
+    assert.deepEqual(JSON.parse(lab.read('content/_data/site.json')), {
+      ...settings,
+      menus: {
+        primary: [
+          { label: 'B', url: '/b' },
+          { label: 'A!', url: '/a', new: true },
+        ],
+      },
+    });
+  });
+
+  it('of the site are not replaced when they are no text', async () => {
+    const before = lab.read('content/_data/site.json');
+    lab.write({ 'content/_data/site.json': `{"a": "\0"}` });
+    const path = `${SITE}/settings/site`;
+    const page = await pageAt(path);
+    assert.match(page, /is not text/);
+    await lab.submit(path, { version: hiddenOn(page).version, 'set-title': 'x' });
+    assert.match(lab.read('content/_data/site.json'), /\0/);
+    lab.write({ 'content/_data/site.json': before });
+  });
+
   it('add a collection, which is then in the menu', async () => {
     const path = `${SITE}/settings/content/new-collection`;
-    const version = versionOn(await pageAt(path));
-    const fields = { 'field.name': 'title', 'field.type': 'text' };
+    const { version } = hiddenOn(await pageAt(path));
+    const options = { 'field.options': 'Fast, and easy\r\nSlow' };
+    const fields = { 'field.name': 'effort', 'field.type': 'choice', ...options };
     const sent = { version, type: 'custom', label: 'Recipes', folder: 'recipes', ...fields };
     assert.equal((await lab.submit(path, sent)).status, 303);
     await lab.settled();
     assert.match(await pageAt(SITE), /collections\/recipes"/);
+    assert.match(lab.read('wompland.json'), /\[\s*"Fast, and easy",\s*"Slow"\s*\]/);
   });
 
   it('refuse a config that does not work, and keep the text', async () => {
-    const version = versionOn(await pageAt(`${SITE}/settings/content`));
+    const { version } = hiddenOn(await pageAt(`${SITE}/settings/content`));
     const text = '{"output": "../../data"}';
     const answer = await lab.submit(`${SITE}/settings/content/text`, { version, text });
     assert.equal(answer.status, 409);

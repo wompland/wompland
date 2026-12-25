@@ -31,7 +31,7 @@ export function citeFrom(html: string, url: URL): Cite {
   const { said, title } = headOf(html);
   const first = (...names: string[]) => names.map((name) => said.get(name)).find(Boolean) ?? '';
   const author = first('author', 'article:author', 'twitter:creator');
-  const isAddress = URL.canParse(author);
+  const isAddress = /^https?:\/\//i.test(author) && URL.canParse(author);
   return {
     url: url.href,
     name: first('og:title', 'twitter:title') || title,

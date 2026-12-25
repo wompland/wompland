@@ -70,9 +70,6 @@ const COMMANDS: Record<Command, EditorCommand> = {
   bullets: toggleList(nodes.bullet_list),
   numbers: toggleList(nodes.ordered_list),
   quote: wrapIn(nodes.blockquote),
-  'code-block': toggleBlock(nodes.code_block),
-  undo,
-  redo,
 };
 
 function plugins() {
@@ -136,13 +133,6 @@ function nextHeading(...[state, dispatch, view]: Parameters<EditorCommand>): boo
       ? setBlockType(nodes.paragraph)
       : setBlockType(nodes.heading, { level: level === 2 ? 3 : 2 });
   return next(state, dispatch, view);
-}
-
-function toggleBlock(type: NodeType): EditorCommand {
-  return (state, dispatch, view) => {
-    const isThere = state.selection.$from.parent.type === type;
-    return setBlockType(isThere ? nodes.paragraph : type)(state, dispatch, view);
-  };
 }
 
 function toggleList(type: NodeType): EditorCommand {

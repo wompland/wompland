@@ -1,14 +1,4 @@
-export type Command =
-  | 'bold'
-  | 'italic'
-  | 'code'
-  | 'heading'
-  | 'bullets'
-  | 'numbers'
-  | 'quote'
-  | 'code-block'
-  | 'undo'
-  | 'redo';
+export type Command = 'bold' | 'italic' | 'code' | 'heading' | 'bullets' | 'numbers' | 'quote';
 
 export interface Picture {
   address: string;

@@ -64,9 +64,11 @@ export class MediaLibrary {
     const path = parseFilePath(`${media.folder}/${name}`);
     const type = path && typeOf(path);
     if (path === undefined || type === undefined) return undefined;
-    const content = await this.#publisher.withWorkspace(site, (root) =>
-      new WorkspaceFiles(root).bytes(path),
-    );
+    const content = await this.#publisher.withWorkspace(site, async (root) => {
+      const files = new WorkspaceFiles(root);
+      // A longer one came in through git, and does not fit in the memory of SiteWomp.
+      return ((await files.sizeOf(path)) ?? 0) > MAX_FILE_BYTES ? undefined : files.bytes(path);
+    });
     return content && { type, content };
   }
 

@@ -65,6 +65,11 @@ export function writeEntry(text: string, change: EntryChange): string {
     if (parts.closing !== '' && !parts.closing.endsWith('\n')) parts.closing += lineBreak;
     parts.ending ||= lineBreak;
   }
+  // Without front matter above it, a line at the start of the text would open one.
+  if (parts.opening === '' && parts.body.startsWith('---')) {
+    parts.opening = `---${lineBreak}`;
+    parts.closing = `---${lineBreak}${lineBreak}`;
+  }
   const { opening, frontMatter, closing, ending } = parts;
   return opening + frontMatter + closing + parts.body + ending;
 }
@@ -77,11 +82,14 @@ function partsOf(text: string): Parts {
     return { opening: '', frontMatter: '', closing: leading, ...rest };
   }
   if (opening.trim() !== '---') {
-    throw new SiteProblem('Its front matter is not YAML, so it cannot be changed here.');
+    throw new SiteProblem(
+      'The lines at the top of its file are not YAML, so it cannot be changed here.',
+    );
   }
   const rest = text.slice(opening.length);
   const end = /(?<![^\n])---[^\n]*(\n|$)/.exec(rest);
-  if (end === null) throw new SiteProblem('Its front matter has no end.');
+  if (end === null)
+    throw new SiteProblem('The lines at the top of its file have no --- below them.');
   const { leading, ...others } = splitBody(rest.slice(end.index + end[0].length));
   const frontMatter = rest.slice(0, end.index);
   return { opening, frontMatter, closing: end[0] + leading, ...others };
@@ -100,13 +108,14 @@ function withLineBreaks(text: string, lineBreak: string): string {
 
 function parse(frontMatter: string): Document {
   if (frontMatter.length > MAX_FRONT_MATTER_CHARACTERS) {
-    throw new SiteProblem('Its front matter is too long to change here.');
+    throw new SiteProblem('The lines at the top of its file are too long to change here.');
   }
   const document = parseDocument(frontMatter);
   const [error] = document.errors;
-  if (error !== undefined) throw new SiteProblem(`Its front matter is not valid. ${error.message}`);
+  if (error !== undefined)
+    throw new SiteProblem(`The lines at the top of its file have a mistake. ${error.message}`);
   if (document.contents !== null && !isMap(document.contents)) {
-    throw new SiteProblem('Its front matter is not a list of names and values.');
+    throw new SiteProblem('The lines at the top of its file are not names and values.');
   }
   return document;
 }
@@ -198,7 +207,7 @@ function valuesOf(frontMatter: string): FrontMatter {
     return (document.toJS() as FrontMatter | null) ?? {};
   } catch {
     // Such as for values that refer to each other so often that they never end.
-    throw new SiteProblem('Its front matter cannot be changed here.');
+    throw new SiteProblem('The lines at the top of its file cannot be changed here.');
   }
 }
 

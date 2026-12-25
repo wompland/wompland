@@ -245,3 +245,12 @@ html {
 .ProseMirror-hideselection *::selection {
   background: transparent;
 }
+
+/* The box that opens the menu on a phone is out of sight, so its button shows the focus. */
+body:has(#site-menu:focus-visible) header label[for='site-menu'] {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.editor-frame:focus-within {
+  border-color: var(--color-primary);
+}

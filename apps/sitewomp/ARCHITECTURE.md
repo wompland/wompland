@@ -112,7 +112,7 @@ containers from one image:
 | Has          | Database, sign-in key, deploy keys        | No secrets              |
 | Mounts       | `/data` and `/workspace`                  | `/workspace`            |
 | Networks     | Its own with the builder, and `telemetry` | Its own with `sitewomp` |
-| Memory limit | 256 MB                                    | 550 MB                  |
+| Memory limit | 384 MB                                    | 550 MB                  |
 
 The builder has one job behind a small HTTP API: build this site, and send back the log
 and the result. It stops a build after two minutes, and the installing of packages after five. SiteWomp waits for
@@ -409,11 +409,13 @@ which refuses private networks.
   front matter and leaves every other byte, such as comments and fields that it does not know. A value that
   the form cannot show stays as it is, and the page says so.
 - **Nobody loses what they wrote.** When the file changed after the person opened it, they get their text
-  back with the other version above it, and decide.
-- **Reading never waits for a build.** During a build, the pages show the files as SiteWomp last read or
-  wrote them. A save does wait, because the build has the files.
-- **The title names a new file.** A later change of the title keeps the file name, so the address of the page
-  stays the same.
+  back with the other version above it, and decide. Fields that they did not change keep the other version.
+- **Text and lists never wait for a build.** During a build, the pages show them as SiteWomp last read or
+  wrote them. A save waits, because the build has the files. So does the preview of a picture.
+- **The title names a new file.** A later change of the title keeps the file name.
+- **A published page keeps its address.** 11ty-mdweb makes the address from the title when the file does not
+  name one. So SiteWomp writes `permalink` into a post or a page when it is published, or before a new title
+  would move it. Two pages never get the same address, because that stops the build.
 - **The trash is a folder.** For the types of 11ty-mdweb it is `_trash` next to the folder, which 11ty-mdweb
   does not build. Any other collection deletes the file, and git still has it.
 
@@ -425,21 +427,24 @@ switch while they write.
 A visual editor usually writes all of the Markdown again in its own style. This one keeps the text of each
 block that nobody changed. A block with something that it cannot show, such as HTML, is there as source.
 
-These two are the only large scripts in the admin. The page loads the one that it needs.
+These two are the only large scripts in the admin. Only a page with an editor loads ProseMirror, and it
+loads CodeMirror when the person wants Markdown.
 
 ### Pictures
 
 A person adds pictures on the page **Media**, or right in a text by dropping or pasting them. The browser
-makes large photos smaller first, which also removes the place where they were taken. They go into a folder
+makes photos smaller first, which also removes the place where they were taken. It makes a JPEG from the
+format of an iPhone, or says that it cannot. They go into a folder
 of the month, such as `content/uploads/2026/12/`. Pictures that are added together lead to one build.
 
 Pictures are in git like everything else. That keeps a site in one place, and makes its repository
-grow. A file can have 20 MB.
+grow. A file can have 20 MB, and one request can have 25 MB. SiteWomp takes one request at a time, because
+reading it needs several times its size in memory. The browser sends more files in several requests.
 
 ### Posts with a date
 
 A build leaves out posts with a later date. SiteWomp looks once a minute for posts whose date has come, and
-builds their site again. It does not when a person went back to an earlier release, because that has to stay.
+builds their site again. A site that it cannot read does not stop the others. It does not build when a person went back to an earlier release, because that has to stay.
 
 ## What is left out
 

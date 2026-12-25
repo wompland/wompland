@@ -5,8 +5,10 @@ import type { Config } from '../config.ts';
 import { fileNameFor } from '../content/collections.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
 import { FIELD_TYPES } from '../content/fields.ts';
+import { textOf } from '../content/post-kinds.ts';
 import { oneLine } from '../content/one-line.ts';
 import {
+  isEditable,
   linksIn,
   parseSettings,
   SETTING_GROUPS,
@@ -21,7 +23,7 @@ import { CONFIG_FILE, parseSiteConfig, type Collection } from '../site-config.ts
 import { SiteProblem } from '../site-problem.ts';
 import type { Site } from '../site.ts';
 import { settingsPath } from '../ui/admin.ts';
-import { publishingPage } from '../ui/collection.ts';
+import { publishingPage, unreadablePage } from '../ui/collection.ts';
 import {
   collectionSettingsPage,
   contentSettingsPage,
@@ -66,12 +68,15 @@ export function settingsRoutes(deps: SettingsRoutesDeps): Hono<OidcEnv> {
         return await handle(c, { ...(await contentOf(site)), site });
       } catch (error) {
         if (error instanceof BuildIsRunning) return page(c, publishingPage(site), 409);
-        throw error;
+        return page(c, unreadablePage(site, problemIn(error)), 409);
       }
     });
 
   const read = async (site: Site, path: string) => {
     const file = await files.read(site, path as FilePath);
+    if (file !== undefined && file.text === undefined) {
+      throw new SiteProblem(`${path} is not text, or it is too long to change here.`);
+    }
     return { text: file?.text, version: file?.version };
   };
 
@@ -89,6 +94,8 @@ export function settingsRoutes(deps: SettingsRoutesDeps): Hono<OidcEnv> {
     change: (json: ConfigJson) => ConfigJson,
   ) => {
     const { text = '{}' } = await read(site, CONFIG_FILE);
+    // Says what is wrong with one that has to be repaired first.
+    parseSiteConfig(text);
     const content = asJson(change(JSON.parse(text) as ConfigJson));
     parseSiteConfig(content);
     await save(site, CONFIG_FILE, content, versionIn(form));
@@ -281,8 +288,9 @@ function sentSettings(form: FormData, settings: SiteSettings): SiteSettings {
 function sentSetting(form: FormData, setting: Setting, current: unknown): unknown {
   const { type, path, isOnByItself = false } = setting;
   const name = `set-${path}`;
+  if (!isEditable(setting, current)) return current;
   if (type === 'links') return form.has(`${name}.url`) ? sentLinks(form, name, current) : current;
-  const text = lastText(form, name)?.trim();
+  const text = lastText(form, name)?.replace(/\r\n?/g, '\n').trim();
   if (text === undefined) return current;
   if (type === 'switch') {
     const isOn = text === 'on';
@@ -292,19 +300,23 @@ function sentSetting(form: FormData, setting: Setting, current: unknown): unknow
     const isNumber = text !== '' && Number.isFinite(Number(text));
     return isNumber ? Number(text) : undefined;
   }
+  if (text === textOf(current).trim()) return current;
   // Some of them say with an empty text that they are off.
   if (text === '') return typeof current === 'string' ? '' : undefined;
-  return type === 'long-text' ? text.replace(/\r\n?/g, '\n') : oneLine(text);
+  return type === 'long-text' ? text : oneLine(text);
 }
 
 function sentLinks(form: FormData, name: string, current: unknown): unknown {
   const part = (key: string) => textsOf(form, `${name}.${key}`).map((value) => value.trim());
-  const [labels, urls, rels] = [part('label'), part('url'), part('rel')];
+  const [labels, urls, froms] = [part('label'), part('url'), part('from')];
   const links = urls
-    .map((url, index) => ({ label: labels[index] ?? '', url, rel: rels[index] ?? '' }))
+    .map((url, index) => ({ label: labels[index] ?? '', url, from: froms[index] ?? '' }))
     .filter(({ label, url }) => label !== '' || url !== '');
-  if (JSON.stringify(links) === JSON.stringify(linksIn(current))) return current;
-  return links.map(({ rel, ...link }) => (rel === '' ? link : { ...link, rel }));
+  const shown = linksIn(current).map((link, index) => ({ ...link, from: String(index) }));
+  if (JSON.stringify(links) === JSON.stringify(shown)) return current;
+  const before = Array.isArray(current) ? (current as object[]) : [];
+  // A link can say more than the form shows, such as `rel`.
+  return links.map(({ from, ...link }) => ({ ...(from !== '' && before[Number(from)]), ...link }));
 }
 
 function sentConfig(form: FormData, json: ConfigJson): ConfigJson {
@@ -332,7 +344,7 @@ function sentCollection(form: FormData, saved: string | undefined): TypedCollect
     part('name'),
     part('label'),
     part('type'),
-    part('options'),
+    textsOf(form, 'field.options'),
     part('hint'),
   ];
   const label = text('label');
@@ -359,7 +371,7 @@ function writtenCollection(typed: TypedCollection): object {
   const { label, type, folder } = typed;
   const fields = typed.fields.map((field) => {
     const options = field.options
-      .split(',')
+      .split('\n')
       .map((option) => option.trim())
       .filter(Boolean);
     const details = {

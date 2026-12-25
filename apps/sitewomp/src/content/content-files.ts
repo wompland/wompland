@@ -8,6 +8,9 @@ import { WorkspaceFiles, type FileContent } from '../workspace-files.ts';
 /** The files are not at hand during a build, and nobody has seen these before it. */
 export class BuildIsRunning extends Error {}
 
+/** Of how many sites it keeps that. */
+const MAX_SITES_SEEN = 8;
+
 /** What SiteWomp read or wrote last, for as long as a build has the files. */
 interface Seen {
   files: Map<string, FileContent | undefined>;
@@ -116,8 +119,12 @@ export class ContentFiles {
   }
 
   #seenOf({ name }: Site): Seen {
-    let seen = this.#seen.get(name);
-    if (seen === undefined) this.#seen.set(name, (seen = { files: new Map(), folders: new Map() }));
+    const seen = this.#seen.get(name) ?? { files: new Map(), folders: new Map() };
+    // The one that was used last goes to the end.
+    this.#seen.delete(name);
+    this.#seen.set(name, seen);
+    const [oldest] = this.#seen.keys();
+    if (this.#seen.size > MAX_SITES_SEEN && oldest !== undefined) this.#seen.delete(oldest);
     return seen;
   }
 }

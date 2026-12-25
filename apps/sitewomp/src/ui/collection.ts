@@ -7,7 +7,9 @@ import {
   collectionLabel,
   collectionPath,
   heading,
+  hostingPath,
   newLabel,
+  settingsPath,
   sitePath,
   siteLayout,
   type ShownSite,
@@ -156,6 +158,20 @@ function pager(path: string, { filter, pages }: ShownList): Html | string {
 }
 
 /** Stands in for the content of a site after a restart, until the build that has the files is over. */
+/** For a site with something in its files that stops the admin, such as a folder that is a file. */
+export function unreadablePage(site: Site, problem: string): Html {
+  return pageLayout(
+    site.name,
+    html`<p class="mb-3"><a class="link" href="${sitePath(site.name)}">← ${site.name}</a></p>
+      ${pageHeading(site.name)} ${notice(problem)}
+      <p>
+        See what the site says about its folders in the
+        <a class="link" href="${settingsPath(site.name)}/content">settings</a>, or look at its
+        <a class="link" href="${hostingPath(site.name)}">hosting</a>.
+      </p>`,
+  );
+}
+
 export function publishingPage(site: Site): Html {
   return pageLayout(
     site.name,

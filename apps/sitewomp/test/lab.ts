@@ -338,6 +338,20 @@ export class Agent {
   }
 }
 
+/** What a page of an entry or of settings sends without the person seeing it. */
+export function hiddenOn(page: string): { version: string; seen: string } {
+  const value = (name: string) => {
+    const [, text = ''] = new RegExp(`name="${name}"\\s+value="([^"]*)"`).exec(page) ?? [];
+    return text
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+  };
+  return { version: value('version'), seen: value('seen') };
+}
+
 /** Waits for something that happens in the background. */
 export async function until(what: string, isTrue: () => boolean): Promise<void> {
   const giveUpAt = Date.now() + WAIT_MS;

@@ -58,7 +58,14 @@ export interface ShownEntry {
   timeZone: string;
   /** Undefined for a new one. */
   saved?:
-    { name: string; version: string; status: EntryStatus; address: string | undefined } | undefined;
+    | {
+        name: string;
+        version: string;
+        data: EntryContent['data'];
+        status: EntryStatus;
+        address: string | undefined;
+      }
+    | undefined;
   /** Tags and such that other entries have. */
   known: Record<string, string[]>;
   editor: 'visual' | 'markdown';
@@ -76,6 +83,9 @@ const GROUP_LABELS: Record<Exclude<Group, 'main' | 'publish'>, string> = {
 export function entryPage(shown: ShownSite, entry: ShownEntry): Html {
   const { collection, content, saved, notSaved } = entry;
   const listPath = collectionPath(shown.site.name, entry.name);
+  // From the desk, or after a problem, the text is only on this page.
+  const isTyped = content.body !== '' || Object.keys(content.data).length > 0;
+  const isUnsaved = notSaved !== undefined || (saved === undefined && isTyped);
   const action =
     saved === undefined ? `${listPath}/new` : entryPath(shown.site.name, entry.name, saved.name);
   const title =
@@ -98,6 +108,7 @@ export function entryPage(shown: ShownSite, entry: ShownEntry): Html {
         class="grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_19rem] xl:grid-rows-[auto_1fr]"
         id="entry"
         data-entry
+        ${isUnsaved ? 'data-unsaved' : ''}
         data-site="${sitePath(shown.site.name)}"
         data-address="${shown.address}"
         ${
@@ -117,7 +128,11 @@ export function entryPage(shown: ShownSite, entry: ShownEntry): Html {
               html`<a class="link text-small ml-auto" href="${saved.address}">View it</a>`
             }
           </p>
-          ${saved && html`<input type="hidden" name="version" value="${saved.version}" />`}
+          ${
+            saved &&
+            html`<input type="hidden" name="version" value="${saved.version}" />
+              <input type="hidden" name="seen" value="${JSON.stringify(saved.data)}" />`
+          }
           ${collection.type === 'posts' ? postParts(shown, entry) : ''} ${mainFields(entry)}
           ${writing(entry)}
         </div>
@@ -139,7 +154,7 @@ export function notSavedPage(site: Site, texts: string[]): Html {
     html`<p class="mb-3"><a class="link" href="${sitePath(site.name)}">← ${site.name}</a></p>
       ${pageHeading('Not saved')}
       ${notice(
-        'The wompland.json of the site changed, and this collection is not in it, or it has a mistake. Copy your text before you leave this page.',
+        'The files of the site cannot be read now, or its wompland.json changed and does not have this collection. Copy your text before you leave this page.',
       )}
       ${texts.map(
         (text) => html`<pre class="mb-6 font-sans whitespace-pre-wrap select-all">${text}</pre>`,
@@ -211,10 +226,10 @@ function postParts(shown: ShownSite, { content, kind = kindOf(content.data) }: S
 
 function citedPage(data: EntryContent['data'], kind: PostKind): Html {
   const cite = citeIn(kind.relation && data[kind.relation]);
-  const line = (name: string, label: string, value: string, type = 'text') =>
+  const line = (name: string, label: string, value: string) =>
     html`<label class="flex flex-col gap-1">
       <span class="caps-label">${label}</span>
-      <input class="input w-full" type="${type}" name="cite-${name}" value="${value}" />
+      <input class="input w-full" type="text" name="cite-${name}" value="${value}" />
     </label>`;
   return html`<fieldset class="for-cite border-base-content mb-6 border-2 p-4" data-cite>
     <legend class="caps-label px-2">The page it is about</legend>
@@ -223,7 +238,7 @@ function citedPage(data: EntryContent['data'], kind: PostKind): Html {
         <span class="caps-label">Address</span>
         <input
           class="input w-full"
-          type="url"
+          type="text"
           name="cite-url"
           value="${cite.url}"
           placeholder="https://"
@@ -243,8 +258,8 @@ function citedPage(data: EntryContent['data'], kind: PostKind): Html {
       <div class="mt-3 grid gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">${line('name', 'Title', cite.name)}</div>
         ${line('author', 'Who wrote it', cite.author)}
-        ${line('author-url', 'Their page', cite.authorUrl, 'url')}
-        ${line('site', 'Site', cite.site)} ${line('published', 'Published', cite.published)}
+        ${line('author-url', 'Their page', cite.authorUrl)} ${line('site', 'Site', cite.site)}
+        ${line('published', 'Published', cite.published)}
         <label class="flex flex-col gap-1 sm:col-span-2">
           <span class="caps-label">Excerpt</span>
           <textarea class="textarea field-sizing-content w-full" name="cite-text">

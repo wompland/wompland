@@ -3,22 +3,31 @@ import type { OidcEnv } from '@wompland/oidc-client';
 import { Hono } from 'hono';
 
 import type { Config } from '../config.ts';
+import { addressOn, pathOf, refuseTaken, settledAddress } from '../content/addresses.ts';
 import { trashOf, type Entry } from '../content/collections.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
 import { textOf, kindWithId } from '../content/post-kinds.ts';
 import type { Sites } from '../db/sites.ts';
 import type { Collection } from '../site-config.ts';
+import { SiteProblem } from '../site-problem.ts';
 import type { Site } from '../site.ts';
 import { collectionPath } from '../ui/admin.ts';
-import { collectionPage, entryPath, publishingPage, VIEWS, type View } from '../ui/collection.ts';
+import {
+  collectionPage,
+  entryPath,
+  publishingPage,
+  unreadablePage,
+  VIEWS,
+  type View,
+} from '../ui/collection.ts';
 import { byTime, summaryOf, type EntrySummary } from '../ui/entry-summary.ts';
 import { entryPage, notSavedPage, type NotSaved, type ShownEntry } from '../ui/entry.ts';
-import { entryAddress } from './entry-address.ts';
 import {
   bodyIn,
   lastText,
   newName,
   refuseIncomplete,
+  seenIn,
   sentData,
   typedEntry,
   type SentEntry,
@@ -66,12 +75,14 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
         const texts = await textsFrom(c);
         return texts.length === 0 ? c.notFound() : page(c, notSavedPage(site, texts), 409);
       } catch (error) {
-        if (!(error instanceof BuildIsRunning)) throw error;
-        // After a restart, nobody has seen the files yet that the build has. What was typed stays.
+        const isRunning = error instanceof BuildIsRunning;
+        if (!isRunning && !(error instanceof SiteProblem)) throw error;
+        // What was typed stays.
         const texts = await textsFrom(c);
-        return texts.length === 0
-          ? page(c, publishingPage(site))
-          : page(c, notSavedPage(site, texts), 409);
+        if (texts.length > 0) return page(c, notSavedPage(site, texts), 409);
+        // After a restart, nobody has seen the files yet that the build has.
+        if (isRunning) return page(c, publishingPage(site));
+        return page(c, unreadablePage(site, error.message), 409);
       }
     });
 
@@ -139,19 +150,27 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
     const { collection, shown, settings } = asked;
     const { status } = summaryOf(collection, entry, Temporal.Now.instant());
     const isShown = status === 'published' || status === 'unlisted';
-    const address = isShown ? entryAddress(asked, entry, settings, shown.address) : undefined;
-    return { name: entry.name, version: entry.version, status, address };
+    const path = isShown ? pathOf(collection, entry, settings.wikiBase) : undefined;
+    return { ...entry, status, address: path && addressOn(shown.address, path) };
   };
 
   const sentFrom = async (
     c: PersonContext,
     { collection, timeZone }: Asked,
-  ): Promise<SentEntry> => ({
-    collection,
-    timeZone,
-    form: await c.req.formData(),
-    now: Temporal.Now.instant(),
-  });
+    isNew: boolean,
+  ): Promise<SentEntry> => {
+    const form = await c.req.formData();
+    const seen = isNew ? {} : seenIn(form);
+    return { collection, timeZone, form, seen, isNew, now: Temporal.Now.instant() };
+  };
+
+  /** Where the other entries of the collection are that readers can see. */
+  const takenBy = async ({ site, collection, settings }: Asked, name: string) => {
+    const others = (await collections.list(site, collection)).filter(
+      (entry) => entry.name !== name && entry.data.draft !== true,
+    );
+    return new Set(others.map((entry) => pathOf(collection, entry, settings.wikiBase)));
+  };
 
   const routes = new Hono<OidcEnv>().basePath('/sites/:name/collections/:collection');
 
@@ -172,7 +191,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   routes.post(
     '/compose',
     withCollection(async (c, asked) => {
-      const sent = await sentFrom(c, asked);
+      const sent = await sentFrom(c, asked, true);
       const kind = kindWithId(lastText(sent.form, 'kind') ?? '');
       const text = bodyIn(sent.form).trim();
       const [, url, rest = ''] = /^(https?:\/\/\S+)\s*([\s\S]*)$/.exec(text) ?? [];
@@ -189,14 +208,17 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   routes.post(
     '/new',
     withCollection(async (c, asked) => {
-      const { site, collection, name } = asked;
-      const sent = await sentFrom(c, asked);
+      const { site, collection, name, timeZone } = asked;
+      const sent = await sentFrom(c, asked, true);
       try {
-        const data = sentData(sent, {});
+        const data = sentData(sent);
         refuseIncomplete(sent, data);
+        const after = { name: newName(sent, data), data };
+        const taken = await takenBy(asked, '');
+        const address = settledAddress({ collection, timeZone, before: undefined, after, taken });
         const entry = {
-          name: newName(sent, data),
-          data,
+          name: after.name,
+          data: { ...data, ...address },
           body: bodyIn(sent.form),
           canRename: collection.type === 'posts',
         };
@@ -229,15 +251,19 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   routes.post(
     '/entries/:entry',
     withCollection(async (c, asked) => {
-      const { site } = asked;
+      const { site, collection, timeZone } = asked;
       const place = { ...asked, name: c.req.param('entry') ?? '' };
-      const sent = await sentFrom(c, asked);
+      const { name } = place;
+      const sent = await sentFrom(c, asked, false);
       const version = lastText(sent.form, 'version') ?? '';
       try {
+        const taken = await takenBy(asked, name);
         const data = (current: Entry['data']) => {
-          const changes = sentData(sent, current);
-          refuseIncomplete(sent, { ...current, ...changes });
-          return changes;
+          const changes = sentData(sent);
+          const after = { name, data: { ...current, ...changes } };
+          refuseIncomplete(sent, after.data);
+          const before = current.draft === true ? undefined : { name, data: current };
+          return { ...changes, ...settledAddress({ collection, timeZone, before, after, taken }) };
         };
         await collections.change(place, { version, data, body: bodyIn(sent.form) }, authorOf(site));
         return c.redirect(entryPath(site.name, asked.name, place.name), 303);
@@ -248,8 +274,8 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
         const content = typedEntry(sent, current?.data ?? {});
         const isOld = current !== undefined && current.version !== version;
         const notSaved: NotSaved = { problem, replaces: isOld ? current : undefined };
-        const shownVersion = { ...content, name: place.name, version: current?.version ?? version };
-        return showEntry(c, asked, { content, saved: savedAs(asked, shownVersion), notSaved });
+        const saved = current ?? { name, version, data: sent.seen, body: '' };
+        return showEntry(c, asked, { content, saved: savedAs(asked, saved), notSaved });
       }
     }),
   );
@@ -279,15 +305,17 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
 
   routes.post(
     '/trash/:entry/restore',
-    act(async ({ site, collection }, name, version) => {
+    act(async (asked, name, version) => {
+      const { site, collection, settings } = asked;
       const trash = trashOf(collection);
       if (trash === undefined) return;
-      await collections.move(
-        { site, collection: trash, name },
-        collection,
-        version,
-        authorOf(site),
-      );
+      const place = { site, collection: trash, name };
+      const entry = await collections.open(place);
+      if (entry !== undefined && entry.data.draft !== true) {
+        const path = pathOf(collection, entry, settings.wikiBase);
+        refuseTaken(path, await takenBy(asked, ''));
+      }
+      await collections.move(place, collection, version, authorOf(site));
     }),
   );
 

@@ -15,7 +15,7 @@ const ADDRESS: PlacedField[] = [
     type: 'text',
     label: 'Address',
     group: 'address',
-    hint: 'Such as /about/. Empty for the usual one.',
+    hint: 'Such as /about/. It stays the same when the title changes.',
   },
   {
     name: 'redirect_from',
@@ -98,7 +98,7 @@ const MDWEB_FIELDS: Record<Collection['type'], PlacedField[]> = {
       hint: 'Below the text of the page.',
     },
   ],
-  wiki: [TITLE, SUMMARY, ...ADDRESS, HIDDEN],
+  wiki: [TITLE, SUMMARY, ...ADDRESS.slice(1), HIDDEN],
 };
 
 /** Everything that a person can change in the front matter of an entry. */

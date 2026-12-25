@@ -127,6 +127,8 @@ export function writtenCite(cite: Cite, current: unknown): unknown {
 }
 
 function writtenAuthor({ author: name, authorUrl: url }: Cite, current: unknown): unknown {
+  // Several authors do not fit in the form, so they stay until someone types another.
+  if (Array.isArray(current) && name === '' && url === '') return current;
   const map = withoutEmpty({ ...mapOf(current), name, url });
   return Object.keys(map).join() === 'name' ? name : map;
 }
@@ -142,6 +144,17 @@ export function photosIn(value: unknown): Photo[] {
     .map((photo) => mapOf(typeof photo === 'string' ? { url: photo } : photo))
     .map(({ url, alt }) => ({ url: textOf(url), alt: textOf(alt) }))
     .filter(({ url }) => url !== '');
+}
+
+/** `photos` for the front matter, with whatever else `current` says about each. */
+export function writtenPhotos(photos: Photo[], current: unknown): unknown {
+  const before = Array.isArray(current) ? (current as unknown[]) : [current];
+  return photos.map((photo) => {
+    const known = before.find((one) => photosIn(one)[0]?.url === photo.url);
+    if (known !== undefined && photosIn(known)[0]?.alt === photo.alt) return known;
+    const { alt: _, ...others } = mapOf(known);
+    return { ...others, url: photo.url, ...(photo.alt !== '' && { alt: photo.alt }) };
+  });
 }
 
 export const textOf = (value: unknown): string =>

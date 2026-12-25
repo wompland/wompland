@@ -1,8 +1,6 @@
+import type { Cite } from '../content/post-kinds.ts';
 import { all, find } from './dom.ts';
 import { libraryOf, type LibraryFile, type MediaLibrary } from './media-library.ts';
-
-/** As src/content/post-kinds.ts has it. */
-type Cite = Record<'url' | 'name' | 'author' | 'authorUrl' | 'site' | 'published' | 'text', string>;
 
 export function startEntryForm(): void {
   const form = find('[data-entry]') as HTMLFormElement | null;

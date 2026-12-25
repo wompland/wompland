@@ -2,7 +2,8 @@ import { all, find } from './dom.ts';
 
 /** Keeps a person from leaving with changes that they did not save, and from sending them twice. */
 export function guardForms(): void {
-  let hasChanges = false;
+  // What a person wrote on the desk, or what could not be saved, is only on this page.
+  let hasChanges = find('[data-unsaved]') !== null;
   let isLeaving = false;
   for (const form of document.querySelectorAll('form')) {
     if (form.matches('[data-entry], [data-guarded]')) {
@@ -56,7 +57,11 @@ export function startRows(): void {
 }
 
 function clear(row: HTMLElement): void {
-  for (const input of row.querySelectorAll('input')) input.value = '';
+  for (const input of row.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    'input, textarea',
+  )) {
+    input.value = '';
+  }
   for (const select of row.querySelectorAll('select')) select.selectedIndex = 0;
   for (const image of row.querySelectorAll('img')) image.hidden = true;
 }

@@ -13,13 +13,19 @@ import { parseRepository, parseSiteName, personIdOf, remoteOf, type Site } from 
 import { newSitePage, type NewSiteErrors } from '../ui/new-site.ts';
 import type { NewDomain } from '../ui/addresses.ts';
 import { hostingPath, statusOf } from '../ui/admin.ts';
+import { unreadablePage } from '../ui/collection.ts';
 import { deskPage } from '../ui/desk.ts';
 import { byTime, summaryOf } from '../ui/entry-summary.ts';
 import { sitePage } from '../ui/site.ts';
 import { sitesPage } from '../ui/sites.ts';
 import { formText } from './form-text.ts';
 import { pageSender, siteFinder } from './own-site.ts';
-import { siteContentReader, type SiteContent, type SiteContentDeps } from './site-content.ts';
+import {
+  problemIn,
+  siteContentReader,
+  type SiteContent,
+  type SiteContentDeps,
+} from './site-content.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
 
 export interface SiteRoutesDeps extends SiteContentDeps {
@@ -72,6 +78,14 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
   };
 
   const withSite = siteFinder(sites);
+  const withDesk: typeof withSite = (handle) =>
+    withSite(async (c, site) => {
+      try {
+        return await handle(c, site);
+      } catch (error) {
+        return page(c, unreadablePage(site, problemIn(error)), 409);
+      }
+    });
   const backToSite = (c: Context, { name }: Site) => c.redirect(hostingPath(name), 303);
 
   const routes = new Hono<OidcEnv>();
@@ -113,7 +127,7 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
 
   routes.get(
     '/sites/:name',
-    withSite(async (c, site) => {
+    withDesk(async (c, site) => {
       const content = await contentIfSeen(site);
       const named = Object.entries(content?.shown.collections ?? {});
       if (content === undefined || named.length === 0) return page(c, await pageOf(site));

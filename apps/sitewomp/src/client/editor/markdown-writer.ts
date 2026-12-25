@@ -1,4 +1,4 @@
-import { defaultKeymap, history, historyKeymap, redo, undo } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown as markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { EditorSelection } from '@codemirror/state';
@@ -112,9 +112,6 @@ export function markdownWriter(options: WriterOptions & { nonce: string }): Writ
     bullets: () => startLines('- ', LIST),
     numbers: () => startLines((line) => `${line}. `, LIST),
     quote: () => startLines('> ', /^(>\s?)?/),
-    'code-block': () => around('```\n', '\n```'),
-    undo: () => void undo(view),
-    redo: () => void redo(view),
   };
   return {
     markdown: () => view.state.doc.toString(),

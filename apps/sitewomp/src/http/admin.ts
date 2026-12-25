@@ -18,8 +18,8 @@ import { siteRoutes, type SiteRoutesDeps } from './site-routes.ts';
 
 /** Room for the longest text that a file can have in the admin, however the form encodes it. */
 const MAX_BODY_BYTES = 1024 * 1024;
-/** A person can add several files at once, and SiteWomp has them in its memory for a moment. */
-const MAX_UPLOAD_BYTES = 60 * 1024 * 1024;
+/** For one file of the largest size. SiteWomp needs some times as much memory to read the form. */
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 /** The part of the sign-in client the admin uses. */
 export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'requireAgentToken' | 'signedIn'>;
@@ -54,7 +54,11 @@ export function createAdmin(deps: AdminDeps): Hono<OidcEnv> {
   });
   app.use(csrf({ origin: new URL(config.signIn.appUrl).origin }));
   const limitForm = bodyLimit({ maxSize: MAX_BODY_BYTES });
-  const limitUpload = bodyLimit({ maxSize: MAX_UPLOAD_BYTES });
+  const limitUpload = bodyLimit({
+    maxSize: MAX_UPLOAD_BYTES,
+    onError: (c) =>
+      c.json({ problem: 'That is too much at once. Send up to 20 MB at a time.' }, 413),
+  });
   app.use((c, next) =>
     /^\/sites\/[^/]+\/media$/.test(c.req.path) ? limitUpload(c, next) : limitForm(c, next),
   );

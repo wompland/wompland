@@ -1,3 +1,5 @@
+import { log } from '@wompland/telemetry';
+
 import type { Sites } from '../db/sites.ts';
 import type { Publisher } from '../publisher.ts';
 import type { Releases } from '../releases.ts';
@@ -28,17 +30,26 @@ export class Schedule {
   }
 
   async publishDue(now = Date.now()): Promise<void> {
-    const { sites, publisher } = this.#deps;
-    for (const site of sites.all()) {
-      if (site.liveRelease === undefined || publisher.isBusy(site)) continue;
-      if ((await this.#nextOf(site)) > now || (await this.#wentBack(site))) continue;
-      publisher.publish(site.name);
+    for (const site of this.#deps.sites.all()) {
+      try {
+        if (await this.#isDue(site, now)) this.#deps.publisher.publish(site.name);
+      } catch (error) {
+        // Such as a folder that is not there. The other sites still get their posts.
+        log.error(`The posts of ${site.name} with a date could not be published`, error);
+      }
     }
+  }
+
+  async #isDue(site: Site, now: number): Promise<boolean> {
+    if (site.liveRelease === undefined || this.#deps.publisher.isBusy(site)) return false;
+    return (await this.#nextOf(site)) <= now && !(await this.#wentBack(site));
   }
 
   async #nextOf(site: Site): Promise<number> {
     const known = this.#next.get(site.name);
     if (known?.builtAt === site.builtAt) return known.at;
+    // One that cannot be read is tried again after its next build, and not every minute.
+    this.#next.set(site.name, { builtAt: site.builtAt, at: Infinity });
     const at = Math.min(...(await this.#datesOf(site)).filter((date) => date > site.builtAt));
     this.#next.set(site.name, { builtAt: site.builtAt, at });
     return at;

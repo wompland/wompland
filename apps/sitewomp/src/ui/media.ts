@@ -46,7 +46,7 @@ export function mediaPage(shown: ShownSite, { media, files, problem }: MediaPage
         </label>
         <button class="btn btn-primary" type="submit">Upload</button>
         <p class="text-small w-full text-(--muted)" role="status" data-upload-status>
-          Large photos get smaller before they are sent, and lose the place where they were taken.
+          Up to 20 MB at a time.
         </p>
       </form>
       ${

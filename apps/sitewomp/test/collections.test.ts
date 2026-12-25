@@ -3,7 +3,7 @@ import { existsSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-import { BLOG, Lab, Laptop, SITE_FILES, until } from './lab.ts';
+import { BLOG, hiddenOn, Lab, Laptop, SITE_FILES, until } from './lab.ts';
 
 const CONFIG = {
   build: 'mkdir -p _site && cat story/*.md > _site/index.html',
@@ -34,13 +34,12 @@ before(async () => {
 after(() => lab.stop());
 
 const pageAt = async (path: string) => (await lab.open(path)).text();
-const versionOn = (page: string) => /name="version"\s+value="([^"]+)"/.exec(page)?.[1] ?? '';
 /** What the browser sends after a person opened the entry and changed something. */
 const formOf = async (path: string, changes: Record<string, string>) => {
   const page = await pageAt(path);
   const [, title = ''] = /name="field-title"[^>]*>\n([^<]*)<\/textarea>/.exec(page) ?? [];
   const [, body = ''] = /name="body"[^>]*>\n([^<]*)<\/textarea>/.exec(page) ?? [];
-  return { version: versionOn(page), 'field-title': title, body, ...changes };
+  return { ...hiddenOn(page), 'field-title': title, body, ...changes };
 };
 
 describe('a collection', () => {
@@ -113,9 +112,11 @@ describe('an entry', () => {
     const page = await answer.text();
     assert.match(page, /Other words[\s\S]*Mine<\/textarea>/);
     assert.match(lab.read('story/dreams.md'), /Other words/);
-    await lab.submit(ENTRY, { ...form, version: versionOn(page) });
+    assert.match(page, /data-unsaved/);
+    const [, title = ''] = /name="field-title"[^>]*>\n([^<]*)</.exec(page) ?? [];
+    await lab.submit(ENTRY, { ...form, ...hiddenOn(page), 'field-title': title });
     await lab.settled();
-    assert.equal(lab.read('story/dreams.md'), '---\ntitle: Dreams\nnew: 1\n---\nMine\n');
+    assert.equal(lab.read('story/dreams.md'), '---\ntitle: Theirs\nnew: 1\n---\nMine\n');
   });
 
   it('can be new, in a file that is named after its title', async () => {
@@ -196,6 +197,14 @@ describe('an entry', () => {
     lab.write({ 'wompland.json': JSON.stringify(CONFIG) });
   });
 
+  it('keeps a line at its start that would open front matter', async () => {
+    lab.write({ 'story/plain.md': 'Text\n' });
+    const path = `${STORIES}/entries/plain`;
+    await lab.submit(path, await formOf(path, { body: '---\ntitle: no\n---\n' }));
+    await lab.settled();
+    assert.match(await pageAt(path), /name="body"[^>]*>\n\s*---\ntitle: no\n---/);
+  });
+
   it('is saved once when the person taps twice', async () => {
     const add = { 'field-title': 'Twice', body: 'Text' };
     const change = await formOf(ENTRY, { body: 'Tapped twice' });
@@ -232,6 +241,17 @@ describe('an entry', () => {
 });
 
 describe('a site', () => {
+  it('says what is wrong with a folder that it cannot read', async () => {
+    const collections = { stories: { folder: 'story/notes.txt', fields: { title: 'text' } } };
+    lab.write({ 'wompland.json': JSON.stringify({ ...CONFIG, collections }) });
+    for (const path of ['/sites/blog', STORIES]) {
+      const answer = await lab.open(path);
+      assert.equal(answer.status, 409);
+      assert.match(await answer.text(), /notes\.txt is not a folder/);
+    }
+    lab.write({ 'wompland.json': JSON.stringify(CONFIG) });
+  });
+
   it('without collections is only hosted', async () => {
     const { collections: _, ...config } = CONFIG;
     lab.write({ 'wompland.json': JSON.stringify(config) });

@@ -160,11 +160,24 @@ function nodeFrom(tokens: Token[]): Node | undefined {
   return childCount === 1 && firstChild !== null ? firstChild : undefined;
 }
 
-const isShown = ({ type, children }: Token): boolean =>
-  SHOWN.has(type) && (children ?? []).every(isShown);
+function isShown({ type, content, children }: Token): boolean {
+  if (!SHOWN.has(type)) return false;
+  const inner = children ?? [];
+  // The editor keeps the description of a picture as one plain text.
+  if (type === 'image') return inner.every((child) => child.type === 'text') && inner.length < 2;
+  // Eleventy runs what is in these.
+  if (type === 'inline' && /\{[{%]/.test(content)) return false;
+  // A callout, whose first line has to stay one. The editor joins the lines of a paragraph.
+  if (type === 'inline' && /^\[![A-Z]+\]\n/i.test(content)) return false;
+  // Written again, it would be a footnote.
+  const isLikeNote = inner.some(
+    (child, index) => inner[index - 1]?.type === 'link_open' && child.content.startsWith('^'),
+  );
+  return !isLikeNote && inner.every(isShown);
+}
 
-/** What a person writes for a wiki link or a footnote is no text to escape. */
-const LITERAL = /(\[\[[^[\]\n]+\]\]|\[\^[^\]\s]+\])/;
+/** What a person writes for a wiki link, a footnote, a task or a callout is no text to escape. */
+const LITERAL = /(\[\[[^[\]\n]+\]\]|\[\^[^\]\s]+\]|\[[ xX]\](?=\s)|\[![A-Z]+\])/;
 
 const writer = new MarkdownSerializer(
   {
@@ -175,10 +188,17 @@ const writer = new MarkdownSerializer(
       state.closeBlock(node);
     },
     text: (state, node) => {
-      for (const part of (node.text ?? '').split(LITERAL)) state.text(part, !LITERAL.test(part));
+      // The types of the package leave out that it writes an address in <> now.
+      const { inAutolink = false } = state as { inAutolink?: boolean };
+      // Every second part is one of those that the pattern found.
+      (node.text ?? '').split(LITERAL).forEach((part, index) => {
+        state.text(part, !inAutolink && index % 2 === 0);
+      });
     },
   },
   defaultMarkdownSerializer.marks,
+  // What a person typed as text is no HTML.
+  { escapeExtraCharacters: /<(?=[a-z/!?])|&(?=#?\w+;)/gi },
 );
 
 function write(node: Node): string {

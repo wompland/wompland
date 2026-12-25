@@ -3,6 +3,7 @@ import { html } from 'hono/html';
 import { FIELD_TYPES, type FieldType } from '../content/fields.ts';
 import { textOf } from '../content/post-kinds.ts';
 import {
+  isEditable,
   linksIn,
   SETTING_GROUPS,
   settingAt,
@@ -119,6 +120,14 @@ function settingInput(setting: Setting, value: unknown): Html {
   const name = `set-${path}`;
   const note =
     hint === undefined ? '' : html`<span class="text-small text-(--muted)">${hint}</span>`;
+  if (!isEditable(setting, value)) {
+    return html`<div class="flex flex-col gap-1">
+      <span class="caps-label">${label}</span>
+      <p class="text-small text-(--muted)">
+        The file has something here that this page cannot show. It stays as it is.
+      </p>
+    </div>`;
+  }
   if (type === 'links') return linkRows(name, label, linksIn(value));
   if (type === 'switch') {
     const isOn = typeof value === 'boolean' ? value : isOnByItself;
@@ -167,7 +176,7 @@ function select(name: string, value: string, options: [string, string][]): Html 
   </select>`;
 }
 
-const EMPTY_LINK: SettingLink = { label: '', url: '', rel: '' };
+const EMPTY_LINK: SettingLink = { label: '', url: '' };
 
 /** The last row is empty, so that a person can add one without the script. */
 function linkRows(name: string, label: string, links: SettingLink[]): Html {
@@ -182,9 +191,9 @@ function linkRows(name: string, label: string, links: SettingLink[]): Html {
   return rowList(
     label,
     [...links, EMPTY_LINK].map(
-      (link) =>
+      (link, index) =>
         html`${input('label', link, 'Name')} ${input('url', link, 'Address')}
-          <input type="hidden" name="${name}.rel" value="${link.rel}" />`,
+          <input type="hidden" name="${name}.from" value="${index < links.length ? index : ''}" />`,
     ),
   );
 }
@@ -337,7 +346,7 @@ export function typedCollection(name: string, collection: Collection): TypedColl
   const { label = '', type, folder } = collection;
   const fields = Object.entries(collection.fields).map(([fieldName, field]): TypedField => {
     const { options = [], ...rest } = typeof field === 'string' ? { type: field } : field;
-    return { ...EMPTY_FIELD, name: fieldName, ...rest, options: options.join(', ') } as TypedField;
+    return { ...EMPTY_FIELD, name: fieldName, ...rest, options: options.join('\n') } as TypedField;
   });
   return { name, label, type, folder, fields };
 }
@@ -404,8 +413,9 @@ export function collectionSettingsPage(
         <div class="mb-8">
           ${rowList('Fields', [...typed.fields, EMPTY_FIELD].map(fieldRow))}
           <p class="text-small mt-2 max-w-prose text-(--muted)">
-            Each one is a name in the front matter. In a collection of something else, the first one
-            names each entry. The other kinds already have theirs, and you can add more.
+            Each one is a name in the lines at the top of a file. In a collection of something else,
+            the first one names each entry. The other kinds already have theirs, and you can add
+            more.
           </p>
         </div>
         ${saveBar()}
@@ -415,7 +425,7 @@ export function collectionSettingsPage(
 }
 
 function fieldRow(field: TypedField): Html {
-  const input = (part: 'name' | 'label' | 'options' | 'hint', hint: string) =>
+  const input = (part: 'name' | 'label' | 'hint', hint: string) =>
     html`<input
       class="input min-w-0 flex-1 basis-32"
       name="field.${part}"
@@ -426,7 +436,15 @@ function fieldRow(field: TypedField): Html {
   const types = FIELD_TYPES.map((type) => [type, FIELD_TYPE_LABELS[type]] as [string, string]);
   return html`<span class="grid min-w-0 flex-1 gap-2 sm:grid-cols-3">
     ${input('name', 'Name in the file')} ${select('field.type', field.type, types)}
-    ${input('label', 'Label')} ${input('hint', 'Hint')} ${input('options', 'Choices, with commas')}
+    ${input('label', 'Label')} ${input('hint', 'Hint')}
+    <textarea
+      class="textarea field-sizing-content min-h-10 w-full"
+      name="field.options"
+      rows="1"
+      aria-label="Choices, one on each line"
+      placeholder="Choices, one on each line"
+    >
+${field.options}</textarea>
   </span>`;
 }
 

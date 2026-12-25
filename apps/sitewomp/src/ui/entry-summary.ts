@@ -26,6 +26,8 @@ export interface EntrySummary {
 }
 
 const MAX_WORDS_LENGTH = 90;
+/** Enough for the first words, whatever Markdown is between them. Looking through all of a long text is slow. */
+const START_LENGTH = 1000;
 
 export function summaryOf(
   collection: Collection,
@@ -62,6 +64,7 @@ function wordsOf({ data, body }: Entry, kind: PostKind | undefined): string {
     return `${kind.verb} ${name || url}`;
   }
   const words = body
+    .slice(0, START_LENGTH)
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[*_`#>]|\[\[|\]\]/g, '')
