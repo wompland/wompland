@@ -4,7 +4,7 @@
   "apps/riverwomp": "1.13.0",
   "apps/opmlwomp": "1.9.0",
   "apps/readerwomp": "1.5.0",
-  "apps/sitewomp": "1.3.0",
+  "apps/sitewomp": "1.3.1",
   "packages/domain": "1.8.0",
   "packages/oidc-client": "0.15.0",
   "packages/outbound": "1.0.0",
