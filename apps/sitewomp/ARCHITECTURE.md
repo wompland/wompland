@@ -322,6 +322,9 @@ site belongs to an AuthWomp account id, and another person's site answers 404.
   to a release is the rollback. The domains of the site are here too.
 - **Add a site:** a repository address and a name. The page then shows the deploy key and where on
   GitHub to add it. A site that was never live can be removed.
+- **An empty repository:** SiteWomp offers to start with
+  [11ty-mdweb](https://github.com/geekitycom/11ty-mdweb). It copies one fixed commit of it, so that a
+  change there cannot break new sites. It adds a `wompland.json` and the address of the site.
 
 It has to work well on a phone.
 

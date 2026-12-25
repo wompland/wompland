@@ -1,0 +1,31 @@
+import type { FilePath } from './file-path.ts';
+import { CONFIG_FILE } from './site-config.ts';
+import { WorkspaceFiles } from './workspace-files.ts';
+
+/** A finished site that an empty repository can start from. */
+export interface Starter {
+  name: string;
+  repository: string;
+  /** A fixed one, so that a change of the starter cannot break new sites. */
+  commit: string;
+}
+
+export const MDWEB: Starter = {
+  name: '11ty-mdweb',
+  repository: 'https://github.com/geekitycom/11ty-mdweb',
+  commit: 'f17e08992e4d8aaedfc550009410dd80ba96068a',
+};
+
+const CONFIG = { build: 'npm run build', output: '_site' };
+const SETTINGS = 'content/_data/site.json' as FilePath;
+
+/** Tells SiteWomp how to build the files of the starter, and the files where the site is. */
+export async function settleIn(root: string, address: string): Promise<void> {
+  const files = new WorkspaceFiles(root);
+  await files.write(CONFIG_FILE as FilePath, asJson(CONFIG));
+  const { text = '{}' } = await files.read(SETTINGS);
+  const settings = JSON.parse(text) as object;
+  await files.write(SETTINGS, asJson({ ...settings, url: new URL(address).origin }));
+}
+
+const asJson = (value: object) => `${JSON.stringify(value, null, 2)}\n`;

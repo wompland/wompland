@@ -1,8 +1,10 @@
 import { html } from 'hono/html';
 
 import type { SiteDomain } from '../db/domains.ts';
+import { NO_COMMITS } from '../git.ts';
 import { publishedAt } from '../releases.ts';
 import type { BuildFailure, ReleaseId, Site } from '../site.ts';
+import { MDWEB } from '../starter.ts';
 import { addresses, type NewDomain } from './addresses.ts';
 import { collectionPath, labelOf } from './collection.ts';
 import { pageHeading } from './heading.ts';
@@ -45,6 +47,9 @@ function working(props: SitePageProps): Html {
 
 function atRest(props: SitePageProps): Html {
   const { site } = props;
+  if (site.savedAt === 0 && site.syncProblem === NO_COMMITS) {
+    return html`${starting(site)} ${removal(site)}`;
+  }
   return html`${problems(site)} ${site.savedAt > 0 ? overview(props) : connecting(props)}
   ${site.liveRelease === undefined ? removal(site) : ''}`;
 }
@@ -86,6 +91,22 @@ ${publicKey}</pre>
       <li>Come back here, and get the files.</li>
     </ol>
     ${button(site, 'update', 'Get the files', 'btn-primary')}`;
+}
+
+/** SiteWomp got in, and found nothing there. */
+function starting(site: Site): Html {
+  return html`<p class="mb-3">
+      SiteWomp can reach the repository. It is empty, so there is nothing to publish yet.
+    </p>
+    <p class="mb-6">
+      Start with <a class="link" href="${MDWEB.repository}">${MDWEB.name}</a>, a finished blog with
+      pages, posts and a wiki. You can change all of it. Or push files of your own, and then get
+      them.
+    </p>
+    <div class="flex flex-wrap gap-3">
+      ${button(site, 'start', `Start with ${MDWEB.name}`, 'btn-primary')}
+      ${button(site, 'update', 'Get the files', 'btn-outline border-base-content')}
+    </div>`;
 }
 
 function overview(props: SitePageProps): Html {
@@ -158,7 +179,7 @@ function removal(site: Site): Html {
 
 function button(
   { name }: Site,
-  action: 'build' | 'update' | 'remove',
+  action: 'build' | 'update' | 'start' | 'remove',
   label: string,
   style: string,
 ): Html {

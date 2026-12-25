@@ -10,6 +10,7 @@ import type { Releases } from './releases.ts';
 import { outputOf, readSiteConfig, USUAL_OUTPUT } from './site-config.ts';
 import { SiteProblem } from './site-problem.ts';
 import type { ReleaseId, Site, SiteName } from './site.ts';
+import { settleIn, type Starter } from './starter.ts';
 import { Turns } from './turns.ts';
 
 const POLL_MS = 100;
@@ -21,6 +22,7 @@ export interface PublisherDeps {
   live: LiveSites;
   builder: Builder;
   gitOf: (site: Site) => SiteGit;
+  starter: Starter;
 }
 
 /** Takes each save live, and then to the repository. */
@@ -90,19 +92,12 @@ export class Publisher {
 
   /** Brings in what was pushed to the repository from elsewhere, and publishes that. */
   async update(name: SiteName): Promise<void> {
-    if (this.#updating.has(name)) return;
-    this.#updating.add(name);
-    try {
-      this.#deps.sites.setSyncProblem(name, null);
-      await this.#bringIn(name);
-    } catch (error) {
-      this.#keepProblem(name, error);
-      return;
-    } finally {
-      this.#updating.delete(name);
-      void this.#work();
-    }
-    await this.#push(name);
+    if (await this.#whileUpdating(name, () => this.#bringIn(name))) await this.#push(name);
+  }
+
+  /** Gives a site whose repository is empty the files of the starter, and publishes them. */
+  async startFromStarter(name: SiteName, author: string): Promise<void> {
+    await this.#whileUpdating(name, () => this.#fill(name, author));
   }
 
   /** Shows an earlier release. The files of the site stay as they are. */
@@ -216,6 +211,36 @@ export class Publisher {
     } catch (error) {
       this.#keepProblem(name, error);
     }
+  }
+
+  /** Whether `work` came to its end. The page of the site says why it did not. */
+  async #whileUpdating(name: SiteName, work: () => Promise<void>): Promise<boolean> {
+    if (this.#updating.has(name)) return false;
+    this.#updating.add(name);
+    try {
+      this.#deps.sites.setSyncProblem(name, null);
+      await work();
+      return true;
+    } catch (error) {
+      this.#keepProblem(name, error);
+      return false;
+    } finally {
+      this.#updating.delete(name);
+      void this.#work();
+    }
+  }
+
+  async #fill(name: SiteName, author: string): Promise<void> {
+    const { sites, gitOf, starter, live } = this.#deps;
+    const site = sites.get(name);
+    if (site === undefined) return;
+    await this.#take(name, async () => {
+      await gitOf(site).startFrom(starter);
+      // Before the files change, so that a crash still leads to a build.
+      sites.markSaved(name, author);
+      await settleIn(await this.#workspaceOf(site), live.ownAddressOf(name));
+      sites.markSaved(name, author);
+    });
   }
 
   async #bringIn(name: SiteName): Promise<void> {

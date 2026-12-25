@@ -5,8 +5,11 @@ import { promisify } from 'node:util';
 
 import { parseFilePath, type FilePath } from './file-path.ts';
 import { SiteProblem } from './site-problem.ts';
+import type { Starter } from './starter.ts';
 
 const run = promisify(execFile);
+/** The problem of a site whose repository is empty. The admin offers a starter for it. */
+export const NO_COMMITS = 'The repository has no commits yet.';
 const TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
 
@@ -57,20 +60,39 @@ export class SiteGit {
   /** Gets the newest commits of the remote, without changing the workspace. */
   async fetch(): Promise<void> {
     if (!(await this.hasFiles())) await this.#prepare();
-    await this.#followMainBranch();
-    const branch = await this.#branch();
+    const branch = await this.#remoteBranch();
+    if (branch === undefined) {
+      // A site that started from a starter was not pushed yet.
+      if (await this.hasFiles()) return;
+      throw new SiteProblem(NO_COMMITS);
+    }
+    await this.#follow(branch);
     await this.#git('fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${tracking(branch)}`);
   }
 
   /** Whether the remote has commits that are not here, as far as the last fetch knows. */
   async isBehind(): Promise<boolean> {
     if (!(await this.hasFiles())) return true;
-    return !(await this.#isAncestor(tracking(await this.#branch()), 'HEAD'));
+    const theirs = tracking(await this.#branch());
+    if (!(await this.#succeeds('rev-parse', '--verify', '--quiet', theirs))) return false;
+    return !(await this.#isAncestor(theirs, 'HEAD'));
   }
 
   /** Whether there are commits here that the remote does not have. */
   async isAhead(): Promise<boolean> {
     return !(await this.#isAncestor('HEAD', tracking(await this.#branch())));
+  }
+
+  /** Fills an empty repository with the files of `starter`, as its first commit. */
+  async startFrom({ name, repository, commit }: Starter): Promise<void> {
+    await this.#prepare();
+    if ((await this.hasFiles()) || (await this.#remoteBranch()) !== undefined) {
+      throw new SiteProblem('The repository is not empty any more. Get its files instead.');
+    }
+    await this.#git('symbolic-ref', 'HEAD', 'refs/heads/main');
+    await this.#git('fetch', '--no-tags', '--depth', '1', repository, commit);
+    const first = await this.#read('commit-tree', `${commit}^{tree}`, '-m', `Start from ${name}`);
+    await this.#git('reset', '--hard', first);
   }
 
   /**
@@ -129,11 +151,14 @@ export class SiteGit {
     await this.#git('push', 'origin', `HEAD:refs/heads/${await this.#branch()}`);
   }
 
-  /** Follows the main branch of the remote, which can get another name. */
-  async #followMainBranch(): Promise<void> {
+  /** The main branch of the remote. Undefined when nobody pushed to it yet. */
+  async #remoteBranch(): Promise<string | undefined> {
     const answer = await this.#read('ls-remote', '--symref', 'origin', 'HEAD');
-    const branch = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(answer)?.[1];
-    if (branch === undefined) throw new SiteProblem('The repository has no commits yet.');
+    return /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(answer)?.[1];
+  }
+
+  /** Follows the main branch of the remote, which can get another name. */
+  async #follow(branch: string): Promise<void> {
     if (branch === (await this.#branch())) return;
     if (await this.hasFiles()) await this.#git('branch', '--move', branch);
     else await this.#git('symbolic-ref', 'HEAD', `refs/heads/${branch}`);
