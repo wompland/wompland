@@ -59,11 +59,14 @@ export class Schedule {
     const { collections } = this.#deps;
     const config = await collections.configOf(site);
     const posts = Object.values(config?.collections ?? {}).filter(({ type }) => type === 'posts');
-    const entries = await Promise.all(posts.map((one) => collections.list(site, one)));
-    return entries
-      .flat()
-      .filter(({ data }) => data.draft !== true)
-      .flatMap(({ data }) => instantIn(data.date)?.epochMilliseconds ?? []);
+    const dates = await Promise.all(
+      posts.map((one) =>
+        collections.list(site, one, ({ data }) =>
+          data.draft === true ? undefined : instantIn(data.date)?.epochMilliseconds,
+        ),
+      ),
+    );
+    return dates.flat().filter((date) => date !== undefined);
   }
 
   /** Whoever went back to an earlier release keeps it until they save again. */

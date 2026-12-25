@@ -3,7 +3,7 @@ import { html } from 'hono/html';
 import { titleFieldOf } from '../content/collection-fields.ts';
 import type { Entry } from '../content/collections.ts';
 import { instantIn } from '../content/fields.ts';
-import { citeIn, kindOf, photosIn, textOf, type PostKind } from '../content/post-kinds.ts';
+import { citeIn, kindOf, photosIn, tagsIn, textOf, type PostKind } from '../content/post-kinds.ts';
 import type { Collection } from '../site-config.ts';
 import { icon } from './icons.ts';
 import type { Html } from './layout.ts';
@@ -44,7 +44,7 @@ export function summaryOf(
     status: statusOf(collection, data, now),
     kind,
     source: hostOf(kind?.relation === undefined ? '' : citeIn(data[kind.relation]).url),
-    tags: (Array.isArray(data.tags) ? data.tags : [data.tags]).map(textOf).filter(Boolean),
+    tags: tagsIn(data.tags),
     at: collection.type === 'custom' && data.date === undefined ? undefined : at,
     problem: body === '' ? problem : undefined,
   };

@@ -134,8 +134,9 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
       const now = Temporal.Now.instant();
       const all = await Promise.all(
         named.map(async ([name, collection]) => {
-          const entries = await collections.list(site, collection);
-          const summaries = entries.map((entry) => summaryOf(collection, entry, now));
+          const summaries = await collections.list(site, collection, (entry) =>
+            summaryOf(collection, entry, now),
+          );
           return { name, collection, entries: summaries.toSorted(byTime) };
         }),
       );

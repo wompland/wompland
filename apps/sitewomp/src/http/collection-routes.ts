@@ -12,7 +12,7 @@ import {
 } from '../content/addresses.ts';
 import { trashOf, type Entry } from '../content/collections.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
-import { textOf, kindWithId } from '../content/post-kinds.ts';
+import { kindWithId, tagsIn } from '../content/post-kinds.ts';
 import type { Sites } from '../db/sites.ts';
 import type { Collection } from '../site-config.ts';
 import { SiteProblem } from '../site-problem.ts';
@@ -48,6 +48,8 @@ import {
 } from './site-content.ts';
 
 const ENTRIES_ON_A_PAGE = 50;
+/** How many tags and such a page offers. */
+const MAX_KNOWN = 500;
 /** For how long a save waits for a build. Most of them take seconds. */
 const SAVE_WAITS_MS = 60_000;
 
@@ -106,7 +108,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
     const summaries = async (from: Collection | undefined) =>
       from === undefined
         ? []
-        : (await collections.list(site, from)).map((entry) => summaryOf(from, entry, now));
+        : await collections.list(site, from, (entry) => summaryOf(from, entry, now));
     const all = await summaries(collection);
     const trash = await summaries(trashOf(collection));
     const query = (key: string) => (c.req.query(key) ?? '').trim();
@@ -147,14 +149,17 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   ) => {
     const { shown, site, name, collection, timeZone, config: siteConfig } = asked;
     const nonce = randomBytes(16).toString('base64');
-    const all = await collections.list(site, collection);
+    const known = new KnownValues(['tags', 'categories']);
+    if (collection.type === 'posts') {
+      await collections.list(site, collection, ({ data }) => known.add(data));
+    }
     const body = entryPage(shown, {
       name,
       collection,
       timeZone,
       nonce,
       editor: siteConfig?.editor ?? 'visual',
-      known: collection.type === 'posts' ? knownValues(all, ['tags', 'categories']) : {},
+      known: collection.type === 'posts' ? known.mostUsed() : {},
       ...entry,
     });
     return page(c, body, entry.notSaved === undefined ? 200 : 409, nonce);
@@ -182,9 +187,12 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   const takenBy = async ({ site, collection, shown, settings }: Asked, name: string) => {
     const paths = Object.values(shown.collections).map(async (one) => {
       const isOther = (entry: Entry) => one.folder !== collection.folder || entry.name !== name;
-      return (await collections.list(site, one))
-        .filter((entry) => entry.data.draft !== true && isOther(entry))
-        .map((entry) => pagePathOf(one, entry, settings.wikiBase));
+      const taken = await collections.list(site, one, (entry) =>
+        entry.data.draft !== true && isOther(entry)
+          ? pagePathOf(one, entry, settings.wikiBase)
+          : undefined,
+      );
+      return taken.filter((path) => path !== undefined);
     });
     return new TakenPaths((await Promise.all(paths)).flat());
   };
@@ -364,19 +372,28 @@ function matches(
   );
 }
 
-/** What other entries have, the most used first. */
-function knownValues(entries: Entry[], names: string[]): Record<string, string[]> {
-  const known = names.map((name) => {
-    const counts = new Map<string, number>();
-    for (const { data } of entries) {
-      const values = Array.isArray(data[name]) ? (data[name] as unknown[]) : [data[name]];
-      for (const value of values.map(textOf).filter(Boolean)) {
-        counts.set(value, (counts.get(value) ?? 0) + 1);
-      }
+/** What the entries have in fields such as the tags, to offer it for another one. */
+class KnownValues {
+  readonly #counts: Record<string, Map<string, number>>;
+
+  constructor(names: string[]) {
+    this.#counts = Object.fromEntries(names.map((name) => [name, new Map<string, number>()]));
+  }
+
+  add(data: Entry['data']): void {
+    for (const [name, counts] of Object.entries(this.#counts)) {
+      for (const value of tagsIn(data[name])) counts.set(value, (counts.get(value) ?? 0) + 1);
     }
-    return [name, [...counts].toSorted((a, b) => b[1] - a[1]).map(([value]) => value)] as const;
-  });
-  return Object.fromEntries(known);
+  }
+
+  mostUsed(): Record<string, string[]> {
+    return Object.fromEntries(
+      Object.entries(this.#counts).map(([name, counts]) => {
+        const all = [...counts].toSorted((a, b) => b[1] - a[1]);
+        return [name, all.slice(0, MAX_KNOWN).map(([value]) => value)];
+      }),
+    );
+  }
 }
 
 /** Everything that the person wrote, whatever the fields are. */

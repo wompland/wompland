@@ -1,9 +1,11 @@
+import { setImmediate } from 'node:timers/promises';
+
 import { parseFilePath, type FilePath } from '../file-path.ts';
 import { CONFIG_FILE, parseSiteConfig, type Collection, type SiteConfig } from '../site-config.ts';
 import type { FileWrite } from '../site-editor.ts';
 import { SiteProblem } from '../site-problem.ts';
 import type { Site } from '../site.ts';
-import { MAX_TEXT_BYTES } from '../workspace-files.ts';
+import { MAX_TEXT_BYTES, type FileContent } from '../workspace-files.ts';
 import type { ContentFiles } from './content-files.ts';
 import {
   readEntry,
@@ -65,18 +67,20 @@ export class Collections {
     }
   }
 
-  async list(site: Site, collection: Collection): Promise<Entry[]> {
+  /**
+   * Gives what `take` makes of each entry. All entries together can need more memory than the server
+   * has, so `take` gives only what the caller needs. Others get their turn between two entries.
+   */
+  async list<T>(site: Site, collection: Collection, take: (entry: Entry) => T): Promise<T[]> {
     const files = await this.#files.list(site, collection.folder, ENDING);
-    return [...files].flatMap(([fileName, { text, version }]) => {
+    const taken: T[] = [];
+    for (const [fileName, file] of files) {
       const name = fileName.slice(0, -ENDING.length);
-      if (pathOf(collection, name) === undefined) return [];
-      try {
-        return { name, version, ...readEntry(asText(text)) };
-      } catch (error) {
-        if (!(error instanceof SiteProblem)) throw error;
-        return { name, version, data: {}, body: '', problem: error.message };
-      }
-    });
+      if (pathOf(collection, name) === undefined) continue;
+      taken.push(take(entryIn(name, file)));
+      await setImmediate();
+    }
+    return taken;
   }
 
   /** Undefined when there is no such entry. */
@@ -163,6 +167,15 @@ export class Collections {
       if (file !== undefined && file.text === write.content) return;
       throw file === undefined ? error : new SiteProblem(refusal);
     }
+  }
+}
+
+function entryIn(name: string, { text, version }: FileContent): Entry {
+  try {
+    return { name, version, ...readEntry(asText(text)) };
+  } catch (error) {
+    if (!(error instanceof SiteProblem)) throw error;
+    return { name, version, data: {}, body: '', problem: error.message };
   }
 }
 

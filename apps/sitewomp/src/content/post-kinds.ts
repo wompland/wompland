@@ -160,6 +160,15 @@ export function writtenPhotos(photos: Photo[], current: unknown): unknown {
 export const textOf = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
 
+/** More than anyone gives one entry. A file can have thousands, which take a lot of memory in a list. */
+const MAX_TAGS = 100;
+
+/** The texts in a value such as the tags, which can also be only one. */
+export function tagsIn(value: unknown): string[] {
+  const all: unknown[] = Array.isArray(value) ? value : [value];
+  return all.slice(0, MAX_TAGS).map(textOf).filter(Boolean);
+}
+
 function mapOf(value: unknown): Record<string, unknown> {
   const isMap = typeof value === 'object' && value !== null && !Array.isArray(value);
   return isMap ? (value as Record<string, unknown>) : {};
