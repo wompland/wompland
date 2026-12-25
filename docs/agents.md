@@ -38,13 +38,16 @@ Anyone can publish such a document, with any name in it. These rules follow from
 - The page names the agent's site, because another agent can have the same name.
 - An agent cannot have the name of an app that is registered here. An agent does not keep an app
   from getting a name.
-- AuthWomp sends nobody to an agent's site before they sign in, or after they sign out. Otherwise
-  a link to AuthWomp could lead anywhere.
+- AuthWomp sends nobody to an agent's site before they have answered the page that names it, or
+  after they sign out. Otherwise a link to AuthWomp could lead anywhere. So it shows errors itself,
+  and it ignores `prompt=none`.
+- An app that has keys cannot be an agent. Otherwise someone could connect a womp that no admin has
+  added yet, and so take its client id.
 
 AuthWomp reads the document again once a day, and when an admin opens the agent's page.
 
 An admin finds each connected agent in `/admin`. To keep one out, let only some groups use it, or
-none. Deleting it disconnects it for everyone, but it comes back when someone connects it again.
+none. Admins can still use it. Deleting it disconnects it for everyone, but it comes back when someone connects it again.
 
 | In the document              | What AuthWomp does                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------ |
@@ -52,6 +55,7 @@ none. Deleting it disconnects it for everyone, but it comes back when someone co
 | `client_name`                | Is taken once. A later change is ignored, because people trust the name              |
 | `redirect_uris`              | Has to be on the document's own site, or on the person's computer. Changes are taken |
 | `token_endpoint_auth_method` | Has to be `none`, or absent                                                          |
+| `jwks`                       | Has to be absent                                                                     |
 
 A document that cannot be used changes nothing.
 

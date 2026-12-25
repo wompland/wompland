@@ -124,9 +124,9 @@ static page that signs in without a secret.
 
 A womp publishes its new document by being deployed. Nothing has to be told to AuthWomp.
 
-AuthWomp reads each document once a day, and whenever an admin opens the app in `/admin`.
-After a deploy, an admin therefore sees the change at once. Otherwise the list of apps
-says which ones have something to review, and the log has a line for it.
+AuthWomp reads each document once a day, and whenever an admin opens `/admin` or the app there.
+After a deploy, an admin therefore sees the change at once. The top of `/admin` names the apps
+that wait for approval, and the log has a line for each.
 
 ### What waits for an admin
 
