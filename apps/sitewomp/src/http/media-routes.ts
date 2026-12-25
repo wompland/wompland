@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 
 import type { Config } from '../config.ts';
 import { readCitedPage } from '../content/cited-page.ts';
+import type { Entry } from '../content/collections.ts';
 import { isNamedIn, type MediaFile, type MediaLibrary, type Upload } from '../content/media.ts';
 import type { Sites } from '../db/sites.ts';
 import type { Media } from '../site-config.ts';
@@ -93,17 +94,18 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
     const uses: MediaUse[] = [];
     let isComplete = true;
     for (const [name, collection] of Object.entries(config?.collections ?? {})) {
-      const entries = await collections.list(site, collection).catch((error: unknown) => {
+      const look = (entry: Entry) => {
+        if (entry.problem !== undefined) isComplete = false;
+        if (!isNamedIn(entry, file, media)) return;
+        const path = entryPath(site.name, name, entry.name);
+        uses.push({ path, entry: summaryOf(collection, entry, now) });
+      };
+      try {
+        await collections.list(site, collection, look);
+      } catch (error) {
         // The person can still copy the address or delete the file.
         if (!(error instanceof BuildIsRunning || error instanceof SiteProblem)) throw error;
         isComplete = false;
-        return [];
-      });
-      for (const entry of entries) {
-        if (entry.problem !== undefined) isComplete = false;
-        if (!isNamedIn(entry, file, media)) continue;
-        const path = entryPath(site.name, name, entry.name);
-        uses.push({ path, entry: summaryOf(collection, entry, now) });
       }
     }
     return { uses: uses.toSorted((a, b) => byTime(a.entry, b.entry)), isComplete };

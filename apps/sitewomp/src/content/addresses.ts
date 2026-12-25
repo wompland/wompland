@@ -7,6 +7,8 @@ import { textOf } from './post-kinds.ts';
 
 type Named = Pick<Entry, 'name' | 'data'>;
 
+const MAX_BASE_LENGTH = 200;
+
 /** Letters that `normalize` leaves alone. */
 const PLAIN_LETTERS: Record<string, string> = {
   ...{ ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', đ: 'd', ð: 'd', ł: 'l', þ: 'th', ħ: 'h', ı: 'i', ŋ: 'n' },
@@ -33,7 +35,11 @@ export function pagePathOf(
   wikiBase: unknown,
 ): string | undefined {
   if (type === 'custom') return undefined;
-  if (type === 'wiki') return `/${textOf(wikiBase) || 'wiki'}/${slugify(name) || 'untitled'}/`;
+  if (type === 'wiki') {
+    const base = textOf(wikiBase) || 'wiki';
+    // It is in the address of every page, so a long one would take a lot of memory.
+    return base.length > MAX_BASE_LENGTH ? undefined : `/${base}/${slugify(name) || 'untitled'}/`;
+  }
   const slug = slugify(textOf(data.title)) || wordsIn(name);
   if (data.permalink === false) return undefined;
   if (textOf(data.permalink) !== '') return textOf(data.permalink);
@@ -59,7 +65,8 @@ export class TakenPaths {
 }
 
 /** Such as `about` for `/about/`, `about/` and `/about/index.html`, which are the same file. */
-const bare = (path: string) => path.replace(/(^|\/)index\.html$/, '').replace(/^\/+|\/+$/g, '');
+const bare = (path: string) =>
+  path.replace(/(^|\/)index\.html$/, '').replace(/^\/+|(?<!\/)\/+$/g, '');
 
 export interface Move {
   collection: Collection;

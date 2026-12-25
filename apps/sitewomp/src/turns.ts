@@ -8,3 +8,14 @@ export class Turns {
     return turn;
   }
 }
+
+/** Turns for each name of its own, so that work for one never waits for another. */
+export class TurnsByName<Name extends string> {
+  readonly #turns = new Map<Name, Turns>();
+
+  take<T>(name: Name, work: () => Promise<T>): Promise<T> {
+    let turns = this.#turns.get(name);
+    if (turns === undefined) this.#turns.set(name, (turns = new Turns()));
+    return turns.take(work);
+  }
+}

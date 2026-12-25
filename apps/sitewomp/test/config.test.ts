@@ -56,6 +56,15 @@ it('tells AuthWomp what SiteWomp is', async () => {
 });
 
 describe('wompland.json', () => {
+  it('gives each collection a folder of its own', () => {
+    const [one, two] = ['notes', 'essays'].map((folder) => ({ type: 'posts', folder }));
+    const config = { build: 'x', output: '_site' };
+    const collections = (all: object) =>
+      parseSiteConfig(JSON.stringify({ ...config, collections: all }));
+    assert.ok(collections({ one, two }));
+    assert.throws(() => collections({ one, two: one }), /two have the same one/);
+  });
+
   it('names an output inside the site', () => {
     const outputOf = (output: string) => parseSiteConfig(JSON.stringify({ build: 'x', output }));
     assert.equal(outputOf('out/site').output, 'out/site');

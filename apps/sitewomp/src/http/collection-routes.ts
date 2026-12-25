@@ -12,11 +12,12 @@ import {
 } from '../content/addresses.ts';
 import { trashOf, type Entry } from '../content/collections.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
-import { textOf, kindWithId } from '../content/post-kinds.ts';
+import { kindWithId, ownText, tagsIn } from '../content/post-kinds.ts';
 import type { Sites } from '../db/sites.ts';
 import type { Collection } from '../site-config.ts';
 import { SiteProblem } from '../site-problem.ts';
-import type { Site } from '../site.ts';
+import type { Site, SiteName } from '../site.ts';
+import { TurnsByName } from '../turns.ts';
 import { collectionPath } from '../ui/admin.ts';
 import {
   collectionPage,
@@ -48,6 +49,8 @@ import {
 } from './site-content.ts';
 
 const ENTRIES_ON_A_PAGE = 50;
+/** How many tags and such a page offers. */
+const MAX_KNOWN = 500;
 /** For how long a save waits for a build. Most of them take seconds. */
 const SAVE_WAITS_MS = 60_000;
 
@@ -70,8 +73,14 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   const page = pageSender(config.signIn.issuer);
   const withSite = siteFinder(sites);
   const contentOf = siteContentReader(deps);
+  /** Two entries that are saved at once would otherwise both get an address that was free before. */
+  const changes = new TurnsByName<SiteName>();
 
-  const withCollection = (handle: CollectionHandler) =>
+  type Work = () => Promise<Response>;
+  const withCollection = (
+    handle: CollectionHandler,
+    inTurn = (_site: SiteName, work: Work) => work(),
+  ) =>
     withSite(async (c, site) => {
       const answer = async (site: Site) => {
         const content = await contentOf(site);
@@ -83,11 +92,16 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
         const texts = await textsFrom(c);
         return texts.length === 0 ? c.notFound() : page(c, notSavedPage(site, texts), 409);
       };
-      try {
-        return await answer(site).catch(async (error: unknown) => {
-          if (!(error instanceof BuildIsRunning) || c.req.method !== 'POST') throw error;
+      const answerForm = () =>
+        answer(sites.get(site.name) ?? site).catch(async (error: unknown) => {
+          if (!(error instanceof BuildIsRunning)) throw error;
           return answer((await publisher.settled(site.name, SAVE_WAITS_MS)) ?? site);
         });
+      try {
+        if (c.req.method !== 'POST') return await answer(site);
+        // First all of the form, because nobody should wait for the slow connection of someone else.
+        await c.req.formData();
+        return await inTurn(site.name, answerForm);
       } catch (error) {
         const isRunning = error instanceof BuildIsRunning;
         if (!isRunning && !(error instanceof SiteProblem)) throw error;
@@ -100,13 +114,17 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
       }
     });
 
+  /** For what changes the site. */
+  const withTurn = (handle: CollectionHandler) =>
+    withCollection(handle, (site, work) => changes.take(site, work));
+
   const showList = async (c: PersonContext, asked: Asked, problem?: string) => {
     const { shown, site, name, collection, timeZone } = asked;
     const now = Temporal.Now.instant();
     const summaries = async (from: Collection | undefined) =>
       from === undefined
         ? []
-        : (await collections.list(site, from)).map((entry) => summaryOf(from, entry, now));
+        : await collections.list(site, from, (entry) => summaryOf(from, entry, now));
     const all = await summaries(collection);
     const trash = await summaries(trashOf(collection));
     const query = (key: string) => (c.req.query(key) ?? '').trim();
@@ -147,14 +165,17 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   ) => {
     const { shown, site, name, collection, timeZone, config: siteConfig } = asked;
     const nonce = randomBytes(16).toString('base64');
-    const all = await collections.list(site, collection);
+    const known = new KnownValues(['tags', 'categories']);
+    if (collection.type === 'posts') {
+      await collections.list(site, collection, ({ data }) => known.add(data));
+    }
     const body = entryPage(shown, {
       name,
       collection,
       timeZone,
       nonce,
       editor: siteConfig?.editor ?? 'visual',
-      known: collection.type === 'posts' ? knownValues(all, ['tags', 'categories']) : {},
+      known: collection.type === 'posts' ? known.mostUsed() : {},
       ...entry,
     });
     return page(c, body, entry.notSaved === undefined ? 200 : 409, nonce);
@@ -182,9 +203,12 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   const takenBy = async ({ site, collection, shown, settings }: Asked, name: string) => {
     const paths = Object.values(shown.collections).map(async (one) => {
       const isOther = (entry: Entry) => one.folder !== collection.folder || entry.name !== name;
-      return (await collections.list(site, one))
-        .filter((entry) => entry.data.draft !== true && isOther(entry))
-        .map((entry) => pagePathOf(one, entry, settings.wikiBase));
+      const taken = await collections.list(site, one, (entry) => {
+        if (entry.data.draft === true || !isOther(entry)) return undefined;
+        const path = pagePathOf(one, entry, settings.wikiBase);
+        return path && ownText(path);
+      });
+      return taken.filter((path) => path !== undefined);
     });
     return new TakenPaths((await Promise.all(paths)).flat());
   };
@@ -224,7 +248,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
 
   routes.post(
     '/new',
-    withCollection(async (c, asked) => {
+    withTurn(async (c, asked) => {
       const { site, collection, name, timeZone } = asked;
       const sent = await sentFrom(c, asked, true);
       try {
@@ -269,7 +293,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
 
   routes.post(
     '/entries/:entry',
-    withCollection(async (c, asked) => {
+    withTurn(async (c, asked) => {
       const { site, collection, timeZone } = asked;
       const place = { ...asked, name: c.req.param('entry') ?? '' };
       const { name } = place;
@@ -302,7 +326,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
 
   /** Changes where an entry is, and shows the list again. */
   const act = (work: (asked: Asked, entry: string, version: string) => Promise<void>) =>
-    withCollection(async (c, asked) => {
+    withTurn(async (c, asked) => {
       const version = lastText(await c.req.formData(), 'version') ?? '';
       try {
         await work(asked, c.req.param('entry') ?? '', version);
@@ -364,19 +388,30 @@ function matches(
   );
 }
 
-/** What other entries have, the most used first. */
-function knownValues(entries: Entry[], names: string[]): Record<string, string[]> {
-  const known = names.map((name) => {
-    const counts = new Map<string, number>();
-    for (const { data } of entries) {
-      const values = Array.isArray(data[name]) ? (data[name] as unknown[]) : [data[name]];
-      for (const value of values.map(textOf).filter(Boolean)) {
+/** What the entries have in fields such as the tags, to offer it for another one. */
+class KnownValues {
+  readonly #counts: Record<string, Map<string, number>>;
+
+  constructor(names: string[]) {
+    this.#counts = Object.fromEntries(names.map((name) => [name, new Map<string, number>()]));
+  }
+
+  add(data: Entry['data']): void {
+    for (const [name, counts] of Object.entries(this.#counts)) {
+      for (const value of tagsIn(data[name]).map(ownText)) {
         counts.set(value, (counts.get(value) ?? 0) + 1);
       }
     }
-    return [name, [...counts].toSorted((a, b) => b[1] - a[1]).map(([value]) => value)] as const;
-  });
-  return Object.fromEntries(known);
+  }
+
+  mostUsed(): Record<string, string[]> {
+    return Object.fromEntries(
+      Object.entries(this.#counts).map(([name, counts]) => {
+        const all = [...counts].toSorted((a, b) => b[1] - a[1]);
+        return [name, all.slice(0, MAX_KNOWN).map(([value]) => value)];
+      }),
+    );
+  }
 }
 
 /** Everything that the person wrote, whatever the fields are. */

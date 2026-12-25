@@ -67,7 +67,10 @@ export function deskPage(shown: ShownSite, all: DeskCollection[], timeZone: stri
           html`${section(
             'Coming up',
             posts,
-            posts.entries.filter(({ status }) => status === 'scheduled').toReversed(),
+            posts.entries
+              .filter(({ status }) => status === 'scheduled')
+              .toReversed()
+              .slice(0, LATEST),
           )}
           ${section(
             'Latest posts',
