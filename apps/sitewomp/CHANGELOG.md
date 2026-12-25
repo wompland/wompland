@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.1](https://github.com/wompland/wompland/compare/sitewomp-v1.5.0...sitewomp-v1.5.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **sitewomp:** serve the feed of a folder at the folder's address ([8de1b31](https://github.com/wompland/wompland/commit/8de1b31c8ad3890a5c4fb9355bd1494caba9d978))
+* **sitewomp:** serve the feed of a folder at the folder's address ([e2d0a59](https://github.com/wompland/wompland/commit/e2d0a592d2b005d01f09a5d837ad72527e91cfc0))
+
 ## [1.5.0](https://github.com/wompland/wompland/compare/sitewomp-v1.4.0...sitewomp-v1.5.0) (2026-12-25)
 
 
