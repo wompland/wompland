@@ -14,6 +14,11 @@ before(async () => {
     'extra/404.html': 'no such page',
     'extra/a name/ü.css': 'a{}',
     'extra/feed.xml': '<rss/>',
+    'extra/feed/index.xml': '<rss/>',
+    'extra/feed/atom/index.atom': '<feed/>',
+    'extra/feed/json/index.json': '{}',
+    'extra/both/index.html': 'a page',
+    'extra/both/index.xml': '<rss/>',
   };
   await lab.add(new Laptop(join(lab.root, 'ada'), files));
 });
@@ -28,6 +33,26 @@ describe('a visitor', () => {
     assert.equal(target.href, `${SITE}/about/?from=x`);
   });
 
+  it('gets the feed of a folder without a page at the address of the folder', async () => {
+    const feedAt = async (path: string) => {
+      const response = await lab.visit(SITE + path);
+      return [response.status, response.headers.get('content-type'), await response.text()];
+    };
+    assert.deepEqual(await feedAt('/feed/'), [200, 'application/rss+xml; charset=utf-8', '<rss/>']);
+    assert.deepEqual(await feedAt('/feed/atom/'), [
+      200,
+      'application/atom+xml; charset=utf-8',
+      '<feed/>',
+    ]);
+    assert.deepEqual(await feedAt('/feed/json/'), [
+      200,
+      'application/feed+json; charset=utf-8',
+      '{}',
+    ]);
+    assert.equal((await lab.visit(`${SITE}/feed`)).headers.get('location'), './feed/');
+    assert.equal(await lab.page('/both/'), 'a page');
+  });
+
   it('is not sent to another website by an address with two slashes', async () => {
     const { status, headers } = await lab.visit(`${SITE}//about`);
     assert.equal(status, 404);
@@ -40,6 +65,7 @@ describe('a visitor', () => {
     assert.equal(await typeOf('/'), 'text/html; charset=utf-8');
     assert.equal(await typeOf('/a%20name/%C3%BC.css'), 'text/css; charset=utf-8');
     assert.equal(await typeOf('/feed.xml'), 'application/xml; charset=utf-8');
+    assert.equal(await typeOf('/feed/atom/index.atom'), 'application/atom+xml; charset=utf-8');
   });
 
   it('gets the site’s own page for what is not there', async () => {

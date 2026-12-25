@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import type { ReleaseFile, ReleaseFiles } from '../releases.ts';
 
 const TYPES: Record<string, string> = {
+  '.atom': 'application/atom+xml; charset=utf-8',
   '.avif': 'image/avif',
   '.css': 'text/css; charset=utf-8',
   '.gif': 'image/gif',
@@ -32,7 +33,13 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.xml': 'application/xml; charset=utf-8',
 };
-const INDEX = 'index.html';
+/** What a folder's own address answers with: its page, or else its feed. The first one there wins. */
+const FOLDER_INDEXES = [
+  { name: 'index.html', type: 'text/html; charset=utf-8' },
+  { name: 'index.xml', type: 'application/rss+xml; charset=utf-8' },
+  { name: 'index.atom', type: 'application/atom+xml; charset=utf-8' },
+  { name: 'index.json', type: 'application/feed+json; charset=utf-8' },
+];
 
 /** Answers a visitor of a site with a file of its live release. */
 export function serveSite(request: Request, files: ReleaseFiles): Response {
@@ -42,15 +49,30 @@ export function serveSite(request: Request, files: ReleaseFiles): Response {
   const { pathname, search } = new URL(request.url);
   const path = decodePath(pathname);
   if (path === undefined) return notFound(request, files);
-  const name = path === '' || path.endsWith('/') ? path + INDEX : path;
-  const file = files.get(name);
-  if (file !== undefined) return answer(request, name, file);
-  if (!path.endsWith('/') && files.has(`${path}/${INDEX}`)) {
+  if (path === '' || path.endsWith('/')) {
+    const index = indexOf(path, files);
+    return index === undefined ? notFound(request, files) : answer(request, index.type, index.file);
+  }
+  const file = files.get(path);
+  if (file !== undefined) return answer(request, typeOf(path), file);
+  if (indexOf(`${path}/`, files) !== undefined) {
     // Only the last part, so that a path that starts with two slashes cannot lead to another site.
     const location = `${posix.basename(pathname)}/${search}`;
     return new Response(null, { status: 301, headers: { location: `./${location}` } });
   }
   return notFound(request, files);
+}
+
+function indexOf(folder: string, files: ReleaseFiles) {
+  for (const { name, type } of FOLDER_INDEXES) {
+    const file = files.get(folder + name);
+    if (file !== undefined) return { file, type };
+  }
+  return undefined;
+}
+
+function typeOf(name: string): string {
+  return TYPES[posix.extname(name).toLowerCase()] ?? 'application/octet-stream';
 }
 
 function decodePath(pathname: string): string | undefined {
@@ -64,10 +86,10 @@ function decodePath(pathname: string): string | undefined {
 function notFound(request: Request, files: ReleaseFiles): Response {
   const page = files.get('404.html');
   if (page === undefined) return new Response('Not found.\n', { status: 404 });
-  return answer(request, '404.html', page, 404);
+  return answer(request, typeOf('404.html'), page, 404);
 }
 
-function answer(request: Request, name: string, file: ReleaseFile, status = 200): Response {
+function answer(request: Request, type: string, file: ReleaseFile, status = 200): Response {
   const headers = {
     // Browsers ask each time, and get the whole file only when it changed.
     'cache-control': 'public, max-age=0, must-revalidate',
@@ -77,7 +99,6 @@ function answer(request: Request, name: string, file: ReleaseFile, status = 200)
   if (status === 200 && matches(request.headers.get('if-none-match'), file.etag)) {
     return new Response(null, { status: 304, headers });
   }
-  const type = TYPES[posix.extname(name).toLowerCase()] ?? 'application/octet-stream';
   const body = request.method === 'HEAD' ? null : streamOf(file);
   return new Response(body, {
     status,
