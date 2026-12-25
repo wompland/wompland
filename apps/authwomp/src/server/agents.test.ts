@@ -311,6 +311,12 @@ describe('the tokens of an agent', () => {
     assert.equal(tokens.expires_in, 15 * 60);
   });
 
+  it('are counted for all agents together', async () => {
+    await connect();
+    const attributes = { result: 'issued', client_id: 'agent', destination: 'opmlwomp' };
+    assert.equal(await t.counted('authwomp.tokens', attributes), 1);
+  });
+
   it('are given to a program that listens on any port', async () => {
     const redirect_uri = 'http://localhost:51234/callback';
     const code = await agree(authorizeUrl({ redirect_uri }));

@@ -2,6 +2,8 @@ import type { Counter, Meter } from '@opentelemetry/api';
 import type { DestinationName } from '@wompland/domain';
 import type { AccountDecision, ProviderId } from '../core/account.ts';
 import type { TemplateKey } from '../core/email-template.ts';
+import { isAgent } from '../core/agent.ts';
+import type { Client } from '../core/client.ts';
 import type { OAuthErrorCode } from '../core/errors.ts';
 
 export type SignInMethod = ProviderId | 'passkey';
@@ -66,8 +68,10 @@ export class AuthMetrics {
     this.#tokens.add(1, { result: 'issued', client_id: clientId });
   }
 
-  destinationTokenIssued(clientId: string, destination: DestinationName): void {
-    this.#tokens.add(1, { result: 'issued', client_id: clientId, destination });
+  /** Counts all agents as one, because people can connect any number of them. */
+  destinationTokenIssued(client: Client, destination: DestinationName): void {
+    const client_id = isAgent(client) ? 'agent' : client.id;
+    this.#tokens.add(1, { result: 'issued', client_id, destination });
   }
 
   tokenRefused(error: OAuthErrorCode): void {

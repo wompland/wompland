@@ -107,7 +107,7 @@ export async function issueToken(deps: AppDeps, token: NewToken) {
     exp: now + lifetimeSeconds,
     jti: randomToken(16),
   });
-  deps.metrics.destinationTokenIssued(client.id, destination);
+  deps.metrics.destinationTokenIssued(client, destination);
   return {
     access_token: accessToken,
     token_type: 'Bearer',

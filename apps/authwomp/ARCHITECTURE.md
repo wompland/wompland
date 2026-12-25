@@ -718,7 +718,7 @@ named by `@wompland/telemetry`:
 - Counters: `authwomp.sign_ins` by method and result (`signIn`, `link`,
   `create`, `conflict`, `failed`), `authwomp.email_links` by result (`sent`,
   `limited`, `failed`), `authwomp.tokens` by result (`issued` with the
-  client id, and the destination of a token for another womp, or the OAuth error
+  client id, or `agent` for every agent, and the destination of a token for another womp, or the OAuth error
   code), `authwomp.silent_sign_ins` by client
   id and result (`code`, `login_required`, `interaction_required`,
   `access_denied`), and `authwomp.template_emails` by template key and result

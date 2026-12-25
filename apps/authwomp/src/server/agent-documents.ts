@@ -47,9 +47,9 @@ export class AgentDocuments {
     return parseAgentDocument(await fetchDocument(this.#fetch, id), id);
   }
 
+  /** One at a time, because people can connect any number of agents. */
   async refreshAll(): Promise<void> {
-    const agents = this.#store.clients.list().filter(isAgent);
-    await Promise.all(agents.map(({ id }) => this.refresh(id)));
+    for (const { id } of this.#store.clients.list().filter(isAgent)) await this.refresh(id);
   }
 
   /**
