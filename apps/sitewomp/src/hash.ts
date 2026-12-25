@@ -10,3 +10,7 @@ export async function hashOfFile(location: string): Promise<string> {
   await pipeline(createReadStream(location), hash);
   return hash.digest('base64url').slice(0, LENGTH);
 }
+
+/** The same as `hashOfFile` gives for a file with this content. */
+export const hashOf = (content: string | Uint8Array) =>
+  createHash('sha256').update(content).digest('base64url').slice(0, LENGTH);

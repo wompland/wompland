@@ -6,7 +6,7 @@ import { publishedAt } from '../releases.ts';
 import type { BuildFailure, ReleaseId, Site } from '../site.ts';
 import { MDWEB } from '../starter.ts';
 import { addresses, type NewDomain } from './addresses.ts';
-import { collectionPath, labelOf } from './collection.ts';
+import { heading, siteLayout, type ShownSite } from './admin.ts';
 import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
 import { moment, seconds } from './moments.ts';
@@ -15,6 +15,7 @@ import { waiting } from './waiting.ts';
 
 export interface SitePageProps {
   site: Site;
+  shown: ShownSite;
   /** The main one. */
   address: string;
   /** The one that it always has. */
@@ -24,8 +25,6 @@ export interface SitePageProps {
   newDomain?: NewDomain | undefined;
   /** Whether a build or an update is still to come. */
   isBusy: boolean;
-  /** Names from the config. */
-  collections: string[];
   publicKey: string;
   /** From new to old. */
   releases: ReleaseId[];
@@ -34,7 +33,19 @@ export interface SitePageProps {
 export function sitePage(props: SitePageProps): Html {
   const { site, isBusy } = props;
   const body = isBusy ? working(props) : atRest(props);
-  return pageLayout(site.name, html`${pageHeading(site.name)}${body}`, { isWaiting: isBusy });
+  if (site.savedAt === 0) {
+    return pageLayout(site.name, html`${pageHeading(site.name)}${body}`, { isWaiting: isBusy });
+  }
+  return siteLayout(
+    {
+      shown: props.shown,
+      place: 'hosting',
+      title: `Hosting of ${site.name}`,
+      scripts: isBusy ? ['waiting.js'] : [],
+    },
+    html`${heading('Hosting')}
+      <div class="max-w-3xl">${body}</div>`,
+  );
 }
 
 function working(props: SitePageProps): Html {
@@ -110,12 +121,11 @@ function starting(site: Site): Html {
 }
 
 function overview(props: SitePageProps): Html {
-  const { site, address, collections, releases } = props;
+  const { site, address, releases } = props;
   return html`${site.liveRelease && html`<p class="mb-2"><a class="link" href="${address}">${address}</a></p>`}
     <p class="text-small mb-6 text-(--muted)">
       ${site.tookMs === undefined ? 'It is not live yet.' : `The last save took ${seconds(site.tookMs)} to go live.`}
     </p>
-    ${collections.length === 0 ? '' : collectionList(site, collections)}
     <div class="mb-2 flex flex-wrap gap-3">
       ${button(site, 'build', 'Build', 'btn-primary')}
       ${button(site, 'update', 'Update', 'btn-outline border-base-content')}
@@ -125,20 +135,6 @@ function overview(props: SitePageProps): Html {
       the repository.
     </p>
     ${releases.length === 0 ? '' : releaseList(site, releases)} ${addresses(props)}`;
-}
-
-function collectionList({ name }: Site, collections: string[]): Html {
-  return html`<h2 class="text-h3 mb-3 font-bold">Content</h2>
-    <ul class="border-base-content mb-8 border-t-2">
-      ${collections.map(
-        (collection) =>
-          html`<li class="border-base-content border-b-2">
-            <a class="link block py-3 font-bold" href="${collectionPath(name, collection)}"
-              >${labelOf(collection)}</a
-            >
-          </li>`,
-      )}
-    </ul>`;
 }
 
 function releaseList(site: Site, releases: ReleaseId[]): Html {

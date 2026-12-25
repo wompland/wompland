@@ -172,7 +172,8 @@ function addWritingTools(server: McpServer, caller: AgentCaller, deps: AgentDeps
     ({ site: name, write, delete: deletions }) =>
       answer(async () => {
         const site = siteOf(name, caller, deps);
-        await editor.save(site, { writes: write, deletions }, authorOf(site, caller));
+        const writes = write.map(({ text, ...file }) => ({ ...file, content: text }));
+        await editor.save(site, { writes, deletions }, authorOf(site, caller));
         return `Saved. ${await statusAfterBuild(site, deps)}`;
       }),
   );

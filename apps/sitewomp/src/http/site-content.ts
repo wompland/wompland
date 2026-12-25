@@ -1,0 +1,60 @@
+import type { Collections } from '../content/collections.ts';
+import type { ContentFiles } from '../content/content-files.ts';
+import { timeZoneOf } from '../content/fields.ts';
+import { parseSettings, type SiteSettings } from '../content/site-settings.ts';
+import type { FilePath } from '../file-path.ts';
+import type { LiveSites } from '../live-sites.ts';
+import type { Publisher } from '../publisher.ts';
+import type { SiteConfig } from '../site-config.ts';
+import { SiteProblem } from '../site-problem.ts';
+import type { Site } from '../site.ts';
+import type { ShownSite } from '../ui/admin.ts';
+
+export interface SiteContentDeps {
+  live: LiveSites;
+  publisher: Publisher;
+  files: ContentFiles;
+  collections: Collections;
+}
+
+/** What the pages of a site need from its files, whatever they show. */
+export interface SiteContent {
+  shown: ShownSite;
+  /** Undefined for a site whose config has to be repaired first. */
+  config: SiteConfig | undefined;
+  settings: SiteSettings;
+  timeZone: string;
+}
+
+export function siteContentReader({ live, publisher, files, collections }: SiteContentDeps) {
+  const settingsOf = async (site: Site, config: SiteConfig | undefined) => {
+    if (config?.settings === undefined) return {};
+    try {
+      return parseSettings((await files.read(site, config.settings as FilePath))?.text);
+    } catch (error) {
+      // The page of the settings says what is wrong.
+      if (error instanceof SiteProblem) return {};
+      throw error;
+    }
+  };
+  return async (site: Site): Promise<SiteContent> => {
+    const config = await collections.configOf(site);
+    const settings = await settingsOf(site, config);
+    const shown = {
+      site,
+      address: live.addressOf(site.name),
+      isBusy: publisher.isBusy(site),
+      collections: config?.collections ?? {},
+      media: config?.media,
+    };
+    return { shown, config, settings, timeZone: timeZoneOf(settings.timezone) };
+  };
+}
+
+export const authorOf = ({ ownerName }: Site) => ownerName ?? 'SiteWomp';
+
+/** What the person can do something about. Anything else is a problem of SiteWomp. */
+export function problemIn(error: unknown): string {
+  if (error instanceof SiteProblem) return error.message;
+  throw error;
+}

@@ -18,8 +18,8 @@ export function siteFinder(sites: Sites) {
 }
 
 export function pageSender(issuer: string) {
-  return (c: Context, body: Html, status: 200 | 400 | 404 | 409 = 200) => {
-    setPageHeaders(c, pageCsp(issuer));
+  return (c: Context, body: Html, status: 200 | 400 | 404 | 409 = 200, nonce?: string) => {
+    setPageHeaders(c, pageCsp(issuer, nonce));
     return c.html(body, status);
   };
 }

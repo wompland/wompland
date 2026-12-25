@@ -1,7 +1,7 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { OidcClient, OidcEnv } from '@wompland/oidc-client';
 import { log, requestSpans } from '@wompland/telemetry';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
@@ -11,16 +11,20 @@ import { personIdOf } from '../site.ts';
 import { homePage } from '../ui/home.ts';
 import { collectionRoutes } from './collection-routes.ts';
 import { answerAgent, type AgentDeps } from './mcp.ts';
+import { mediaRoutes, type MediaRoutesDeps } from './media-routes.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
+import { settingsRoutes } from './settings-routes.ts';
 import { siteRoutes, type SiteRoutesDeps } from './site-routes.ts';
 
 /** Room for the longest text that a file can have in the admin, however the form encodes it. */
 const MAX_BODY_BYTES = 1024 * 1024;
+/** For one file of the largest size. SiteWomp needs some times as much memory to read the form. */
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 /** The part of the sign-in client the admin uses. */
 export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'requireAgentToken' | 'signedIn'>;
 
-export interface AdminDeps extends SiteRoutesDeps, AgentDeps {
+export interface AdminDeps extends SiteRoutesDeps, MediaRoutesDeps, AgentDeps {
   config: Pick<Config, 'signIn' | 'sitesUrl'>;
   signIn: SignIn;
   /** The built style sheet, script and brand files, served at /. */
@@ -48,12 +52,23 @@ export function createAdmin(deps: AdminDeps): Hono<OidcEnv> {
     if (shownName !== undefined) deps.sites.nameOwner(personIdOf(sub), shownName);
     return next();
   });
-  app.use(
-    csrf({ origin: new URL(config.signIn.appUrl).origin }),
-    bodyLimit({ maxSize: MAX_BODY_BYTES }),
+  app.use(csrf({ origin: new URL(config.signIn.appUrl).origin }));
+  const limitForm = bodyLimit({ maxSize: MAX_BODY_BYTES });
+  /** Only by what the request says, because `bodyLimit` reads one that does not say it at once. */
+  const limitUpload: MiddlewareHandler = async (c, next) => {
+    const size = Number(c.req.header('content-length') ?? Infinity);
+    if (size <= MAX_UPLOAD_BYTES) return next();
+    return c.json({ problem: 'That is too much at once. Send up to 20 MB at a time.' }, 413);
+  };
+  app.use((c, next) =>
+    c.req.method === 'POST' && /^\/sites\/[^/]+\/media$/.test(c.req.path)
+      ? limitUpload(c, next)
+      : limitForm(c, next),
   );
   app.route('/', siteRoutes(deps));
   app.route('/', collectionRoutes(deps));
+  app.route('/', mediaRoutes(deps));
+  app.route('/', settingsRoutes(deps));
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     log.error(`${c.req.method} ${c.req.path} failed`, error);

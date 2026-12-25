@@ -16,8 +16,18 @@ export const MDWEB: Starter = {
   commit: 'f17e08992e4d8aaedfc550009410dd80ba96068a',
 };
 
-const CONFIG = { build: 'npm run build', output: USUAL_OUTPUT };
 const SETTINGS = 'content/_data/site.json' as FilePath;
+const CONFIG = {
+  build: 'npm run build',
+  output: USUAL_OUTPUT,
+  settings: SETTINGS,
+  media: { folder: 'content/uploads', address: '/uploads/' },
+  collections: {
+    posts: { type: 'posts', folder: 'content/posts' },
+    pages: { type: 'pages', folder: 'content/pages' },
+    wiki: { type: 'wiki', folder: 'content/wiki' },
+  },
+};
 
 /** Tells SiteWomp how to build 11ty-mdweb, and tells 11ty-mdweb where the site is. */
 export async function configureStarter(root: string, address: string): Promise<void> {

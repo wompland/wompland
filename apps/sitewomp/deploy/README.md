@@ -100,9 +100,14 @@ builder.
 
 ## Editing content in the admin
 
-Name the folders to edit in the `wompland.json` of the site. See
-[the editor](../ARCHITECTURE.md#the-editor). When that change is live, the page of the site links to them
-under **Content**.
+A site that started with 11ty-mdweb is ready. For any other site, open the site in the admin, go to
+**Settings** and then **Content and build**:
+
+1. Choose **Add a collection**, and name the folder with its Markdown files.
+2. For pictures, fill in the folder, such as `assets/img`, and the address where the site publishes it,
+   such as `/assets/img/`. **Media** is then in the menu.
+
+These settings are in the `wompland.json` of the site. See [the editor](../ARCHITECTURE.md#the-editor).
 
 ## Changing a site over SSH
 

@@ -112,7 +112,7 @@ containers from one image:
 | Has          | Database, sign-in key, deploy keys        | No secrets              |
 | Mounts       | `/data` and `/workspace`                  | `/workspace`            |
 | Networks     | Its own with the builder, and `telemetry` | Its own with `sitewomp` |
-| Memory limit | 256 MB                                    | 550 MB                  |
+| Memory limit | 512 MB                                    | 550 MB                  |
 
 The builder has one job behind a small HTTP API: build this site, and send back the log
 and the result. It stops a build after two minutes, and the installing of packages after five. SiteWomp waits for
@@ -300,7 +300,14 @@ site are kept.
 it, so `.` or `../other-site` would delete files that are the live source. SiteWomp copies
 from it, so `../../data/keys` would publish the deploy keys. Both containers check it.
 
-`collections` can name what people edit in [the editor](#the-editor).
+The other names are for [the editor](#the-editor), and each is optional:
+
+| Name          | Says                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `collections` | Which folders of Markdown files people edit, and what is in them                      |
+| `media`       | The folder of the pictures, and their address on the site                             |
+| `settings`    | The JSON file with the settings of the site, for 11ty-mdweb `content/_data/site.json` |
+| `editor`      | `visual` or `markdown`, which is what the editor opens with                           |
 
 An unknown field is an error, so that a typing mistake does not pass in silence.
 
@@ -318,7 +325,8 @@ site belongs to an AuthWomp account id, and another person's site answers 404.
 
 - **All sites:** the address, the last build, how long it took, and whether something
   needs attention.
-- **One site:** the log of a failed build, the releases, and **Build** and **Update**. **Go back** next
+- **One site:** its desk, where a person writes. A site without collections shows its hosting instead.
+- **Hosting:** the log of a failed build, the releases, and **Build** and **Update**. **Go back** next
   to a release is the rollback. The domains of the site are here too.
 - **Add a site:** a repository address and a name. The page then shows the deploy key and where on
   GitHub to add it. A site that was never live can be removed.
@@ -351,7 +359,7 @@ says that the build is not done yet, because agents give up on slow answers. A r
 Reads and saves take turns with the builds, as git does. So they can look for symbolic links first and
 trust what they find. The cost is that a read waits while packages of the same site are installed.
 
-Agents write text only. Pictures come in through the repository and **Update**.
+Agents write text only. Pictures come in through [the editor](#pictures), or the repository and **Update**.
 
 Every tool but `list_sites` names the site that it works on.
 
@@ -371,31 +379,72 @@ naming its collections in `wompland.json`:
 {
   "build": "npm run build",
   "output": "_site",
+  "settings": "content/_data/site.json",
+  "media": { "folder": "content/uploads", "address": "/uploads/" },
   "collections": {
-    "stories": {
-      "folder": "story",
-      "fields": { "title": "text" }
-    }
+    "posts": { "type": "posts", "folder": "content/posts" },
+    "stories": { "folder": "story", "fields": { "title": "text" } }
   }
 }
 ```
 
-The page of the site then has a link to **Stories**. It lists the Markdown files right in `story/`,
-and each has a form with its fields and its text. A site without collections is only hosted.
+An empty repository that starts with 11ty-mdweb gets all of this. For any other site, a person fills it in
+under **Settings**, which writes the file. So nobody has to edit JSON, and everybody can.
+
+**A collection has a type.** `posts`, `pages` and `wiki` are the content of 11ty-mdweb, and SiteWomp knows
+their front matter. Any other folder has the fields that the config names. A field is a type, such as
+`"title": "text"`, or a map with `type`, `label`, `hint` and `options`. The types are in
+`src/content/fields.ts`.
+
+**A post has a kind:** note, article, photo, link, reply, repost, like or RSVP. The front matter decides
+which, by the rules of 11ty-mdweb, so there is no field for it. When a person pastes the address of a page,
+SiteWomp reads the page and fills in its title and its author. It does that through `@wompland/outbound`,
+which refuses private networks.
+
+### What a save does
 
 - **The editor saves through the same function as MCP.** There is one way to change a site.
 - **Content stays plain files in git,** so a site can leave SiteWomp at any time.
 - **A save changes only what the person changed.** SiteWomp replaces the value of a field inside the
-  front matter and leaves every other byte, such as comments and fields that the config does not name. When it
-  cannot do that, such as for a value that another one refers to, it says so and changes nothing.
+  front matter and leaves every other byte, such as comments and fields that it does not know. A value that
+  the form cannot show stays as it is, and the page says so.
 - **Nobody loses what they wrote.** When the file changed after the person opened it, they get their text
-  back with the other version above it, and decide.
-- **The first field names an entry.** Lists show it, and a new file gets its name from it. A later change of
-  the title keeps the file name, so the address of the page stays the same.
-- **A new entry has only these fields.** Everything else that a page needs, such as its layout, has to
-  come from the site, for example from Eleventy's directory data.
-- `text` is the only type of field, because the stories need no other. It is one line. A date or a
-  number that someone changes here becomes text.
+  back with the other version above it, and decide. Fields that they did not change keep the other version.
+- **Text and lists never wait for a build.** During a build, the pages show them as SiteWomp last read or
+  wrote them. It remembers the eight sites that were used last. For another one, the person waits. A save waits, because the build has the files. So does the preview of a picture.
+- **The title names a new file.** A later change of the title keeps the file name.
+- **A published page keeps its address.** 11ty-mdweb makes the address from the title when the file does not
+  name one. So SiteWomp writes `permalink` into a post or a page when it is published, or before a new title
+  would move it. Two pages never get the same address, because that stops the build.
+- **The trash is a folder.** For the types of 11ty-mdweb it is `_trash` next to the folder, which 11ty-mdweb
+  does not build. Any other collection deletes the file, and git still has it.
+
+### Two editors, one format
+
+The visual editor is ProseMirror, and the other one is CodeMirror. Both save Markdown, and a person can
+switch while they write.
+
+A visual editor usually writes all of the Markdown again in its own style. This one keeps the text of each
+block that nobody changed. A block with something that it cannot show, such as HTML, is there as source.
+
+These two are the only large scripts in the admin. Only a page with an editor loads ProseMirror, and it
+loads CodeMirror when the person wants Markdown.
+
+### Pictures
+
+A person adds pictures on the page **Media**, or right in a text by dropping or pasting them. The browser
+makes photos smaller first, which also removes the place where they were taken. It makes a JPEG from the
+format of an iPhone, or says that it cannot. They go into a folder
+of the month, such as `content/uploads/2026/12/`. Pictures that are added together lead to one build.
+
+Pictures are in git like everything else. That keeps a site in one place, and makes its repository
+grow. A file can have 20 MB, and one request can have 25 MB. SiteWomp takes one request of a
+person at a time, because reading it needs several times its size in memory. The browser sends more files in several requests.
+
+### Posts with a date
+
+A build leaves out posts with a later date. SiteWomp looks once a minute for posts whose date has come, and
+builds their site again. A site that it cannot read does not stop the others. It does not build when a person went back to an earlier release, because that has to stay.
 
 ## What is left out
 
@@ -408,8 +457,7 @@ and each has a form with its fields and its text. A site without collections is 
 | Netlify's config and plugins                | `wompland.json` says what SiteWomp needs                                             |
 | Incremental builds                          | They left pages out of date                                                          |
 | Builds started by a push to GitHub          | A save is the normal way to publish. **Update** covers the rest                      |
-| Uploading pictures                          | The stories have none. Add them with git and **Update**                              |
-| Drafts and previews                         | No site needs them yet                                                               |
+| A preview of a draft                        | The visual editor shows the text. The page around it needs a build                   |
 | Limits per person, proof of a domain        | Only [people that the admins trust](#one-build-cannot-reach-another-site) have sites |
 
 ## Order of work

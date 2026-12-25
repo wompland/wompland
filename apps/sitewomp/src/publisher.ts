@@ -84,8 +84,8 @@ export class Publisher {
     return this.#take(site.name, async () => work(await this.#workspaceOf(site)));
   }
 
-  /** Builds what is in the workspace. `author` is whose changes those are. */
-  publish(site: SiteName, author: string): void {
+  /** Builds what is in the workspace. `author` is whose changes those are, if there are any. */
+  publish(site: SiteName, author?: string): void {
     this.#deps.sites.markSaved(site, author);
     void this.#work();
   }

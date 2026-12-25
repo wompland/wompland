@@ -1,6 +1,7 @@
 import { html } from 'hono/html';
 
 import manifest from '../../package.json' with { type: 'json' };
+import { icon } from './icons.ts';
 
 export type Html = ReturnType<typeof html>;
 
@@ -21,6 +22,42 @@ export function homeLayout(title: string, body: Html): Html {
 export function pageLayout(title: string, body: Html, { isWaiting = false } = {}): Html {
   const head = html`${script('app-menu.js')}${isWaiting ? script('waiting.js') : ''}`;
   return layout({ title, head, account: appMenu() }, column(body));
+}
+
+export interface AdminPage {
+  title: string;
+  /** The names of the scripts that the page needs besides the app menu. */
+  scripts?: string[];
+  /** The nonce of the styles that the Markdown editor makes. */
+  nonce?: string | undefined;
+  sidebar: Html;
+}
+
+/** A page of the admin of one site, with its parts at the side. On a phone, a button opens them. */
+export function adminLayout(page: AdminPage, body: Html): Html {
+  const { title, scripts = [], nonce, sidebar } = page;
+  const head = html`${['app-menu.js', ...scripts].map(script)}${
+    nonce === undefined ? '' : html`<meta name="style-nonce" content="${nonce}" />`
+  }`;
+  const menuButton = html`<label
+    for="site-menu"
+    class="btn btn-square btn-ghost btn-sm lg:hidden"
+    aria-label="Open the menu of the site"
+    >${icon('menu')}</label
+  >`;
+  return layout(
+    { title, head, account: appMenu(), start: menuButton },
+    html`<div class="drawer lg:drawer-open">
+      <input id="site-menu" type="checkbox" class="drawer-toggle" aria-label="Menu of the site" />
+      <div class="drawer-content min-w-0">
+        <main class="mx-auto w-full max-w-6xl p-4 wrap-anywhere md:px-8 md:py-6">${body}</main>
+      </div>
+      <div class="drawer-side z-20 lg:h-[calc(100vh-4.25rem)]">
+        <label for="site-menu" class="drawer-overlay" aria-label="Close the menu"></label>
+        ${sidebar}
+      </div>
+    </div>`,
+  );
 }
 
 function script(file: string): Html {
@@ -74,9 +111,11 @@ interface LayoutParts {
   title: string;
   head: Html;
   account: Html;
+  /** Before the logo. */
+  start?: Html;
 }
 
-function layout({ title, head, account }: LayoutParts, body: Html): Html {
+function layout({ title, head, account, start }: LayoutParts, body: Html): Html {
   return html`<!doctype html>
     <html lang="en">
       <head>
@@ -92,8 +131,9 @@ function layout({ title, head, account }: LayoutParts, body: Html): Html {
       </head>
       <body class="bg-base-100 text-body text-base-content min-h-screen">
         <header
-          class="border-base-content flex flex-wrap items-center gap-x-8 border-b-2 px-4 py-2"
+          class="border-base-content flex flex-wrap items-center gap-x-2 border-b-2 px-4 py-2"
         >
+          ${start ?? ''}
           <a href="/" class="p-2">
             <img class="logo-light h-8 w-auto" src="/horizontal.svg" alt="SiteWomp" />
             <img class="logo-dark h-8 w-auto" src="/horizontal-reverse.svg" alt="SiteWomp" />
