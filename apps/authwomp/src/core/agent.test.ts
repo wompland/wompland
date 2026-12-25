@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { isAgentRedirect, parseAgentAddress, parseAgentDocument } from './agent.ts';
+import { isAgentAddress, isAgentRedirect, parseAgentDocument } from './agent.ts';
 import type { Client } from './client.ts';
 import type { ClientId } from './ids.ts';
 
@@ -42,10 +42,22 @@ describe('reading the document of an agent', () => {
 
 describe('the address of an agent', () => {
   it('is the full address of its document', () => {
-    assert.equal(parseAgentAddress(` ${ID} `), ID);
-    for (const text of ['', 'claude', 'https://claude.example', `${ID}#a`, 'http://a.example/b']) {
-      assert.throws(() => parseAgentAddress(text), text);
-    }
+    assert.equal(isAgentAddress(ID), true);
+    const refused = [
+      '',
+      'claude',
+      'https://claude.example',
+      'https://claude.example/',
+      ` ${ID}`,
+      `${ID}#a`,
+      `${ID}#`,
+      'https://ada@claude.example/client.json',
+      'https://claude.example/a/../client.json',
+      'https://claude.example/your account is locked',
+      'http://a.example/b',
+      'javascript:alert(1)',
+    ];
+    for (const text of refused) assert.equal(isAgentAddress(text), false, text);
   });
 });
 

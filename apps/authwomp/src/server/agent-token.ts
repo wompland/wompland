@@ -3,7 +3,6 @@ import type { User } from '../core/account.ts';
 import type { McpServer } from '../core/agent.ts';
 import { mcpServerAt } from '../core/agent.ts';
 import type { Client } from '../core/client.ts';
-import { allowedScopes } from '../core/client.ts';
 import { scopesForToken } from '../core/destinations.ts';
 import { OAuthError } from '../core/errors.ts';
 import type { AppDeps } from './app.ts';
@@ -71,7 +70,7 @@ function accessOf(
     destination: mcp.destination,
     kind: 'person',
     requested: undefined,
-    allowed: allowedScopes(agent, wompScopes),
+    allowed: wompScopes,
   });
   return { agent, user, mcp, scopes };
 }

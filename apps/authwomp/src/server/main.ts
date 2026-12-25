@@ -33,7 +33,7 @@ const store = new Store(config.databasePath);
 const signingKeys = await SigningKeys.open(store.signingKeys, Date.now);
 const outbound = outboundFetchFor(config);
 const clientDocuments = new ClientDocuments(store, outbound, Date.now);
-const agentDocuments = new AgentDocuments(store, outbound);
+const agentDocuments = new AgentDocuments(store, outbound, Date.now);
 const app = createApp({
   issuer: config.issuer,
   store,

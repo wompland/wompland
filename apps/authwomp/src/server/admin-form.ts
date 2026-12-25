@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { AppAccess } from '../core/access.ts';
+import { isAgent } from '../core/agent.ts';
 import { isSameName } from '../core/client-document.ts';
 import type { Client } from '../core/client.ts';
 import { InvalidClientError } from '../core/client.ts';
@@ -49,10 +50,15 @@ export function parseClientName(name: string): string {
   return name;
 }
 
-/** People trust an app by its name, so no app can take the name of another. */
+/**
+ * People trust an app by its name, so no app can take the name of another. An agent does not keep
+ * a name from an app, because anyone can publish an agent.
+ */
 export function assertNameIsFree(store: Store, name: string, client?: Client): void {
   if (name === client?.name) return;
-  const holder = store.clients.list().find((other) => isSameName(other.name, name));
+  const holder = store.clients
+    .list()
+    .find((other) => !isAgent(other) && isSameName(other.name, name));
   if (holder !== undefined && holder.id !== client?.id) {
     throw new InvalidClientError(`Another app is named ${holder.name}.`);
   }

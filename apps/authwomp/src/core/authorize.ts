@@ -2,7 +2,7 @@ import type { WompScope } from '@wompland/domain';
 import type { Scope } from './claims.ts';
 import { SCOPES } from './claims.ts';
 import type { McpServer } from './agent.ts';
-import { isAgent, isAgentAddress, isAgentRedirect, mcpServerAt } from './agent.ts';
+import { isAgent, isAgentRedirect, mcpServerAt } from './agent.ts';
 import type { Client } from './client.ts';
 import { allowedScopes, isRegisteredRedirect } from './client.ts';
 import { startsConnection } from './connection.ts';
@@ -69,7 +69,7 @@ export function parseAuthorizationRequest(
     throw fail('unsupported_response_type', 'Only response_type=code is supported.');
   }
   const asked = isAgent(trusted.client)
-    ? askedByAgent(params, trusted.client, clients)
+    ? askedByAgent(params, clients)
     : askedByWomp(params, trusted.client);
   if (params.get('code_challenge_method') !== 'S256') {
     throw fail('invalid_request', 'PKCE with code_challenge_method=S256 is required.');
@@ -124,17 +124,17 @@ function askedByWomp(params: URLSearchParams, client: Client): Asked {
 }
 
 /** An agent names one MCP server (RFC 8707), and gets nothing for any other womp. */
-function askedByAgent(params: URLSearchParams, agent: Client, clients: Client[]): Asked {
+function askedByAgent(params: URLSearchParams, clients: Client[]): Asked {
   const [address, second] = params.getAll('resource');
   const mcp = address === undefined ? undefined : mcpServerAt(address, clients);
   if (mcp === undefined || second !== undefined) {
     throw fail('invalid_target', 'Name the MCP server of one womp as the resource.');
   }
-  const wompScopes = allowedScopes(agent, personScopesIn(params.get('scope') ?? '')).filter(
+  const wompScopes = personScopesIn(params.get('scope') ?? '').filter(
     (scope) => meaningOf(scope).destination === mcp.destination,
   );
   if (wompScopes.length === 0) {
-    throw fail('invalid_scope', `An admin has not allowed ${agent.name} any of this.`);
+    throw fail('invalid_scope', `${mcp.womp.name} offers agents none of these scopes.`);
   }
   return { scopes: [], wompScopes, connects: true, mcp };
 }
@@ -151,7 +151,7 @@ function trustRedirect(
   client: Client | undefined,
 ): { client: Client; redirectUri: string } {
   if (client === undefined || params.getAll('client_id').length !== 1) {
-    throw new OAuthError('invalid_request', unknownClient(params.get('client_id') ?? ''));
+    throw new OAuthError('invalid_request', 'Unknown client.');
   }
   const redirectUris = params.getAll('redirect_uri');
   const redirectUri = redirectUris[0];
@@ -169,15 +169,6 @@ function isTrustedRedirect(client: Client, redirectUri: string): boolean {
   return isAgent(client)
     ? isAgentRedirect(client, redirectUri)
     : isRegisteredRedirect(client, redirectUri);
-}
-
-/**
- * An agent says who it is by an address, which an admin needs to add it. Anything else is left
- * out, because whoever made the link chose it.
- */
-function unknownClient(id: string): string {
-  if (!isAgentAddress(id)) return 'Unknown client.';
-  return `This app has not been added here. An admin can add it as an agent, by this address: ${id}`;
 }
 
 /** The known scopes requested, in a fixed order. Unknown scopes are ignored, as OAuth allows. */
