@@ -186,13 +186,14 @@ We looked at three other ways:
 **What this does not do:**
 
 - **A build can use the network freely.** A site may read its content from another service while it is
-  built, such as from a headless CMS. The cost is that a bad package can do harm from web01's address. A
+  built, such as from a headless CMS. The risk is that a bad package uses web01's address to do harm. A
   build can also reach private addresses, such as those of DigitalOcean's private network. No site needs
-  those, so a firewall on the server can block them.
-- **Nothing limits how many sites, builds or files one person has.** One person can keep the others
-  waiting, or fill the disk that all womps share.
-- **Nobody has to prove that a domain is theirs.** It matters only when a domain already points at web01
-  and someone else adds it first. An admin of the server can correct that.
+  those. Nothing blocks them yet, but a firewall on the server could.
+- **Nothing limits how many sites one person adds, how often they build, or how much they store.** One
+  person can keep the others waiting, or fill the disk that all womps share.
+- **Nobody has to prove that a domain is theirs.** It matters only when someone adds a domain before its
+  owner does. The owner then cannot add it, until someone with access to web01 corrects SiteWomp's
+  database.
 
 So SiteWomp is for people that the admins of WompLand trust, and not for everyone.
 
@@ -208,8 +209,9 @@ One port serves everything. The host name says what to answer:
 Every site has an address on `womp.land`, such as `bonnieshell.womp.land`. It can also have
 domains of its own. One of a site's addresses is the main one, and the others redirect
 to it. The person chooses which one that is. SiteWomp does not check who owns a domain, because it is
-only for [people that the admins trust](#one-build-cannot-reach-another-site). The redirect is a temporary one (302). Browsers remember a permanent one, which would send
-visitors in circles after the main address changed. Sites are on `womp.land` and not on `wompland.com`, so that the scripts of a site
+only for [people that the admins trust](#one-build-cannot-reach-another-site). The redirect is a
+temporary one (302). Browsers remember a permanent one, which would send visitors in circles after the
+main address changed. Sites are on `womp.land` and not on `wompland.com`, so that the scripts of a site
 never run on the domain where people sign in.
 
 `/about/` answers with `about/index.html`, and `/about` redirects to `/about/`. A path
