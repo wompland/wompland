@@ -185,11 +185,17 @@ We looked at three other ways:
 
 **What this does not do:**
 
-- A build can use the network freely.
-- Nothing limits how many builds one person starts, so one person can keep the others waiting.
-- Nobody has to prove that a domain is theirs.
+- **A build can use the network freely.** A site may read its content from another service while it is
+  built, such as from a headless CMS. The risk is that a bad package uses web01's address to do harm. A
+  build can also reach private addresses, such as those of DigitalOcean's private network. No site needs
+  those. Nothing blocks them yet, but a firewall on the server could.
+- **Nothing limits how many sites one person adds, how often they build, or how much they store.** One
+  person can keep the others waiting, or fill the disk that all womps share.
+- **Nobody has to prove that a domain is theirs.** It matters only when someone adds a domain before its
+  owner does. The owner then cannot add it, until someone with access to web01 corrects SiteWomp's
+  database.
 
-SiteWomp stays closed to people outside of WompLand's admins until these are solved.
+So SiteWomp is for people that the admins of WompLand trust, and not for everyone.
 
 ## Serving sites
 
@@ -202,9 +208,10 @@ One port serves everything. The host name says what to answer:
 
 Every site has an address on `womp.land`, such as `bonnieshell.womp.land`. It can also have
 domains of its own. One of a site's addresses is the main one, and the others redirect
-to it. The person chooses which one that is. SiteWomp does not check who owns a domain, because only admins
-can add a site. The redirect is a temporary one (302). Browsers remember a permanent one, which would send
-visitors in circles after the main address changed. Sites are on `womp.land` and not on `wompland.com`, so that the scripts of a site
+to it. The person chooses which one that is. SiteWomp does not check who owns a domain, because it is
+only for [people that the admins trust](#one-build-cannot-reach-another-site). The redirect is a
+temporary one (302). Browsers remember a permanent one, which would send visitors in circles after the
+main address changed. Sites are on `womp.land` and not on `wompland.com`, so that the scripts of a site
 never run on the domain where people sign in.
 
 `/about/` answers with `about/index.html`, and `/about` redirects to `/about/`. A path
@@ -387,18 +394,18 @@ and each has a form with its fields and its text. A site without collections is 
 
 ## What is left out
 
-| Left out                                    | Why                                                                                |
-| ------------------------------------------- | ---------------------------------------------------------------------------------- |
-| ActivityPub, comments, webmentions received | They need a live server. andrewshell.org stays on Geekity CMS, which has them      |
-| Micropub, IndieAuth                         | Geekity CMS has both, and they were not used                                       |
-| rssCloud pings, webmentions sent            | The first site has no feed. They would run after step 4, with `@wompland/rsscloud` |
-| Feed folders that serve `index.xml`         | The first site has no feed                                                         |
-| Netlify's config and plugins                | `wompland.json` says what SiteWomp needs                                           |
-| Incremental builds                          | They left pages out of date                                                        |
-| Builds started by a push to GitHub          | A save is the normal way to publish. **Update** covers the rest                    |
-| Uploading pictures                          | The stories have none. Add them with git and **Update**                            |
-| Drafts and previews                         | No site needs them yet                                                             |
-| Sites of other people                       | [Three things](#one-build-cannot-reach-another-site) are still missing             |
+| Left out                                    | Why                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| ActivityPub, comments, webmentions received | They need a live server. andrewshell.org stays on Geekity CMS, which has them        |
+| Micropub, IndieAuth                         | Geekity CMS has both, and they were not used                                         |
+| rssCloud pings, webmentions sent            | The first site has no feed. They would run after step 4, with `@wompland/rsscloud`   |
+| Feed folders that serve `index.xml`         | The first site has no feed                                                           |
+| Netlify's config and plugins                | `wompland.json` says what SiteWomp needs                                             |
+| Incremental builds                          | They left pages out of date                                                          |
+| Builds started by a push to GitHub          | A save is the normal way to publish. **Update** covers the rest                      |
+| Uploading pictures                          | The stories have none. Add them with git and **Update**                              |
+| Drafts and previews                         | No site needs them yet                                                               |
+| Limits per person, proof of a domain        | Only [people that the admins trust](#one-build-cannot-reach-another-site) have sites |
 
 ## Order of work
 

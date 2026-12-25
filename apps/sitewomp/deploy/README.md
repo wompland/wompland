@@ -57,8 +57,9 @@ Do this once, before the first deploy.
    any other block for `*.womp.land`. Then validate and reload as AuthWomp's README shows.
 
 6. **Add SiteWomp to AuthWomp.** At https://auth.wompland.com/admin, choose **Add an app**. Type the
-   name SiteWomp and the address `https://site.wompland.com`. Keep it open only to admins, until
-   [what is still missing](../ARCHITECTURE.md#one-build-cannot-reach-another-site) is there. Then choose **Approve**.
+   name SiteWomp and the address `https://site.wompland.com`. A new app is open
+   only to admins. Open it only to groups of people that you trust, because
+   [their builds run on your server](../ARCHITECTURE.md#one-build-cannot-reach-another-site). Then choose **Approve**.
 
 ## Adding a site
 
