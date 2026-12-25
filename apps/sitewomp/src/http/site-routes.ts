@@ -155,7 +155,7 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
     withSite((c, site) => {
       if (site.savedAt === 0) {
         void publisher
-          .startFromStarter(site.name, site.ownerName ?? 'SiteWomp')
+          .startFromStarter(site.name)
           .catch((error: unknown) => log.error(`${site.name} could not be started`, error));
       }
       return backToSite(c, site);

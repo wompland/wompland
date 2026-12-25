@@ -1,5 +1,5 @@
 import type { FilePath } from './file-path.ts';
-import { CONFIG_FILE } from './site-config.ts';
+import { CONFIG_FILE, USUAL_OUTPUT } from './site-config.ts';
 import { WorkspaceFiles } from './workspace-files.ts';
 
 /** A finished site that an empty repository can start from. */
@@ -16,11 +16,11 @@ export const MDWEB: Starter = {
   commit: 'f17e08992e4d8aaedfc550009410dd80ba96068a',
 };
 
-const CONFIG = { build: 'npm run build', output: '_site' };
+const CONFIG = { build: 'npm run build', output: USUAL_OUTPUT };
 const SETTINGS = 'content/_data/site.json' as FilePath;
 
-/** Tells SiteWomp how to build the files of the starter, and the files where the site is. */
-export async function settleIn(root: string, address: string): Promise<void> {
+/** Tells SiteWomp how to build 11ty-mdweb, and tells 11ty-mdweb where the site is. */
+export async function configureStarter(root: string, address: string): Promise<void> {
   const files = new WorkspaceFiles(root);
   await files.write(CONFIG_FILE as FilePath, asJson(CONFIG));
   const { text = '{}' } = await files.read(SETTINGS);

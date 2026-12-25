@@ -10,7 +10,7 @@ import type { Releases } from './releases.ts';
 import { outputOf, readSiteConfig, USUAL_OUTPUT } from './site-config.ts';
 import { SiteProblem } from './site-problem.ts';
 import type { ReleaseId, Site, SiteName } from './site.ts';
-import { settleIn, type Starter } from './starter.ts';
+import { configureStarter, type Starter } from './starter.ts';
 import { Turns } from './turns.ts';
 
 const POLL_MS = 100;
@@ -96,8 +96,11 @@ export class Publisher {
   }
 
   /** Gives a site whose repository is empty the files of the starter, and publishes them. */
-  async startFromStarter(name: SiteName, author: string): Promise<void> {
-    await this.#whileUpdating(name, () => this.#fill(name, author));
+  async startFromStarter(name: SiteName): Promise<void> {
+    await this.#whileUpdating(name, async () => {
+      await this.#pushStarter(name);
+      await this.#bringIn(name);
+    });
   }
 
   /** Shows an earlier release. The files of the site stay as they are. */
@@ -230,17 +233,13 @@ export class Publisher {
     }
   }
 
-  async #fill(name: SiteName, author: string): Promise<void> {
+  async #pushStarter(name: SiteName): Promise<void> {
     const { sites, gitOf, starter, live } = this.#deps;
     const site = sites.get(name);
     if (site === undefined) return;
-    await this.#take(name, async () => {
-      await gitOf(site).startFrom(starter);
-      // Before the files change, so that a crash still leads to a build.
-      sites.markSaved(name, author);
-      await settleIn(await this.#workspaceOf(site), live.ownAddressOf(name));
-      sites.markSaved(name, author);
-    });
+    const configure = async () =>
+      configureStarter(await this.#workspaceOf(site), live.ownAddressOf(name));
+    await this.#take(name, () => gitOf(site).pushStarter(starter, USUAL_OUTPUT, configure));
   }
 
   async #bringIn(name: SiteName): Promise<void> {

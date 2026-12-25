@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { log } from '@wompland/telemetry';
 
 import { parseFilePath, type FilePath } from './file-path.ts';
 import { SiteProblem } from './site-problem.ts';
@@ -62,9 +63,10 @@ export class SiteGit {
     if (!(await this.hasFiles())) await this.#prepare();
     const branch = await this.#remoteBranch();
     if (branch === undefined) {
-      // A site that started from a starter was not pushed yet.
-      if (await this.hasFiles()) return;
-      throw new SiteProblem(NO_COMMITS);
+      if (!(await this.hasFiles())) throw new SiteProblem(NO_COMMITS);
+      // Someone emptied the repository, so what is here has to go there again.
+      await this.#git('update-ref', '-d', tracking(await this.#branch()));
+      return;
     }
     await this.#follow(branch);
     await this.#git('fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${tracking(branch)}`);
@@ -83,16 +85,30 @@ export class SiteGit {
     return !(await this.#isAncestor('HEAD', tracking(await this.#branch())));
   }
 
-  /** Fills an empty repository with the files of `starter`, as its first commit. */
-  async startFrom({ name, repository, commit }: Starter): Promise<void> {
+  /**
+   * Pushes the files of `starter` to an empty repository, as its first commit. They come back as those
+   * of any other repository do, so nothing is here before the repository has it. `configure` changes
+   * the files before that.
+   */
+  async pushStarter(
+    { name, repository, commit }: Starter,
+    ignored: string,
+    configure: () => Promise<void>,
+  ): Promise<void> {
     await this.#prepare();
     if ((await this.hasFiles()) || (await this.#remoteBranch()) !== undefined) {
       throw new SiteProblem('The repository is not empty any more. Get its files instead.');
     }
-    await this.#git('symbolic-ref', 'HEAD', 'refs/heads/main');
-    await this.#git('fetch', '--no-tags', '--depth', '1', repository, commit);
-    const first = await this.#read('commit-tree', `${commit}^{tree}`, '-m', `Start from ${name}`);
-    await this.#git('reset', '--hard', first);
+    await this.#git('fetch', '--no-tags', '--depth', '1', repository, commit).catch((cause) => {
+      log.error(`${name} could not be fetched`, cause);
+      throw new SiteProblem(`SiteWomp could not get ${name}. Get the files to try again.`);
+    });
+    await this.#git('read-tree', '--reset', '-u', commit);
+    await configure();
+    await this.#stage(ignored);
+    const files = await this.#read('write-tree');
+    const first = await this.#read('commit-tree', files, '-m', `Start from ${name}`);
+    await this.#git('push', 'origin', `${first}:refs/heads/main`);
   }
 
   /**

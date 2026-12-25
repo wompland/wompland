@@ -223,9 +223,9 @@ export class Lab {
     process.once('exit', () => rmSync(this.root, { recursive: true, force: true }));
   }
 
-  /** Adds a site of Ada's whose repository is `laptop`'s, and waits until its files are here. */
-  async add(laptop: Laptop, name = BLOG): Promise<void> {
-    this.sites.add({ name, owner: personIdOf('ada'), remote: laptop.remote });
+  /** Adds a site of Ada's with the repository `remote`, and waits until its files are here. */
+  async add({ remote }: Pick<Laptop, 'remote'>, name = BLOG): Promise<void> {
+    this.sites.add({ name, owner: personIdOf('ada'), remote });
     mkdirSync(join(this.root, 'data', 'keys'), { recursive: true });
     writeFileSync(`${this.folders.key(name)}.pub`, 'ssh-ed25519 AAAA\n');
     await this.publisher.update(name);
