@@ -10,6 +10,7 @@ import { log } from '@wompland/telemetry';
 import { realFolderIn } from '../folders.ts';
 import type { BuildOrder, BuildResult } from './build-order.ts';
 import { buildResultSchema } from './build-order.ts';
+import type { BuildJob } from './build-worker.ts';
 import { LogTail } from './log-tail.ts';
 import { endEverythingElse } from './run-command.ts';
 
@@ -62,7 +63,7 @@ export class IsolatedBuilds {
       // The folder itself comes first, so that #closeAll sees what was left half handed over.
       await lchown(folder, BUILD_USER, BUILD_USER);
       await giveTo(BUILD_USER, folder);
-      return await runWorker(order, this.#workspaceDir);
+      return await runWorker({ order, workspaceDir: this.#workspaceDir });
     } finally {
       await this.#tidy();
     }
@@ -114,12 +115,12 @@ async function endAllProcesses(): Promise<void> {
 }
 
 /** The worker is as much in the hands of the site as its build is, so its answer is not trusted. */
-async function runWorker(order: BuildOrder, workspaceDir: string): Promise<BuildResult> {
+async function runWorker(job: BuildJob): Promise<BuildResult> {
   const worker = spawn(process.execPath, [WORKER], {
     uid: BUILD_USER,
     gid: BUILD_USER,
     cwd: '/',
-    env: { PATH: process.env.PATH, HOME, SITEWOMP_WORKSPACE: workspaceDir },
+    env: { PATH: process.env.PATH, HOME },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
   let answer = '';
@@ -130,7 +131,7 @@ async function runWorker(order: BuildOrder, workspaceDir: string): Promise<Build
   worker.stderr.setEncoding('utf8').on('data', (text: string) => errors.add(text));
   // A worker that ends early does not read its order.
   worker.stdin.on('error', () => undefined);
-  worker.stdin.end(JSON.stringify(order));
+  worker.stdin.end(JSON.stringify(job));
   const closed = once(worker, 'close');
   const timer = setTimeout(endEverythingElse, TIMEOUT_MS);
   await once(worker, 'exit');
@@ -139,7 +140,7 @@ async function runWorker(order: BuildOrder, workspaceDir: string): Promise<Build
   await closed;
   const result = parseResult(answer);
   if (result !== undefined) return result;
-  log.warn(`The build of ${order.site} ended without an answer. ${errors.toString()}`);
+  log.warn(`The build of ${job.order.site} ended without an answer. ${errors.toString()}`);
   return { works: false, log: 'The build was stopped. It may need too much memory.' };
 }
 
