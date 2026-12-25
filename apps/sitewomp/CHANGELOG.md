@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.3.0](https://github.com/wompland/wompland/compare/sitewomp-v1.2.0...sitewomp-v1.3.0) (2026-12-25)
+
+
+### Features
+
+* **sitewomp:** edit the content of a site in the admin ([4595172](https://github.com/wompland/wompland/commit/45951721e5fefcdb07e480c4b93bcc86b7cb3677))
+* **sitewomp:** edit the content of a site in the admin ([39e8329](https://github.com/wompland/wompland/commit/39e8329349fc2b84ebadfc094056667a8097ca2c))
+* **sitewomp:** keep the build of one site away from every other site ([ad2e6f0](https://github.com/wompland/wompland/commit/ad2e6f050d80dec14c50901f8ce68a7fd4dd22c7))
+* **sitewomp:** keep the build of one site away from every other site ([22e7dc0](https://github.com/wompland/wompland/commit/22e7dc0a7304fc4c897bd3b6f09d667e4cfbe7d4))
+
+
+### Bug Fixes
+
+* **sitewomp:** keep the file names of entries short enough for a disk ([730f0ef](https://github.com/wompland/wompland/commit/730f0ef74272b1fbf6c3db941543f8fc08c081d3))
+* **sitewomp:** take a site back whatever its build leaves ([6af88e7](https://github.com/wompland/wompland/commit/6af88e7eb3dbd5d74c31527d81dbbda682506cdd))
+
 ## [1.2.0](https://github.com/wompland/wompland/compare/sitewomp-v1.1.0...sitewomp-v1.2.0) (2026-12-25)
 
 
