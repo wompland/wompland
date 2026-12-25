@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.5.0](https://github.com/wompland/wompland/compare/sitewomp-v1.4.0...sitewomp-v1.5.0) (2026-12-25)
+
+
+### Features
+
+* **sitewomp:** find media, and see where a file is used ([899ca45](https://github.com/wompland/wompland/commit/899ca45a72fb3e72feb1be84a242c931e984d4d1))
+* **sitewomp:** make the editor and the settings easier to scan ([d9857d7](https://github.com/wompland/wompland/commit/d9857d7e1cac40c7127e7f0b3d905b630d594e05))
+* **sitewomp:** searchable media, and an editor that is easier to scan ([7441622](https://github.com/wompland/wompland/commit/7441622164401917c21284bb340b7890762b16bd))
+
+
+### Bug Fixes
+
+* **sitewomp:** compare the addresses of a site without much memory or time ([6229fae](https://github.com/wompland/wompland/commit/6229fae052fc077e0e1dc3c364029d18d0e478e4))
+* **sitewomp:** find a use of a file however its address is written ([99485a6](https://github.com/wompland/wompland/commit/99485a630b5d70a4016d7ad4342c42ab3eac50ba))
+* **sitewomp:** keep one site from using up the memory of the server ([db11d88](https://github.com/wompland/wompland/commit/db11d88e946d4338889a4b8a9f51e57ed04ed8ad))
+* **sitewomp:** let no save wait for the slow connection of another one ([de33e96](https://github.com/wompland/wompland/commit/de33e968693a2e24f677ccfe5bdd3d07d9dcedb4))
+* **sitewomp:** list entries without keeping all of them in memory ([662726f](https://github.com/wompland/wompland/commit/662726f6e420f0c715c6ea10bfe76e9add0050e7))
+* **sitewomp:** list entries without keeping all of them in memory ([308c886](https://github.com/wompland/wompland/commit/308c8869a4cdbcbb760ba8a8ce68a9db2896b082))
+* **sitewomp:** save the right form with the keys, and miss no use of a file ([29025e6](https://github.com/wompland/wompland/commit/29025e66586222e5b7f0f8ab2e16ed2c45072ca4))
+
 ## [1.4.0](https://github.com/wompland/wompland/compare/sitewomp-v1.3.1...sitewomp-v1.4.0) (2026-12-25)
 
 
