@@ -136,7 +136,7 @@ html {
 }
 
 /* Only a choice has choices. */
-[data-row]:has([name='field.type']):not(:has([value='choice']:checked)) [name='field.options'] {
+[data-row]:has([name='field.type']):not(:has([value='choice']:checked)) .for-choice {
   display: none;
 }
 

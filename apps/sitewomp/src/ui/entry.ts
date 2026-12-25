@@ -32,6 +32,7 @@ import {
   type ShownSite,
 } from './admin.ts';
 import { entryPath } from './collection.ts';
+import { disclosure } from './disclosure.ts';
 import { statusBadge, type EntryStatus } from './entry-summary.ts';
 import { fieldInput } from './field-input.ts';
 import { pageHeading } from './heading.ts';
@@ -140,6 +141,10 @@ export function entryPage(shown: ShownSite, entry: ShownEntry): Html {
           class="border-base-content bg-base-100 sticky bottom-0 z-10 order-last flex flex-wrap gap-3 border-2 p-4 xl:static xl:order-none"
         >
           ${saveButtons(entry)}
+          <p class="text-label hidden w-full text-(--muted) xl:block">
+            <kbd class="kbd kbd-sm text-label border-b-2">⌘S</kbd> or
+            <kbd class="kbd kbd-sm text-label border-b-2">Ctrl+S</kbd> saves.
+          </p>
         </div>
         ${details(entry)}
       </form>
@@ -169,15 +174,15 @@ function whyNotSaved({ problem, replaces }: NotSaved): Html {
         This changed after you opened it, so your text is not saved yet.
       </p>
       <p>Your text is below. Save it again to replace the other version.</p>
-      <details class="mt-3">
-        <summary class="cursor-pointer">Show the other version</summary>
-        ${['title', 'name'].map((name) => {
-          const text = textOf(replaces.data[name]);
-          return text === '' ? '' : html`<p class="mt-3 font-bold">${text}</p>`;
-        })}
-        <pre class="mt-3 max-h-96 overflow-auto font-sans whitespace-pre-wrap">
-${replaces.body}</pre>
-      </details>`,
+      ${disclosure(
+        { title: 'Show the other version', isQuiet: true, style: 'mt-3' },
+        html`${['title', 'name'].map((name) => {
+            const text = textOf(replaces.data[name]);
+            return text === '' ? '' : html`<p class="mt-3 font-bold">${text}</p>`;
+          })}
+          <pre class="mt-3 max-h-96 overflow-auto font-sans whitespace-pre-wrap">
+${replaces.body}</pre>`,
+      )}`,
   );
 }
 
@@ -251,11 +256,14 @@ function citedPage(data: EntryContent['data'], kind: PostKind): Html {
       </button>
     </div>
     <p class="text-small mt-2 text-(--muted)" role="status" data-cite-status></p>
-    <details class="mt-2" data-cite-details>
-      <summary class="text-small cursor-pointer">
-        What readers see about it<b class="ml-2" data-cite-name>${cite.name}</b>
-      </summary>
-      <div class="mt-3 grid gap-4 sm:grid-cols-2">
+    ${disclosure(
+      {
+        title: html`What readers see about it <b class="ml-1" data-cite-name>${cite.name}</b>`,
+        isQuiet: true,
+        style: 'mt-2',
+        marks: 'data-cite-details',
+      },
+      html`<div class="grid gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">${line('name', 'Title', cite.name)}</div>
         ${line('author', 'Who wrote it', cite.author)}
         ${line('author-url', 'Their page', cite.authorUrl)} ${line('site', 'Site', cite.site)}
@@ -265,34 +273,34 @@ function citedPage(data: EntryContent['data'], kind: PostKind): Html {
           <textarea class="textarea field-sizing-content w-full" name="cite-text">
 ${cite.text}</textarea>
         </label>
-      </div>
-    </details>
+      </div>`,
+    )}
   </fieldset>`;
 }
 
 function photos({ media }: ShownSite, all: Photo[], kind: PostKind): Html {
   const rows = all.length === 0 ? [{ url: '', alt: '' }] : all;
   const isOpen = all.length > 0 || kind.id === 'photo';
-  return html`<details class="photos mb-6" ${isOpen ? 'open' : ''} data-photos>
-    <summary class="caps-label cursor-pointer">Pictures</summary>
-    <ul class="mt-3 grid gap-4" data-rows>
-      ${rows.map(photoRow)}
-    </ul>
-    <div class="mt-3 flex flex-wrap gap-3">
-      ${
-        media
-          ? html`<button
-              class="btn btn-sm btn-outline border-base-content"
-              type="button"
-              data-add-photos
-              hidden
-            >
-              ${icon('photo', 'h-4 w-4')} Add pictures
-            </button>`
-          : ''
-      }
-    </div>
-  </details>`;
+  return disclosure(
+    { title: 'Pictures', isOpen, style: 'mb-6', marks: 'data-photos' },
+    html`<ul class="grid gap-4" data-rows>
+        ${rows.map(photoRow)}
+      </ul>
+      <div class="mt-3 flex flex-wrap gap-3">
+        ${
+          media
+            ? html`<button
+                class="btn btn-sm btn-outline border-base-content"
+                type="button"
+                data-add-photos
+                hidden
+              >
+                ${icon('photo', 'h-4 w-4')} Add pictures
+              </button>`
+            : ''
+        }
+      </div>`,
+  );
 }
 
 const photoRow = ({ url, alt }: Photo) =>
@@ -390,18 +398,17 @@ function details(entry: ShownEntry): Html {
           </label>`
         : ''
     }
-    ${(Object.keys(GROUP_LABELS) as (keyof typeof GROUP_LABELS)[]).map((group) => {
-      const inputs = inGroup(group);
-      const isAddress = group === 'address' && saved === undefined && isKnown;
-      if (inputs.length === 0 && !isAddress) return '';
-      return html`<details
-        class="border-base-content border-t-2 py-3"
-        ${group === 'tags' ? 'open' : ''}
-      >
-        <summary class="cursor-pointer font-bold">${GROUP_LABELS[group]}</summary>
-        <div class="pt-4">${isAddress ? newAddress : ''} ${inputs}</div>
-      </details>`;
-    })}
+    <div class="join join-vertical w-full">
+      ${(Object.keys(GROUP_LABELS) as (keyof typeof GROUP_LABELS)[]).map((group) => {
+        const inputs = inGroup(group);
+        const isAddress = group === 'address' && saved === undefined && isKnown;
+        if (inputs.length === 0 && !isAddress) return '';
+        return disclosure(
+          { title: GROUP_LABELS[group], isOpen: group === 'tags', style: 'join-item' },
+          html`${isAddress ? newAddress : ''} ${inputs}`,
+        );
+      })}
+    </div>
   </aside>`;
 }
 
@@ -451,11 +458,13 @@ function datalists(known: Record<string, string[]>): Html {
 
 function deletion({ collection }: ShownEntry, path: string, version: string): Html {
   const hasTrash = collection.type !== 'custom';
-  return html`<details class="mt-10">
-    <summary class="text-small cursor-pointer text-(--muted)">
-      ${hasTrash ? 'Move to the trash' : 'Delete this entry'}
-    </summary>
-    <form class="mt-3" method="post" action="${path}/delete">
+  return disclosure(
+    {
+      title: hasTrash ? 'Move to the trash' : 'Delete this entry',
+      isQuiet: true,
+      style: 'mt-10 max-w-md',
+    },
+    html`<form method="post" action="${path}/delete">
       <input type="hidden" name="version" value="${version}" />
       <p class="text-small mb-3">
         Its page goes away.
@@ -464,6 +473,6 @@ function deletion({ collection }: ShownEntry, path: string, version: string): Ht
       <button class="btn btn-sm btn-outline border-base-content" type="submit">
         ${hasTrash ? 'Move to the trash' : 'Delete entry'}
       </button>
-    </form>
-  </details>`;
+    </form>`,
+  );
 }

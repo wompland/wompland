@@ -27,6 +27,29 @@ export function guardForms(): void {
   });
 }
 
+/** Saves as other editors do. It does what the first button does, so that it never publishes a draft. */
+export function saveWithKeys(): void {
+  const forms = '[data-entry], [data-guarded]';
+  /** The one that the person changed last. A page can have two, and the focus can be outside both. */
+  let changed: Element | null = null;
+  document.addEventListener('input', ({ target }) => {
+    changed = (target as Element).closest(forms) ?? changed;
+  });
+  document.addEventListener('keydown', (event) => {
+    const { key, metaKey, ctrlKey, shiftKey, altKey, repeat } = event;
+    // Chrome sends one without a key when a person picks something that it filled in.
+    if (key?.toLowerCase() !== 's' || !(metaKey || ctrlKey) || shiftKey || altKey) return;
+    const focused = document.activeElement as HTMLElement | null;
+    const form = focused?.closest(forms) ?? changed ?? find(forms);
+    if (form === null) return;
+    event.preventDefault();
+    if (repeat || find('dialog[open]') !== null) return;
+    // An input that takes its text when the person leaves it would lose what they just typed.
+    focused?.blur();
+    form.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
+  });
+}
+
 /** Lists of rows in a form, such as the links of a menu. */
 export function startRows(): void {
   const showRemove = () => {

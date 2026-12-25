@@ -42,10 +42,14 @@ export class MediaLibrary {
   }
 
   /** Sends files together where they fit, so that the site is built once for them. */
-  async add(files: File[]): Promise<LibraryFile[]> {
+  async add(files: File[], say: (progress: string) => void): Promise<LibraryFile[]> {
     const ready: File[] = [];
     // One at a time, because a phone has little memory for photos.
-    for (const file of files) ready.push(await readyToSend(file));
+    for (const file of files) {
+      say(files.length === 1 ? 'Sending…' : `Preparing ${ready.length + 1} of ${files.length}…`);
+      ready.push(await readyToSend(file));
+    }
+    say('Sending…');
     const added: LibraryFile[] = [];
     for (const batch of batchesOf(ready)) added.push(...(await this.#send(batch)));
     return added;
@@ -98,10 +102,10 @@ export class MediaLibrary {
         resolve(chosen);
       });
       input.addEventListener('change', () => {
-        status.textContent = 'Sending…';
         const files = [...(input.files ?? [])];
         input.disabled = true;
-        this.add(files).then(finish, (error: Error) => {
+        const say = (progress: string) => (status.textContent = progress);
+        this.add(files, say).then(finish, (error: Error) => {
           status.textContent = error.message;
           input.disabled = false;
         });
@@ -207,18 +211,20 @@ export function startMediaPage(): void {
     copy.addEventListener('click', () => {
       void navigator.clipboard.writeText(copy.dataset.copy ?? '').then(() => {
         copy.textContent = 'Copied';
+        if (copy.nextElementSibling) copy.nextElementSibling.textContent = 'Copied';
       });
     });
   }
   const upload = form?.querySelector<HTMLButtonElement>('button[type=submit]');
   if (!form || !input || !status || !upload) return;
-  status.textContent = 'Photos get smaller here, and lose the place where they were taken.';
+  status.textContent =
+    'You can also drop files here. Photos get smaller, and lose the place where they were taken.';
   const send = async () => {
     upload.disabled = true;
-    status.textContent = 'Sending…';
     try {
-      await new MediaLibrary({ media: form.action }).add([...(input.files ?? [])]);
-      location.reload();
+      const library = new MediaLibrary({ media: form.action });
+      await library.add([...(input.files ?? [])], (progress) => (status.textContent = progress));
+      location.assign(form.action);
     } catch (error) {
       status.textContent = (error as Error).message;
       upload.disabled = false;
@@ -227,5 +233,30 @@ export function startMediaPage(): void {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     void send();
+  });
+  takeDropped(form, (files) => {
+    if (upload.disabled) return;
+    input.files = files;
+    void send();
+  });
+}
+
+/** Files that a person drags to the form are sent at once. */
+function takeDropped(form: HTMLFormElement, take: (files: FileList) => void): void {
+  const hasFiles = ({ dataTransfer }: DragEvent) => dataTransfer?.types.includes('Files') ?? false;
+  form.addEventListener('dragover', (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    form.toggleAttribute('data-dropping', true);
+  });
+  form.addEventListener('dragleave', (event) => {
+    if (!form.contains(event.relatedTarget as Node | null)) form.removeAttribute('data-dropping');
+  });
+  form.addEventListener('drop', (event) => {
+    form.removeAttribute('data-dropping');
+    const files = event.dataTransfer?.files;
+    if (!files?.length) return;
+    event.preventDefault();
+    take(files);
   });
 }

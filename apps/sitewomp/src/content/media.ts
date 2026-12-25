@@ -11,6 +11,7 @@ import type { Site } from '../site.ts';
 import { WorkspaceFiles } from '../workspace-files.ts';
 import { fileNameFor } from './collections.ts';
 import type { ContentFiles } from './content-files.ts';
+import type { EntryContent } from './entry-text.ts';
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
@@ -111,9 +112,38 @@ const typeOf = (path: string) => MEDIA_TYPES[extname(path).toLowerCase()];
 
 export const isPicture = (path: string) => typeOf(path)?.startsWith('image/') ?? false;
 
+/** Whether an entry names a file, in its text or in the lines at its top. */
+export function isNamedIn({ data, body }: EntryContent, file: MediaFile, media: Media): boolean {
+  const address = media.address + file.path.slice(media.folder.length + 1);
+  return [body, ...textsIn(data)].some((text) => withoutEscapes(text).includes(address));
+}
+
+/** Every name and text in a value, once. YAML can have one value in many places. */
+function textsIn(value: unknown, seen = new Set<unknown>()): string[] {
+  if (typeof value === 'string') return [value];
+  if (typeof value !== 'object' || value === null || seen.has(value)) return [];
+  seen.add(value);
+  return Object.entries(value)
+    .flat()
+    .flatMap((part) => textsIn(part, seen));
+}
+
+/** An address can be written in many ways, such as with a space as it is, as `%20`, or with `\(` in Markdown. */
+const withoutEscapes = (text: string) =>
+  text.replace(/\\([!-/:-@[-`{-~])/g, '$1').replace(/(?:%[0-9a-f]{2})+/gi, (bytes) => {
+    try {
+      return decodeURIComponent(bytes);
+    } catch {
+      return bytes;
+    }
+  });
+
+/** A path as a part of an address. */
+export const inAddress = (path: string) => path.split('/').map(encodeURIComponent).join('/');
+
 function addressOf({ folder, address }: Media, path: string): string {
   const name = path.slice(folder.length + 1);
-  return address + name.split('/').map(encodeURIComponent).join('/');
+  return address + inAddress(name);
 }
 
 function refuse({ name, content }: Upload): void {

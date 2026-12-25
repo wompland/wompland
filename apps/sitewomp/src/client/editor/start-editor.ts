@@ -53,10 +53,9 @@ function startEditor(holder: HTMLElement): void {
       } else line.close();
     },
     onFiles: (files) => {
-      line.say(
-        library === undefined ? 'This site does not say where its pictures go.' : 'Sending…',
-      );
-      library?.add(files).then(
+      if (library === undefined) return line.say('This site does not say where its pictures go.');
+      const say = (progress: string) => line.say(progress);
+      library.add(files, say).then(
         (added) => {
           line.close();
           addPictures(added);

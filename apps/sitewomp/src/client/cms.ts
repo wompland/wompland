@@ -1,5 +1,5 @@
 import { startEntryForm } from './entry-form.ts';
-import { guardForms, startComposer, startRows, submitOnChoice } from './forms.ts';
+import { guardForms, saveWithKeys, startComposer, startRows, submitOnChoice } from './forms.ts';
 import { followLiveStatus } from './live-status.ts';
 import { startMediaPage } from './media-library.ts';
 
@@ -9,4 +9,5 @@ startRows();
 startComposer();
 submitOnChoice();
 guardForms();
+saveWithKeys();
 void followLiveStatus();
