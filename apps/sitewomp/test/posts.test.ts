@@ -346,6 +346,13 @@ describe('the media of a site', () => {
   it('refuses more than its memory can take', async () => {
     const many = Object.fromEntries(Array.from({ length: 60 }, (_, at) => [`${at}.png`, PIXEL]));
     assert.match(await (await upload(many)).text(), /50 files/);
+    const { headers } = await encoded(new FormData());
+    const form = 'application/x-www-form-urlencoded';
+    for (const type of [`${form}; boundary=z`, `multipart/form-data; boundary=z, ${form}`]) {
+      const sent = { method: 'POST', headers: { ...headers, 'content-type': type }, body: 'a&a' };
+      const answer = await lab.visit(`https://site.example${SITE}/media`, sent);
+      assert.match(await answer.text(), /no files in it/);
+    }
     const unknown = await lab.submit(`${SITE}/media`, new FormData());
     assert.equal(unknown.status, 413);
     const answer = await upload({ 'large.jpg': Buffer.alloc(26 * 1024 * 1024) });

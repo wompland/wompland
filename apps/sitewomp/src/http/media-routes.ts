@@ -162,7 +162,8 @@ async function uploadsIn(c: PersonContext): Promise<Upload[]> {
 
 /** Each part of a form takes memory and time, however small it is, so this looks before anything reads them. */
 function refuseManyParts(content: Buffer, type: string): void {
-  const [, boundary] = /^multipart\/form-data;\s*boundary="?([^";]+)"?$/i.exec(type) ?? [];
+  // Only as browsers write it. What reads the form understands more, such as a second type after a comma.
+  const [, boundary] = /^multipart\/form-data;\s*boundary="?([^";,\\]+)"?$/i.exec(type) ?? [];
   if (boundary === undefined) throw new SiteProblem('There are no files in it.');
   let at = -1;
   for (let count = 0; (at = content.indexOf(`--${boundary}`, at + 1)) >= 0; count++) {
