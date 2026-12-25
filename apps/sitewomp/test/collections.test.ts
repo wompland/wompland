@@ -38,8 +38,8 @@ const versionOn = (page: string) => /name="version"\s+value="([^"]+)"/.exec(page
 /** What the browser sends after a person opened the entry and changed something. */
 const formOf = async (path: string, changes: Record<string, string>) => {
   const page = await pageAt(path);
-  const [, title = ''] = /name="field-title"\s+value="([^"]*)"/.exec(page) ?? [];
-  const [, body = ''] = /<textarea[^>]*>\n([^<]*)<\/textarea>/.exec(page) ?? [];
+  const [, title = ''] = /name="field-title"[^>]*>\n([^<]*)<\/textarea>/.exec(page) ?? [];
+  const [, body = ''] = /name="body"[^>]*>\n([^<]*)<\/textarea>/.exec(page) ?? [];
   return { version: versionOn(page), 'field-title': title, body, ...changes };
 };
 
@@ -94,9 +94,9 @@ describe('an entry', () => {
 
   it('says that it goes live until it is', async () => {
     await lab.submit(ENTRY, await formOf(ENTRY, { 'field-title': 'Dreams' }));
-    assert.match(await pageAt(ENTRY), /data-waiting="true"[\s\S]*Putting the site live/);
+    assert.match(await pageAt(ENTRY), /data-state="busy"[\s\S]*Going live…/);
     await lab.settled();
-    assert.match(await pageAt(ENTRY), /took \d+\.\d seconds to go live/);
+    assert.match(await pageAt(ENTRY), /data-state="live"[\s\S]*Live in \d+\.\d seconds/);
   });
 
   it('is not built again when nothing changed', async () => {
@@ -171,15 +171,15 @@ describe('an entry', () => {
   it('shows its text as text', async () => {
     lab.write({ 'story/code.md': "---\ntitle: '\"><b>'\n---\n</textarea><script>\n" });
     const page = await pageAt(`${STORIES}/entries/code`);
-    assert.match(page, /value="&quot;&gt;&lt;b&gt;"/);
+    assert.match(page, /name="field-title"[^>]*>\n&quot;&gt;&lt;b&gt;<\/textarea>/);
     assert.match(page, /&lt;\/textarea&gt;&lt;script&gt;<\/textarea>/);
   });
 
-  it('that cannot be changed here says why', async () => {
+  it('with something in a field that the form cannot show opens, and says so', async () => {
     lab.write({ 'story/odd.md': '---\ntitle: [a, b]\n---\n' });
     const answer = await lab.open(`${STORIES}/entries/odd`);
-    assert.equal(answer.status, 409);
-    assert.match(await answer.text(), /odd\.md cannot be opened\. Its title is not a line of text/);
+    assert.equal(answer.status, 200);
+    assert.match(await answer.text(), /has something in the file that cannot be changed here/);
   });
 
   it('keeps a field that the form did not have', async () => {

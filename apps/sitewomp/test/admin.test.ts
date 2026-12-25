@@ -67,7 +67,10 @@ describe('the admin', () => {
 
   it('builds a site, and says so until that is done', async () => {
     lab.write({ 'page.txt': 'built from the admin' });
-    assert.equal((await lab.submit('/sites/blog/build')).headers.get('location'), '/sites/blog');
+    assert.equal(
+      (await lab.submit('/sites/blog/build')).headers.get('location'),
+      '/sites/blog/hosting',
+    );
     assert.match(await (await lab.open('/')).text(), /data-waiting="true"[\s\S]*Working…/);
     assert.match(
       await (await lab.open('/sites/blog')).text(),

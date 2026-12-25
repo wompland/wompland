@@ -20,9 +20,13 @@ export default defineConfig({
         styles: 'src/client/styles.css',
         'app-menu': 'src/client/app-menu.ts',
         waiting: 'src/client/waiting.ts',
+        cms: 'src/client/cms.ts',
+        editor: 'src/client/editor/editor.ts',
       },
       output: {
         entryFileNames: 'assets/[name].js',
+        // Its name changes with its content, because a page names only the files above with a version.
+        chunkFileNames: 'assets/[name]-[hash].js',
         assetFileNames: 'assets/[name][extname]',
       },
     },

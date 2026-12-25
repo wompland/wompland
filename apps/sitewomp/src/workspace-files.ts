@@ -65,10 +65,16 @@ export class WorkspaceFiles {
     return { version: await hashOfFile(location), size, text };
   }
 
-  async write(path: FilePath, text: string): Promise<void> {
+  /** The whole file, whatever is in it. Undefined when there is none. */
+  async bytes(path: FilePath): Promise<Buffer | undefined> {
+    const size = await this.sizeOf(path);
+    return size === undefined ? undefined : readFile(join(this.#root, path));
+  }
+
+  async write(path: FilePath, content: string | Uint8Array): Promise<void> {
     const location = join(this.#root, path);
     await mkdir(dirname(location), { recursive: true });
-    await writeFile(location, text);
+    await writeFile(location, content);
   }
 
   /** Deletes the folders too that this leaves empty, as git does. */

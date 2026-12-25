@@ -20,7 +20,7 @@ export interface Save {
 
 export interface FileWrite {
   path: FilePath;
-  text: string;
+  content: string | Uint8Array;
   /** The version that this replaces. Undefined for a new file. */
   version?: string | undefined;
 }
@@ -72,7 +72,7 @@ export class SiteEditor {
       // Before the files change, so that a crash still leads to a build. That waits for its turn.
       this.#deps.publisher.publish(site.name, author);
       for (const { path } of save.deletions) await files.remove(path);
-      for (const { path, text } of save.writes) await files.write(path, text);
+      for (const { path, content } of save.writes) await files.write(path, content);
     });
   }
 }

@@ -1,11 +1,15 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { serve } from '@hono/node-server';
+import { outboundFetchFor } from '@wompland/outbound';
 import { log, startTelemetry } from '@wompland/telemetry';
 
 import { remoteBuilder } from './builder/builder.ts';
 import { loadConfig, type Config } from './config.ts';
-import { Collections } from './collections.ts';
+import { Collections } from './content/collections.ts';
+import { ContentFiles } from './content/content-files.ts';
+import { MediaLibrary } from './content/media.ts';
+import { Schedule } from './content/schedule.ts';
 import { Database } from './db/database.ts';
 import { Domains } from './db/domains.ts';
 import { Sites } from './db/sites.ts';
@@ -25,6 +29,9 @@ import { MDWEB } from './starter.ts';
 
 /** Below compose's `stop_grace_period`, so the database closes before SIGKILL. */
 const TELEMETRY_DEADLINE_MS = 5_000;
+
+/** How late a post can be that has a date. */
+const SCHEDULE_EVERY_MS = 60_000;
 
 /** Where `pnpm build` puts the style sheet, the script and the brand files. */
 const ASSETS_DIR = resolve(import.meta.dirname, '../dist');
@@ -61,6 +68,8 @@ async function main(): Promise<void> {
     starter: MDWEB,
   });
   const editor = new SiteEditor({ publisher, gitOf });
+  const files = new ContentFiles({ publisher, editor });
+  const collections = new Collections(files);
   const admin = createAdmin({
     sites,
     domains,
@@ -70,13 +79,22 @@ async function main(): Promise<void> {
     live,
     publisher,
     editor,
-    collections: new Collections({ publisher, editor }),
+    files,
+    collections,
+    media: new MediaLibrary({ publisher, files }),
+    fetchPage: outboundFetchFor(config),
     config,
     signIn: createSignIn(config),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   // The sites are there before the first visitor is.
   await publisher.start();
+  const schedule = new Schedule({ sites, releases, publisher, collections });
+  setInterval(() => {
+    schedule
+      .publishDue()
+      .catch((error: unknown) => log.error('Posts with a date could not be published', error));
+  }, SCHEDULE_EVERY_MS).unref();
   const server = serve(
     {
       fetch: byHost({ appUrl, admin: admin.fetch, live }),

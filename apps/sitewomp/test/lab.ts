@@ -14,7 +14,10 @@ import { builderApp } from '../src/builder/app.ts';
 import { buildSite } from '../src/builder/build-site.ts';
 import { remoteBuilder } from '../src/builder/builder.ts';
 import { endGroup } from '../src/builder/run-command.ts';
-import { Collections } from '../src/collections.ts';
+import { Collections } from '../src/content/collections.ts';
+import { ContentFiles } from '../src/content/content-files.ts';
+import { MediaLibrary } from '../src/content/media.ts';
+import { Schedule } from '../src/content/schedule.ts';
 import { Database } from '../src/db/database.ts';
 import { Domains } from '../src/db/domains.ts';
 import { Sites } from '../src/db/sites.ts';
@@ -140,8 +143,11 @@ export class Lab {
   });
   sites: Sites = undefined as unknown as Sites;
   publisher!: Publisher;
+  schedule!: Schedule;
   /** What an empty repository starts from. A test sets it before it starts a site. */
   readonly starter: Starter = { name: 'starter', repository: '', commit: '' };
+  /** Answers for the rest of the web. */
+  fetchPage: (address: string) => Promise<Response> = () => Promise.reject(new Error('offline'));
   #fetch!: ReturnType<typeof byHost>;
   readonly #builder: ServerType;
 
@@ -197,6 +203,9 @@ export class Lab {
       starter: this.starter,
     });
     const editor = new SiteEditor({ publisher: this.publisher, gitOf });
+    const files = new ContentFiles({ publisher: this.publisher, editor });
+    const collections = new Collections(files);
+    this.schedule = new Schedule({ sites, releases, publisher: this.publisher, collections });
     const admin = createAdmin({
       sites,
       domains,
@@ -206,7 +215,10 @@ export class Lab {
       live,
       publisher: this.publisher,
       editor,
-      collections: new Collections({ publisher: this.publisher, editor }),
+      files,
+      collections,
+      media: new MediaLibrary({ publisher: this.publisher, files }),
+      fetchPage: (address) => this.fetchPage(address),
       config: {
         sitesUrl: SITES_URL,
         signIn: { issuer: 'https://auth.example', clientId: 'sitewomp', appUrl: APP_URL },
@@ -286,13 +298,13 @@ export class Lab {
 
   submit(
     path: string,
-    fields: Record<string, string> = {},
+    fields: Record<string, string> | FormData = {},
     { person = 'ada', origin = APP_URL } = {},
   ): Promise<Response> {
     return this.visit(`${APP_URL}${path}`, {
       method: 'POST',
       headers: { 'x-person': person, origin },
-      body: new URLSearchParams(fields),
+      body: fields instanceof FormData ? fields : new URLSearchParams(fields),
     });
   }
 }

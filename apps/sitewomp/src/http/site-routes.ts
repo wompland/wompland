@@ -8,27 +8,26 @@ import type { Sites } from '../db/sites.ts';
 import type { SiteRegistry } from '../site-registry.ts';
 import { isWithin, parseDomain } from '../domain.ts';
 import type { DeployKeys } from '../deploy-keys.ts';
-import type { LiveSites } from '../live-sites.ts';
-import type { Publisher } from '../publisher.ts';
 import type { Releases } from '../releases.ts';
 import { parseRepository, parseSiteName, personIdOf, remoteOf, type Site } from '../site.ts';
-import type { Collections } from '../collections.ts';
 import { newSitePage, type NewSiteErrors } from '../ui/new-site.ts';
 import type { NewDomain } from '../ui/addresses.ts';
+import { hostingPath, statusOf } from '../ui/admin.ts';
+import { deskPage } from '../ui/desk.ts';
+import { byTime, summaryOf } from '../ui/entry-summary.ts';
 import { sitePage } from '../ui/site.ts';
 import { sitesPage } from '../ui/sites.ts';
 import { formText } from './form-text.ts';
 import { pageSender, siteFinder } from './own-site.ts';
+import { siteContentReader, type SiteContent, type SiteContentDeps } from './site-content.ts';
+import { BuildIsRunning } from '../content/content-files.ts';
 
-export interface SiteRoutesDeps {
+export interface SiteRoutesDeps extends SiteContentDeps {
   sites: Sites;
   registry: SiteRegistry;
   keys: DeployKeys;
   releases: Releases;
-  live: LiveSites;
-  publisher: Publisher;
   domains: Domains;
-  collections: Collections;
   config: Pick<Config, 'signIn' | 'sitesUrl'>;
 }
 
@@ -39,24 +38,41 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
   const ourHosts = [config.sitesUrl, appUrl, issuer].map((url) => new URL(url).hostname);
 
   const page = pageSender(issuer);
+  const contentOf = siteContentReader(deps);
+  /** The page of a site works without its files too. */
+  const contentIfSeen = async (site: Site): Promise<SiteContent | undefined> => {
+    if (site.savedAt === 0) return undefined;
+    try {
+      return await contentOf(site);
+    } catch (error) {
+      if (error instanceof BuildIsRunning) return undefined;
+      throw error;
+    }
+  };
   const pageOf = async (site: Site, newDomain?: NewDomain) => {
     const isBusy = publisher.isBusy(site);
+    const content = await contentIfSeen(site);
     return sitePage({
       site,
+      shown: content?.shown ?? {
+        site,
+        address: live.addressOf(site.name),
+        isBusy,
+        collections: {},
+        media: undefined,
+      },
       address: live.addressOf(site.name),
       ownAddress: live.ownAddressOf(site.name),
       domains: domains.of(site.name),
       newDomain,
       isBusy,
-      // The files are not at hand during a build.
-      collections: isBusy ? [] : Object.keys(await collections.of(site)),
       publicKey: await keys.publicKey(site.name),
       releases: await releases.list(site.name),
     });
   };
 
   const withSite = siteFinder(sites);
-  const backToSite = (c: Context, { name }: Site) => c.redirect(`/sites/${name}`, 303);
+  const backToSite = (c: Context, { name }: Site) => c.redirect(hostingPath(name), 303);
 
   const routes = new Hono<OidcEnv>();
 
@@ -97,7 +113,31 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
 
   routes.get(
     '/sites/:name',
+    withSite(async (c, site) => {
+      const content = await contentIfSeen(site);
+      const named = Object.entries(content?.shown.collections ?? {});
+      if (content === undefined || named.length === 0) return page(c, await pageOf(site));
+      const now = Temporal.Now.instant();
+      const all = await Promise.all(
+        named.map(async ([name, collection]) => {
+          const entries = await collections.list(site, collection);
+          const summaries = entries.map((entry) => summaryOf(collection, entry, now));
+          return { name, collection, entries: summaries.toSorted(byTime) };
+        }),
+      );
+      return page(c, deskPage(content.shown, all, content.timeZone));
+    }),
+  );
+
+  routes.get(
+    '/sites/:name/hosting',
     withSite(async (c, site) => page(c, await pageOf(site))),
+  );
+
+  /** For the script that says when the last save is live. */
+  routes.get(
+    '/sites/:name/status',
+    withSite((c, site) => c.json(statusOf({ site, isBusy: publisher.isBusy(site) }))),
   );
 
   routes.post(

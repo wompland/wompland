@@ -1,81 +1,166 @@
 import { html } from 'hono/html';
 
-import type { ListedEntry } from '../collections.ts';
+import { POST_KINDS } from '../content/post-kinds.ts';
+import type { Collection } from '../site-config.ts';
 import type { Site, SiteName } from '../site.ts';
+import {
+  collectionLabel,
+  collectionPath,
+  heading,
+  newLabel,
+  sitePath,
+  siteLayout,
+  type ShownSite,
+} from './admin.ts';
+import { entryRow, type EntrySummary } from './entry-summary.ts';
 import { pageHeading } from './heading.ts';
+import { icon } from './icons.ts';
 import { pageLayout, type Html } from './layout.ts';
-import { seconds } from './moments.ts';
 import { notice } from './notice.ts';
 import { waiting } from './waiting.ts';
 
-export interface ShownCollection {
-  site: Site;
-  /** From the config, such as `stories`. */
+export const entryPath = (site: SiteName, collection: string, entry: string) =>
+  `${collectionPath(site, collection)}/entries/${encodeURIComponent(entry)}`;
+
+export const VIEWS = ['all', 'published', 'draft', 'scheduled', 'unlisted', 'trash'] as const;
+export type View = (typeof VIEWS)[number];
+const VIEW_LABELS: Record<View, string> = {
+  all: 'All',
+  published: 'Published',
+  draft: 'Drafts',
+  scheduled: 'Scheduled',
+  unlisted: 'Unlisted',
+  trash: 'Trash',
+};
+
+export interface ListFilter {
+  view: View;
+  /** Words that have to be in it. */
+  words: string;
+  kind: string;
+  tag: string;
+  page: number;
+}
+
+export interface ShownList {
   name: string;
-  /** Where visitors see the site. */
-  address: string;
+  collection: Collection;
+  filter: ListFilter;
+  /** How many there are in each view. */
+  counts: Record<View, number>;
+  /** Those of this page. */
+  entries: EntrySummary[];
+  pages: number;
+  timeZone: string;
+  problem?: string | undefined;
 }
 
-export const collectionPath = (site: SiteName, collection: string) =>
-  `/sites/${site}/collections/${collection}`;
-
-export const entryPath = ({ site, name }: ShownCollection, entry: string) =>
-  `${collectionPath(site.name, name)}/entries/${encodeURIComponent(entry)}`;
-
-/** Such as `Family stories` for `family-stories`. */
-export function labelOf(name: string): string {
-  return (name.charAt(0).toUpperCase() + name.slice(1)).replace(/[-_]+/g, ' ');
-}
-
-export function collectionPage(
-  shown: ShownCollection,
-  entries: ListedEntry[],
-  problem?: string,
-): Html {
-  const { site, name } = shown;
-  const list = html`<ul class="border-base-content border-t-2">
-    ${entries.map(
-      (entry) =>
-        html`<li class="border-base-content border-b-2">
-          <a class="link block py-3" href="${entryPath(shown, entry.name)}">${entry.title}</a>
-        </li>`,
-    )}
-  </ul>`;
-  return pageLayout(
-    labelOf(name),
-    html`${wayBack(`/sites/${site.name}`, site.name)} ${pageHeading(labelOf(name))}
-      ${problem === undefined ? '' : notice(problem)} ${lastSave(shown)}
-      <p class="mb-8">
-        <a class="btn btn-primary" href="${collectionPath(site.name, name)}/new">New entry</a>
-      </p>
-      ${entries.length === 0 ? '' : list}`,
+export function collectionPage(shown: ShownSite, list: ShownList): Html {
+  const { name, collection, problem, entries, filter } = list;
+  const path = collectionPath(shown.site.name, name);
+  const label = collectionLabel(name, collection);
+  const isTrash = filter.view === 'trash';
+  const add = html`<a class="btn btn-primary" href="${path}/new"
+    >${icon('plus')} ${newLabel(collection)}</a
+  >`;
+  return siteLayout(
+    { shown, place: { collection: name }, title: label },
+    html`${heading(label, add)} ${problem === undefined ? '' : notice(problem)} ${views(path, list)}
+      ${search(path, list)} ${entries.length === 0 ? nothing(list) : ''}
+      <ul>
+        ${entries.map((entry) =>
+          entryRow(
+            entry,
+            isTrash ? `${path}?view=trash` : entryPath(shown.site.name, name, entry.name),
+            list.timeZone,
+            isTrash ? trashActions(path, entry) : undefined,
+          ),
+        )}
+      </ul>
+      ${pager(path, list)}`,
   );
 }
 
-/** Stands in for every page of the content of a site until the last save is live. */
+function views(path: string, { counts, filter }: ShownList): Html | string {
+  const shown = VIEWS.filter((view) => counts[view] > 0 || view === 'all' || view === filter.view);
+  if (shown.length === 1) return '';
+  return html`<nav class="tabs tabs-border mb-4 flex-nowrap overflow-x-auto" aria-label="Status">
+    ${shown.map((view) => {
+      const isHere = view === filter.view;
+      return html`<a
+        class="tab ${isHere ? 'tab-active font-bold' : ''} gap-2 whitespace-nowrap"
+        href="${path}${view === 'all' ? '' : `?view=${view}`}"
+        ${isHere ? html`aria-current="page"` : ''}
+        >${VIEW_LABELS[view]} <span class="tabular-nums">${counts[view]}</span></a
+      >`;
+    })}
+  </nav>`;
+}
+
+function search(path: string, { collection, filter }: ShownList): Html {
+  const kinds = html`<select class="select w-auto" name="kind" aria-label="Kind" data-submits>
+    <option value="">Every kind</option>
+    ${POST_KINDS.map(
+      ({ id, label }) =>
+        html`<option value="${id}" ${id === filter.kind ? 'selected' : ''}>${label}</option>`,
+    )}
+  </select>`;
+  return html`<form class="mb-4 flex flex-wrap gap-3" method="get" action="${path}">
+    ${filter.view === 'all' ? '' : html`<input type="hidden" name="view" value="${filter.view}" />`}
+    ${filter.tag === '' ? '' : html`<input type="hidden" name="tag" value="${filter.tag}" />`}
+    <label class="input min-w-48 flex-1">
+      ${icon('search', 'h-4 w-4')}
+      <span class="sr-only">Search</span>
+      <input type="search" name="q" value="${filter.words}" placeholder="Search" />
+    </label>
+    ${collection.type === 'posts' ? kinds : ''}
+    <button class="btn btn-outline border-base-content" type="submit">Search</button>
+  </form>`;
+}
+
+function nothing({ filter, counts, collection }: ShownList): Html {
+  if (counts.all > 0 || filter.view === 'trash') {
+    return html`<p class="py-6 text-(--muted)">Nothing here matches.</p>`;
+  }
+  return html`<p class="py-6 text-(--muted)">
+    Nothing here yet. ${newLabel(collection)} makes the first file in
+    <code class="font-mono">${collection.folder}</code>.
+  </p>`;
+}
+
+function trashActions(path: string, { name, version }: EntrySummary): Html {
+  const button = (action: string, label: string) =>
+    html`<form method="post" action="${path}/trash/${encodeURIComponent(name)}/${action}">
+      <input type="hidden" name="version" value="${version}" />
+      <button class="btn btn-xs btn-outline border-base-content" type="submit">${label}</button>
+    </form>`;
+  return html`<div class="flex gap-2">
+    ${button('restore', 'Restore')} ${button('delete', 'Delete')}
+  </div>`;
+}
+
+function pager(path: string, { filter, pages }: ShownList): Html | string {
+  if (pages <= 1) return '';
+  const { view, words, kind, tag, page } = filter;
+  const to = (number: number, label: string) => {
+    const query = new URLSearchParams({ view, q: words, kind, tag, page: String(number) });
+    return html`<a class="btn btn-sm btn-outline border-base-content" href="${path}?${query}"
+      >${label}</a
+    >`;
+  };
+  return html`<nav class="mt-6 flex items-center gap-4" aria-label="Pages">
+    ${page > 1 ? to(page - 1, 'Newer') : ''}
+    <span class="text-small text-(--muted)">Page ${page} of ${pages}</span>
+    ${page < pages ? to(page + 1, 'Older') : ''}
+  </nav>`;
+}
+
+/** Stands in for the content of a site after a restart, until the build that has the files is over. */
 export function publishingPage(site: Site): Html {
   return pageLayout(
     site.name,
-    html`${wayBack(`/sites/${site.name}`, site.name)} ${pageHeading(site.name)}
-    ${waiting('Putting the site live…')}`,
+    html`<p class="mb-3"><a class="link" href="${sitePath(site.name)}">← ${site.name}</a></p>
+      ${pageHeading(site.name)} ${waiting('Putting the site live…')}`,
     { isWaiting: true },
   );
-}
-
-export function wayBack(path: string, label: string): Html {
-  return html`<p class="mb-3"><a class="link" href="${path}">← ${label}</a></p>`;
-}
-
-export function lastSave({ site, address }: ShownCollection): Html {
-  if (site.failure !== undefined) {
-    return notice(
-      html`The build failed, so visitors do not see the last save.
-        <a class="link" href="/sites/${site.name}">See why</a>`,
-    );
-  }
-  if (site.tookMs === undefined) return html``;
-  return html`<p class="text-small mb-6 text-(--muted)">
-    The last save took ${seconds(site.tookMs)} to go live at
-    <a class="link" href="${address}">${address}</a>.
-  </p>`;
 }

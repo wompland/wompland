@@ -12,6 +12,8 @@ export interface Config {
   /** Every site is on a subdomain of this one. */
   sitesUrl: string;
   builderUrl: string;
+  /** Whether a post can cite a page on a private network, for local development. */
+  allowPrivateNetworks: boolean;
   /** Whether to send traces and metrics. The OpenTelemetry SDK reads the rest of its OTEL_* settings itself. */
   telemetry: boolean;
 }
@@ -37,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     signIn,
     sitesUrl,
     builderUrl: originIn(env, 'BUILDER_URL'),
+    allowPrivateNetworks: env.ALLOW_PRIVATE_NETWORKS === 'true',
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
   };
 }

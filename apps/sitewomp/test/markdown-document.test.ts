@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { EditorState } from 'prosemirror-state';
+
+import { OpenedMarkdown, schema } from '../src/client/editor/markdown-document.ts';
+
+const PAGE = `Setext title
+============
+Right below, *with* _both_ kinds of
+emphasis and a [link][home].
+
+
+* star list
+* of two
+
+| a | b |
+|---|---|
+| 1 | 2 |
+
+<aside>Raw HTML</aside>
+
+See [[Markdown versions]] and a note.[^1]
+
+    indented code
+
+[home]: /
+[^1]: The note.
+`;
+
+/** The Markdown after someone types `text` right after `after`. */
+function typed(markdown: string, after: string, text: string): string {
+  const opened = new OpenedMarkdown(markdown);
+  const state = EditorState.create({ doc: opened.document });
+  let position = -1;
+  opened.document.descendants((node, start) => {
+    const found = node.isText ? (node.text?.indexOf(after) ?? -1) : -1;
+    if (found >= 0 && position < 0) position = start + found + after.length;
+  });
+  assert.ok(position >= 0, `${after} is not in the document`);
+  return opened.markdownOf(state.apply(state.tr.insertText(text, position)).doc);
+}
+
+describe('Markdown in the visual editor', () => {
+  it('stays the same to the byte when nobody edits it', () => {
+    for (const markdown of [PAGE, '', '\n\nLate start', 'a\n\n\n\nb\n\n', '---\n***\n# x\ny']) {
+      const opened = new OpenedMarkdown(markdown);
+      assert.equal(opened.markdownOf(opened.document), markdown);
+    }
+  });
+
+  it('changes only in the block that someone edits', () => {
+    assert.equal(
+      typed(PAGE, 'star list', '!'),
+      PAGE.replace('\n* star list\n* of two', '- star list!\n- of two'),
+    );
+    assert.equal(
+      typed(PAGE, '| 1 | 2 |', '\n| 3 | 4 |'),
+      PAGE.replace('| 2 |', '| 2 |\n| 3 | 4 |'),
+    );
+    assert.equal(
+      typed(PAGE, 'indented code', '?'),
+      PAGE.replace('    indented code', '```\nindented code?\n```'),
+    );
+  });
+
+  it('keeps wiki links and footnotes in a block that someone edits', () => {
+    assert.equal(typed(PAGE, 'a note.', '!'), PAGE.replace('a note.', 'a note.!'));
+  });
+
+  it('writes what someone types as text, and not as Markdown', () => {
+    assert.equal(typed('Say', 'Say', ' *hi* [x](y)'), String.raw`Say \*hi\* \[x\](y)`);
+  });
+
+  it('writes new blocks apart from the others', () => {
+    const opened = new OpenedMarkdown('one\n\ntwo\n');
+    const [one, two] = [opened.document.child(0), opened.document.child(1)];
+    const added = schema.node('paragraph', null, [schema.text('new')]);
+    const markdownOf = (...nodes: (typeof one)[]) =>
+      opened.markdownOf(schema.node('doc', null, nodes));
+    assert.equal(markdownOf(one, added, two), 'one\n\nnew\n\ntwo\n');
+    assert.equal(markdownOf(two, one), 'two\n\none');
+  });
+});

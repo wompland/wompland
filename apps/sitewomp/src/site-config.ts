@@ -3,6 +3,7 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 
+import { FIELD_TYPES } from './content/fields.ts';
 import { parseFilePath } from './file-path.ts';
 import { SiteProblem } from './site-problem.ts';
 
@@ -24,26 +25,59 @@ const nameSchema = z
   .string()
   .regex(/^[\w-]+$/, 'has to be of letters, digits, hyphens and underscores');
 
-const collectionSchema = z.strictObject({
-  folder: z
-    .string()
-    .refine((path) => parseFilePath(path) !== undefined, 'has to be a folder inside the site'),
-  /** From the front matter. The first one names each entry in lists, and gives a new one its file name. */
-  fields: z
-    .record(nameSchema, z.literal('text'))
-    .refine((fields) => Object.keys(fields).length > 0, 'have to name at least one'),
+const folderSchema = z
+  .string()
+  .refine((path) => parseFilePath(path) !== undefined, 'has to be a folder inside the site');
+
+const fieldSchema = z
+  .strictObject({
+    type: z.enum(FIELD_TYPES),
+    label: z.string().min(1).optional(),
+    hint: z.string().optional(),
+    /** What a person can choose from. */
+    options: z.array(z.string().min(1)).min(1).optional(),
+  })
+  .refine(({ type, options }) => type !== 'choice' || options !== undefined, 'needs options');
+
+const collectionSchema = z
+  .strictObject({
+    /** Whether 11ty-mdweb knows what is in it. SiteWomp then knows all of its fields too. */
+    type: z.enum(['custom', 'posts', 'pages', 'wiki']).default('custom'),
+    folder: folderSchema,
+    label: z.string().min(1).optional(),
+    /**
+     * From the front matter. In a custom collection, the first one names each entry in lists, and gives a
+     * new one its file name.
+     */
+    fields: z.record(nameSchema, z.union([z.enum(FIELD_TYPES), fieldSchema])).default({}),
+  })
+  .refine(
+    ({ type, fields }) => type !== 'custom' || Object.keys(fields).length > 0,
+    'has to name at least one field',
+  );
+
+const mediaSchema = z.strictObject({
+  folder: folderSchema,
+  /** Where the site publishes the folder, such as `/uploads/`. */
+  address: z.string().regex(/^\/([\w.-]+\/)*$/, 'has to start and end with a slash'),
 });
 
 const configSchema = z.strictObject({
   build: z.string().min(1),
   output: outputSchema,
+  /** How a person writes, until they choose the other way on the page itself. */
+  editor: z.enum(['visual', 'markdown']).default('visual'),
+  media: mediaSchema.optional(),
+  /** The settings of an 11ty-mdweb site, such as `content/_data/site.json`. */
+  settings: folderSchema.optional(),
   collections: z.record(nameSchema, collectionSchema).default({}),
 });
 
 /** A folder of Markdown files that people edit in the admin. */
 export type Collection = z.infer<typeof collectionSchema>;
 
-export const titleFieldOf = ({ fields }: Collection): string => Object.keys(fields)[0] ?? '';
+/** The folder of the pictures and other files that people add. */
+export type Media = z.infer<typeof mediaSchema>;
 
 /** How to build a site, from `wompland.json` in its root. */
 export type SiteConfig = z.infer<typeof configSchema>;
