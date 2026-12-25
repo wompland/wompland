@@ -71,14 +71,6 @@ describe('parseAuthorizationRequest', () => {
     assert.equal(silentFor('unknown'), false);
   });
 
-  it('repeats an unknown client id only when it is an address an admin can add', () => {
-    const answerTo = (client_id: string) => errorOf(params({ client_id }), 'unknown').message;
-    const address = 'https://agent.example/client.json';
-    assert.ok(answerTo(address).endsWith(address));
-    assert.equal(answerTo('notice: your account is locked, call us'), 'Unknown client.');
-    assert.equal(answerTo('https://agent.example/your account is locked'), 'Unknown client.');
-  });
-
   it('leaves out state and nonce when the client sent none', () => {
     const request = parseAuthorizationRequest(params({ state: null, nonce: null }), client);
     assert.equal('state' in request, false);

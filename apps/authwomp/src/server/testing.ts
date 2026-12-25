@@ -16,7 +16,7 @@ import { AuthMetrics } from './metrics.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { UpstreamError } from './providers/provider.ts';
 import { SESSION_COOKIE } from './session.ts';
-import type { ClientSettings } from './store/clients.ts';
+import type { ClientDraft } from './store/clients.ts';
 import { Store } from './store/store.ts';
 
 export const ISSUER = 'https://auth.example';
@@ -58,7 +58,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const signingKeys = await SigningKeys.open(store.signingKeys, clock.now);
   const outbound = options.outbound ?? nothingThere;
   const clientDocuments = new ClientDocuments(store, outbound, clock.now);
-  const agentDocuments = new AgentDocuments(store, outbound);
+  const agentDocuments = new AgentDocuments(store, outbound, clock.now);
   const client = { ip: '192.0.2.1' };
   const reader = new TestMetricReader();
   const app = createApp({
@@ -177,7 +177,7 @@ export const REDIRECT_URI = 'https://app.example/callback';
 export function registerClient(
   t: TestApp,
   kind: 'confidential' | 'public',
-  settings: Partial<ClientSettings> = {},
+  settings: Partial<ClientDraft> = {},
 ): Client {
   return t.store.clients.create({
     name: 'App',

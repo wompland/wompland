@@ -25,7 +25,7 @@ export interface Client {
   logoUrl?: string;
   /** Set when other womps may call this one with a token. */
   api?: ClientApi;
-  /** What it may ask womps for. Always empty for a public client that is not an agent. */
+  /** What it may ask womps for. Unused for an agent, which gets what each person agrees to. */
   mayAskFor: WompScope[];
   /** Whether people can connect it, so that it can act for them while they are away. */
   mayConnect: boolean;
@@ -55,7 +55,7 @@ export function allowedScopes(client: Client, scopes: WompScope[]): WompScope[] 
 
 /**
  * Where a client may send a person back to after they sign out: anywhere on
- * the origin of one of its redirect URIs. Clients are first-party and
+ * the origin of one of its redirect URIs. Womps are first-party and
  * registered by admins, so the origin already says what belongs to the app,
  * and no second list of URIs needs registering.
  */

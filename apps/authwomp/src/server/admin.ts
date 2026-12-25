@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import { adminPage } from '../ui/admin.ts';
@@ -12,6 +13,9 @@ import { adminKeyRoutes } from './admin-keys.ts';
 import { adminPeopleRoutes } from './admin-people.ts';
 import type { AppDeps } from './app.ts';
 import type { Sessions } from './session.ts';
+
+/** How long the admin page waits for apps to say what they ask for now. */
+const DOCUMENTS_WAIT_MS = 2_000;
 
 /** Apps, email templates, groups, people and signing keys, for admins only. */
 export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
@@ -37,8 +41,10 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
     await next();
   });
 
-  routes.get('/', (c) =>
-    c.html(
+  routes.get('/', async (c) => {
+    const waited = wait(DOCUMENTS_WAIT_MS, undefined, { ref: false });
+    await Promise.race([deps.clientDocuments.readAll(), waited]);
+    return c.html(
       adminPage({
         user: c.var.session.user,
         clients: store.clients.list(),
@@ -51,8 +57,8 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
         keys: deps.signingKeys.list(),
         showBlocked: c.req.query('people') === 'blocked',
       }),
-    ),
-  );
+    );
+  });
 
   routes.route('/clients', adminAgentRoutes(deps));
   routes.route('/clients', adminClientDocumentRoutes(deps));

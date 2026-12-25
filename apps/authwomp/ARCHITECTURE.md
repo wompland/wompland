@@ -177,7 +177,7 @@ interface Client {
   homeUrl?: string; // where the app menu sends people
   logoUrl?: string;
   api?: ClientApi; // which womp API it is, and the address tokens name
-  mayAskFor: WompScope[]; // at other womps; empty for a public client that is not an agent
+  mayAskFor: WompScope[]; // at other womps; empty for a public client, unused for an agent
   mayConnect: boolean; // whether people can connect it; false for a public client
   isPartOfWompLand: boolean; // connects without asking; only an admin sets it
   createdBy: UserId;
@@ -322,8 +322,8 @@ AuthWomp](../../docs/app-registration.md) has the whole design. In short:
 - The approve form carries the list of changes that its page showed. AuthWomp works the
   list out again from the stored document, and approves only when the two are the same.
 - AuthWomp reads every document at start and once a day, and an app's document when an admin
-  opens the app. Only a changed home page or logo then applies by itself. What needs an admin
-  is marked in the list of apps and logged, as is each difference from the document before.
+  opens the app or the list of apps. The list waits at most 2 seconds for them. Only a changed home page or logo then applies by itself. What needs an admin
+  is named above the list of apps and logged, as is each difference from the document before.
 - What an app no longer lists stays approved, until an admin takes it away.
 - An app without an address has its settings typed into a form. So do all public apps.
 
@@ -359,8 +359,12 @@ An agent is an outside app, such as Claude, that a person connects to a womp's M
 [How agents sign in to a womp](../../docs/agents.md) has the whole design. In short:
 
 - It is a public client whose id is the address of its document (`isAgent` in `core/agent.ts`).
-  An admin adds it in `/admin`. `AgentDocuments` reads the document again once a day, for new
-  redirect URIs.
+  Nobody registers it: `/authorize` reads the document of a new agent for someone who is signed
+  in, and stores the agent when they agree. `AgentDocuments` reads the document again once a day,
+  for new redirect URIs.
+- `/authorize` answers an agent with a page until the person has answered the page that names the
+  agent's site. It ignores `prompt=none`, and shows errors itself. Without a session it goes to
+  `/login`, whatever the request is.
 - `/authorize` needs a `resource`, which is the `/mcp` address of one womp, and always shows a page.
   It does not need `openid`, and gives no ID token.
 - Each time a person agrees makes one row in `agent_grants`. The refresh token is the id of that
@@ -383,7 +387,8 @@ An agent is an outside app, such as Claude, that a person connects to a womp's M
 ["RS256"]`.
 - **Authorize** (`GET /authorize`). An unknown `client_id` or a `redirect_uri`
   that is not registered shows an error page and never redirects. Every other
-  error redirects to the client with `error` and `state`. Without a session it
+  error redirects to the client with `error` and `state`. An [agent](#agents) never gets such a
+  redirect. Without a session it
   redirects to `/login?return_to=<this /authorize URL>`. With one, for an
   account that is missing a username or a verified email, it redirects to
   `/account/welcome?return_to=<this /authorize URL>` (see
@@ -391,7 +396,7 @@ An agent is an outside app, such as Claude, that a person connects to a womp's M
   code. Registered clients are first-party, so a sign-in has no consent screen.
   Only an [agent](#agents) and the [connection](#connections) of an app that is not part of WompLand ask first. Every redirect back to a client has
   `iss` (RFC 9207).
-  `prompt=none` never shows a page (see [Silent sign-in](#silent-sign-in)).
+  `prompt=none` never shows a page to an app (see [Silent sign-in](#silent-sign-in)).
   Other `prompt` values, such as `login` and `consent`, are ignored.
 - **Codes** are random, stored as a SHA-256 hash, single use, and expire after
   60 seconds. A second use of a code is refused and revokes the access token
@@ -446,8 +451,9 @@ An agent is an outside app, such as Claude, that a person connects to a womp's M
   them out at once. Otherwise it asks first, with a form the CSRF check
   covers, so a link on another site cannot sign people out. Instead of a
   second list of registered post-logout URIs, AuthWomp accepts any URI on the
-  origin of one of the client's redirect URIs: clients are first-party and
-  admin-registered, so the origin already says what belongs to the app. A URI
+  origin of one of the client's redirect URIs: womps are first-party and
+  admin-registered, so the origin already says what belongs to the app. An
+  agent gets no such redirect. A URI
   on any other origin gets an error page and no redirect.
 - **Email templates** (`POST /email/:key`) is not part of OpenID Connect. It
   lets an app send an email an admin wrote in `/admin`, so that AuthWomp
@@ -504,7 +510,8 @@ A person signed in to AuthWomp is signed in to every womp without clicking
 without a session of their own. wompland.com is static, so it loads the same
 request in a hidden iframe.
 
-With `prompt=none`, `/authorize` never renders HTML. An unknown client or a
+With `prompt=none`, `/authorize` never renders HTML, except for an [agent](#agents),
+which always gets a page. An unknown client or a
 `redirect_uri` that is not registered still gets the error page and no
 redirect. Every other request gets a 302 to `redirect_uri` with `state` and
 one of:
@@ -711,7 +718,7 @@ named by `@wompland/telemetry`:
 - Counters: `authwomp.sign_ins` by method and result (`signIn`, `link`,
   `create`, `conflict`, `failed`), `authwomp.email_links` by result (`sent`,
   `limited`, `failed`), `authwomp.tokens` by result (`issued` with the
-  client id, and the destination of a token for another womp, or the OAuth error
+  client id, or `agent` for every agent, and the destination of a token for another womp, or the OAuth error
   code), `authwomp.silent_sign_ins` by client
   id and result (`code`, `login_required`, `interaction_required`,
   `access_denied`), and `authwomp.template_emails` by template key and result

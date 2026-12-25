@@ -52,7 +52,7 @@ export function parseClientName(name: string): string {
 /** People trust an app by its name, so no app can take the name of another. */
 export function assertNameIsFree(store: Store, name: string, client?: Client): void {
   if (name === client?.name) return;
-  const holder = store.clients.list().find((other) => isSameName(other.name, name));
+  const holder = store.clients.listApps().find((other) => isSameName(other.name, name));
   if (holder !== undefined && holder.id !== client?.id) {
     throw new InvalidClientError(`Another app is named ${holder.name}.`);
   }

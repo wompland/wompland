@@ -1,6 +1,8 @@
 import type { Context } from 'hono';
+import { isAgent, isAgentAddress } from '../core/agent.ts';
 import type { AuthorizationRequest } from '../core/authorize.ts';
 import { parseAuthorizationRequest } from '../core/authorize.ts';
+import { InvalidDocumentError } from '../core/client-document.ts';
 import type { OAuthErrorCode } from '../core/errors.ts';
 import { OAuthError } from '../core/errors.ts';
 import type { Client } from '../core/client.ts';
@@ -10,20 +12,17 @@ import { messagePage } from '../ui/layout.ts';
 import type { AppDeps } from './app.ts';
 import { userMayUse } from './apps.ts';
 import type { SilentSignInResult } from './metrics.ts';
+import type { ClientId } from '../core/ids.ts';
 import type { CurrentSession, Sessions } from './session.ts';
 import { continueAfterSignIn } from './account-steps.ts';
 
 /**
  * GET /authorize: sends a signed-in person back to the app with a code, or to
  * sign in first. With prompt=none it never shows a page: it answers the app
- * with a code or an error.
+ * with a code or an error. An agent always gets a page.
  */
-export function authorize(
-  c: Context,
-  deps: AppDeps,
-  sessions: Sessions,
-): Response | Promise<Response> {
-  return withValidRequest(c, deps, (request) => {
+export function authorize(c: Context, deps: AppDeps, sessions: Sessions): Promise<Response> {
+  return withValidRequest(c, deps, sessions, (request) => {
     const step = nextStep(deps, request, sessions.current(c), continuationOf(c));
     if (request.silent) deps.metrics.silentSignIn(request.client.id, silentResult(step));
     return answer(c, deps, request, step);
@@ -40,7 +39,7 @@ export async function answerConnectPage(
   sessions: Sessions,
 ): Promise<Response> {
   const form = await c.req.parseBody();
-  return withValidRequest(c, deps, (request) => {
+  return withValidRequest(c, deps, sessions, (request) => {
     if (form['decision'] === 'cancel') {
       return c.redirect(errorRedirect(deps, request, 'access_denied', 'The person did not agree.'));
     }
@@ -52,7 +51,9 @@ export async function answerConnectPage(
       form['decision'] === 'connect' &&
       form['user'] === step.session.user.id &&
       form['scopes'] === request.wompScopes.join(' ');
-    return answer(c, deps, request, agreed ? { ...step, kind: 'code' } : step);
+    if (!agreed) return answer(c, deps, request, step);
+    keepClient(deps, request);
+    return answer(c, deps, request, { ...step, kind: 'code' });
   });
 }
 
@@ -61,30 +62,48 @@ function continuationOf(c: Context): string {
   return url.pathname + url.search;
 }
 
-function withValidRequest(
+async function withValidRequest(
   c: Context,
   deps: AppDeps,
+  sessions: Sessions,
   respond: (request: AuthorizationRequest) => Response | Promise<Response>,
-): Response | Promise<Response> {
+): Promise<Response> {
   const params = new URL(c.req.url).searchParams;
+  const id = params.get('client_id') ?? '';
+  let client = deps.store.clients.find(id);
+  // Anyone can publish an agent. So AuthWomp reads no document of one for a visitor who has not
+  // signed in, and sends nobody to its site before they answered the page that names it.
+  const isFromAgent = client === undefined ? isAgentAddress(id) : isAgent(client);
   let request: AuthorizationRequest;
   try {
-    request = parseAuthorizationRequest(
-      params,
-      deps.store.clients.find(params.get('client_id') ?? ''),
-      deps.store.clients.list(),
-    );
-  } catch (error) {
-    if (!(error instanceof OAuthError)) throw error;
-    if (!error.redirectable) {
-      return c.html(
-        messagePage({ title: 'This sign-in link is not valid', message: error.message }),
-        400,
-      );
+    if (isFromAgent) {
+      const session = sessions.current(c);
+      if (session === undefined) return signInFirst(c);
+      client ??= await deps.agentDocuments.introduce(id as ClientId, session.user.id);
     }
+    request = parseAuthorizationRequest(params, client, deps.store.clients.list());
+  } catch (error) {
+    if (error instanceof InvalidDocumentError) {
+      return invalidLink(c, `The agent at ${id} cannot be connected. ${error.message}`);
+    }
+    if (!(error instanceof OAuthError)) throw error;
+    if (isFromAgent || !error.redirectable) return invalidLink(c, error.message);
     return c.redirect(redirectWithError(deps, params, error));
   }
   return respond(request);
+}
+
+function invalidLink(c: Context, message: string): Response | Promise<Response> {
+  return c.html(messagePage({ title: 'This sign-in link is not valid', message }), 400);
+}
+
+function signInFirst(c: Context): Response {
+  return c.redirect(`/login?return_to=${encodeURIComponent(continuationOf(c))}`);
+}
+
+/** Stores a new agent once someone agrees to it, so that a mere visit leaves nothing here. */
+function keepClient({ store }: AppDeps, { client }: AuthorizationRequest): void {
+  if (store.clients.find(client.id) === undefined) store.clients.create(client);
 }
 
 function answer(
@@ -98,7 +117,7 @@ function answer(
       if (request.silent) {
         return c.redirect(errorRedirect(deps, request, 'login_required', 'No one is signed in.'));
       }
-      return c.redirect(`/login?return_to=${encodeURIComponent(continuationOf(c))}`);
+      return signInFirst(c);
     case 'other_person': {
       const message = 'Someone else is signed in.';
       return c.redirect(errorRedirect(deps, request, 'account_selection_required', message));
@@ -122,10 +141,13 @@ function answer(
           : connectAgentPage({ ...page, agent: client, mcp, redirectUri }),
       );
     }
-    case 'denied':
-      return c.redirect(
-        errorRedirect(deps, request, 'access_denied', `This account may not use ${step.app.name}.`),
-      );
+    case 'denied': {
+      const message = `This account may not use ${step.app.name}.`;
+      if (request.mcp !== undefined) {
+        return c.html(messagePage({ title: 'This agent cannot be connected', message }), 403);
+      }
+      return c.redirect(errorRedirect(deps, request, 'access_denied', message));
+    }
     case 'code':
       return c.redirect(issueCode(deps, request, step.session));
   }

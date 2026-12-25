@@ -51,7 +51,7 @@ function discovery(issuer: string) {
     subject_types_supported: ['public'],
     code_challenge_methods_supported: ['S256'],
     authorization_response_iss_parameter_supported: true,
-    // An agent names itself by the address of its document, once an admin has added it.
+    // An agent names itself by the address of its document.
     client_id_metadata_document_supported: true,
     // Only none changes anything. login, consent and select_account are accepted and ignored.
     prompt_values_supported: ['none'],

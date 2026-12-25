@@ -2,6 +2,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { csrf } from 'hono/csrf';
 import { z } from 'zod';
+import { isAgent } from '../core/agent.ts';
 import { isPostLogoutRedirect } from '../core/client.ts';
 import type { ClientId, UserId } from '../core/ids.ts';
 import type { EndSessionRequest } from '../ui/end-session.ts';
@@ -80,7 +81,9 @@ function afterSignOut(deps: AppDeps, request: EndSessionRequest): string | undef
   if (uri === undefined) return '/login';
   const { clientId } = request;
   const client = clientId === undefined ? undefined : deps.store.clients.find(clientId);
-  if (client === undefined || !isPostLogoutRedirect(client, uri)) return undefined;
+  // An agent signs nobody in. Anyone can publish one, so a sign-out never leads to its site.
+  if (client === undefined || isAgent(client)) return undefined;
+  if (!isPostLogoutRedirect(client, uri)) return undefined;
   const url = new URL(uri);
   if (request.state !== undefined) url.searchParams.set('state', request.state);
   return url.toString();

@@ -94,7 +94,7 @@ export class ClientDocuments {
     const stored = this.#store.clientDocuments.find(client.id);
     const request = stored === undefined ? undefined : lastRequest(stored);
     if (stored === undefined || request === undefined) return undefined;
-    const clients = this.#store.clients.list();
+    const clients = this.#store.clients.listApps();
     // Another app may have taken its name or API since the document was read.
     if (conflictOf(request, sourceOf(stored), clients) !== undefined) return undefined;
     const review = reviewOf({
@@ -110,7 +110,7 @@ export class ClientDocuments {
   #parse(stored: StoredDocument, text: string): AppRequest {
     const source = sourceOf(stored);
     const request = parseClientDocument(text, source);
-    const conflict = conflictOf(request, source, this.#store.clients.list());
+    const conflict = conflictOf(request, source, this.#store.clients.listApps());
     if (conflict !== undefined) throw new InvalidDocumentError(conflict);
     return request;
   }

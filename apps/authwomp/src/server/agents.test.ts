@@ -28,8 +28,11 @@ let opml: Client;
 let ada: SignedIn;
 /** What is at the address of Claude's document. */
 let document: Record<string, unknown> | undefined;
+/** Every address that AuthWomp asked for. */
+let fetched: string[];
 
 beforeEach(async () => {
+  fetched = [];
   document = {
     client_id: CLAUDE,
     client_name: 'Claude',
@@ -37,12 +40,14 @@ beforeEach(async () => {
     token_endpoint_auth_method: 'none',
   };
   t = await createTestApp({
-    outbound: (url) =>
-      Promise.resolve(
+    outbound: (url) => {
+      fetched.push(String(url));
+      return Promise.resolve(
         String(url) === CLAUDE && document !== undefined
           ? Response.json(document)
           : new Response('', { status: 404 }),
-      ),
+      );
+    },
   });
   opml = registerClient(t, 'confidential', {
     name: 'OpmlWomp',
@@ -59,7 +64,7 @@ beforeEach(async () => {
     redirectUris: [CALLBACK, 'http://localhost/callback'],
     authentication: { kind: 'public' },
     access: { kind: 'everyone' },
-    mayAskFor: [READ_LISTS, 'riverwomp.rivers.read'],
+    mayAskFor: [],
     mayConnect: false,
     isPartOfWompLand: false,
     createdBy: ada.user.id,
@@ -95,16 +100,23 @@ function redirectOf(response: Response): URL {
   return new URL(response.headers.get('location') ?? '', ISSUER);
 }
 
-async function errorOf(params: Record<string, string>): Promise<string | null> {
-  return redirectOf(await visit(authorizeUrl(params))).searchParams.get('error');
+/** What the page says to someone who cannot connect the agent. They stay on AuthWomp. */
+async function refusalOf(params: Record<string, string>): Promise<string> {
+  const response = await visit(authorizeUrl(params));
+  assert.ok([400, 403].includes(response.status), `answered ${response.status}`);
+  return response.text();
+}
+
+async function decide(decision: string, url: string, scopes = READ_LISTS): Promise<Response> {
+  return t.app.request(url, {
+    method: 'POST',
+    headers: formHeaders(ada.cookie),
+    body: new URLSearchParams({ user: ada.user.id, scopes, decision }),
+  });
 }
 
 async function agree(url = authorizeUrl(), scopes = READ_LISTS): Promise<string> {
-  const response = await t.app.request(url, {
-    method: 'POST',
-    headers: formHeaders(ada.cookie),
-    body: new URLSearchParams({ user: ada.user.id, scopes, decision: 'connect' }),
-  });
+  const response = await decide('connect', url, scopes);
   return redirectOf(response).searchParams.get('code') ?? assert.fail('no code');
 }
 
@@ -165,7 +177,7 @@ describe('asking to connect an agent', () => {
     const page = await response.text();
     assert.match(page, /Connect Claude to OpmlWomp\?/);
     assert.match(page, /Read your lists, private ones included/);
-    assert.match(page, /claude\.example/);
+    assert.match(page, /Claude, from\s+<strong>claude\.example<\/strong>/);
     assert.doesNotMatch(page, /program on this computer/);
   });
 
@@ -175,21 +187,11 @@ describe('asking to connect an agent', () => {
   });
 
   it('says that an answer comes from here, also when it is an error', async () => {
-    const code = await t.app.request(authorizeUrl(), {
-      method: 'POST',
-      headers: formHeaders(ada.cookie),
-      body: new URLSearchParams({ user: ada.user.id, scopes: READ_LISTS, decision: 'connect' }),
-    });
-    const refused = await visit(authorizeUrl({ response_type: 'token' }));
+    const code = await decide('connect', authorizeUrl());
+    const refused = await decide('cancel', authorizeUrl());
     for (const response of [code, refused]) {
       assert.equal(redirectOf(response).searchParams.get('iss'), ISSUER);
     }
-  });
-
-  it('tells how to add an agent that is not here', async () => {
-    const response = await visit(authorizeUrl({ client_id: 'https://new.example/client.json' }));
-    assert.equal(response.status, 400);
-    assert.match(await response.text(), /by this address: https:\/\/new\.example\/client\.json/);
   });
 
   it('refuses a redirect URI that is not in its document', async () => {
@@ -199,23 +201,102 @@ describe('asking to connect an agent', () => {
 
   it('refuses anything but the MCP server of a womp that is here', async () => {
     for (const resource of ['https://opml.example', 'https://else.example/mcp', '']) {
-      assert.equal(await errorOf({ resource }), 'invalid_target', resource);
+      assert.match(await refusalOf({ resource }), /Name the MCP server of one womp/, resource);
     }
   });
 
-  it('refuses scopes that are of another womp, or that an admin did not allow', async () => {
-    for (const scope of ['riverwomp.rivers.read', 'opmlwomp.lists.write', 'openid']) {
-      assert.equal(await errorOf({ scope }), 'invalid_scope', scope);
+  it('refuses scopes that are of another womp, or that no womp has', async () => {
+    for (const scope of ['riverwomp.rivers.read', 'opmlwomp.nothing', 'openid']) {
+      assert.match(await refusalOf({ scope }), /offers agents none of these scopes/, scope);
     }
   });
 
   it('refuses someone who may not use the womp', async () => {
     change(opml, { access: { kind: 'groups', groupIds: [] } });
-    assert.equal(await errorOf({}), 'access_denied');
+    assert.match(await refusalOf({}), /This account may not use OpmlWomp/);
   });
 
-  it('never answers without a page', async () => {
-    assert.equal(await errorOf({ prompt: 'none' }), 'consent_required');
+  it('shows the page also when the agent asks for no page', async () => {
+    const response = await visit(authorizeUrl({ prompt: 'none' }));
+    assert.match(await response.text(), /Connect Claude to OpmlWomp\?/);
+  });
+});
+
+describe('connecting an agent that nobody connected before', () => {
+  beforeEach(() => t.store.clients.delete(claude.id));
+
+  it('needs only its address, and works from then on', async () => {
+    assert.match(await (await visit(authorizeUrl())).text(), /Connect Claude to OpmlWomp\?/);
+    const { refresh_token } = await connect();
+    assert.equal((await refresh(refresh_token)).scope, READ_LISTS);
+    const { name, redirectUris, access } = t.store.clients.get(CLAUDE);
+    assert.deepEqual([name, redirectUris, access], ['Claude', [CALLBACK], { kind: 'everyone' }]);
+  });
+
+  it('stores nothing until the person agrees', async () => {
+    await visit(authorizeUrl());
+    const refused = redirectOf(await decide('cancel', authorizeUrl()));
+    assert.equal(refused.searchParams.get('error'), 'access_denied');
+    assert.equal(t.store.clients.find(CLAUDE), undefined);
+  });
+
+  it('reads nothing for a visitor who has not signed in', async () => {
+    const response = await t.app.request(authorizeUrl());
+    const login = redirectOf(response);
+    assert.equal(login.pathname, '/login');
+    assert.equal(login.searchParams.get('return_to'), authorizeUrl());
+    assert.deepEqual(fetched, []);
+  });
+
+  it('reads nothing at what is not the address of a document', async () => {
+    const response = await visit(authorizeUrl({ client_id: 'https://claude.example/ your bank' }));
+    assert.equal(response.status, 400);
+    assert.doesNotMatch(await response.text(), /your bank/);
+    assert.deepEqual(fetched, []);
+  });
+
+  it('refuses one without a good document, or with the name of an app', async () => {
+    for (const bad of [undefined, { ...document, client_name: 'opmlwomp' }]) {
+      document = bad;
+      for (const response of [
+        await visit(authorizeUrl()),
+        await decide('connect', authorizeUrl()),
+      ]) {
+        assert.equal(response.status, 400);
+        assert.match(await response.text(), /cannot be connected/);
+      }
+    }
+    assert.equal(t.store.clients.find(CLAUDE), undefined);
+  });
+
+  it('refuses to send people to a site that is not in its document', async () => {
+    const response = await visit(authorizeUrl({ redirect_uri: 'https://evil.example/' }));
+    assert.equal(response.status, 400);
+  });
+
+  it('lets two agents have the same name, and shows where each is from', async () => {
+    t.store.clients.create({ ...claude, id: 'https://evil.example/client.json' as ClientId });
+    const page = await (await visit(authorizeUrl())).text();
+    assert.match(page, /Claude, from\s+<strong>claude\.example<\/strong>/);
+  });
+});
+
+describe('the site of an agent', () => {
+  it('gets nobody who has not signed in', async () => {
+    for (const params of [{ response_type: 'token' }, { prompt: 'none' }]) {
+      assert.equal(redirectOf(await t.app.request(authorizeUrl(params))).pathname, '/login');
+    }
+  });
+
+  it('gets nobody who has not answered the page', async () => {
+    t.store.clients.delete(claude.id);
+    const bad = [{ response_type: 'token' }, { resource: '' }, { prompt: 'none login' }];
+    for (const params of bad) await refusalOf(params);
+  });
+
+  it('gets nobody after they sign out', async () => {
+    const query = new URLSearchParams({ client_id: CLAUDE, post_logout_redirect_uri: CALLBACK });
+    assert.equal((await t.app.request(`/end-session?${query.toString()}`)).status, 400);
   });
 });
 
@@ -228,6 +309,12 @@ describe('the tokens of an agent', () => {
     assert.equal(claims['client_id'], CLAUDE);
     assert.equal(tokens.scope, READ_LISTS);
     assert.equal(tokens.expires_in, 15 * 60);
+  });
+
+  it('are counted for all agents together', async () => {
+    await connect();
+    const attributes = { result: 'issued', client_id: 'agent', destination: 'opmlwomp' };
+    assert.equal(await t.counted('authwomp.tokens', attributes), 1);
   });
 
   it('are given to a program that listens on any port', async () => {
@@ -249,12 +336,6 @@ describe('the tokens of an agent', () => {
     const rivers = await redeem(code, { resource: RIVER_MCP });
     assert.equal(decodeJwt(rivers.access_token).aud, RIVER_MCP);
     assert.equal((await refresh(lists.refresh_token)).scope, READ_LISTS);
-  });
-
-  it('stop when an admin takes the scope away', async () => {
-    const { refresh_token } = await connect();
-    change(claude, { mayAskFor: [] });
-    assert.equal((await refresh(refresh_token)).error, 'invalid_scope');
   });
 
   it('stop when the person may no longer use the womp', async () => {
@@ -334,7 +415,7 @@ describe('ending what an agent may do', () => {
     const first = await connect();
     const second = await connect();
     const page = await (await visit('/account')).text();
-    assert.match(page, /Claude in OpmlWomp/);
+    assert.match(page, /Claude \(claude\.example\) in OpmlWomp/);
     const [grantId = ''] = first.refresh_token.split('.');
     await t.app.request(`/account/agents/${grantId}/disconnect`, {
       method: 'POST',
@@ -373,56 +454,37 @@ describe('agents in /admin', () => {
   let admin: SignedIn;
 
   beforeEach(() => {
-    t.store.clients.delete(claude.id);
     admin = signIn(t, { isAdmin: true });
   });
 
   function post(path: string, form: [string, string][]): Promise<Response> | Response {
-    return t.app.request(`/admin/clients/${path}`, {
+    return t.app.request(`/admin/clients${path}`, {
       method: 'POST',
       headers: formHeaders(admin.cookie),
       body: new URLSearchParams(form),
     });
   }
 
-  const form: [string, string][] = [
-    ['address', CLAUDE],
-    ['access', 'everyone'],
-    ['scopes', READ_LISTS],
-  ];
-
-  it('adds one by the address of its document', async () => {
-    const response = await post('agents', form);
-    assert.equal(response.headers.get('location'), `/admin/clients/${encodeURIComponent(CLAUDE)}`);
-    const added = t.store.clients.get(CLAUDE);
-    assert.deepEqual(
-      [added.name, added.redirectUris, added.mayAskFor],
-      ['Claude', [CALLBACK], [READ_LISTS]],
-    );
+  it('are listed as agents', async () => {
+    assert.match(await (await visit('/admin', admin)).text(), />Agent</);
   });
 
-  it('refuses one without a good document, or with the name of an app', async () => {
-    for (const bad of [undefined, { ...document, client_name: 'opmlwomp' }]) {
-      document = bad;
-      assert.equal((await post('agents', form)).status, 400);
-    }
-    assert.equal(t.store.clients.find(CLAUDE), undefined);
+  it('stop working for people who may not use them', async () => {
+    const { refresh_token } = await connect();
+    await post(`/${encodeURIComponent(CLAUDE)}`, [['access', 'groups']]);
+    assert.equal((await refresh(refresh_token)).error, 'invalid_grant');
+    assert.match(await refusalOf({}), /This account may not use Claude/);
   });
 
-  it('changes what one may ask for', async () => {
-    await post('agents', form);
-    await post(encodeURIComponent(CLAUDE), [
-      ['access', 'groups'],
-      ['scopes', 'riverwomp.rivers.read'],
-      ['scopes', 'opmlwomp.shared-lists.read'],
+  it('do not keep their name from an app', async () => {
+    await post('', [
+      ['name', 'Claude'],
+      ['redirect_uris', 'https://app.example/callback'],
     ]);
-    const { access, mayAskFor, name } = t.store.clients.get(CLAUDE);
-    assert.deepEqual(access, { kind: 'groups', groupIds: [] });
-    assert.deepEqual([name, mayAskFor], ['Claude', ['riverwomp.rivers.read']]);
+    assert.equal(t.store.clients.list().filter(({ name }) => name === 'Claude').length, 2);
   });
 
   it('takes over new redirect URIs, but not a new name', async () => {
-    await post('agents', form);
     document = {
       ...document,
       client_name: 'OpmlWomp',
@@ -434,10 +496,9 @@ describe('agents in /admin', () => {
   });
 
   it('keeps one whose document is gone, and says so', async () => {
-    await post('agents', form);
     document = undefined;
     const page = await visit(`/admin/clients/${encodeURIComponent(CLAUDE)}`, admin);
     assert.match(await page.text(), /cannot be used now/);
-    assert.deepEqual(t.store.clients.get(CLAUDE).redirectUris, [CALLBACK]);
+    assert.deepEqual(t.store.clients.get(CLAUDE).redirectUris, claude.redirectUris);
   });
 });

@@ -10,16 +10,17 @@ and not to another, and a token for one womp does nothing at the next.
 
 ## Rules
 
-1. An admin adds each agent once, in AuthWomp's `/admin`. A stranger cannot register one.
-2. The person always sees a page before an agent gets anything. AuthWomp does not remember an
-   earlier answer.
-3. A grant is for one person, one agent and one womp. The same person can have several,
+1. A person connects an agent with only the address of the MCP server. No admin adds it first.
+2. The person always sees a page before an agent gets anything. The page names the site that the
+   agent comes from. AuthWomp does not remember an earlier answer.
+3. An agent gets what the person agrees to, and never more than the person may do.
+4. A grant is for one person, one agent and one womp. The same person can have several,
    because Claude has one client id for every womp and every computer.
-4. A token for `/mcp` works only there. The routes that other womps call refuse it, and `/mcp`
+5. A token for `/mcp` works only there. The routes that other womps call refuse it, and `/mcp`
    refuses the tokens of other womps.
-5. The womp still checks each call: that the person agreed to it, and that the data is theirs.
+6. The womp still checks each call: that the person agreed to it, and that the data is theirs.
 
-## Adding an agent
+## How AuthWomp knows an agent
 
 An agent has no secret. Its client id is the address of a JSON document that its maker
 publishes, called a Client ID Metadata Document. These are Claude's:
@@ -29,11 +30,24 @@ publishes, called a Client ID Metadata Document. These are Claude's:
 | Claude on the web, desktop and mobile | `https://claude.ai/oauth/mcp-oauth-client-metadata`   |
 | Claude Code                           | `https://claude.ai/oauth/claude-code-client-metadata` |
 
-In `/admin`, choose **Add an agent**, paste the address, tick what the agent may ask people
-for, and choose who may use it. When a womp gets a new scope, tick it here too.
+Anyone can publish such a document, with any name in it. These rules follow from that:
 
-AuthWomp reads the document then, once a day, and when an admin opens the agent's page. It never
-reads a document because someone started a sign-in, so nobody can make it fetch an address.
+- AuthWomp reads the document of a new agent only for someone who has signed in. It refuses
+  addresses on private networks.
+- AuthWomp stores the agent when the first person agrees to it. A visit alone stores nothing.
+- The page names the agent's site, because another agent can have the same name.
+- An agent cannot have the name of an app that is registered here. An agent does not keep an app
+  from getting a name.
+- AuthWomp sends nobody to an agent's site before they have answered the page that names it, or
+  after they sign out. Otherwise a link to AuthWomp could lead anywhere. So it shows errors itself,
+  and it ignores `prompt=none`.
+- An app that has keys cannot be an agent. Otherwise someone could connect a womp that no admin has
+  added yet, and so take its client id.
+
+AuthWomp reads the document again once a day, and when an admin opens the agent's page.
+
+An admin finds each connected agent in `/admin`. To keep one out, let only some groups use it, or
+none. Admins can still use it. Deleting it disconnects it for everyone, but it comes back when someone connects it again.
 
 | In the document              | What AuthWomp does                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------ |
@@ -41,6 +55,7 @@ reads a document because someone started a sign-in, so nobody can make it fetch 
 | `client_name`                | Is taken once. A later change is ignored, because people trust the name              |
 | `redirect_uris`              | Has to be on the document's own site, or on the person's computer. Changes are taken |
 | `token_endpoint_auth_method` | Has to be `none`, or absent                                                          |
+| `jwks`                       | Has to be absent                                                                     |
 
 A document that cannot be used changes nothing.
 
@@ -51,10 +66,11 @@ A document that cannot be used changes nothing.
 2. The metadata names AuthWomp and the womp's scopes.
 3. The agent sends the person to `/authorize` with PKCE, and with the address of the MCP server
    as `resource` ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)).
-4. AuthWomp shows what the agent will be able to do, in which womp, and where the person goes
+4. AuthWomp asks the person to sign in, if they have not, and then reads the agent's document.
+5. AuthWomp shows what the agent will be able to do, in which womp, and where the person goes
    next. For an agent on the person's computer the page warns that any program there can use
    the agent's name.
-5. The agent trades the code for an access token and a refresh token.
+6. The agent trades the code for an access token and a refresh token.
 
 `/authorize` refuses a `resource` that is not the MCP server of a registered womp, and scopes of
 any other womp. The womp has to have its API address set in `/admin`. An agent gets no ID token,
@@ -81,9 +97,8 @@ that lost the answer does not lose the grant.
 - An old refresh token comes back, or the code is used again.
 - An admin blocks or deletes the account, or deletes the agent.
 
-An agent gets no new tokens while the person may not use the agent or the womp, or while an
-admin has taken away all the scopes. In each case a token that it already has works until
-it expires, for up to 15 minutes.
+An agent gets no new tokens while the person may not use the agent or the womp. A token that it
+already has works until it expires, for up to 15 minutes.
 
 ## In a womp
 
@@ -99,5 +114,7 @@ has an example.
   [connections](authorization.md#connections) can still be added later.
 - **Letting agents register themselves** (RFC 7591). The latest MCP specification deprecates it,
   and it would let strangers write to AuthWomp's database.
+- **An admin adding each agent first.** The admin had to find the address of the agent's document
+  and tick scopes, and then the person was asked about the same scopes again.
 - **Using connections for agents.** There is one connection for each person and app, so connecting
   Claude to a second womp would end the first.

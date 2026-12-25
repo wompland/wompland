@@ -262,7 +262,8 @@ app.all('/mcp', signIn.requireAgentToken(), (c) => {
 - `requireAgentToken` lets an agent through that has at least one of `agentScopes`. Offer only the
   tools that `scopes` allows.
 - Register `/mcp` before `requireUser`, which wants a person's session.
-- An admin of AuthWomp has to add the agent, and tick these scopes for it.
+- A person connects an agent with only the address of `/mcp`. AuthWomp asks them about each of
+  these scopes that the agent asks for.
 
 ## With another sign-in server
 

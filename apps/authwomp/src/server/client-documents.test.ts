@@ -4,6 +4,7 @@ import { beforeEach, describe, it } from 'node:test';
 import type { ClientDocument, ClientPublicKey } from '@wompland/domain';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { Client } from '../core/client.ts';
+import type { ClientId } from '../core/ids.ts';
 import type { ClientSettings } from './store/clients.ts';
 import type { SignedIn, TestApp } from './testing.ts';
 import {
@@ -495,6 +496,39 @@ describe('a document that changes', () => {
     assert.match(await logged(test, readAll), /RiverWomp has something to review in \/admin/);
     assert.match(await get('/admin'), /Something to review/);
     assert.deepEqual(reload(river), river);
+  });
+
+  it('is read when an admin opens the list, which names each app that waits', async () => {
+    const river = await approvedRiverWomp({ scope: 'openid' });
+    assert.doesNotMatch(await get('/admin'), /Waiting for your approval/);
+    publish(RIVER, river, FULL);
+    const page = await get('/admin');
+    assert.match(page, /Waiting for your approval/);
+    assert.match(page, /Review RiverWomp/);
+  });
+
+  it('does not keep the list waiting for more than 2 seconds', async (test) => {
+    const river = await approvedRiverWomp();
+    const asked = Promise.withResolvers<void>();
+    sites.set(`${RIVER}/auth/client.json`, () => {
+      asked.resolve();
+      return new Promise(() => {});
+    });
+    test.mock.timers.enable({ apis: ['setTimeout'] });
+    const page = get('/admin');
+    await asked.promise;
+    test.mock.timers.tick(2_000);
+    assert.match(await page, new RegExp(river.name));
+  });
+
+  it('may have the name of an agent', async () => {
+    const river = await approvedRiverWomp();
+    registerClient(t, 'public', {
+      id: 'https://agent.example/client.json' as ClientId,
+      name: river.name,
+    });
+    assert.doesNotMatch(await pageOf(river), /Another app is named/);
+    assert.match(await pageOf(river), /Nothing to review/);
   });
 
   it('applies another logo or home page on its own site by itself', async () => {
