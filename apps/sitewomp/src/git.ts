@@ -142,7 +142,8 @@ export class SiteGit {
   async #prepare(): Promise<void> {
     const { gitDir, workspace, remote } = this.#options;
     for (const folder of [join(gitDir, 'info'), workspace]) {
-      await mkdir(folder, { recursive: true });
+      // Closed from the start, because a build of another site can run now.
+      await mkdir(folder, { recursive: true, mode: 0o700 });
     }
     await this.#git('init', '--quiet');
     await this.#git('config', 'remote.origin.url', remote);

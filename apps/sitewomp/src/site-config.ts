@@ -3,6 +3,7 @@ import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 
+import { parseFilePath } from './file-path.ts';
 import { SiteProblem } from './site-problem.ts';
 
 export const CONFIG_FILE = 'wompland.json';
@@ -18,7 +19,31 @@ export const outputSchema = z
   .regex(/^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/, 'has to be a folder inside the site, such as _site')
   .refine((path) => path.split('/')[0] !== 'node_modules', 'cannot be in node_modules');
 
-const configSchema = z.strictObject({ build: z.string().min(1), output: outputSchema });
+/** Is in the addresses of the admin, and in its headings. */
+const nameSchema = z
+  .string()
+  .regex(/^[\w-]+$/, 'has to be of letters, digits, hyphens and underscores');
+
+const collectionSchema = z.strictObject({
+  folder: z
+    .string()
+    .refine((path) => parseFilePath(path) !== undefined, 'has to be a folder inside the site'),
+  /** From the front matter. The first one names each entry in lists, and gives a new one its file name. */
+  fields: z
+    .record(nameSchema, z.literal('text'))
+    .refine((fields) => Object.keys(fields).length > 0, 'have to name at least one'),
+});
+
+const configSchema = z.strictObject({
+  build: z.string().min(1),
+  output: outputSchema,
+  collections: z.record(nameSchema, collectionSchema).default({}),
+});
+
+/** A folder of Markdown files that people edit in the admin. */
+export type Collection = z.infer<typeof collectionSchema>;
+
+export const titleFieldOf = ({ fields }: Collection): string => Object.keys(fields)[0] ?? '';
 
 /** How to build a site, from `wompland.json` in its root. */
 export type SiteConfig = z.infer<typeof configSchema>;

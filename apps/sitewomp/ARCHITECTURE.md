@@ -1,6 +1,6 @@
 # SiteWomp architecture
 
-**Status: hosting and [agents](#agents) are built. [The editor](#the-editor) is still a design.**
+**Status: hosting, [agents](#agents) and [the editor](#the-editor) are built.**
 
 SiteWomp hosts static websites and edits them. Each site is a folder of files with
 a build command, such as an Eleventy site. When someone saves a change, SiteWomp
@@ -43,9 +43,10 @@ Builds run one at a time, because web01 has one CPU. A save during a build does 
 start a second one. It marks the site again, and one more build follows with
 everything saved by then. Ten quick saves make at most two builds.
 
-Git and copies of files take turns with the builds, in the same queue. So no code of a site runs while
-SiteWomp works in a workspace. Fetches and pushes have a queue of their own, because going live never
-waits for a repository.
+Each site has a queue, in which git, saves and copies of its files take turns with its builds. So no
+code of a site runs while SiteWomp works in its workspace, and writing a save never waits for the
+build of another site. Fetches and pushes have a queue of their own, because going live never waits for a
+repository.
 
 ```ts
 /** One row per site. The build loop takes sites whose `savedAt` is newer than `builtAt`. */
@@ -115,7 +116,7 @@ containers from one image:
 
 The builder has one job behind a small HTTP API: build this site, and send back the log
 and the result. It stops a build after two minutes, and the installing of packages after five. SiteWomp waits for
-eight, so it never touches a workspace while code of a site runs. After a restart it first waits until
+eight, so it never touches the workspace of a site while code of that site runs. After a restart it first waits until
 the builder is idle. Before the builder answers, it
 ends every other process in its container, also those that a build moved out of its process group.
 
@@ -292,6 +293,8 @@ site are kept.
 it, so `.` or `../other-site` would delete files that are the live source. SiteWomp copies
 from it, so `../../data/keys` would publish the deploy keys. Both containers check it.
 
+`collections` can name what people edit in [the editor](#the-editor).
+
 An unknown field is an error, so that a typing mistake does not pass in silence.
 
 `package-lock.json` makes each install get the same packages. When it is missing or does not fit
@@ -334,7 +337,7 @@ change is live or why the build failed, so the agent can fix its own mistake. Af
 says that the build is not done yet, because agents give up on slow answers. A request can have 1 MB.
 
 Reads and saves take turns with the builds, as git does. So they can look for symbolic links first and
-trust what they find. The cost is that a read waits while packages are installed.
+trust what they find. The cost is that a read waits while packages of the same site are installed.
 
 Agents write text only. Pictures come in through the repository and **Update**.
 
@@ -349,8 +352,8 @@ command. That is why the builder has no secrets.
 
 ## The editor
 
-The editor comes after hosting. A site turns it on by naming its collections in
-`wompland.json`:
+A person edits the content of a site in the admin, also on a phone. A site turns this on by
+naming its collections in `wompland.json`:
 
 ```json
 {
@@ -365,12 +368,22 @@ The editor comes after hosting. A site turns it on by naming its collections in
 }
 ```
 
-The admin then lists the Markdown files in `story/` and makes a form from the fields. A site
-without collections is only hosted.
+The page of the site then has a link to **Stories**. It lists the Markdown files right in `story/`,
+and each has a form with its fields and its text. A site without collections is only hosted.
 
-- The editor saves through the same function as MCP. There is one way to change a site.
-- Content stays plain files in git, so a site can leave SiteWomp at any time.
-- Front matter that the config does not name is kept as it was.
+- **The editor saves through the same function as MCP.** There is one way to change a site.
+- **Content stays plain files in git,** so a site can leave SiteWomp at any time.
+- **A save changes only what the person changed.** SiteWomp replaces the value of a field inside the
+  front matter and leaves every other byte, such as comments and fields that the config does not name. When it
+  cannot do that, such as for a value that another one refers to, it says so and changes nothing.
+- **Nobody loses what they wrote.** When the file changed after the person opened it, they get their text
+  back with the other version above it, and decide.
+- **The first field names an entry.** Lists show it, and a new file gets its name from it. A later change of
+  the title keeps the file name, so the address of the page stays the same.
+- **A new entry has only these fields.** Everything else that a page needs, such as its layout, has to
+  come from the site, for example from Eleventy's directory data.
+- `text` is the only type of field, because the stories need no other. It is one line. A date or a
+  number that someone changes here becomes text.
 
 ## What is left out
 
@@ -383,6 +396,7 @@ without collections is only hosted.
 | Netlify's config and plugins                | `wompland.json` says what SiteWomp needs                                           |
 | Incremental builds                          | They left pages out of date                                                        |
 | Builds started by a push to GitHub          | A save is the normal way to publish. **Update** covers the rest                    |
+| Uploading pictures                          | The stories have none. Add them with git and **Update**                            |
 | Drafts and previews                         | No site needs them yet                                                             |
 | Sites of other people                       | [Three things](#one-build-cannot-reach-another-site) are still missing             |
 

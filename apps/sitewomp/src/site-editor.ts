@@ -35,7 +35,7 @@ export interface ListedFile {
   size: number;
 }
 
-/** Reads and changes the files of sites. Agents do it here, and so will the editor. */
+/** Reads and changes the files of sites. Agents and the admin both do it here. */
 export class SiteEditor {
   readonly #deps: SiteEditorDeps;
 
