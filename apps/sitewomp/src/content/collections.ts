@@ -4,7 +4,8 @@ import { parseFilePath, type FilePath } from '../file-path.ts';
 import { CONFIG_FILE, parseSiteConfig, type Collection, type SiteConfig } from '../site-config.ts';
 import type { FileWrite } from '../site-editor.ts';
 import { SiteProblem } from '../site-problem.ts';
-import type { Site } from '../site.ts';
+import type { Site, SiteName } from '../site.ts';
+import { TurnsByName } from '../turns.ts';
 import { MAX_TEXT_BYTES, type FileContent } from '../workspace-files.ts';
 import type { ContentFiles } from './content-files.ts';
 import {
@@ -51,6 +52,8 @@ export interface NewEntry extends EntryChange {
 /** What a person edits in the admin: the Markdown files in the folders that `wompland.json` names. */
 export class Collections {
   readonly #files: ContentFiles;
+  /** The texts of a site can take much memory, so only one list of them is made at a time. */
+  readonly #lists = new TurnsByName<SiteName>();
 
   constructor(files: ContentFiles) {
     this.#files = files;
@@ -71,7 +74,11 @@ export class Collections {
    * Gives what `take` makes of each entry. All entries together can need more memory than the server
    * has, so `take` gives only what the caller needs. Others get their turn between two entries.
    */
-  async list<T>(site: Site, collection: Collection, take: (entry: Entry) => T): Promise<T[]> {
+  list<T>(site: Site, collection: Collection, take: (entry: Entry) => T): Promise<T[]> {
+    return this.#lists.take(site.name, () => this.#takeEach(site, collection, take));
+  }
+
+  async #takeEach<T>(site: Site, collection: Collection, take: (entry: Entry) => T) {
     const files = await this.#files.list(site, collection.folder, ENDING);
     const taken: T[] = [];
     for (const [fileName, file] of files) {

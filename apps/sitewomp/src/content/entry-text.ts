@@ -106,11 +106,21 @@ function withLineBreaks(text: string, lineBreak: string): string {
   return text.replace(/\r\n?|\n/g, lineBreak);
 }
 
+function documentIn(frontMatter: string) {
+  try {
+    return parseDocument(frontMatter);
+  } catch (error) {
+    // The parser calls itself for each value inside another one.
+    if (!(error instanceof RangeError)) throw error;
+    throw new SiteProblem('The lines at the top of its file have too many values in each other.');
+  }
+}
+
 function parse(frontMatter: string): Document {
   if (frontMatter.length > MAX_FRONT_MATTER_CHARACTERS) {
     throw new SiteProblem('The lines at the top of its file are too long to change here.');
   }
-  const document = parseDocument(frontMatter);
+  const document = documentIn(frontMatter);
   const [error] = document.errors;
   if (error !== undefined)
     throw new SiteProblem(`The lines at the top of its file have a mistake. ${error.message}`);
@@ -197,13 +207,13 @@ function written(value: unknown, lineBreak: string): string {
 /** A number or a date is given as it is written. */
 function valuesOf(frontMatter: string): FrontMatter {
   const document = parse(frontMatter);
-  visit(document, {
-    Scalar(position, scalar) {
-      if (position === 'key' || typeof scalar.value !== 'number') return;
-      scalar.value = scalar.source ?? String(scalar.value);
-    },
-  });
   try {
+    visit(document, {
+      Scalar(position, scalar) {
+        if (position === 'key' || typeof scalar.value !== 'number') return;
+        scalar.value = scalar.source ?? String(scalar.value);
+      },
+    });
     return (document.toJS() as FrontMatter | null) ?? {};
   } catch {
     // Such as for values that refer to each other so often that they never end.

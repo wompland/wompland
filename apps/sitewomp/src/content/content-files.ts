@@ -11,15 +11,48 @@ export class BuildIsRunning extends Error {}
 
 /** Of how many sites it keeps that. */
 const MAX_SITES_SEEN = 8;
+/** How much text it keeps of all sites together. The server has 512 MB, and a text can need two bytes for each. */
+const MAX_BYTES = 32 * 1024 * 1024;
 /** What a site can have in the folders that the admin lists. It is more than ten books of text. */
-const MAX_SEEN_BYTES = 16 * 1024 * 1024;
+const MAX_BYTES_OF_SITE = 16 * 1024 * 1024;
+const MAX_FILES_OF_SITE = 10_000;
 
 /** What SiteWomp read or wrote last, for as long as a build has the files. */
-interface Seen {
-  files: Map<string, FileContent | undefined>;
-  folders: Map<string, string[]>;
+class Seen {
+  readonly #files = new Map<string, FileContent | undefined>();
+  readonly folders = new Map<string, string[]>();
   /** Every file of the site, for who has asked for that. */
   all?: ListedFile[];
+  #bytes = 0;
+
+  get bytes(): number {
+    return this.#bytes;
+  }
+
+  get isTooMuch(): boolean {
+    return this.#bytes > MAX_BYTES_OF_SITE || this.#files.size > MAX_FILES_OF_SITE;
+  }
+
+  has(path: string): boolean {
+    return this.#files.has(path);
+  }
+
+  get(path: string): FileContent | undefined {
+    return this.#files.get(path);
+  }
+
+  /** `content` is undefined for a file that is not there. */
+  set(path: string, content: FileContent | undefined): void {
+    this.#bytes += textBytesOf(content) - textBytesOf(this.#files.get(path));
+    this.#files.set(path, content);
+  }
+
+  /** A folder is only known together with its files. */
+  forget(): void {
+    this.#files.clear();
+    this.folders.clear();
+    this.#bytes = 0;
+  }
 }
 
 /** Reads and changes the content of sites. Reading never waits for a build. */
@@ -35,14 +68,15 @@ export class ContentFiles {
 
   /** Undefined when there is no such file. */
   read(site: Site, path: FilePath): Promise<FileContent | undefined> {
-    const { files } = this.#seenOf(site);
+    const seen = this.#seenOf(site);
     return this.#unlessBuilding(
       site,
-      () => (files.has(path) ? { value: files.get(path) } : undefined),
+      () => (seen.has(path) ? { value: seen.get(path) } : undefined),
       async (workspace) => {
         const isThere = (await workspace.sizeOf(path)) !== undefined;
         const content = isThere ? await workspace.read(path) : undefined;
-        files.set(path, content);
+        seen.set(path, content);
+        this.#makeRoom(seen);
         return content;
       },
     );
@@ -58,18 +92,18 @@ export class ContentFiles {
 
   /** The files right in a folder whose names end in `ending`, by name. */
   list(site: Site, folder: string, ending: string): Promise<Map<string, FileContent>> {
-    const { files, folders } = this.#seenOf(site);
+    const seen = this.#seenOf(site);
     const listed = (names: string[]) =>
       new Map(
         names.flatMap((name) => {
-          const content = files.get(`${folder}/${name}`);
+          const content = seen.get(`${folder}/${name}`);
           return content === undefined ? [] : [[name, content] as const];
         }),
       );
     return this.#unlessBuilding(
       site,
       () => {
-        const names = folders.get(folder);
+        const names = seen.folders.get(folder);
         return names === undefined ? undefined : { value: listed(names) };
       },
       async (workspace) => {
@@ -78,13 +112,14 @@ export class ContentFiles {
         );
         for (const name of names) {
           const path = `${folder}/${name}` as FilePath;
-          files.set(path, await workspace.read(path));
-          if (textBytesIn(files) > MAX_SEEN_BYTES) {
-            files.clear();
-            throw new SiteProblem(`${folder} has too much text to list here.`);
+          seen.set(path, await workspace.read(path));
+          if (seen.isTooMuch) {
+            seen.forget();
+            throw new SiteProblem(`${folder} has too much text or too many files to list here.`);
           }
         }
-        folders.set(folder, names);
+        seen.folders.set(folder, names);
+        this.#makeRoom(seen);
         return listed(names);
       },
     );
@@ -94,22 +129,22 @@ export class ContentFiles {
   async save(site: Site, save: Save, author: string): Promise<void> {
     await this.#editor.save(site, save, author);
     const seen = this.#seenOf(site);
-    const { files, folders } = seen;
     const changed = new Set([...save.deletions, ...save.writes].map(({ path }) => path));
     const written = save.writes.map(({ path, content }) => ({
       path,
       size: Buffer.byteLength(content),
     }));
     seen.all &&= [...seen.all.filter(({ path }) => !changed.has(path)), ...written];
-    for (const { path } of save.deletions) files.set(path, undefined);
+    for (const { path } of save.deletions) seen.set(path, undefined);
     for (const { path, content } of save.writes) {
       if (typeof content !== 'string') continue;
       const size = Buffer.byteLength(content);
-      files.set(path, { version: hashOf(content), size, text: content });
+      seen.set(path, { version: hashOf(content), size, text: content });
       const [, folder = '', name = ''] = /^(.*)\/([^/]+)$/.exec(path) ?? [];
-      const names = folders.get(folder);
+      const names = seen.folders.get(folder);
       if (names !== undefined && !names.includes(name)) names.push(name);
     }
+    this.#makeRoom(seen);
   }
 
   async #unlessBuilding<T>(
@@ -126,7 +161,7 @@ export class ContentFiles {
   }
 
   #seenOf({ name }: Site): Seen {
-    const seen = this.#seen.get(name) ?? { files: new Map(), folders: new Map() };
+    const seen = this.#seen.get(name) ?? new Seen();
     // The one that was used last goes to the end.
     this.#seen.delete(name);
     this.#seen.set(name, seen);
@@ -134,8 +169,17 @@ export class ContentFiles {
     if (this.#seen.size > MAX_SITES_SEEN && oldest !== undefined) this.#seen.delete(oldest);
     return seen;
   }
+
+  /** Forgets the sites that were used longest ago, until the rest is not too much. */
+  #makeRoom(changed: Seen): void {
+    if (changed.isTooMuch) changed.forget();
+    let bytes = this.#seen.values().reduce((sum, seen) => sum + seen.bytes, 0);
+    for (const [name, seen] of this.#seen) {
+      if (bytes <= MAX_BYTES) return;
+      this.#seen.delete(name);
+      bytes -= seen.bytes;
+    }
+  }
 }
 
-function textBytesIn(files: Seen['files']): number {
-  return files.values().reduce((sum, file) => sum + (file?.text === undefined ? 0 : file.size), 0);
-}
+const textBytesOf = (file: FileContent | undefined) => (file?.text === undefined ? 0 : file.size);

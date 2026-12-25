@@ -160,8 +160,11 @@ export function writtenPhotos(photos: Photo[], current: unknown): unknown {
 export const textOf = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
 
+/** A copy, because a part of a text keeps the whole text in memory. `structuredClone` gives the same part. */
+export const ownText = (text: string): string => Buffer.from(text).toString();
+
 /** More than anyone gives one entry. A file can have thousands, which take a lot of memory in a list. */
-const MAX_TAGS = 100;
+const MAX_TAGS = 30;
 
 /** The texts in a value such as the tags, which can also be only one. */
 export function tagsIn(value: unknown): string[] {

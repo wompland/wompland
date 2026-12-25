@@ -3,7 +3,15 @@ import { html } from 'hono/html';
 import { titleFieldOf } from '../content/collection-fields.ts';
 import type { Entry } from '../content/collections.ts';
 import { instantIn } from '../content/fields.ts';
-import { citeIn, kindOf, photosIn, tagsIn, textOf, type PostKind } from '../content/post-kinds.ts';
+import {
+  citeIn,
+  kindOf,
+  ownText,
+  photosIn,
+  tagsIn,
+  textOf,
+  type PostKind,
+} from '../content/post-kinds.ts';
 import type { Collection } from '../site-config.ts';
 import { icon } from './icons.ts';
 import type { Html } from './layout.ts';
@@ -25,6 +33,8 @@ export interface EntrySummary {
   problem: string | undefined;
 }
 
+/** Longer than a list can show. */
+const MAX_TITLE_LENGTH = 300;
 const MAX_WORDS_LENGTH = 90;
 /** Enough for the first words, whatever Markdown is between them. Looking through all of a long text is slow. */
 const START_LENGTH = 1000;
@@ -37,16 +47,17 @@ export function summaryOf(
   const { name, version, data, body, problem } = entry;
   const kind = collection.type === 'posts' && problem === undefined ? kindOf(data) : undefined;
   const at = instantIn(data.date) ?? instantIn(data.updated) ?? instantIn(name.slice(0, 10));
+  const title = textOf(data[titleFieldOf(collection)]) || wordsOf(entry, kind) || name;
   return {
     name,
     version,
-    title: textOf(data[titleFieldOf(collection)]) || wordsOf(entry, kind) || name,
+    title: ownText(title.slice(0, MAX_TITLE_LENGTH)),
     status: statusOf(collection, data, now),
     kind,
-    source: hostOf(kind?.relation === undefined ? '' : citeIn(data[kind.relation]).url),
-    tags: tagsIn(data.tags),
+    source: ownText(hostOf(kind?.relation === undefined ? '' : citeIn(data[kind.relation]).url)),
+    tags: tagsIn(data.tags).map(ownText),
     at: collection.type === 'custom' && data.date === undefined ? undefined : at,
-    problem: body === '' ? problem : undefined,
+    problem: body === '' && problem !== undefined ? ownText(problem) : undefined,
   };
 }
 

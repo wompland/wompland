@@ -12,11 +12,12 @@ import {
 } from '../content/addresses.ts';
 import { trashOf, type Entry } from '../content/collections.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
-import { kindWithId, tagsIn } from '../content/post-kinds.ts';
+import { kindWithId, ownText, tagsIn } from '../content/post-kinds.ts';
 import type { Sites } from '../db/sites.ts';
 import type { Collection } from '../site-config.ts';
 import { SiteProblem } from '../site-problem.ts';
-import type { Site } from '../site.ts';
+import type { Site, SiteName } from '../site.ts';
+import { TurnsByName } from '../turns.ts';
 import { collectionPath } from '../ui/admin.ts';
 import {
   collectionPage,
@@ -72,6 +73,8 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   const page = pageSender(config.signIn.issuer);
   const withSite = siteFinder(sites);
   const contentOf = siteContentReader(deps);
+  /** Two entries that are saved at once would otherwise both get an address that was free before. */
+  const changes = new TurnsByName<SiteName>();
 
   const withCollection = (handle: CollectionHandler) =>
     withSite(async (c, site) => {
@@ -85,11 +88,14 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
         const texts = await textsFrom(c);
         return texts.length === 0 ? c.notFound() : page(c, notSavedPage(site, texts), 409);
       };
-      try {
-        return await answer(site).catch(async (error: unknown) => {
-          if (!(error instanceof BuildIsRunning) || c.req.method !== 'POST') throw error;
+      const answerChange = () =>
+        answer(sites.get(site.name) ?? site).catch(async (error: unknown) => {
+          if (!(error instanceof BuildIsRunning)) throw error;
           return answer((await publisher.settled(site.name, SAVE_WAITS_MS)) ?? site);
         });
+      try {
+        if (c.req.method !== 'POST') return await answer(site);
+        return await changes.take(site.name, answerChange);
       } catch (error) {
         const isRunning = error instanceof BuildIsRunning;
         if (!isRunning && !(error instanceof SiteProblem)) throw error;
@@ -187,11 +193,11 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   const takenBy = async ({ site, collection, shown, settings }: Asked, name: string) => {
     const paths = Object.values(shown.collections).map(async (one) => {
       const isOther = (entry: Entry) => one.folder !== collection.folder || entry.name !== name;
-      const taken = await collections.list(site, one, (entry) =>
-        entry.data.draft !== true && isOther(entry)
-          ? pagePathOf(one, entry, settings.wikiBase)
-          : undefined,
-      );
+      const taken = await collections.list(site, one, (entry) => {
+        if (entry.data.draft === true || !isOther(entry)) return undefined;
+        const path = pagePathOf(one, entry, settings.wikiBase);
+        return path && ownText(path);
+      });
       return taken.filter((path) => path !== undefined);
     });
     return new TakenPaths((await Promise.all(paths)).flat());
@@ -382,7 +388,9 @@ class KnownValues {
 
   add(data: Entry['data']): void {
     for (const [name, counts] of Object.entries(this.#counts)) {
-      for (const value of tagsIn(data[name])) counts.set(value, (counts.get(value) ?? 0) + 1);
+      for (const value of tagsIn(data[name]).map(ownText)) {
+        counts.set(value, (counts.get(value) ?? 0) + 1);
+      }
     }
   }
 

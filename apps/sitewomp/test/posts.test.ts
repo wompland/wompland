@@ -156,6 +156,33 @@ describe('a post', () => {
     assert.match(await answer.text(), /already has the address/);
   });
 
+  it('gets an address of its own when another one is saved at the same time', async () => {
+    const twins = ['one', 'two', 'three'].map((body) =>
+      add({ kind: 'article', 'field-title': 'Twins', body }),
+    );
+    const addresses = (await Promise.all(twins)).map(({ text }) => /permalink: .+/.exec(text)?.[0]);
+    assert.equal(new Set(addresses).size, 3, String(addresses));
+  });
+
+  it('is found by any of its tags, and offers them to others, most used first', async () => {
+    await add({ kind: 'note', body: 'A tagged boat', 'field-tags': 'rare-tag, usual-tag' });
+    await add({ kind: 'note', body: 'A tagged pier', 'field-tags': 'usual-tag' });
+    assert.match(await pageAt(`${POSTS}?tag=usual-tag`), /A tagged boat/);
+    const [, known = ''] =
+      /<datalist id="known-tags">([\s\S]*?)<\/datalist>/.exec(await pageAt(`${POSTS}/new`)) ?? [];
+    const places = ['usual-tag', 'rare-tag'].map((tag) => known.indexOf(`"${tag}"`));
+    assert.ok(places[0]! >= 0 && places[0]! < places[1]!, known);
+  });
+
+  it('that nobody can read does not hide the others', async () => {
+    const deep = POST('2026-09-02-deep');
+    lab.write({ [deep]: `---\na: [${'a: '.repeat(5000)}]\n---\nx\n` });
+    const list = await pageAt(POSTS);
+    rmSync(`${lab.folders.workspace(siteName('blog'))}/${deep}`);
+    assert.match(list, /too many values in each other/);
+    assert.match(list, /2026-09-01-hello/);
+  });
+
   it('keeps the name that the person chose for a draft, below its month', async () => {
     const draft = { kind: 'article', body: 'x', 'field-title': 'Sailing', slug: 'my-sail' };
     const { text } = await add({ ...draft, status: 'draft' });

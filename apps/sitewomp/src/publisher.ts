@@ -11,7 +11,7 @@ import { outputOf, readSiteConfig, USUAL_OUTPUT } from './site-config.ts';
 import { SiteProblem } from './site-problem.ts';
 import type { ReleaseId, Site, SiteName } from './site.ts';
 import { configureStarter, type Starter } from './starter.ts';
-import { Turns } from './turns.ts';
+import { Turns, TurnsByName } from './turns.ts';
 
 const POLL_MS = 100;
 
@@ -29,7 +29,7 @@ export interface PublisherDeps {
 export class Publisher {
   readonly #deps: PublisherDeps;
   /** Everything that touches the workspace of a site, so that its build never runs while SiteWomp does. */
-  readonly #workspaces = new Map<SiteName, Turns>();
+  readonly #workspaces = new TurnsByName<SiteName>();
   /** Everything that talks to a repository. Going live never waits for it. */
   readonly #remotes = new Turns();
   /** Everything that changes which release is live. It is short, so going back never waits for a build. */
@@ -59,7 +59,8 @@ export class Publisher {
     const idle = builder
       .idle()
       .catch((error: unknown) => log.error('The builder did not say when it is idle', error));
-    for (const { name } of sites.all()) void this.#take(name, () => this.#withBuilder(name, idle));
+    for (const { name } of sites.all())
+      void this.#workspaces.take(name, () => this.#withBuilder(name, idle));
     void this.#work();
     for (const site of sites.all()) void this.#push(site.name);
   }
@@ -81,7 +82,7 @@ export class Publisher {
 
   /** Runs `work` in the folder of a site. The site is not built until it is done. */
   withWorkspace<T>(site: Site, work: (folder: string) => Promise<T>): Promise<T> {
-    return this.#take(site.name, async () => work(await this.#workspaceOf(site)));
+    return this.#workspaces.take(site.name, async () => work(await this.#workspaceOf(site)));
   }
 
   /** Builds what is in the workspace. `author` is whose changes those are, if there are any. */
@@ -122,12 +123,6 @@ export class Publisher {
     }
   }
 
-  #take<T>(name: SiteName, work: () => Promise<T>): Promise<T> {
-    let turns = this.#workspaces.get(name);
-    if (turns === undefined) this.#workspaces.set(name, (turns = new Turns()));
-    return turns.take(work);
-  }
-
   /** Builds and commits until nothing is left to do, one at a time. Whoever saves need not wait. */
   async #work(): Promise<void> {
     if (this.#isWorking) return;
@@ -139,7 +134,7 @@ export class Publisher {
         const toCommit = toBuild === undefined ? sites.nextToCommit() : undefined;
         if (toBuild !== undefined) {
           const { name } = toBuild;
-          await this.#take(name, () => this.#withBuilder(name, this.#build(name)));
+          await this.#workspaces.take(name, () => this.#withBuilder(name, this.#build(name)));
         } else if (toCommit !== undefined) await this.#commit(toCommit.name);
         else return;
       }
@@ -179,7 +174,7 @@ export class Publisher {
   async #commit(name: SiteName): Promise<void> {
     const { sites, gitOf } = this.#deps;
     try {
-      await this.#take(name, async () => {
+      await this.#workspaces.take(name, async () => {
         // A save that had its turn before this one needs its build first.
         const site = sites.ifNeedsCommit(name);
         if (site === undefined) return;
@@ -239,7 +234,9 @@ export class Publisher {
     if (site === undefined) return;
     const configure = async () =>
       configureStarter(await this.#workspaceOf(site), live.ownAddressOf(name));
-    await this.#take(name, () => gitOf(site).pushStarter(starter, USUAL_OUTPUT, configure));
+    await this.#workspaces.take(name, () =>
+      gitOf(site).pushStarter(starter, USUAL_OUTPUT, configure),
+    );
   }
 
   async #bringIn(name: SiteName): Promise<void> {
@@ -252,7 +249,7 @@ export class Publisher {
     // Before the files change, so that a crash still leads to a build. The mark after that is for a
     // build that started in between.
     const willChange = () => sites.markSaved(name);
-    await this.#take(name, async () => {
+    await this.#workspaces.take(name, async () => {
       let hasEdits = false;
       if (await git.hasFiles()) {
         // A site that cannot say what its output is can still get the change that repairs it.

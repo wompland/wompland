@@ -56,6 +56,12 @@ const collectionSchema = z
     'has to name at least one field',
   );
 
+/** So that no entry is in two lists. */
+function haveOwnFolders(collections: Record<string, { folder: string }>): boolean {
+  const folders = Object.values(collections).map(({ folder }) => folder);
+  return new Set(folders).size === folders.length;
+}
+
 const mediaSchema = z.strictObject({
   folder: folderSchema,
   /** Where the site publishes the folder, such as `/uploads/`. */
@@ -70,7 +76,10 @@ const configSchema = z.strictObject({
   media: mediaSchema.optional(),
   /** The settings of an 11ty-mdweb site, such as `content/_data/site.json`. */
   settings: folderSchema.optional(),
-  collections: z.record(nameSchema, collectionSchema).default({}),
+  collections: z
+    .record(nameSchema, collectionSchema)
+    .refine(haveOwnFolders, 'need a folder each, and two have the same one')
+    .default({}),
 });
 
 /** A folder of Markdown files that people edit in the admin. */
