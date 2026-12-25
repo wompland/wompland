@@ -13,6 +13,8 @@ describe('safeReturnTo', () => {
     'https://evil.example/',
     '//evil.example/',
     '/\\evil.example/',
+    '/.//evil.example/',
+    '/a/..//evil.example/',
     'javascript:alert(1)',
     'account',
   ]) {
