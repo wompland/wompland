@@ -79,6 +79,7 @@ describe('Markdown in the visual editor', () => {
   it('keeps addresses, tasks and callouts in a block that someone edits', () => {
     for (const markdown of [
       'See <https://a.example/a_b_c>',
+      'See https://a.example/Mercury_(planet)/~me/a[1]#_ftn',
       '- [ ] See\n- [x] done_it',
       '> [!NOTE]\n> See',
     ]) {

@@ -1,7 +1,7 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { OidcClient, OidcEnv } from '@wompland/oidc-client';
 import { log, requestSpans } from '@wompland/telemetry';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { HTTPException } from 'hono/http-exception';
@@ -54,13 +54,16 @@ export function createAdmin(deps: AdminDeps): Hono<OidcEnv> {
   });
   app.use(csrf({ origin: new URL(config.signIn.appUrl).origin }));
   const limitForm = bodyLimit({ maxSize: MAX_BODY_BYTES });
-  const limitUpload = bodyLimit({
-    maxSize: MAX_UPLOAD_BYTES,
-    onError: (c) =>
-      c.json({ problem: 'That is too much at once. Send up to 20 MB at a time.' }, 413),
-  });
+  /** Only by what the request says, because `bodyLimit` reads one that does not say it at once. */
+  const limitUpload: MiddlewareHandler = async (c, next) => {
+    const size = Number(c.req.header('content-length') ?? Infinity);
+    if (size <= MAX_UPLOAD_BYTES) return next();
+    return c.json({ problem: 'That is too much at once. Send up to 20 MB at a time.' }, 413);
+  };
   app.use((c, next) =>
-    /^\/sites\/[^/]+\/media$/.test(c.req.path) ? limitUpload(c, next) : limitForm(c, next),
+    c.req.method === 'POST' && /^\/sites\/[^/]+\/media$/.test(c.req.path)
+      ? limitUpload(c, next)
+      : limitForm(c, next),
   );
   app.route('/', siteRoutes(deps));
   app.route('/', collectionRoutes(deps));

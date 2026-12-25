@@ -168,7 +168,7 @@ function isShown({ type, content, children }: Token): boolean {
   // Eleventy runs what is in these.
   if (type === 'inline' && /\{[{%]/.test(content)) return false;
   // A callout, whose first line has to stay one. The editor joins the lines of a paragraph.
-  if (type === 'inline' && /^\[![A-Z]+\]\n/i.test(content)) return false;
+  if (type === 'inline' && /^\[![A-Z]+\].*\n/i.test(content)) return false;
   // Written again, it would be a footnote.
   const isLikeNote = inner.some(
     (child, index) => inner[index - 1]?.type === 'link_open' && child.content.startsWith('^'),
@@ -176,8 +176,16 @@ function isShown({ type, content, children }: Token): boolean {
   return !isLikeNote && inner.every(isShown);
 }
 
-/** What a person writes for a wiki link, a footnote, a task or a callout is no text to escape. */
-const LITERAL = /(\[\[[^[\]\n]+\]\]|\[\^[^\]\s]+\]|\[[ xX]\](?=\s)|\[![A-Z]+\])/;
+/** What a person writes for an address, a wiki link, a footnote, a task or a callout is no text to escape. */
+const LITERAL = new RegExp(
+  `(${[
+    String.raw`https?:\/\/[^\s<>]+`,
+    String.raw`\[\[[^[\]\n<&]+\]\]`,
+    String.raw`\[\^[^[\]\s<&]+\]`,
+    String.raw`\[[ xX]\](?=\s)`,
+    String.raw`\[![A-Z]+\]`,
+  ].join('|')})`,
+);
 
 const writer = new MarkdownSerializer(
   {
@@ -190,9 +198,16 @@ const writer = new MarkdownSerializer(
     text: (state, node) => {
       // The types of the package leave out that it writes an address in <> now.
       const { inAutolink = false } = state as { inAutolink?: boolean };
+      const text = node.text ?? '';
+      if (inAutolink) {
+        // It is between < and >, so it cannot have these itself.
+        return state.text(text.replaceAll('<', '%3C').replaceAll('>', '%3E'), false);
+      }
+      const isLink = node.marks.some(({ type }) => type.name === 'link');
+      if (isLink) return state.text(text);
       // Every second part is one of those that the pattern found.
-      (node.text ?? '').split(LITERAL).forEach((part, index) => {
-        state.text(part, !inAutolink && index % 2 === 0);
+      text.split(LITERAL).forEach((part, index) => {
+        state.text(part, index % 2 === 0);
       });
     },
   },

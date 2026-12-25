@@ -9,6 +9,7 @@ const QUALITY = 0.85;
 const LARGE_BYTES = 2 * 1024 * 1024;
 /** What the server takes for one file, and with some room for all in one request. */
 const MAX_BATCH_BYTES = 20 * 1024 * 1024;
+const MAX_BATCH_FILES = 50;
 /** What a browser can make smaller and send as it was. The others go as they are. */
 const RESIZED = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -182,7 +183,7 @@ function batchesOf(files: File[]): File[][] {
       throw new Error(`${file.name} is too large. A file can have 20 MB.`);
     }
     size += file.size;
-    if (size > MAX_BATCH_BYTES) {
+    if (size > MAX_BATCH_BYTES || batches.at(-1)?.length === MAX_BATCH_FILES) {
       batches.push([]);
       size = file.size;
     }

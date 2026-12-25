@@ -1,4 +1,6 @@
-import { extname } from 'node:path';
+import { open } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { Readable } from 'node:stream';
 
 import { parseFilePath, type FilePath } from '../file-path.ts';
 import type { Publisher } from '../publisher.ts';
@@ -59,17 +61,19 @@ export class MediaLibrary {
       .toSorted((a, b) => b.path.localeCompare(a.path, 'en', { numeric: true }));
   }
 
-  /** The bytes of one file, and its type. Undefined when it is not a file of this library. */
+  /** One file, a piece at a time, and its type. Undefined when it is not a file of this library. */
   async open(site: Site, media: Media, name: string) {
     const path = parseFilePath(`${media.folder}/${name}`);
     const type = path && typeOf(path);
     if (path === undefined || type === undefined) return undefined;
-    const content = await this.#publisher.withWorkspace(site, async (root) => {
-      const files = new WorkspaceFiles(root);
-      // A longer one came in through git, and does not fit in the memory of SiteWomp.
-      return ((await files.sizeOf(path)) ?? 0) > MAX_FILE_BYTES ? undefined : files.bytes(path);
+    return this.#publisher.withWorkspace(site, async (root) => {
+      const size = await new WorkspaceFiles(root).sizeOf(path);
+      if (size === undefined) return undefined;
+      // The open file stays the same when a build comes, so the browser can take its time.
+      const file = await open(join(root, path));
+      const content = Readable.toWeb(file.createReadStream()) as ReadableStream<Uint8Array>;
+      return { type, size, content };
     });
-    return content && { type, content };
   }
 
   /** Publishes the files together, in a folder of this month. */

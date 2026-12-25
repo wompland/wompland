@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { fieldsOf, titleFieldOf } from '../content/collection-fields.ts';
 import { fileNameFor } from '../content/collections.ts';
 import type { EntryContent, FrontMatter } from '../content/entry-text.ts';
@@ -70,7 +72,9 @@ function fieldData({ collection, form, timeZone }: SentEntry, current: FrontMatt
     // A kind without a title still sends the hidden field.
     if (field.name === 'title' && kind !== undefined && !kind.hasTitle) continue;
     const value = fromForm(field, text, timeZone);
-    if (toForm(field, value, timeZone) !== shown) data[field.name] = value;
+    // A form cannot say everything in the same way as the file, such as a tag that is there twice.
+    const before = fromForm(field, shown, timeZone);
+    if (!isDeepStrictEqual(value, before)) data[field.name] = value;
   }
   return data;
 }
@@ -92,7 +96,9 @@ function postData({ form }: SentEntry, current: FrontMatter): FrontMatter {
   if (kind.id === 'rsvp') data.rsvp = answerIn(form, current.rsvp);
   else if (before.id === 'rsvp') data.rsvp = undefined;
   if (form.has('photo-url')) data.photo = photosFrom(form, current.photo);
-  return data;
+  // What stayed the same is no change, because someone else can have changed it.
+  const changes = Object.entries(data).filter(([name, value]) => value !== current[name]);
+  return Object.fromEntries(changes);
 }
 
 /** Whether readers see the entry, and since when. */

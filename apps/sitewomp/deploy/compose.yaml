@@ -8,8 +8,8 @@ services:
     init: true
     # On shutdown SiteWomp gives telemetry 5 seconds.
     stop_grace_period: 10s
-    # An upload of 25 MB needs about 180 MB for a moment.
-    mem_limit: 384m
+    # An upload of 25 MB needs about 180 MB for a moment, and two people can send one at once.
+    mem_limit: 512m
     ports:
       - '127.0.0.1:8794:8794'
     env_file: .env

@@ -12,6 +12,8 @@ import { mediaPath } from '../ui/admin.ts';
 import { publishingPage, unreadablePage } from '../ui/collection.ts';
 import { mediaPage, shownFile } from '../ui/media.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
+import { personIdOf, type PersonId } from '../site.ts';
+import { SiteProblem } from '../site-problem.ts';
 import { Turns } from '../turns.ts';
 import { formText } from './form-text.ts';
 import { pageSender, siteFinder, type PersonContext } from './own-site.ts';
@@ -22,6 +24,9 @@ import {
   type SiteContent,
   type SiteContentDeps,
 } from './site-content.ts';
+
+/** In one request. src/client/media-library.ts sends more in several. */
+const MAX_FILES = 50;
 
 export interface MediaRoutesDeps extends SiteContentDeps {
   sites: Sites;
@@ -42,8 +47,13 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
   const page = pageSender(config.signIn.issuer);
   const withSite = siteFinder(sites);
   const contentOf = siteContentReader(deps);
-  /** One at a time, because each needs a lot of memory. */
-  const uploading = new Turns();
+  /** One for each person, because it needs a lot of memory, and a slow one must not stop the others. */
+  const uploading = new Map<PersonId, Turns>();
+  const turnsOf = (person: PersonId) => {
+    const turns = uploading.get(person) ?? new Turns();
+    uploading.set(person, turns);
+    return turns;
+  };
 
   const withMedia = (handle: MediaHandler) =>
     withSite(async (c, site) => {
@@ -78,8 +88,8 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
     '/media',
     withMedia(async (c, { shown, site, media }) => {
       try {
-        const added = await uploading.take(async () =>
-          library.add(site, media, await uploadsIn(await c.req.formData()), authorOf(site)),
+        const added = await turnsOf(personIdOf(c.var.user.sub)).take(async () =>
+          library.add(site, media, await uploadsIn(c), authorOf(site)),
         );
         if (wantsJson(c)) return c.json(added.map((file) => shownFile(shown, media, file)));
         return c.redirect(mediaPath(site.name), 303);
@@ -107,7 +117,8 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
     withMedia(async (c, { site, media }) => {
       const file = await library.open(site, media, c.req.param('file') ?? '');
       if (file === undefined) return c.notFound();
-      return c.body(file.content as Uint8Array<ArrayBuffer>, 200, {
+      return c.body(file.content, 200, {
+        'Content-Length': String(file.size),
         'Content-Type': file.type,
         // A drawing can have a script in it. Here it is only a picture.
         'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
@@ -133,7 +144,11 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
 
 const wantsJson = (c: PersonContext) => c.req.header('accept') === 'application/json';
 
-async function uploadsIn(form: FormData): Promise<Upload[]> {
+async function uploadsIn(c: PersonContext): Promise<Upload[]> {
+  const type = c.req.header('content-type') ?? '';
+  const content = Buffer.from(await c.req.arrayBuffer());
+  refuseManyParts(content, type);
+  const form = await new Response(content, { headers: { 'Content-Type': type } }).formData();
   const files = form.getAll('file').filter((file) => typeof file !== 'string');
   return Promise.all(
     files.map(async (file) => ({
@@ -141,4 +156,14 @@ async function uploadsIn(form: FormData): Promise<Upload[]> {
       content: new Uint8Array(await file.arrayBuffer()),
     })),
   );
+}
+
+/** Each part of a form takes memory and time, however small it is, so this looks before anything reads them. */
+function refuseManyParts(content: Buffer, type: string): void {
+  const [, boundary] = /boundary="?([^";]+)/.exec(type) ?? [];
+  if (boundary === undefined) throw new SiteProblem('There are no files in it.');
+  let at = -1;
+  for (let count = 0; (at = content.indexOf(`--${boundary}`, at + 1)) >= 0; count++) {
+    if (count > MAX_FILES) throw new SiteProblem(`Send up to ${MAX_FILES} files at a time.`);
+  }
 }

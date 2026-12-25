@@ -157,7 +157,6 @@ function pager(path: string, { filter, pages }: ShownList): Html | string {
   </nav>`;
 }
 
-/** Stands in for the content of a site after a restart, until the build that has the files is over. */
 /** For a site with something in its files that stops the admin, such as a folder that is a file. */
 export function unreadablePage(site: Site, problem: string): Html {
   return pageLayout(
@@ -172,6 +171,7 @@ export function unreadablePage(site: Site, problem: string): Html {
   );
 }
 
+/** Stands in for the content of a site after a restart, until the build that has the files is over. */
 export function publishingPage(site: Site): Html {
   return pageLayout(
     site.name,

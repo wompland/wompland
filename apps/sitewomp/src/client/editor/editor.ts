@@ -1,4 +1,3 @@
 // A page names this file with a version, and to a browser that is another module than the same one without.
-// The other scripts can import this one without a version, and then it runs twice. So it only loads the editor,
-// which is there once.
+// The other scripts of the editor import each other without one, so this one has nothing that they need.
 void import('./start-editor.ts');

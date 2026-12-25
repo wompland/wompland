@@ -2,6 +2,7 @@ import type { FilePath } from '../file-path.ts';
 import { hashOf } from '../hash.ts';
 import type { Publisher } from '../publisher.ts';
 import type { ListedFile, Save, SiteEditor } from '../site-editor.ts';
+import { SiteProblem } from '../site-problem.ts';
 import type { Site, SiteName } from '../site.ts';
 import { WorkspaceFiles, type FileContent } from '../workspace-files.ts';
 
@@ -10,6 +11,8 @@ export class BuildIsRunning extends Error {}
 
 /** Of how many sites it keeps that. */
 const MAX_SITES_SEEN = 8;
+/** What a site can have in the folders that the admin lists. It is more than ten books of text. */
+const MAX_SEEN_BYTES = 16 * 1024 * 1024;
 
 /** What SiteWomp read or wrote last, for as long as a build has the files. */
 interface Seen {
@@ -76,6 +79,10 @@ export class ContentFiles {
         for (const name of names) {
           const path = `${folder}/${name}` as FilePath;
           files.set(path, await workspace.read(path));
+          if (textBytesIn(files) > MAX_SEEN_BYTES) {
+            files.clear();
+            throw new SiteProblem(`${folder} has too much text to list here.`);
+          }
         }
         folders.set(folder, names);
         return listed(names);
@@ -127,4 +134,8 @@ export class ContentFiles {
     if (this.#seen.size > MAX_SITES_SEEN && oldest !== undefined) this.#seen.delete(oldest);
     return seen;
   }
+}
+
+function textBytesIn(files: Seen['files']): number {
+  return files.values().reduce((sum, file) => sum + (file?.text === undefined ? 0 : file.size), 0);
 }

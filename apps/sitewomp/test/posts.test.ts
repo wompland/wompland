@@ -53,20 +53,22 @@ const add = async (fields: Record<string, string>) => {
   await lab.settled();
   return { name, text: lab.read(`content/posts/${name}.md`) };
 };
+const encoded = async (form: FormData) => {
+  const answer = new Response(form);
+  const type = answer.headers.get('content-type') ?? '';
+  const body = await answer.arrayBuffer();
+  const about = { 'content-type': type, 'content-length': String(body.byteLength) };
+  const asked = { 'x-person': 'ada', origin: 'https://site.example', accept: 'application/json' };
+  return { headers: { ...about, ...asked }, body };
+};
 const upload = async (files: Record<string, Uint8Array>) => {
   const form = new FormData();
   for (const [name, content] of Object.entries(files)) {
     form.append('file', new File([Buffer.from(content)], name));
   }
-  return lab.visit('https://site.example/sites/blog/media', {
-    method: 'POST',
-    headers: {
-      'x-person': 'ada',
-      origin: 'https://site.example',
-      accept: 'application/json',
-    },
-    body: form,
-  });
+  // As a browser, which says how long it is.
+  const { headers, body } = await encoded(form);
+  return lab.visit(`https://site.example${SITE}/media`, { method: 'POST', headers, body });
 };
 
 describe('a post', () => {
@@ -149,6 +151,39 @@ describe('a post', () => {
     const answer = await lab.submit(`${POSTS}/new`, fields);
     assert.equal(answer.status, 409);
     assert.match(await answer.text(), /already has the address/);
+  });
+
+  it('gets the address of its last title, and not of a page', async () => {
+    const draft = { kind: 'article', body: 'x', status: 'draft' };
+    const { name } = await add({ ...draft, 'field-title': 'Untitled ideas' });
+    const fields = { kind: 'article', body: 'x', 'field-title': 'How to sail' };
+    const { text } = await change(name, { ...fields, status: 'published' });
+    assert.match(text, /permalink: \/\d{4}\/\d\d\/how-to-sail\/\n/);
+    const like = { kind: 'note', body: 'x', status: 'published', 'field-permalink': 'about' };
+    assert.equal((await lab.submit(`${POSTS}/new`, like)).status, 409);
+  });
+
+  it('keeps its address while it is a draft again', async () => {
+    const name = '2026-08-03-file';
+    lab.write({ [POST(name)]: '---\ntitle: Seen\n---\n\nText\n' });
+    const fields = { kind: 'article', 'field-title': 'Seen', body: 'Text' };
+    const draft = await change(name, { ...fields, status: 'draft' });
+    assert.match(draft.text, /permalink: \/2026\/08\/seen\/\n/);
+  });
+
+  it('keeps what someone else changed in the meantime', async () => {
+    const name = '2026-08-04-both';
+    const file = (alt: string) => `---\nphoto:\n  - url: /a.jpg\n    alt: ${alt}\n---\n\nText\n`;
+    lab.write({ [POST(name)]: file('Old') });
+    const path = `${POSTS}/entries/${name}`;
+    const photo = { 'photo-url': '/a.jpg', 'photo-alt': 'Old' };
+    const form = { ...hiddenOn(await pageAt(path)), kind: 'photo', body: 'Text', ...photo };
+    lab.write({ [POST(name)]: file('New') });
+    const answer = await lab.submit(path, { ...form, 'field-tags': 'x' });
+    assert.equal(answer.status, 409);
+    const page = await answer.text();
+    assert.match(page, /value="New"/);
+    assert.match(page, /name="field-tags"\s+value="x"/);
   });
 
   it('stays the same when a person saves it without a change', async () => {
@@ -293,6 +328,10 @@ describe('the media of a site', () => {
   });
 
   it('refuses more than its memory can take', async () => {
+    const many = Object.fromEntries(Array.from({ length: 60 }, (_, at) => [`${at}.png`, PIXEL]));
+    assert.match(await (await upload(many)).text(), /50 files/);
+    const unknown = await lab.submit(`${SITE}/media`, new FormData());
+    assert.equal(unknown.status, 413);
     const answer = await upload({ 'large.jpg': Buffer.alloc(26 * 1024 * 1024) });
     assert.equal(answer.status, 413);
     assert.match(await answer.text(), /20 MB/);

@@ -91,9 +91,14 @@ function startEditor(holder: HTMLElement): void {
   }
 
   const modes = create('div', 'join ml-auto');
+  let wanted: Mode | undefined;
   const show = async (mode: Mode) => {
+    wanted = mode;
     // Most people never need the other one, and it is large.
-    const plain = mode === 'markdown' ? await import('./markdown-writer.ts') : undefined;
+    const plain =
+      mode === 'markdown' ? await import('./markdown-writer.ts').catch(() => undefined) : undefined;
+    // The person changed their mind while it was on its way.
+    if (wanted !== mode) return;
     writer?.destroy();
     line.close();
     const { value: markdown } = field;
@@ -102,7 +107,10 @@ function startEditor(holder: HTMLElement): void {
         ? visualWriter({ ...options, markdown })
         : plain.markdownWriter({ ...options, markdown, nonce });
     for (const one of modes.querySelectorAll('button')) {
-      one.ariaPressed = String(one.dataset.mode === mode);
+      one.ariaPressed = String((one.dataset.mode === 'markdown') === (plain !== undefined));
+    }
+    if (mode === 'markdown' && plain === undefined) {
+      line.say('The Markdown editor could not be loaded. Load the page again to try it once more.');
     }
   };
   const modeButton = (mode: Mode, label: string) => {

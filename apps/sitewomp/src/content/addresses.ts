@@ -1,8 +1,8 @@
 import type { Collection } from '../site-config.ts';
 import { SiteProblem } from '../site-problem.ts';
-import type { Entry } from './collections.ts';
+import { fileNameFor, type Entry } from './collections.ts';
 import type { FrontMatter } from './entry-text.ts';
-import { toForm } from './fields.ts';
+import { instantIn, toForm } from './fields.ts';
 import { textOf } from './post-kinds.ts';
 
 type Named = Pick<Entry, 'name' | 'data'>;
@@ -27,7 +27,7 @@ function slugify(text: string): string {
 const wordsIn = (name: string) => name.replace(/^\d{4}-\d{2}-\d{2}-(?=.)/, '');
 
 /** Where 11ty-mdweb puts the page of an entry. Undefined for a site that decides that itself. */
-export function pathOf(
+export function pagePathOf(
   { type }: Collection,
   { name, data }: Named,
   wikiBase: unknown,
@@ -38,8 +38,27 @@ export function pathOf(
   if (textOf(data.permalink) !== '') return textOf(data.permalink);
   if (type === 'pages') return `/${slug}/`;
   const [, year, month] = /^(\d{4})-(\d{2})/.exec(textOf(data.date) || name) ?? [];
+  // At the end of a month it depends on the quotes around the date, which are not known here.
+  const inUtc = instantIn(data.date)?.toString().slice(0, 7);
+  if (inUtc !== undefined && inUtc !== `${year}-${month}`) return undefined;
   return year === undefined ? undefined : `/${year}/${month}/${slug}/`;
 }
+
+/** Where the other pages of a site are. */
+export class TakenPaths {
+  readonly #paths: Set<string>;
+
+  constructor(paths: (string | undefined)[]) {
+    this.#paths = new Set(paths.filter((path) => path !== undefined).map(bare));
+  }
+
+  has(path: string): boolean {
+    return this.#paths.has(bare(path));
+  }
+}
+
+/** Such as `about` for `/about/`, `about/` and `/about/index.html`, which are the same file. */
+const bare = (path: string) => path.replace(/(^|\/)index\.html$/, '').replace(/^\/+|\/+$/g, '');
 
 export interface Move {
   collection: Collection;
@@ -47,27 +66,36 @@ export interface Move {
   /** Undefined when readers could not see it before. */
   before: Named | undefined;
   after: Named;
-  /** Where the other entries are. */
-  taken: Set<string | undefined>;
+  /** Whether the person chose the words of the address. */
+  isNamed: boolean;
+  taken: TakenPaths;
 }
 
 /**
  * What the front matter has to say about the address. 11ty-mdweb makes one from the title when the file has
  * none. So a page would move with its title, and two posts with the same title would stop the build.
  */
-export function settledAddress({ collection, timeZone, before, after, taken }: Move): FrontMatter {
+export function settledAddress(move: Move): FrontMatter {
+  const { collection, timeZone, before, after, isNamed, taken } = move;
   const { type } = collection;
-  if ((type !== 'posts' && type !== 'pages') || after.data.draft === true) return {};
+  if (type !== 'posts' && type !== 'pages') return {};
+  const isDraft = after.data.draft === true;
+  // The title of a draft can still change, but not the words that the person chose.
+  if (isDraft && before === undefined && !isNamed) return {};
   if (textOf(after.data.permalink) !== '') {
     const isNew = before === undefined || after.data.permalink !== before.data.permalink;
-    if (isNew) refuseTaken(textOf(after.data.permalink), taken);
+    if (isNew && !isDraft) refuseTaken(textOf(after.data.permalink), taken);
     return {};
   }
-  if (before !== undefined) {
-    const path = pathOf(collection, before, undefined);
-    return path === pathOf(collection, after, undefined) ? {} : { permalink: path };
+  // Whoever empties the address wants the usual one.
+  if (before !== undefined && textOf(before.data.permalink) === '') {
+    const path = pagePathOf(collection, before, undefined);
+    const isSame = path === pagePathOf(collection, after, undefined) && !isDraft;
+    return isSame || path === undefined ? {} : { permalink: path };
   }
-  const words = slugify(wordsIn(after.name)) || wordsIn(after.name);
+  if (isDraft && !isNamed) return {};
+  const title = isNamed ? '' : slugify(fileNameFor(textOf(after.data.title)));
+  const words = title || slugify(wordsIn(after.name)) || wordsIn(after.name);
   const day = toForm({ name: 'date', type: 'date-time' }, after.data.date, timeZone);
   const folder = type === 'posts' && day ? `/${day.slice(0, 7).replace('-', '/')}` : '';
   for (let count = 1; ; count++) {
@@ -82,7 +110,7 @@ export function addressOn(site: string, path: string): string | undefined {
   return address?.origin === new URL(site).origin ? address.href : undefined;
 }
 
-export function refuseTaken(path: string | undefined, taken: Set<string | undefined>): void {
+export function refuseTaken(path: string | undefined, taken: TakenPaths): void {
   if (path === undefined || !taken.has(path)) return;
   throw new SiteProblem(`Another page already has the address ${path}. Change one of them first.`);
 }

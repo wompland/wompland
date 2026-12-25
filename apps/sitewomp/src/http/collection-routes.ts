@@ -3,7 +3,13 @@ import type { OidcEnv } from '@wompland/oidc-client';
 import { Hono } from 'hono';
 
 import type { Config } from '../config.ts';
-import { addressOn, pathOf, refuseTaken, settledAddress } from '../content/addresses.ts';
+import {
+  addressOn,
+  pagePathOf,
+  refuseTaken,
+  settledAddress,
+  TakenPaths,
+} from '../content/addresses.ts';
 import { trashOf, type Entry } from '../content/collections.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
 import { textOf, kindWithId } from '../content/post-kinds.ts';
@@ -150,7 +156,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
     const { collection, shown, settings } = asked;
     const { status } = summaryOf(collection, entry, Temporal.Now.instant());
     const isShown = status === 'published' || status === 'unlisted';
-    const path = isShown ? pathOf(collection, entry, settings.wikiBase) : undefined;
+    const path = isShown ? pagePathOf(collection, entry, settings.wikiBase) : undefined;
     return { ...entry, status, address: path && addressOn(shown.address, path) };
   };
 
@@ -164,12 +170,15 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
     return { collection, timeZone, form, seen, isNew, now: Temporal.Now.instant() };
   };
 
-  /** Where the other entries of the collection are that readers can see. */
-  const takenBy = async ({ site, collection, settings }: Asked, name: string) => {
-    const others = (await collections.list(site, collection)).filter(
-      (entry) => entry.name !== name && entry.data.draft !== true,
-    );
-    return new Set(others.map((entry) => pathOf(collection, entry, settings.wikiBase)));
+  /** Where the other pages of the site are that readers can see. `name` is the entry that is asked about. */
+  const takenBy = async ({ site, collection, shown, settings }: Asked, name: string) => {
+    const paths = Object.values(shown.collections).map(async (one) => {
+      const isOther = (entry: Entry) => one.folder !== collection.folder || entry.name !== name;
+      return (await collections.list(site, one))
+        .filter((entry) => entry.data.draft !== true && isOther(entry))
+        .map((entry) => pagePathOf(one, entry, settings.wikiBase));
+    });
+    return new TakenPaths((await Promise.all(paths)).flat());
   };
 
   const routes = new Hono<OidcEnv>().basePath('/sites/:name/collections/:collection');
@@ -215,7 +224,9 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
         refuseIncomplete(sent, data);
         const after = { name: newName(sent, data), data };
         const taken = await takenBy(asked, '');
-        const address = settledAddress({ collection, timeZone, before: undefined, after, taken });
+        const isNamed = (lastText(sent.form, 'slug') ?? '').trim() !== '';
+        const move = { collection, timeZone, before: undefined, after, isNamed, taken };
+        const address = settledAddress(move);
         const entry = {
           name: after.name,
           data: { ...data, ...address },
@@ -263,7 +274,8 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
           const after = { name, data: { ...current, ...changes } };
           refuseIncomplete(sent, after.data);
           const before = current.draft === true ? undefined : { name, data: current };
-          return { ...changes, ...settledAddress({ collection, timeZone, before, after, taken }) };
+          const move = { collection, timeZone, before, after, isNamed: false, taken };
+          return { ...changes, ...settledAddress(move) };
         };
         await collections.change(place, { version, data, body: bodyIn(sent.form) }, authorOf(site));
         return c.redirect(entryPath(site.name, asked.name, place.name), 303);
@@ -312,7 +324,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
       const place = { site, collection: trash, name };
       const entry = await collections.open(place);
       if (entry !== undefined && entry.data.draft !== true) {
-        const path = pathOf(collection, entry, settings.wikiBase);
+        const path = pagePathOf(collection, entry, settings.wikiBase);
         refuseTaken(path, await takenBy(asked, ''));
       }
       await collections.move(place, collection, version, authorOf(site));
