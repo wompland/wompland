@@ -114,27 +114,29 @@ export const isPicture = (path: string) => typeOf(path)?.startsWith('image/') ??
 
 /** Whether an entry names a file, in its text or in the lines at its top. */
 export function isNamedIn({ data, body }: EntryContent, file: MediaFile, media: Media): boolean {
-  // A person can write a space as it is, where the address has %20.
-  const typed = media.address + file.path.slice(media.folder.length + 1);
-  return [body, ...textsIn(data)]
-    .map(withoutEscapes)
-    .some((text) => text.includes(file.address) || text.includes(typed));
+  const address = media.address + file.path.slice(media.folder.length + 1);
+  return [body, ...textsIn(data)].some((text) => withoutEscapes(text).includes(address));
 }
 
-/** Every text in a value, once. YAML can have one value in many places. */
+/** Every name and text in a value, once. YAML can have one value in many places. */
 function textsIn(value: unknown, seen = new Set<unknown>()): string[] {
   if (typeof value === 'string') return [value];
   if (typeof value !== 'object' || value === null || seen.has(value)) return [];
   seen.add(value);
-  return Object.values(value).flatMap((part) => textsIn(part, seen));
+  return Object.entries(value)
+    .flat()
+    .flatMap((part) => textsIn(part, seen));
 }
 
-/** Markdown writes the brackets in an address as `\\(` or `%28`, and the address of a file has them as they are. */
+/** An address can be written in many ways, such as with a space as it is, as `%20`, or with `\(` in Markdown. */
 const withoutEscapes = (text: string) =>
-  text
-    .replace(/\\([!-/:-@[-`{-~])/g, '$1')
-    .replaceAll('%28', '(')
-    .replaceAll('%29', ')');
+  text.replace(/\\([!-/:-@[-`{-~])/g, '$1').replace(/(?:%[0-9a-f]{2})+/gi, (bytes) => {
+    try {
+      return decodeURIComponent(bytes);
+    } catch {
+      return bytes;
+    }
+  });
 
 /** A path as a part of an address. */
 export const inAddress = (path: string) => path.split('/').map(encodeURIComponent).join('/');

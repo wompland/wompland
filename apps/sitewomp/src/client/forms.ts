@@ -37,7 +37,8 @@ export function saveWithKeys(): void {
   });
   document.addEventListener('keydown', (event) => {
     const { key, metaKey, ctrlKey, shiftKey, altKey, repeat } = event;
-    if (key.toLowerCase() !== 's' || !(metaKey || ctrlKey) || shiftKey || altKey) return;
+    // Chrome sends one without a key when a person picks something that it filled in.
+    if (key?.toLowerCase() !== 's' || !(metaKey || ctrlKey) || shiftKey || altKey) return;
     const focused = document.activeElement as HTMLElement | null;
     const form = focused?.closest(forms) ?? changed ?? find(forms);
     if (form === null) return;

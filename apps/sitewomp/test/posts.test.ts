@@ -31,7 +31,7 @@ before(async () => {
     'content/_data/site.json': JSON.stringify(SETTINGS),
     'content/posts/2026-09-01-hello.md': HELLO,
     'content/pages/about.md': '---\ntitle: About\n---\nMe\n',
-    'assets/img/Old Boat (1).jpg': 'x',
+    'assets/img/Old Boat & Sea (1).jpg': 'x',
     'assets/img/old.pdf': 'x',
   });
   await lab.add(laptop);
@@ -374,7 +374,7 @@ describe('the media of a site', () => {
     assert.deepEqual(await namesAt('q=boat&view=others'), ['boat-trip.pdf']);
     assert.deepEqual(await namesAt('q=boat&view=pictures'), ['boat.jpg']);
     assert.deepEqual(await namesAt('q=nothing'), []);
-    assert.match(await pageAt(`${SITE}/media?q=old+boat`), /Old%20Boat%20\(1\)\.jpg/);
+    assert.match(await pageAt(`${SITE}/media?q=old+boat`), /Old%20Boat%20%26%20Sea%20\(1\)\.jpg/);
   });
 
   it('say which entries use a file', async () => {
@@ -395,16 +395,21 @@ describe('the media of a site', () => {
   });
 
   it('find a use however a person or the editor wrote the address', async () => {
-    const about = `${SITE}/media/about/Old%20Boat%20(1).jpg`;
+    const about = `${SITE}/media/about/Old%20Boat%20%26%20Sea%20(1).jpg`;
     const written = [
-      '![](/assets/img/Old%20Boat%20%281%29.jpg)',
-      '![](/assets/img/Old%20Boat%20\\(1\\).jpg)',
-      '![](</assets/img/Old Boat (1).jpg>)',
+      '![](/assets/img/Old%20Boat%20%26%20Sea%20%281%29.jpg)',
+      '![](/assets/img/Old%20Boat%20&%20Sea%20\\(1\\).jpg)',
+      '![](</assets/img/Old Boat & Sea (1).jpg>)',
     ];
     for (const [at, body] of written.entries()) {
       const { name } = await add({ body: `Spelling ${at} ${body}` });
       assert.ok((await pageAt(about)).includes(`/entries/${name}"`), body);
     }
+    const inKey = `${lab.root}/workspace/blog/content/pages/in-key.md`;
+    writeFileSync(inKey, '---\nalts:\n  /assets/img/Old Boat & Sea (1).jpg: A boat\n---\n');
+    const page = await pageAt(about);
+    rmSync(inKey);
+    assert.match(page, /entries\/in-key"/);
   });
 
   it('say so when an entry cannot be read to look for a file', async () => {
