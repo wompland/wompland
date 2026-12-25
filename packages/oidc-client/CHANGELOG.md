@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/wompland/wompland/compare/oidc-client-v0.14.0...oidc-client-v0.15.0) (2026-12-25)
+
+
+### Features
+
+* **authwomp:** connect agents with only the MCP address, and show pending approvals ([986933c](https://github.com/wompland/wompland/commit/986933cca4f4c807581fb01b122c107ca766870a))
+
 ## [0.14.0](https://github.com/wompland/wompland/compare/oidc-client-v0.13.0...oidc-client-v0.14.0) (2026-12-24)
 
 
