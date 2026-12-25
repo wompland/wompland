@@ -27,6 +27,20 @@ export function guardForms(): void {
   });
 }
 
+/** Saves as other editors do. It does what the first button does, so that it never publishes a draft. */
+export function saveWithKeys(): void {
+  const forms = '[data-entry], [data-guarded]';
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 's' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) {
+      return;
+    }
+    const form = document.activeElement?.closest(forms) ?? find(forms);
+    if (form === null) return;
+    event.preventDefault();
+    if (!event.repeat) form.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
+  });
+}
+
 /** Lists of rows in a form, such as the links of a menu. */
 export function startRows(): void {
   const showRemove = () => {

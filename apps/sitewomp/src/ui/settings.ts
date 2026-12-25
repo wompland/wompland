@@ -20,6 +20,7 @@ import {
   siteLayout,
   type ShownSite,
 } from './admin.ts';
+import { disclosure } from './disclosure.ts';
 import type { Html } from './layout.ts';
 import { notice } from './notice.ts';
 
@@ -99,21 +100,37 @@ export function siteSettingsPage(
   return settingsLayout(
     props,
     'site',
-    html`<form method="post" action="${path}/site" class="max-w-3xl" data-guarded>
-      ${versionInput(props.version)}
-      ${SETTING_GROUPS.map(
-        ({ label, settings: all }) =>
-          html`<fieldset class="border-base-content mb-8 border-t-2 pt-4">
-            <legend class="text-h3 pr-3 font-bold">${label}</legend>
-            <div class="grid gap-x-6 gap-y-5 sm:grid-cols-2">
-              ${all.map((setting) => settingInput(setting, settingAt(settings, setting.path)))}
-            </div>
-          </fieldset>`,
-      )}
-      ${saveBar()}
-    </form>`,
+    html`<div class="grid gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_13rem]">
+      <nav class="xl:order-last" aria-label="On this page">
+        <ul
+          class="menu menu-horizontal xl:menu-vertical text-small bg-base-200 w-full xl:sticky xl:top-6"
+        >
+          ${SETTING_GROUPS.map(
+            ({ label }) => html`<li><a href="#${anchorOf(label)}">${label}</a></li>`,
+          )}
+        </ul>
+      </nav>
+      <form method="post" action="${path}/site" class="min-w-0" data-guarded>
+        ${versionInput(props.version)}
+        ${SETTING_GROUPS.map(
+          ({ label, settings: all }) =>
+            html`<fieldset
+              class="border-base-content mb-8 scroll-mt-4 border-t-2 pt-4"
+              id="${anchorOf(label)}"
+            >
+              <legend class="text-h3 pr-3 font-bold">${label}</legend>
+              <div class="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+                ${all.map((setting) => settingInput(setting, settingAt(settings, setting.path)))}
+              </div>
+            </fieldset>`,
+        )}
+        ${saveBar()}
+      </form>
+    </div>`,
   );
 }
+
+const anchorOf = (label: string) => label.toLowerCase().replaceAll(' ', '-');
 
 function settingInput(setting: Setting, value: unknown): Html {
   const { path, type, label, hint, options = [], isOnByItself = false } = setting;
@@ -198,13 +215,13 @@ function linkRows(name: string, label: string, links: SettingLink[]): Html {
   );
 }
 
-function rowList(label: string, rows: Html[]): Html {
+function rowList(label: string, rows: Html[], rowStyle = 'items-center'): Html {
   return html`<fieldset class="sm:col-span-2" data-rows-of>
     <legend class="caps-label mb-2">${label}</legend>
     <ul class="grid gap-2" data-rows>
       ${rows.map(
         (row) =>
-          html`<li class="flex flex-wrap items-center gap-2" data-row>
+          html`<li class="flex flex-wrap gap-2 ${rowStyle}" data-row>
             ${row}
             <button class="btn btn-ghost btn-sm" type="button" data-remove-row hidden>
               Remove
@@ -230,9 +247,13 @@ export function contentSettingsPage(
   text: string,
 ): Html {
   const path = `${settingsPath(props.shown.site.name)}/content`;
-  const raw = html`<details class="mt-10" ${config === undefined ? 'open' : ''}>
-    <summary class="cursor-pointer font-bold">wompland.json as text</summary>
-    <form class="mt-4" method="post" action="${path}/text" data-guarded>
+  const raw = disclosure(
+    {
+      title: 'wompland.json as text',
+      isOpen: config === undefined,
+      style: 'mt-10 max-w-3xl',
+    },
+    html`<form method="post" action="${path}/text" data-guarded>
       ${versionInput(props.version)}
       <label class="sr-only" for="config-text">wompland.json</label>
       <textarea
@@ -243,8 +264,8 @@ export function contentSettingsPage(
       >
 ${text}</textarea>
       <button class="btn btn-outline border-base-content mt-3" type="submit">Save the text</button>
-    </form>
-  </details>`;
+    </form>`,
+  );
   if (config === undefined) return settingsLayout(props, 'content', raw);
   return settingsLayout(
     props,
@@ -411,7 +432,11 @@ export function collectionSettingsPage(
           </label>
         </div>
         <div class="mb-8">
-          ${rowList('Fields', [...typed.fields, EMPTY_FIELD].map(fieldRow))}
+          ${rowList(
+            'Fields',
+            [...typed.fields, EMPTY_FIELD].map(fieldRow),
+            'border-base-300 flex-col items-start border-2 p-4',
+          )}
           <p class="text-small mt-2 max-w-prose text-(--muted)">
             Each one is a name in the lines at the top of a file. In a collection of something else,
             the first one names each entry. The other kinds already have theirs, and you can add
@@ -425,38 +450,35 @@ export function collectionSettingsPage(
 }
 
 function fieldRow(field: TypedField): Html {
-  const input = (part: 'name' | 'label' | 'hint', hint: string) =>
-    html`<input
-      class="input min-w-0 flex-1 basis-32"
-      name="field.${part}"
-      value="${field[part]}"
-      aria-label="${hint}"
-      placeholder="${hint}"
-    />`;
+  const labelled = (label: string, control: Html, style = '') =>
+    html`<label class="flex min-w-0 flex-col gap-1 ${style}">
+      <span class="caps-label">${label}</span> ${control}
+    </label>`;
+  const input = (part: 'name' | 'label' | 'hint', style = '') =>
+    html`<input class="input w-full ${style}" name="field.${part}" value="${field[part]}" />`;
   const types = FIELD_TYPES.map((type) => [type, FIELD_TYPE_LABELS[type]] as [string, string]);
-  return html`<span class="grid min-w-0 flex-1 gap-2 sm:grid-cols-3">
-    ${input('name', 'Name in the file')} ${select('field.type', field.type, types)}
-    ${input('label', 'Label')} ${input('hint', 'Hint')}
-    <textarea
-      class="textarea field-sizing-content min-h-10 w-full"
-      name="field.options"
-      rows="1"
-      aria-label="Choices, one on each line"
-      placeholder="Choices, one on each line"
-    >
-${field.options}</textarea>
-  </span>`;
+  const choices = html`<textarea
+    class="textarea field-sizing-content min-h-20 w-full"
+    name="field.options"
+  >
+${field.options}</textarea>`;
+  return html`<div class="grid w-full gap-4 sm:grid-cols-3">
+    ${labelled('Name in the file', input('name', 'font-mono'))}
+    ${labelled('Type', select('field.type', field.type, types))}
+    ${labelled('Label', input('label'))} ${labelled('Hint', input('hint'), 'sm:col-span-3')}
+    ${labelled('Choices, one on each line', choices, 'for-choice sm:col-span-3')}
+  </div>`;
 }
 
 function removal(action: string, version: string): Html {
-  return html`<details class="mt-8">
-    <summary class="text-small cursor-pointer text-(--muted)">Remove this collection</summary>
-    <form class="mt-3" method="post" action="${action}/remove">
+  return disclosure(
+    { title: 'Remove this collection', isQuiet: true, style: 'mt-8 max-w-md' },
+    html`<form method="post" action="${action}/remove">
       ${versionInput(version)}
       <p class="text-small mb-3">It goes away from the admin. Its files stay in the site.</p>
       <button class="btn btn-sm btn-outline border-base-content" type="submit">
         Remove collection
       </button>
-    </form>
-  </details>`;
+    </form>`,
+  );
 }
