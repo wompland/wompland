@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Worker } from 'node:worker_threads';
 
+import { TakenPaths } from '../src/content/addresses.ts';
 import { ContentFiles } from '../src/content/content-files.ts';
 import type { Publisher } from '../src/publisher.ts';
 import type { SiteEditor } from '../src/site-editor.ts';
@@ -14,6 +15,7 @@ const MANY = 1000;
 /** Entries that take long to read, so that there can be fewer. */
 const SLOW = 200;
 const LONG = 15_000;
+const LONG_BASE = 'x'.repeat(200_000);
 const TAGS = Array.from({ length: 3000 }, (_, at) => at).join(',');
 
 const from = (path: string) => JSON.stringify(new URL(`../src/${path}`, import.meta.url).href);
@@ -112,6 +114,19 @@ for (const [what, many, frontMatter, take] of lists) {
     assert.ok(turns > 20, `${turns} turns for others`);
   });
 }
+
+it('a list of addresses fits in memory when all of them start with a long text', async () => {
+  const take = `pagePathOf({ type: 'wiki' }, entry, '${LONG_BASE}' + entry.name)`;
+  const { count } = await list(MANY, 'draft: true', take);
+  assert.equal(count, MANY);
+});
+
+it('looks up an address with many slashes at once', () => {
+  const paths = Array.from({ length: 20 }, (_, at) => `/a${'/'.repeat(15_000)}${at}`);
+  const start = performance.now();
+  assert.ok(new TakenPaths([...paths, '//about//']).has('/about/index.html'));
+  assert.ok(performance.now() - start < 200);
+});
 
 describe('long texts', () => {
   const FILES = 60;

@@ -170,9 +170,9 @@ const MAX_TAG_LENGTH = 100;
 /** The texts in a value such as the tags, which can also be only one. */
 export function tagsIn(value: unknown): string[] {
   const all: unknown[] = Array.isArray(value) ? value : [value];
-  const texts = all.slice(0, MAX_TAGS).map((one) => textOf(one).slice(0, MAX_TAG_LENGTH));
+  const texts = all.slice(0, MAX_TAGS).map(textOf);
   // A short file can name the same text many times.
-  return [...new Set(texts)].filter(Boolean);
+  return [...new Set(texts)].filter(({ length }) => length > 0 && length <= MAX_TAG_LENGTH);
 }
 
 function mapOf(value: unknown): Record<string, unknown> {
