@@ -26,13 +26,15 @@ export interface PublisherDeps {
 /** Takes each save live, and then to the repository. */
 export class Publisher {
   readonly #deps: PublisherDeps;
-  /** Everything that touches a workspace, so that no build runs while SiteWomp does. */
-  readonly #workspaces = new Turns();
+  /** Everything that touches the workspace of a site, so that its build never runs while SiteWomp does. */
+  readonly #workspaces = new Map<SiteName, Turns>();
   /** Everything that talks to a repository. Going live never waits for it. */
   readonly #remotes = new Turns();
   /** Everything that changes which release is live. It is short, so going back never waits for a build. */
   readonly #switches = new Turns();
   readonly #updating = new Set<SiteName>();
+  /** Sites that the builder has, or may still have from before a restart. */
+  readonly #atBuilder = new Set<SiteName>();
   #isWorking = false;
 
   constructor(deps: PublisherDeps) {
@@ -52,16 +54,17 @@ export class Publisher {
     }
     for (const site of sites.all()) await gitOf(site).unlock();
     // A build from before a restart can still run, and nothing may touch its workspace until it ends.
-    void this.#workspaces
-      .take(() => builder.idle())
+    const idle = builder
+      .idle()
       .catch((error: unknown) => log.error('The builder did not say when it is idle', error));
+    for (const { name } of sites.all()) void this.#take(name, () => this.#withBuilder(name, idle));
     void this.#work();
     for (const site of sites.all()) void this.#push(site.name);
   }
 
-  /** Whether a build or an update is still to come. */
+  /** Whether a build or an update is still to come or to end. Until then the files are not at hand. */
   isBusy({ name, savedAt, builtAt }: Site): boolean {
-    return savedAt > builtAt || this.#updating.has(name);
+    return savedAt > builtAt || this.#updating.has(name) || this.#atBuilder.has(name);
   }
 
   /** The site once nothing is left to build, or as it is after `withinMs`. */
@@ -74,9 +77,9 @@ export class Publisher {
     }
   }
 
-  /** Runs `work` in the folder of a site. No build runs until it is done. */
+  /** Runs `work` in the folder of a site. The site is not built until it is done. */
   withWorkspace<T>(site: Site, work: (folder: string) => Promise<T>): Promise<T> {
-    return this.#workspaces.take(async () => work(await this.#workspaceOf(site)));
+    return this.#take(site.name, async () => work(await this.#workspaceOf(site)));
   }
 
   /** Builds what is in the workspace. `author` is whose changes those are. */
@@ -112,7 +115,22 @@ export class Publisher {
     });
   }
 
-  /** Builds and commits until nothing is left to do. Whoever saves meanwhile need not wait. */
+  async #withBuilder(name: SiteName, work: Promise<void>): Promise<void> {
+    this.#atBuilder.add(name);
+    try {
+      await work;
+    } finally {
+      this.#atBuilder.delete(name);
+    }
+  }
+
+  #take<T>(name: SiteName, work: () => Promise<T>): Promise<T> {
+    let turns = this.#workspaces.get(name);
+    if (turns === undefined) this.#workspaces.set(name, (turns = new Turns()));
+    return turns.take(work);
+  }
+
+  /** Builds and commits until nothing is left to do, one at a time. Whoever saves need not wait. */
   async #work(): Promise<void> {
     if (this.#isWorking) return;
     this.#isWorking = true;
@@ -121,8 +139,10 @@ export class Publisher {
       for (;;) {
         const toBuild = sites.nextToBuild();
         const toCommit = toBuild === undefined ? sites.nextToCommit() : undefined;
-        if (toBuild !== undefined) await this.#workspaces.take(() => this.#build(toBuild.name));
-        else if (toCommit !== undefined) await this.#commit(toCommit.name);
+        if (toBuild !== undefined) {
+          const { name } = toBuild;
+          await this.#take(name, () => this.#withBuilder(name, this.#build(name)));
+        } else if (toCommit !== undefined) await this.#commit(toCommit.name);
         else return;
       }
     } finally {
@@ -161,7 +181,7 @@ export class Publisher {
   async #commit(name: SiteName): Promise<void> {
     const { sites, gitOf } = this.#deps;
     try {
-      await this.#workspaces.take(async () => {
+      await this.#take(name, async () => {
         // A save that had its turn before this one needs its build first.
         const site = sites.ifNeedsCommit(name);
         if (site === undefined) return;
@@ -208,7 +228,7 @@ export class Publisher {
     // Before the files change, so that a crash still leads to a build. The mark after that is for a
     // build that started in between.
     const willChange = () => sites.markSaved(name);
-    await this.#workspaces.take(async () => {
+    await this.#take(name, async () => {
       let hasEdits = false;
       if (await git.hasFiles()) {
         // A site that cannot say what its output is can still get the change that repairs it.

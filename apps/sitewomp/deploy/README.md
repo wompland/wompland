@@ -96,6 +96,12 @@ Claude and other agents can read and change sites at `https://site.wompland.com/
 An agent that may change files can also change the build command, so it can run any program in the
 builder.
 
+## Editing content in the admin
+
+Name the folders to edit in the `wompland.json` of the site. See
+[the editor](../ARCHITECTURE.md#the-editor). When that change is live, the page of the site links to them
+under **Content**.
+
 ## Changing a site over SSH
 
 The files of a site are in `/opt/stacks/sitewomp/workspace/<name>`. Change them there, and then choose

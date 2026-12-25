@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { BLOG, EMAIL, Lab, Laptop, until } from './lab.ts';
+import { BLOG, EMAIL, Lab, Laptop, siteName, until } from './lab.ts';
 
 let lab: Lab;
 let laptop: Laptop;
@@ -24,6 +24,45 @@ describe('a new site', () => {
     assert.equal(lab.site().failure, undefined);
     assert.equal(lab.site().syncProblem, undefined);
     assert.equal(laptop.log('%s').length, 1);
+  });
+});
+
+describe('the build of one site', () => {
+  const NOTES = siteName('notes');
+  const slow = JSON.stringify({
+    build: 'touch started; until [ -e go ]; do sleep 0.05; done; mkdir _site',
+    output: '_site',
+  });
+  const startSlowBuild = async () => {
+    lab.write({ 'wompland.json': slow });
+    lab.publisher.publish(BLOG, 'Ada');
+    const started = join(lab.folders.workspace(BLOG), 'started');
+    await until('the build runs', () => existsSync(started));
+  };
+
+  it('keeps nobody from the files of another, which are closed to it', async () => {
+    await startSlowBuild();
+    const other = new Laptop(join(lab.root, 'other'));
+    lab.sites.add({ name: NOTES, owner: lab.site().owner, remote: other.remote });
+    await lab.publisher.update(NOTES);
+    assert.equal(lab.publisher.isBusy(lab.site()), true);
+    assert.equal(lab.read('page.txt', NOTES), 'one\ntwo\nthree\n');
+    assert.equal(statSync(lab.folders.workspace(NOTES)).mode & 0o777, 0o700);
+    lab.write({ go: '' });
+    await lab.settled();
+    await lab.settled(NOTES);
+  });
+
+  it('is still going on after the person went back to an earlier release', async () => {
+    const { liveRelease } = lab.site();
+    assert.ok(liveRelease);
+    await startSlowBuild();
+    await lab.publisher.rollBack(BLOG, liveRelease);
+    const page = await (await lab.open('/sites/blog')).text();
+    assert.match(page, /data-waiting="true"/);
+    assert.equal(lab.publisher.isBusy(lab.site()), true);
+    lab.write({ go: '' });
+    await lab.settled();
   });
 });
 

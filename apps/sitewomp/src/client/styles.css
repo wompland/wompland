@@ -34,6 +34,11 @@
   --fx-noise: none;
 }
 
+/* Keeps the line that a person writes above the bar with the save button. */
+html {
+  scroll-padding-bottom: 6rem;
+}
+
 .logo-dark {
   display: none;
 }

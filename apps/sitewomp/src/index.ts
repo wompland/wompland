@@ -5,6 +5,7 @@ import { log, startTelemetry } from '@wompland/telemetry';
 
 import { remoteBuilder } from './builder/builder.ts';
 import { loadConfig, type Config } from './config.ts';
+import { Collections } from './collections.ts';
 import { Database } from './db/database.ts';
 import { Domains } from './db/domains.ts';
 import { Sites } from './db/sites.ts';
@@ -57,6 +58,7 @@ async function main(): Promise<void> {
     builder: remoteBuilder(config.builderUrl),
     gitOf,
   });
+  const editor = new SiteEditor({ publisher, gitOf });
   const admin = createAdmin({
     sites,
     domains,
@@ -65,7 +67,8 @@ async function main(): Promise<void> {
     releases,
     live,
     publisher,
-    editor: new SiteEditor({ publisher, gitOf }),
+    editor,
+    collections: new Collections({ publisher, editor }),
     config,
     signIn: createSignIn(config),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,

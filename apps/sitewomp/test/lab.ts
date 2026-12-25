@@ -14,6 +14,7 @@ import { builderApp } from '../src/builder/app.ts';
 import { buildSite } from '../src/builder/build-site.ts';
 import { remoteBuilder } from '../src/builder/builder.ts';
 import { endGroup } from '../src/builder/run-command.ts';
+import { Collections } from '../src/collections.ts';
 import { Database } from '../src/db/database.ts';
 import { Domains } from '../src/db/domains.ts';
 import { Sites } from '../src/db/sites.ts';
@@ -191,6 +192,7 @@ export class Lab {
       builder: remoteBuilder(`http://127.0.0.1:${port}`),
       gitOf,
     });
+    const editor = new SiteEditor({ publisher: this.publisher, gitOf });
     const admin = createAdmin({
       sites,
       domains,
@@ -199,7 +201,8 @@ export class Lab {
       releases,
       live,
       publisher: this.publisher,
-      editor: new SiteEditor({ publisher: this.publisher, gitOf }),
+      editor,
+      collections: new Collections({ publisher: this.publisher, editor }),
       config: {
         sitesUrl: SITES_URL,
         signIn: { issuer: 'https://auth.example', clientId: 'sitewomp', appUrl: APP_URL },

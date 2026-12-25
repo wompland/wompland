@@ -1,11 +1,13 @@
-import { lstat, mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import type { FilePath } from './file-path.ts';
+import { realFolderIn } from './folders.ts';
 import { hashOfFile } from './hash.ts';
 import { SiteProblem } from './site-problem.ts';
 
-const MAX_TEXT_BYTES = 256 * 1024;
+/** A longer file is not shown. */
+export const MAX_TEXT_BYTES = 256 * 1024;
 
 export interface FileContent {
   version: string;
@@ -15,7 +17,7 @@ export interface FileContent {
 }
 
 /**
- * The files in the workspace of one site. Use it only while no build runs, because it looks for
+ * The files in the workspace of one site. Use it only while no build of the site runs, because it looks for
  * symbolic links first, and a build could put one there after that.
  */
 export class WorkspaceFiles {
@@ -39,6 +41,14 @@ export class WorkspaceFiles {
       if (!stats.isDirectory()) throw new SiteProblem(`${part} is not a folder.`);
     }
     return undefined;
+  }
+
+  /** The names of the normal files right in a folder. None when the folder is not there. */
+  async namesIn(folder: string): Promise<string[]> {
+    const isThere = await lstat(join(this.#root, folder)).catch(undefinedWhenMissing);
+    if (isThere === undefined) return [];
+    const entries = await readdir(await realFolderIn(this.#root, folder), { withFileTypes: true });
+    return entries.filter((entry) => entry.isFile()).map(({ name }) => name);
   }
 
   /** Changes with the content of the file. Undefined when there is none. */

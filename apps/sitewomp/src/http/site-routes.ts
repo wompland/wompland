@@ -12,13 +12,13 @@ import type { LiveSites } from '../live-sites.ts';
 import type { Publisher } from '../publisher.ts';
 import type { Releases } from '../releases.ts';
 import { parseRepository, parseSiteName, personIdOf, remoteOf, type Site } from '../site.ts';
+import type { Collections } from '../collections.ts';
 import { newSitePage, type NewSiteErrors } from '../ui/new-site.ts';
 import type { NewDomain } from '../ui/addresses.ts';
-import type { Html } from '../ui/layout.ts';
 import { sitePage } from '../ui/site.ts';
 import { sitesPage } from '../ui/sites.ts';
 import { formText } from './form-text.ts';
-import { pageCsp, setPageHeaders } from './page-headers.ts';
+import { pageSender, siteFinder } from './own-site.ts';
 
 export interface SiteRoutesDeps {
   sites: Sites;
@@ -28,41 +28,34 @@ export interface SiteRoutesDeps {
   live: LiveSites;
   publisher: Publisher;
   domains: Domains;
+  collections: Collections;
   config: Pick<Config, 'signIn' | 'sitesUrl'>;
 }
 
-type PersonContext = Context<OidcEnv>;
-type SiteHandler = (c: PersonContext, site: Site) => Response | Promise<Response>;
-
 /** What a signed-in person does with their sites. */
 export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
-  const { sites, domains, registry, keys, releases, live, publisher, config } = deps;
+  const { sites, domains, registry, keys, releases, live, publisher, collections, config } = deps;
   const { appUrl, issuer } = config.signIn;
   const ourHosts = [config.sitesUrl, appUrl, issuer].map((url) => new URL(url).hostname);
 
-  const page = (c: Context, body: Html, status: 200 | 400 | 409 = 200) => {
-    setPageHeaders(c, pageCsp(config.signIn.issuer));
-    return c.html(body, status);
-  };
-
-  const pageOf = async (site: Site, newDomain?: NewDomain) =>
-    sitePage({
+  const page = pageSender(issuer);
+  const pageOf = async (site: Site, newDomain?: NewDomain) => {
+    const isBusy = publisher.isBusy(site);
+    return sitePage({
       site,
       address: live.addressOf(site.name),
       ownAddress: live.ownAddressOf(site.name),
       domains: domains.of(site.name),
       newDomain,
-      isBusy: publisher.isBusy(site),
+      isBusy,
+      // The files are not at hand during a build.
+      collections: isBusy ? [] : Object.keys(await collections.of(site)),
       publicKey: await keys.publicKey(site.name),
       releases: await releases.list(site.name),
     });
-
-  const withSite = (handle: SiteHandler) => (c: PersonContext) => {
-    const site = sites.ownedBy(personIdOf(c.var.user.sub), c.req.param('name') ?? '');
-    if (site === undefined) return c.notFound();
-    return handle(c, site);
   };
 
+  const withSite = siteFinder(sites);
   const backToSite = (c: Context, { name }: Site) => c.redirect(`/sites/${name}`, 303);
 
   const routes = new Hono<OidcEnv>();

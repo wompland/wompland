@@ -9,11 +9,13 @@ import { HTTPException } from 'hono/http-exception';
 import type { Config } from '../config.ts';
 import { personIdOf } from '../site.ts';
 import { homePage } from '../ui/home.ts';
+import { collectionRoutes } from './collection-routes.ts';
 import { answerAgent, type AgentDeps } from './mcp.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 import { siteRoutes, type SiteRoutesDeps } from './site-routes.ts';
 
-const MAX_BODY_BYTES = 16 * 1024;
+/** Room for the longest text that a file can have in the admin, however the form encodes it. */
+const MAX_BODY_BYTES = 1024 * 1024;
 
 /** The part of the sign-in client the admin uses. */
 export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'requireAgentToken' | 'signedIn'>;
@@ -51,6 +53,7 @@ export function createAdmin(deps: AdminDeps): Hono<OidcEnv> {
     bodyLimit({ maxSize: MAX_BODY_BYTES }),
   );
   app.route('/', siteRoutes(deps));
+  app.route('/', collectionRoutes(deps));
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     log.error(`${c.req.method} ${c.req.path} failed`, error);
