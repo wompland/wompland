@@ -2,11 +2,15 @@ import { execFile } from 'node:child_process';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { log } from '@wompland/telemetry';
 
 import { parseFilePath, type FilePath } from './file-path.ts';
 import { SiteProblem } from './site-problem.ts';
+import type { Starter } from './starter.ts';
 
 const run = promisify(execFile);
+/** The problem of a site whose repository is empty. The admin offers a starter for it. */
+export const NO_COMMITS = 'The repository has no commits yet.';
 const TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
 
@@ -57,20 +61,54 @@ export class SiteGit {
   /** Gets the newest commits of the remote, without changing the workspace. */
   async fetch(): Promise<void> {
     if (!(await this.hasFiles())) await this.#prepare();
-    await this.#followMainBranch();
-    const branch = await this.#branch();
+    const branch = await this.#remoteBranch();
+    if (branch === undefined) {
+      if (!(await this.hasFiles())) throw new SiteProblem(NO_COMMITS);
+      // Someone emptied the repository, so what is here has to go there again.
+      await this.#git('update-ref', '-d', tracking(await this.#branch()));
+      return;
+    }
+    await this.#follow(branch);
     await this.#git('fetch', '--no-tags', 'origin', `+refs/heads/${branch}:${tracking(branch)}`);
   }
 
   /** Whether the remote has commits that are not here, as far as the last fetch knows. */
   async isBehind(): Promise<boolean> {
     if (!(await this.hasFiles())) return true;
-    return !(await this.#isAncestor(tracking(await this.#branch()), 'HEAD'));
+    const theirs = tracking(await this.#branch());
+    if (!(await this.#succeeds('rev-parse', '--verify', '--quiet', theirs))) return false;
+    return !(await this.#isAncestor(theirs, 'HEAD'));
   }
 
   /** Whether there are commits here that the remote does not have. */
   async isAhead(): Promise<boolean> {
     return !(await this.#isAncestor('HEAD', tracking(await this.#branch())));
+  }
+
+  /**
+   * Pushes the files of `starter` to an empty repository, as its first commit. They come back as those
+   * of any other repository do, so nothing is here before the repository has it. `configure` changes
+   * the files before that.
+   */
+  async pushStarter(
+    { name, repository, commit }: Starter,
+    ignored: string,
+    configure: () => Promise<void>,
+  ): Promise<void> {
+    await this.#prepare();
+    if ((await this.hasFiles()) || (await this.#remoteBranch()) !== undefined) {
+      throw new SiteProblem('The repository is not empty any more. Get its files instead.');
+    }
+    await this.#git('fetch', '--no-tags', '--depth', '1', repository, commit).catch((cause) => {
+      log.error(`${name} could not be fetched`, cause);
+      throw new SiteProblem(`SiteWomp could not get ${name}. Get the files to try again.`);
+    });
+    await this.#git('read-tree', '--reset', '-u', commit);
+    await configure();
+    await this.#stage(ignored);
+    const files = await this.#read('write-tree');
+    const first = await this.#read('commit-tree', files, '-m', `Start from ${name}`);
+    await this.#git('push', 'origin', `${first}:refs/heads/main`);
   }
 
   /**
@@ -129,11 +167,14 @@ export class SiteGit {
     await this.#git('push', 'origin', `HEAD:refs/heads/${await this.#branch()}`);
   }
 
-  /** Follows the main branch of the remote, which can get another name. */
-  async #followMainBranch(): Promise<void> {
+  /** The main branch of the remote. Undefined when nobody pushed to it yet. */
+  async #remoteBranch(): Promise<string | undefined> {
     const answer = await this.#read('ls-remote', '--symref', 'origin', 'HEAD');
-    const branch = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(answer)?.[1];
-    if (branch === undefined) throw new SiteProblem('The repository has no commits yet.');
+    return /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(answer)?.[1];
+  }
+
+  /** Follows the main branch of the remote, which can get another name. */
+  async #follow(branch: string): Promise<void> {
     if (branch === (await this.#branch())) return;
     if (await this.hasFiles()) await this.#git('branch', '--move', branch);
     else await this.#git('symbolic-ref', 'HEAD', `refs/heads/${branch}`);

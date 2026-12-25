@@ -151,6 +151,18 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
   );
 
   routes.post(
+    '/sites/:name/start',
+    withSite((c, site) => {
+      if (site.savedAt === 0) {
+        void publisher
+          .startFromStarter(site.name)
+          .catch((error: unknown) => log.error(`${site.name} could not be started`, error));
+      }
+      return backToSite(c, site);
+    }),
+  );
+
+  routes.post(
     '/sites/:name/rollback',
     withSite(async (c, site) => {
       const wanted = await formText(c, 'release');

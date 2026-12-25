@@ -21,6 +21,7 @@ import { Releases } from './releases.ts';
 import { SiteEditor } from './site-editor.ts';
 import { SiteRegistry } from './site-registry.ts';
 import type { Site } from './site.ts';
+import { MDWEB } from './starter.ts';
 
 /** Below compose's `stop_grace_period`, so the database closes before SIGKILL. */
 const TELEMETRY_DEADLINE_MS = 5_000;
@@ -57,6 +58,7 @@ async function main(): Promise<void> {
     live,
     builder: remoteBuilder(config.builderUrl),
     gitOf,
+    starter: MDWEB,
   });
   const editor = new SiteEditor({ publisher, gitOf });
   const admin = createAdmin({

@@ -63,14 +63,15 @@ Do this once, before the first deploy.
 
 ## Adding a site
 
-The repository needs a `package.json`, and a `wompland.json` that names the build command and the
-output folder. See [the site's config](../ARCHITECTURE.md#the-sites-config).
+The repository can be empty. Otherwise it needs a `package.json`, and a `wompland.json` that names the
+build command and the output folder. See [the site's config](../ARCHITECTURE.md#the-sites-config).
 
 Then add the site:
 
 1. Open https://site.wompland.com and choose **Add a site**.
 2. Add the key that SiteWomp shows to the repository on GitHub, with **Allow write access** ticked.
-3. Choose **Get the files**. SiteWomp installs the packages, builds the site and puts it live.
+3. Choose **Get the files**. SiteWomp installs the packages, builds the site and puts it live. For an
+   empty repository, SiteWomp then offers **Start with 11ty-mdweb**.
 
 ## Giving a site its own domain
 
