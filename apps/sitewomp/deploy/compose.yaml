@@ -30,11 +30,11 @@ services:
     mem_limit: 550m
     pids_limit: 512
     # Root hands each site to the user that builds it, takes it back, and ends what the build left
-    # running. These are the only things that this root can do. The code of the sites is never root.
+    # running. It gets only the rights that this needs. The code of the sites is never root.
     user: root
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
-    # A build can write only to its site and to /tmp, which is emptied after each build.
+    # A build can write only to its site, /tmp and /dev/shm. The last two are emptied after each build.
     read_only: true
     security_opt: ['no-new-privileges:true']
     environment:

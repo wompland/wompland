@@ -28,8 +28,13 @@ export interface Builder {
  */
 export function remoteBuilder(address: string): Builder {
   const build = async (order: BuildOrder) => {
-    const result = await untilThere(address, () => ask(address, order), MAX_LOST_BUILDS);
-    if (result !== undefined) return result;
+    try {
+      const result = await untilThere(address, () => ask(address, order), MAX_LOST_BUILDS);
+      if (result !== undefined) return result;
+    } catch (error) {
+      await idle();
+      throw error;
+    }
     await idle();
     throw new SiteProblem(
       `The builder stopped ${MAX_LOST_BUILDS} times during this build. It may need too much memory.`,

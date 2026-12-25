@@ -18,8 +18,15 @@ that `compose.yaml` names, and runs each build as uid 1001. While a site is buil
 user. Afterwards they belong to `shellab` again.
 
 `scripts/deploy-app` changes only the image lines of `compose.yaml` on the server. When a release
-changes anything else in this folder's `compose.yaml`, copy that file to the server before you deploy, and
-keep the old one. To go back to the release before, put the old file back first.
+changes anything else in this folder's `compose.yaml`:
+
+1. Keep a copy of the file on the server.
+2. Make the same changes to the file on the server, and leave its image lines as they are.
+3. Deploy, and check with `docker compose ps` that the builder is up and not restarting. `deploy-app`
+   looks only at SiteWomp.
+
+If `deploy-app` goes back to the release before, or you do, put the old file back at once and run
+`docker compose up -d`. The old builder does not know the new settings.
 
 ## Setting up the server
 

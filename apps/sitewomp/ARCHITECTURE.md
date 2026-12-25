@@ -159,15 +159,15 @@ ends every other process in its container, also those that a build moved out of 
 The sites share one builder container, but the build of one site cannot read or change the files of
 another:
 
-1. At rest, every site belongs to the user that SiteWomp runs as, and is closed to all others.
+1. Before each build, every site belongs to the user that SiteWomp runs as, and is closed to all others.
 2. The builder hands one site to the build user, uid 1001. That user installs the packages and
    runs the build command. It has no other rights.
 3. When the build is over, the builder ends every process that is left. Then it takes the site back and
    empties the temporary folders.
 
-This needs root, so the builder's supervisor is root inside its container. It has only the rights to
-change owners, to switch users and to end processes, and it runs no code of a site. If it
-cannot tidy up, it stops, and Docker starts a clean container. A start takes back whatever a crash left
+This needs root, so the builder is root inside its container. It has only the rights to open and
+change the files there, to switch users and to end processes, and root runs no code of a site. If it
+cannot tidy up, it stops, and Docker starts it again. A start tidies up first, and takes back whatever a crash left
 with the build user.
 
 A build can still reach the builder's own address, and could order a build in the folder of
@@ -201,8 +201,8 @@ One port serves everything. The host name says what to answer:
 
 Every site has an address on `womp.land`, such as `bonnieshell.womp.land`. It can also have
 domains of its own. One of a site's addresses is the main one, and the others redirect
-to it. The person chooses which one that is. SiteWomp does not check who owns a domain, because one person
-owns every site. The redirect is a temporary one (302). Browsers remember a permanent one, which would send
+to it. The person chooses which one that is. SiteWomp does not check who owns a domain, because only admins
+can add a site. The redirect is a temporary one (302). Browsers remember a permanent one, which would send
 visitors in circles after the main address changed. Sites are on `womp.land` and not on `wompland.com`, so that the scripts of a site
 never run on the domain where people sign in.
 

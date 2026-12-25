@@ -35,7 +35,7 @@ describe('builds in a container of their own', { skip: process.env.BUILDER_ALONE
 
   beforeEach(async () => {
     // Not in /tmp, which is emptied after each build.
-    workspace = mkdtempSync('/workspace-');
+    workspace = mkdtempSync('/workspaces/');
     for (const site of [BLOG, OTHER]) writeFiles(join(workspace, site), SITE_FILES);
     writeFileSync(join(workspace, OTHER, 'draft.txt'), 'secret');
     own(workspace);
@@ -101,6 +101,19 @@ describe('builds in a container of their own', { skip: process.env.BUILDER_ALONE
     assert.equal(existsSync(late), false);
   });
 
+  it('leave no shared memory, and nothing that is hard to delete', async () => {
+    const deep = `node -e "const{mkdirSync}=fs;for(let i=0;i<60;i++){const d='d'.repeat(100);mkdirSync(d);process.chdir(d)}"`;
+    const result = await build(
+      `ipcmk --shmem 1000 --queue --semaphore 1 && touch /dev/mqueue/left && cd /tmp && ${deep}`,
+    );
+    assert.equal(result.works, true, result.log);
+    assert.deepEqual([...readdirSync('/tmp'), ...readdirSync('/dev/mqueue')], []);
+    for (const kind of ['shm', 'msg', 'sem']) {
+      const lines = readFileSync(`/proc/sysvipc/${kind}`, 'utf8').trimEnd().split('\n');
+      assert.equal(lines.length, 1, kind);
+    }
+  });
+
   it('are failures when the site ends the program that runs them', async () => {
     const result = await build('kill -9 $PPID');
     assert.equal(result.works, false);
@@ -113,6 +126,24 @@ describe('builds in a container of their own', { skip: process.env.BUILDER_ALONE
     await IsolatedBuilds.open(workspace);
     const { uid, mode } = statSync(join(workspace, OTHER));
     assert.deepEqual([uid, mode & 0o777], [SITEWOMP, 0o700]);
+  });
+
+  it('leave the site to SiteWomp when it could not be handed over', async () => {
+    const tools = mkdtempSync('/workspaces/tools-');
+    const failing = `#!/bin/sh
+case "$*" in *1001:1001*) for site; do :; done; /bin/chown 1001 "$site/page.txt"; exit 1;; esac
+exec /bin/chown "$@"`;
+    writeFileSync(join(tools, 'chown'), failing, { mode: 0o755 });
+    const { PATH } = process.env;
+    process.env.PATH = `${tools}:${PATH}`;
+    try {
+      await assert.rejects(build('true'));
+    } finally {
+      process.env.PATH = PATH;
+    }
+    const strangers = execFileSync('find', [workspace, '!', '-uid', String(SITEWOMP)]);
+    assert.equal(strangers.toString(), '');
+    assert.equal((await build('npm run build')).works, true);
   });
 
   it('close a site that was made since the last build', async () => {

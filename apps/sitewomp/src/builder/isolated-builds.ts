@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
-import { chmod, lchown, lstat, readdir, rm } from 'node:fs/promises';
+import { chmod, lchown, lstat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
@@ -22,7 +22,7 @@ const TIMEOUT_MS = 7.5 * 60_000;
 const END_TIMEOUT_MS = 10_000;
 const MAX_ANSWER_CHARACTERS = 1024 * 1024;
 /** Everywhere that the build user can write apart from its site. Nothing there outlives a build. */
-const TEMPORARY = ['/tmp', '/var/tmp', '/dev/shm'];
+const TEMPORARY = ['/tmp', '/var/tmp', '/dev/shm', '/dev/mqueue'];
 const HOME = '/tmp/home';
 
 /**
@@ -58,10 +58,10 @@ export class IsolatedBuilds {
   async build(order: BuildOrder): Promise<BuildResult> {
     await this.#closeAll();
     const folder = await realFolderIn(this.#workspaceDir, order.site);
-    // The folder itself comes first, so that #closeAll sees what a crash left half handed over.
-    await lchown(folder, BUILD_USER, BUILD_USER);
-    await giveTo(BUILD_USER, folder);
     try {
+      // The folder itself comes first, so that #closeAll sees what was left half handed over.
+      await lchown(folder, BUILD_USER, BUILD_USER);
+      await giveTo(BUILD_USER, folder);
       return await runWorker(order, this.#workspaceDir);
     } finally {
       await this.#tidy();
@@ -74,8 +74,10 @@ export class IsolatedBuilds {
       await endAllProcesses();
       await this.#closeAll();
       for (const folder of TEMPORARY) await empty(folder);
+      // Shared memory and its like, which outlive the programs that made them. Only their owner may.
+      await run('ipcrm', ['--all'], { uid: BUILD_USER, gid: BUILD_USER });
     } catch (error) {
-      // The next build could meet what is left of this one. A new container starts clean.
+      // The next build could meet what is left of this one. The next start tries again.
       log.error('The builder stops, because it could not tidy up after a build', error);
       process.exit(1);
     }
@@ -98,11 +100,9 @@ async function giveTo(user: number, folder: string): Promise<void> {
   await run('chown', ['-R', '-h', '-P', `${user}:${user}`, folder]);
 }
 
+/** Uses `find`, because `rm` of Node fails on a million files and on very deep folders. */
 async function empty(folder: string): Promise<void> {
-  if (!existsSync(folder)) return;
-  for (const name of await readdir(folder)) {
-    await rm(join(folder, name), { recursive: true, force: true });
-  }
+  if (existsSync(folder)) await run('find', [folder, '-mindepth', '1', '-delete']);
 }
 
 async function endAllProcesses(): Promise<void> {
