@@ -360,8 +360,36 @@ describe('the media of a site', () => {
     assert.match(await answer.text(), /20 MB/);
   });
 
+  it('can be searched by name and by type', async () => {
+    await upload({ 'boat.jpg': PIXEL, 'boat trip.pdf': PIXEL });
+    await lab.settled();
+    const namesAt = async (query: string) =>
+      [
+        ...(await pageAt(`${SITE}/media?${query}`)).matchAll(/\/media\/about\/[^"]*\/([^"/]+)"/g),
+      ].map(([, name]) => name);
+    assert.deepEqual(await namesAt('q=BOAT'), ['boat.jpg', 'boat-trip.pdf']);
+    assert.deepEqual(await namesAt('q=boat&view=others'), ['boat-trip.pdf']);
+    assert.deepEqual(await namesAt('q=boat&view=pictures'), ['boat.jpg']);
+    assert.deepEqual(await namesAt('q=nothing'), []);
+  });
+
+  it('say which entries use a file', async () => {
+    const [{ address, name }] = (await (await upload({ 'used.jpg': PIXEL })).json()) as [
+      { address: string; name: string },
+    ];
+    await lab.settled();
+    const about = `${SITE}/media/about/${name}`;
+    assert.match(await pageAt(about), /No entry shows it/);
+    const inText = await add({ body: `In the text ![](${address})` });
+    const asPhoto = await add({ kind: 'photo', 'photo-url': address, 'photo-alt': 'A cat' });
+    const page = await pageAt(about);
+    for (const post of [inText, asPhoto]) assert.ok(page.includes(`/entries/${post.name}"`));
+    assert.equal((await lab.open(`${SITE}/media/about/none.jpg`)).status, 404);
+  });
+
   it('is only for the owner', async () => {
     assert.equal((await lab.open(`${SITE}/media`, 'eve')).status, 404);
+    assert.equal((await lab.open(`${SITE}/media/about/used.jpg`, 'eve')).status, 404);
   });
 });
 

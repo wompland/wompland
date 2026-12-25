@@ -11,6 +11,7 @@ import type { Site } from '../site.ts';
 import { WorkspaceFiles } from '../workspace-files.ts';
 import { fileNameFor } from './collections.ts';
 import type { ContentFiles } from './content-files.ts';
+import type { EntryContent } from './entry-text.ts';
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
@@ -110,6 +111,14 @@ export class MediaLibrary {
 const typeOf = (path: string) => MEDIA_TYPES[extname(path).toLowerCase()];
 
 export const isPicture = (path: string) => typeOf(path)?.startsWith('image/') ?? false;
+
+/** Whether an entry names a file, in its text or in the lines at its top. */
+export function names({ data, body }: EntryContent, { path, address }: MediaFile, media: Media) {
+  const text = `${body}\n${JSON.stringify(data)}`;
+  // A person can write a space as it is, where the address has %20.
+  const typed = media.address + path.slice(media.folder.length + 1);
+  return text.includes(address) || text.includes(typed);
+}
 
 function addressOf({ folder, address }: Media, path: string): string {
   const name = path.slice(folder.length + 1);

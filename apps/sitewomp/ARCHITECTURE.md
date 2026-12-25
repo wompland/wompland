@@ -437,6 +437,9 @@ makes photos smaller first, which also removes the place where they were taken. 
 format of an iPhone, or says that it cannot. They go into a folder
 of the month, such as `content/uploads/2026/12/`. Pictures that are added together lead to one build.
 
+Each file has a page of its own, with its address to copy and the entries that name it. SiteWomp looks through
+the text of every entry for that, and does not look at the settings or the layouts of the site.
+
 Pictures are in git like everything else. That keeps a site in one place, and makes its repository
 grow. A file can have 20 MB, and one request can have 25 MB. SiteWomp takes one request of a
 person at a time, because reading it needs several times its size in memory. The browser sends more files in several requests.

@@ -4,13 +4,14 @@ import { Hono } from 'hono';
 
 import type { Config } from '../config.ts';
 import { readCitedPage } from '../content/cited-page.ts';
-import type { MediaLibrary, Upload } from '../content/media.ts';
+import { names, type MediaFile, type MediaLibrary, type Upload } from '../content/media.ts';
 import type { Sites } from '../db/sites.ts';
 import type { Media } from '../site-config.ts';
 import type { Site } from '../site.ts';
 import { mediaPath } from '../ui/admin.ts';
-import { publishingPage, unreadablePage } from '../ui/collection.ts';
-import { mediaPage, shownFile } from '../ui/media.ts';
+import { entryPath, publishingPage, unreadablePage } from '../ui/collection.ts';
+import { byTime, summaryOf } from '../ui/entry-summary.ts';
+import { MEDIA_VIEWS, mediaFilePage, mediaPage, shownFile } from '../ui/media.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
 import { personIdOf, type PersonId } from '../site.ts';
 import { SiteProblem } from '../site-problem.ts';
@@ -43,7 +44,7 @@ type MediaHandler = (
 
 /** The pictures and other files of a site, and what a cited page says about itself. */
 export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
-  const { sites, media: library, fetchPage, config } = deps;
+  const { sites, media: library, collections, fetchPage, config } = deps;
   const page = pageSender(config.signIn.issuer);
   const withSite = siteFinder(sites);
   const contentOf = siteContentReader(deps);
@@ -80,7 +81,37 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
       if (wantsJson(c)) {
         return c.json(files.map((file) => shownFile(shown, media, file)));
       }
-      return page(c, mediaPage(shown, { media, files }));
+      const view = MEDIA_VIEWS.find((one) => one === c.req.query('view')) ?? 'all';
+      const filter = { view, words: (c.req.query('q') ?? '').trim() };
+      return page(c, mediaPage(shown, { media, files, filter }));
+    }),
+  );
+
+  /** The entries that name a file, from new to old. */
+  const usesOf = async (site: Site, { config }: SiteContent, media: Media, file: MediaFile) => {
+    const now = Temporal.Now.instant();
+    const uses = await Promise.all(
+      Object.entries(config?.collections ?? {}).map(async ([name, collection]) =>
+        (await collections.list(site, collection))
+          .filter((entry) => names(entry, file, media))
+          .map((entry) => ({
+            path: entryPath(site.name, name, entry.name),
+            entry: summaryOf(collection, entry, now),
+          })),
+      ),
+    );
+    return uses.flat().toSorted((a, b) => byTime(a.entry, b.entry));
+  };
+
+  routes.get(
+    '/media/about/:file{.+}',
+    withMedia(async (c, content) => {
+      const { shown, site, media, timeZone } = content;
+      const path = `${media.folder}/${c.req.param('file')}`;
+      const file = (await library.list(site, media)).find((one) => one.path === path);
+      if (file === undefined) return c.notFound();
+      const uses = await usesOf(site, content, media, file);
+      return page(c, mediaFilePage(shown, { media, file, uses, timeZone }));
     }),
   );
 
