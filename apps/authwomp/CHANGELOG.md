@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.17.0](https://github.com/wompland/wompland/compare/authwomp-v1.16.0...authwomp-v1.17.0) (2026-12-25)
+
+
+### Features
+
+* **authwomp:** connect agents with only the MCP address, and show pending approvals ([986933c](https://github.com/wompland/wompland/commit/986933cca4f4c807581fb01b122c107ca766870a))
+* **authwomp:** let people connect an agent with only the address of the MCP server ([46d1849](https://github.com/wompland/wompland/commit/46d1849078db5684a3ff731a1a487f04324e95a2))
+* **authwomp:** say at the top of the admin page which apps wait for approval ([3c45d81](https://github.com/wompland/wompland/commit/3c45d81644221b9caa639eb367e05b3a1ed4fded))
+
+
+### Bug Fixes
+
+* **authwomp:** count all agents as one, and read their documents one at a time ([36bc9b3](https://github.com/wompland/wompland/commit/36bc9b351ce6398ff3a47a5b5ab697cb9846a3fe))
+* **authwomp:** refuse return addresses that name another site after dot segments ([a3f2db2](https://github.com/wompland/wompland/commit/a3f2db2fe75cfd1d9ed7e577bd0450cd300a62c5))
+* **authwomp:** send nobody to the site of an agent before they answered its page ([d25d316](https://github.com/wompland/wompland/commit/d25d316e407480cfa7bff5a8a7dda0efb1b33af5))
+
 ## [1.16.0](https://github.com/wompland/wompland/compare/authwomp-v1.15.0...authwomp-v1.16.0) (2026-12-24)
 
 
