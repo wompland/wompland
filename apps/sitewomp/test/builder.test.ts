@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import { serve } from '@hono/node-server';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { after, describe, it } from 'node:test';
@@ -11,6 +12,7 @@ import { builderApp } from '../src/builder/app.ts';
 import type { BuildOrder } from '../src/builder/build-order.ts';
 import { buildSite } from '../src/builder/build-site.ts';
 import { remoteBuilder } from '../src/builder/builder.ts';
+import { refuseOwn } from '../src/builder/own-address.ts';
 import { LogTail } from '../src/builder/log-tail.ts';
 import { endGroup, runCommand } from '../src/builder/run-command.ts';
 import { BLOG, SITE_FILES, writeFiles } from './lab.ts';
@@ -123,18 +125,48 @@ describe('a builder', () => {
     const workspaceDir = mkdtempSync(join(tmpdir(), 'sitewomp-'));
     const done = join(workspaceDir, BLOG, 'done');
     writeFiles(join(workspaceDir, BLOG), SITE_FILES);
-    const app = builderApp({ workspaceDir, end: endGroup });
+    const app = builderApp((order) => buildSite(order, { workspaceDir, end: endGroup }));
     const body = JSON.stringify({ ...ORDER, build: 'sleep 0.5; touch done' });
     void app.request('/builds', { method: 'POST', body });
     await delay(50);
     assert.equal(await (await app.request('/idle')).text(), 'ok');
     assert.equal(existsSync(done), true);
-    await remoteBuilder('http://127.0.0.1:9').idle();
+  });
+
+  it('is not taken for idle while it is not there, because it may have to give back a site', async () => {
+    const port = await listen(0);
+    servers.pop()?.close();
+    let isIdle = false;
+    const idle = remoteBuilder(`http://127.0.0.1:${port}`)
+      .idle()
+      .then(() => (isIdle = true));
+    await delay(200);
+    assert.equal(isIdle, false);
+    await listen(0, port);
+    await idle;
   });
 
   it('does not get a build for ever that stops it each time', async () => {
     const port = await listen(100);
     const result = remoteBuilder(`http://127.0.0.1:${port}`).build(ORDER);
     await assert.rejects(result, /stopped 3 times during this build/);
+  });
+});
+
+describe('a builder in a container of its own', () => {
+  it('refuses the builds that it runs', async () => {
+    const app = builderApp(() => Promise.reject(new Error('It built')));
+    const server = await new Promise<Server>((resolve) => {
+      const started = serve({ fetch: refuseOwn(app.fetch), port: 0, hostname: '0.0.0.0' }, () =>
+        resolve(started as Server),
+      );
+    });
+    const { port } = server.address() as AddressInfo;
+    const own = Object.values(networkInterfaces()).flatMap((all) => all ?? []);
+    const addresses = own.filter(({ family }) => family === 'IPv4').map(({ address }) => address);
+    for (const address of ['127.0.0.1', ...addresses]) {
+      assert.equal((await fetch(`http://${address}:${port}/idle`)).status, 403, address);
+    }
+    server.close();
   });
 });

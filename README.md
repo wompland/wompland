@@ -114,8 +114,8 @@ domain than `APP_URL`. The server also reads `PORT` (default 8794), `SITEWOMP_DA
 `SITEWOMP_WORKSPACE` (default `workspace`) and the `OTEL_*` variables, as AuthWomp does.
 
 The builder runs the code of the sites. It reads `PORT` (default 8795) and `SITEWOMP_WORKSPACE`.
-**Set `BUILDER_ALONE=1` only in a container of its own.** The builder then ends every other process of
-its user after each build.
+**Set `BUILDER_ALONE=1` only as root in a container of its own.** The builder then keeps the sites
+apart, and ends every other process there.
 
 To try it locally, put these in `apps/sitewomp/.env`, and open `http://<name>.sites.localhost:8794`
 for a site:

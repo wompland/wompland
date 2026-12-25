@@ -16,6 +16,8 @@ const SAFE = [
   'core.hooksPath=/dev/null',
   'submodule.recurse=false',
   'commit.gpgSign=false',
+  // The builder changes the owner of every file and back, and git would read them all again for that.
+  'core.trustctime=false',
   // Git reads files below this size whole, which can be more than the memory of the container.
   'core.bigFileThreshold=16m',
 ].flatMap((setting) => ['-c', setting]);

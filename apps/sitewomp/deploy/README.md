@@ -13,7 +13,20 @@ Sites are offline for a few seconds during a deploy, because SiteWomp itself ser
 the deploy stops starts again by itself.
 
 The stack has two containers from one image. `sitewomp` serves the admin and the sites. `builder`
-runs the code of the sites, so it gets no `.env` and no `/data`.
+runs the code of the sites, so it gets no `.env` and no `/data`. It starts as root, with only the rights
+that `compose.yaml` names, and runs each build as uid 1001. While a site is built, its files belong to that
+user. Afterwards they belong to `shellab` again.
+
+`scripts/deploy-app` changes only the image lines of `compose.yaml` on the server. When a release
+changes anything else in this folder's `compose.yaml`:
+
+1. Keep a copy of the file on the server.
+2. Make the same changes to the file on the server, and leave its image lines as they are.
+3. Deploy, and check with `docker compose ps` that the builder is up and not restarting. `deploy-app`
+   looks only at SiteWomp.
+
+If `deploy-app` goes back to the release before, or you do, put the old file back at once and run
+`docker compose up -d`. The old builder does not know the new settings.
 
 ## Setting up the server
 
@@ -44,8 +57,8 @@ Do this once, before the first deploy.
    any other block for `*.womp.land`. Then validate and reload as AuthWomp's README shows.
 
 6. **Add SiteWomp to AuthWomp.** At https://auth.wompland.com/admin, choose **Add an app**. Type the
-   name SiteWomp and the address `https://site.wompland.com`. Keep it open only to admins, because
-   all sites share one builder. Then choose **Approve**.
+   name SiteWomp and the address `https://site.wompland.com`. Keep it open only to admins, until
+   [what is still missing](../ARCHITECTURE.md#one-build-cannot-reach-another-site) is there. Then choose **Approve**.
 
 ## Adding a site
 
@@ -86,7 +99,8 @@ builder.
 ## Changing a site over SSH
 
 The files of a site are in `/opt/stacks/sitewomp/workspace/<name>`. Change them there, and then choose
-**Build** in the admin. When the build works, SiteWomp commits the change and pushes it.
+**Build** in the admin. When the build works, SiteWomp commits the change and pushes it. During a build
+the folder is closed to you.
 
 ## When a site differs from its repository
 

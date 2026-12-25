@@ -11,6 +11,7 @@ import type { OidcEnv } from '@wompland/oidc-client';
 import { Hono } from 'hono';
 
 import { builderApp } from '../src/builder/app.ts';
+import { buildSite } from '../src/builder/build-site.ts';
 import { remoteBuilder } from '../src/builder/builder.ts';
 import { endGroup } from '../src/builder/run-command.ts';
 import { Database } from '../src/db/database.ts';
@@ -148,14 +149,9 @@ export class Lab {
 
   static async start(): Promise<Lab> {
     let workspaceDir = '';
-    const options = {
-      get workspaceDir() {
-        return workspaceDir;
-      },
-      end: endGroup,
-    };
+    const app = builderApp((order) => buildSite(order, { workspaceDir, end: endGroup }));
     const builder = await new Promise<ServerType>((resolve) => {
-      const server = serve({ fetch: builderApp(options).fetch, port: 0 }, () => resolve(server));
+      const server = serve({ fetch: app.fetch, port: 0 }, () => resolve(server));
     });
     const lab = new Lab(builder);
     workspaceDir = join(lab.root, 'workspace');

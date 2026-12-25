@@ -15,7 +15,7 @@ const BUILD_TIMEOUT_MS = 2 * 60_000;
 /** In node_modules, so that whoever deletes that folder gets a new install. */
 const INSTALLED = join('node_modules', '.sitewomp-installed');
 
-export interface BuilderOptions {
+interface BuilderOptions {
   workspaceDir: string;
   end: EndProcesses;
 }

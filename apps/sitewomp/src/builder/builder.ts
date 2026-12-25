@@ -18,7 +18,7 @@ const NOT_THERE = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ET
 
 export interface Builder {
   build: (order: BuildOrder) => Promise<BuildResult>;
-  /** Ends when no build runs. */
+  /** Ends when no build runs, and every site belongs to SiteWomp. */
   idle: () => Promise<void>;
 }
 
@@ -28,35 +28,46 @@ export interface Builder {
  */
 export function remoteBuilder(address: string): Builder {
   const build = async (order: BuildOrder) => {
-    let tries = 0;
-    let lostBuilds = 0;
-    while (lostBuilds < MAX_LOST_BUILDS) {
-      try {
-        return await ask(address, order);
-      } catch (error) {
-        const { code = '' } = error as NodeJS.ErrnoException;
-        if (code === 'ECONNRESET') lostBuilds++;
-        else if (!NOT_THERE.includes(code)) throw error;
-        if (++tries === TRIES_BEFORE_WARNING) {
-          log.error(`No site can be built, because the builder at ${address} is away`, error);
-        }
-        await delay(RETRY_MS);
-      }
+    try {
+      const result = await untilThere(address, () => ask(address, order), MAX_LOST_BUILDS);
+      if (result !== undefined) return result;
+    } catch (error) {
+      await idle();
+      throw error;
     }
+    await idle();
     throw new SiteProblem(
       `The builder stopped ${MAX_LOST_BUILDS} times during this build. It may need too much memory.`,
     );
   };
+  // A builder that is not there may still have to take back a site from the build that it ran.
   const idle = async () => {
-    try {
-      await send(address, 'GET', '/idle');
-    } catch (error) {
-      const { code = '' } = error as NodeJS.ErrnoException;
-      // No build runs in a builder that is not there, because it ends with its container.
-      if (code !== 'ECONNRESET' && !NOT_THERE.includes(code)) throw error;
-    }
+    await untilThere(address, () => send(address, 'GET', '/idle'), Infinity);
   };
   return { build, idle };
+}
+
+/** Asks until the builder answers. Undefined after it stopped `maxLost` times in the middle. */
+async function untilThere<T>(
+  address: string,
+  work: () => Promise<T>,
+  maxLost: number,
+): Promise<T | undefined> {
+  let lost = 0;
+  for (let tries = 1; lost < maxLost; tries++) {
+    try {
+      return await work();
+    } catch (error) {
+      const { code = '' } = error as NodeJS.ErrnoException;
+      if (code === 'ECONNRESET') lost++;
+      else if (!NOT_THERE.includes(code)) throw error;
+      if (tries === TRIES_BEFORE_WARNING) {
+        log.error(`No site can be built, because the builder at ${address} is away`, error);
+      }
+      await delay(RETRY_MS);
+    }
+  }
+  return undefined;
 }
 
 async function ask(address: string, order: BuildOrder): Promise<BuildResult> {
