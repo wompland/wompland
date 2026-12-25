@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { rmSync, writeFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
 
 import { BLOG, hiddenOn, Lab, Laptop, SITE_FILES, siteName } from './lab.ts';
@@ -30,6 +31,8 @@ before(async () => {
     'content/_data/site.json': JSON.stringify(SETTINGS),
     'content/posts/2026-09-01-hello.md': HELLO,
     'content/pages/about.md': '---\ntitle: About\n---\nMe\n',
+    'assets/img/Old Boat (1).jpg': 'x',
+    'assets/img/old.pdf': 'x',
   });
   await lab.add(laptop);
 });
@@ -371,6 +374,7 @@ describe('the media of a site', () => {
     assert.deepEqual(await namesAt('q=boat&view=others'), ['boat-trip.pdf']);
     assert.deepEqual(await namesAt('q=boat&view=pictures'), ['boat.jpg']);
     assert.deepEqual(await namesAt('q=nothing'), []);
+    assert.match(await pageAt(`${SITE}/media?q=old+boat`), /Old%20Boat%20\(1\)\.jpg/);
   });
 
   it('say which entries use a file', async () => {
@@ -380,16 +384,42 @@ describe('the media of a site', () => {
     await lab.settled();
     const about = `${SITE}/media/about/${name}`;
     assert.match(await pageAt(about), /No entry shows it/);
-    const inText = await add({ body: `In the text ![](${address})` });
-    const asPhoto = await add({ kind: 'photo', 'photo-url': address, 'photo-alt': 'A cat' });
+    const inText = await add({ body: `In the text ![](${address})`, date: '2026-09-02T09:00' });
+    const asPhoto = await add({ kind: 'photo', 'photo-url': address, date: '2026-09-03T09:00' });
     const page = await pageAt(about);
-    for (const post of [inText, asPhoto]) assert.ok(page.includes(`/entries/${post.name}"`));
+    const [first, second] = [asPhoto, inText].map((one) => page.indexOf(`/entries/${one.name}"`));
+    assert.ok(first! > 0 && first! < second!, 'the newest is first');
+    assert.equal((await lab.open(about)).status, 200);
+    assert.equal((await lab.open(about, 'eve')).status, 404);
     assert.equal((await lab.open(`${SITE}/media/about/none.jpg`)).status, 404);
+  });
+
+  it('find a use however a person or the editor wrote the address', async () => {
+    const about = `${SITE}/media/about/Old%20Boat%20(1).jpg`;
+    const written = [
+      '![](/assets/img/Old%20Boat%20%281%29.jpg)',
+      '![](/assets/img/Old%20Boat%20\\(1\\).jpg)',
+      '![](</assets/img/Old Boat (1).jpg>)',
+    ];
+    for (const [at, body] of written.entries()) {
+      const { name } = await add({ body: `Spelling ${at} ${body}` });
+      assert.ok((await pageAt(about)).includes(`/entries/${name}"`), body);
+    }
+  });
+
+  it('say so when an entry cannot be read to look for a file', async () => {
+    const about = `${SITE}/media/about/old.pdf`;
+    assert.match(await pageAt(about), /No entry shows it/);
+    const broken = `${lab.root}/workspace/blog/content/pages/broken.md`;
+    writeFileSync(broken, '---\na: [\n---\n![](/assets/img/old.pdf)\n');
+    const page = await pageAt(about);
+    rmSync(broken);
+    assert.match(page, /Some entries cannot be read now/);
+    assert.doesNotMatch(page, /No entry shows it/);
   });
 
   it('is only for the owner', async () => {
     assert.equal((await lab.open(`${SITE}/media`, 'eve')).status, 404);
-    assert.equal((await lab.open(`${SITE}/media/about/used.jpg`, 'eve')).status, 404);
   });
 });
 

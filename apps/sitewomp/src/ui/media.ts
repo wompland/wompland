@@ -1,6 +1,6 @@
 import { html } from 'hono/html';
 
-import { isPicture, type MediaFile } from '../content/media.ts';
+import { inAddress, isPicture, type MediaFile } from '../content/media.ts';
 import type { Media } from '../site-config.ts';
 import { heading, mediaPath, siteLayout, type ShownSite } from './admin.ts';
 import { disclosure } from './disclosure.ts';
@@ -17,11 +17,11 @@ export interface ShownFile {
   name: string;
 }
 
-const inPath = (name: string) => name.split('/').map(encodeURIComponent).join('/');
+const fileNameOf = (name: string) => name.slice(name.lastIndexOf('/') + 1);
 
 export function shownFile({ site }: ShownSite, { folder }: Media, file: MediaFile): ShownFile {
   const name = file.path.slice(folder.length + 1);
-  const preview = `${mediaPath(site.name)}/files/${inPath(name)}`;
+  const preview = `${mediaPath(site.name)}/files/${inAddress(name)}`;
   return { address: file.address, name, ...(isPicture(file.path) && { preview }) };
 }
 
@@ -129,7 +129,7 @@ function search(path: string, { view, words }: MediaFilter): Html {
 
 function tile(path: string, { preview, name, size }: ShownFile & { size: number }): Html {
   return html`<li class="min-w-0">
-    <a class="group block outline-offset-4" href="${path}/about/${inPath(name)}">
+    <a class="group block outline-offset-4" href="${path}/about/${inAddress(name)}">
       ${
         preview === undefined
           ? html`<span class="bg-base-200 grid aspect-square place-items-center">
@@ -143,29 +143,40 @@ function tile(path: string, { preview, name, size }: ShownFile & { size: number 
             />`
       }
       <span class="text-label mt-2 block truncate font-semibold group-hover:underline"
-        >${name.slice(name.lastIndexOf('/') + 1)}</span
+        >${fileNameOf(name)}</span
       >
-      <span class="text-label block text-(--muted) tabular-nums">${sizeText(size)}</span>
+      <span class="text-label block text-(--muted) tabular-nums"
+        >${[sizeText(size), name.slice(0, Math.max(0, name.lastIndexOf('/')))].filter(Boolean).join(' · ')}</span
+      >
     </a>
   </li>`;
 }
 
+/** An entry that names a file, and its page. */
+export interface MediaUse {
+  path: string;
+  entry: EntrySummary;
+}
+
+const MAX_USES = 50;
+
 export interface MediaFilePageProps {
   media: Media;
   file: MediaFile;
-  /** The entries that name it, and the page of each. */
-  uses: { path: string; entry: EntrySummary }[];
+  uses: MediaUse[];
+  /** Whether every entry could be read to look for it. */
+  isComplete: boolean;
   timeZone: string;
 }
 
 /** One file: what it looks like, where it is used, and what a person can do with it. */
 export function mediaFilePage(shown: ShownSite, props: MediaFilePageProps): Html {
-  const { media, file, uses, timeZone } = props;
+  const { media, file } = props;
   const { name, address, preview } = shownFile(shown, media, file);
   const path = mediaPath(shown.site.name);
   // A bracket would end the address in the Markdown.
   const target = address.replaceAll('(', '%28').replaceAll(')', '%29');
-  const markdown = preview === undefined ? `[${name}](${target})` : `![](${target})`;
+  const markdown = preview === undefined ? `[${fileNameOf(name)}](${target})` : `![](${target})`;
   return siteLayout(
     { shown, place: 'media', title: name },
     html`<p class="mb-3"><a class="link text-small" href="${path}">← Media</a></p>
@@ -186,15 +197,7 @@ export function mediaFilePage(shown: ShownSite, props: MediaFilePageProps): Html
           <p class="text-small mb-5 text-(--muted) tabular-nums">${sizeText(file.size)}</p>
           ${copyable('Address', address)} ${copyable('Markdown', markdown)}
           <h2 class="text-h3 mt-8 mb-3 font-bold">Where it is used</h2>
-          ${
-            uses.length === 0
-              ? html`<p class="text-small text-(--muted)">
-                  No entry shows it. The settings and the layouts of the site can still use it.
-                </p>`
-              : html`<ul class="border-base-content border-t-2">
-                  ${uses.map((use) => entryRow(use.entry, use.path, timeZone))}
-                </ul>`
-          }
+          ${usesList(props)}
           ${disclosure(
             { title: 'Delete this file', isQuiet: true, style: 'mt-8' },
             html`<form method="post" action="${path}/delete">
@@ -208,21 +211,35 @@ export function mediaFilePage(shown: ShownSite, props: MediaFilePageProps): Html
   );
 }
 
+function usesList({ uses, isComplete, timeZone }: MediaFilePageProps): Html {
+  const note = (text: string) => html`<p class="text-small mt-3 text-(--muted)">${text}</p>`;
+  const shown = uses.slice(0, MAX_USES);
+  return html`${
+    shown.length === 0
+      ? ''
+      : html`<ul class="border-base-content border-t-2">
+          ${shown.map(({ entry, path }) => entryRow(entry, path, timeZone))}
+        </ul>`
+  }
+  ${uses.length > shown.length ? note(`And ${uses.length - shown.length} more.`) : ''}
+  ${isComplete ? '' : note('Some entries cannot be read now, and they can use it too.')}
+  ${
+    isComplete && uses.length === 0
+      ? note('No entry shows it. The settings and the layouts of the site can still use it.')
+      : ''
+  }`;
+}
+
 function copyable(label: string, text: string): Html {
   return html`<div class="mb-4 flex items-end gap-2">
     <label class="flex min-w-0 flex-1 flex-col gap-1">
       <span class="caps-label">${label}</span>
       <input class="input text-small w-full font-mono" value="${text}" readonly />
     </label>
-    <button
-      class="btn btn-outline border-base-content"
-      type="button"
-      data-copy="${text}"
-      aria-label="Copy the ${label === 'Address' ? 'address' : label}"
-      hidden
-    >
-      Copy
+    <button class="btn btn-outline border-base-content" type="button" data-copy="${text}" hidden>
+      Copy<span class="sr-only"> ${label}</span>
     </button>
+    <span class="sr-only" role="status"></span>
   </div>`;
 }
 

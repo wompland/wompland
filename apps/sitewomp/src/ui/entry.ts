@@ -142,8 +142,8 @@ export function entryPage(shown: ShownSite, entry: ShownEntry): Html {
         >
           ${saveButtons(entry)}
           <p class="text-label hidden w-full text-(--muted) xl:block">
-            <kbd class="kbd kbd-sm text-label">⌘S</kbd> or
-            <kbd class="kbd kbd-sm text-label">Ctrl+S</kbd> saves.
+            <kbd class="kbd kbd-sm text-label border-b-2">⌘S</kbd> or
+            <kbd class="kbd kbd-sm text-label border-b-2">Ctrl+S</kbd> saves.
           </p>
         </div>
         ${details(entry)}

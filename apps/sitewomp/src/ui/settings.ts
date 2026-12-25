@@ -105,19 +105,14 @@ export function siteSettingsPage(
         <ul
           class="menu menu-horizontal xl:menu-vertical text-small bg-base-200 w-full xl:sticky xl:top-6"
         >
-          ${SETTING_GROUPS.map(
-            ({ label }) => html`<li><a href="#${anchorOf(label)}">${label}</a></li>`,
-          )}
+          ${SETTING_GROUPS.map(({ id, label }) => html`<li><a href="#${id}">${label}</a></li>`)}
         </ul>
       </nav>
       <form method="post" action="${path}/site" class="min-w-0" data-guarded>
         ${versionInput(props.version)}
         ${SETTING_GROUPS.map(
-          ({ label, settings: all }) =>
-            html`<fieldset
-              class="border-base-content mb-8 scroll-mt-4 border-t-2 pt-4"
-              id="${anchorOf(label)}"
-            >
+          ({ id, label, settings: all }) =>
+            html`<fieldset class="border-base-content mb-8 scroll-mt-4 border-t-2 pt-4" id="${id}">
               <legend class="text-h3 pr-3 font-bold">${label}</legend>
               <div class="grid gap-x-6 gap-y-5 sm:grid-cols-2">
                 ${all.map((setting) => settingInput(setting, settingAt(settings, setting.path)))}
@@ -129,8 +124,6 @@ export function siteSettingsPage(
     </div>`,
   );
 }
-
-const anchorOf = (label: string) => label.toLowerCase().replaceAll(' ', '-');
 
 function settingInput(setting: Setting, value: unknown): Html {
   const { path, type, label, hint, options = [], isOnByItself = false } = setting;

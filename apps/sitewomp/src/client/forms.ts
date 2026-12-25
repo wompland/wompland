@@ -30,14 +30,22 @@ export function guardForms(): void {
 /** Saves as other editors do. It does what the first button does, so that it never publishes a draft. */
 export function saveWithKeys(): void {
   const forms = '[data-entry], [data-guarded]';
+  /** The one that the person changed last. A page can have two, and the focus can be outside both. */
+  let changed: Element | null = null;
+  document.addEventListener('input', ({ target }) => {
+    changed = (target as Element).closest(forms) ?? changed;
+  });
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 's' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) {
-      return;
-    }
-    const form = document.activeElement?.closest(forms) ?? find(forms);
+    const { key, metaKey, ctrlKey, shiftKey, altKey, repeat } = event;
+    if (key.toLowerCase() !== 's' || !(metaKey || ctrlKey) || shiftKey || altKey) return;
+    const focused = document.activeElement as HTMLElement | null;
+    const form = focused?.closest(forms) ?? changed ?? find(forms);
     if (form === null) return;
     event.preventDefault();
-    if (!event.repeat) form.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
+    if (repeat || find('dialog[open]') !== null) return;
+    // An input that takes its text when the person leaves it would lose what they just typed.
+    focused?.blur();
+    form.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
   });
 }
 

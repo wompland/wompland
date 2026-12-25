@@ -211,12 +211,14 @@ export function startMediaPage(): void {
     copy.addEventListener('click', () => {
       void navigator.clipboard.writeText(copy.dataset.copy ?? '').then(() => {
         copy.textContent = 'Copied';
+        if (copy.nextElementSibling) copy.nextElementSibling.textContent = 'Copied';
       });
     });
   }
   const upload = form?.querySelector<HTMLButtonElement>('button[type=submit]');
   if (!form || !input || !status || !upload) return;
-  status.textContent = 'Photos get smaller here, and lose the place where they were taken.';
+  status.textContent =
+    'You can also drop files here. Photos get smaller, and lose the place where they were taken.';
   const send = async () => {
     upload.disabled = true;
     try {
