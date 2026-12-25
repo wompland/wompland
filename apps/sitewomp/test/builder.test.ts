@@ -123,13 +123,25 @@ describe('a builder', () => {
     const workspaceDir = mkdtempSync(join(tmpdir(), 'sitewomp-'));
     const done = join(workspaceDir, BLOG, 'done');
     writeFiles(join(workspaceDir, BLOG), SITE_FILES);
-    const app = builderApp({ workspaceDir, end: endGroup });
+    const app = builderApp((order) => buildSite(order, { workspaceDir, end: endGroup }));
     const body = JSON.stringify({ ...ORDER, build: 'sleep 0.5; touch done' });
     void app.request('/builds', { method: 'POST', body });
     await delay(50);
     assert.equal(await (await app.request('/idle')).text(), 'ok');
     assert.equal(existsSync(done), true);
-    await remoteBuilder('http://127.0.0.1:9').idle();
+  });
+
+  it('is not taken for idle while it is not there, because it may have to give back a site', async () => {
+    const port = await listen(0);
+    servers.pop()?.close();
+    let isIdle = false;
+    const idle = remoteBuilder(`http://127.0.0.1:${port}`)
+      .idle()
+      .then(() => (isIdle = true));
+    await delay(200);
+    assert.equal(isIdle, false);
+    await listen(0, port);
+    await idle;
   });
 
   it('does not get a build for ever that stops it each time', async () => {

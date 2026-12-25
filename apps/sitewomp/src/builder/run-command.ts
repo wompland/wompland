@@ -13,24 +13,26 @@ export interface Command {
 }
 
 /** Ends whatever a command left running, given the process that ran it. */
-export type EndProcesses = (pid: number) => void;
+export type EndProcesses = (pid: number) => unknown;
 
 /** Ends the command's process group. A process that left the group goes on. */
-export const endGroup: EndProcesses = (pid) => endAll(-pid);
+export const endGroup = (pid: number) => endAll(-pid);
 
 /**
  * Ends every process that this user may end, but this one and the container's first. That gets those
- * that left their group too. Only for a builder that is alone in its container.
+ * that left their group too. Only for a builder that is alone in its container. False when
+ * there was none.
  */
-export const endEverythingElse: EndProcesses = () => endAll(-1);
+export const endEverythingElse = () => endAll(-1);
 
-function endAll(target: number): void {
+function endAll(target: number): boolean {
   try {
-    process.kill(target, 'SIGKILL');
+    return process.kill(target, 'SIGKILL');
   } catch (error) {
     // Nothing is left to end. macOS says EPERM when the last process of a group has just ended.
     const { code = '' } = error as NodeJS.ErrnoException;
     if (!['ESRCH', 'EPERM'].includes(code)) throw error;
+    return false;
   }
 }
 

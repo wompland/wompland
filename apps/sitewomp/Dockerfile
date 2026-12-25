@@ -38,7 +38,9 @@ COPY --from=runtime-deps /repo /repo
 COPY --from=build /repo/apps/sitewomp/src /repo/apps/sitewomp/src
 COPY --from=build /repo/apps/sitewomp/dist /repo/apps/sitewomp/dist
 WORKDIR /repo/apps/sitewomp
-RUN mkdir /data /workspace && chown node:node /data /workspace
+# The code of sites runs as the second user, which src/builder/isolated-builds.ts names by its number.
+RUN mkdir /data /workspace && chown node:node /data /workspace \
+ && useradd --uid 1001 --no-create-home --home-dir /tmp/home site
 USER node
 VOLUME /data /workspace
 EXPOSE 8794

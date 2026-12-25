@@ -151,11 +151,44 @@ ends every other process in its container, also those that a build moved out of 
   between. The code has to open each file in a way that cannot follow a link.
 - **Caches survive between builds,** because only the output folder is emptied. A site
   that resizes images writes them to an ignored folder such as `.cache` and copies them
-  to the output.
+  to the output. The home folder of a build is new each time, so npm's own cache does not survive. Only a
+  change of the packages needs it.
 
-**The limit of this.** All sites share one builder, so the build of one site can change
-the workspace of another. That is acceptable while one person owns every site. Before
-anyone else can add a site, each site needs a builder of its own.
+### One build cannot reach another site
+
+The sites share one builder container, but the build of one site cannot read or change the files of
+another:
+
+1. At rest, every site belongs to the user that SiteWomp runs as, and is closed to all others.
+2. The builder hands one site to the build user, uid 1001. That user installs the packages and
+   runs the build command. It has no other rights.
+3. When the build is over, the builder ends every process that is left. Then it takes the site back and
+   empties the temporary folders.
+
+This needs root, so the builder's supervisor is root inside its container. It has only the rights to
+change owners, to switch users and to end processes, and it runs no code of a site. If it
+cannot tidy up, it stops, and Docker starts a clean container. A start takes back whatever a crash left
+with the build user.
+
+A build can still reach the builder's own address, and could order a build in the folder of
+another site there. So the builder refuses requests from its own container.
+
+For the 19,000 files of bonnieshell.com, handing over takes 0.15 s on web01, and so does taking back.
+
+We looked at three other ways:
+
+- **A container for each build** needs access to Docker, which is the same as root on web01.
+- **A sandbox inside the container,** such as bubblewrap, needs rights that Docker takes away by default.
+- **A user for each site** needs a list of users to keep, and gains nothing while builds run one at a
+  time.
+
+**What this does not do:**
+
+- A build can use the network freely.
+- Nothing limits how many builds one person starts, so one person can keep the others waiting.
+- Nobody has to prove that a domain is theirs.
+
+SiteWomp stays closed to people outside of WompLand's admins until these are solved.
 
 ## Serving sites
 
@@ -351,7 +384,7 @@ without collections is only hosted.
 | Incremental builds                          | They left pages out of date                                                        |
 | Builds started by a push to GitHub          | A save is the normal way to publish. **Update** covers the rest                    |
 | Drafts and previews                         | No site needs them yet                                                             |
-| Sites of other people                       | Each site would need its own builder                                               |
+| Sites of other people                       | [Three things](#one-build-cannot-reach-another-site) are still missing             |
 
 ## Order of work
 

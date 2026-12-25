@@ -49,7 +49,10 @@ function canSetCookiesFor({ hostname: sites }: URL, { hostname: app }: URL): boo
 export interface BuilderConfig {
   port: number;
   workspaceDir: string;
-  /** Whether nothing else runs in the container, so that every other process is from a build. */
+  /**
+   * Whether nothing else runs in the container. The builder is then root there, and keeps the sites
+   * apart. Without it the builder is only for sites that you trust, such as on your own computer.
+   */
   isAlone: boolean;
 }
 

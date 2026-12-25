@@ -9,6 +9,7 @@
     "start": "node src/index.ts",
     "start:builder": "node src/builder/index.ts",
     "test": "node --test",
+    "test:isolated": "test/isolated-builds.sh",
     "typecheck": "tsc -p . && tsc -p src/client"
   },
   "dependencies": {
