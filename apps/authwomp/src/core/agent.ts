@@ -105,6 +105,7 @@ const documentSchema = z.object({
   client_name: z.string(),
   redirect_uris: z.array(z.string()).min(1),
   token_endpoint_auth_method: z.string().default('none'),
+  jwks: z.unknown().optional(),
 });
 
 /** Reads an agent's document. Throws an InvalidDocumentError when any of it cannot be used. */
@@ -113,7 +114,8 @@ export function parseAgentDocument(text: string, clientId: ClientId): AgentDescr
   if (document.client_id !== clientId) {
     throw new InvalidDocumentError(`It is for another client id, ${start(document.client_id)}.`);
   }
-  if (document.token_endpoint_auth_method !== 'none') {
+  // A womp's document has keys. As an agent, the womp would hold the id that an admin adds it by.
+  if (document.token_endpoint_auth_method !== 'none' || document.jwks !== undefined) {
     throw new InvalidDocumentError('It is for an app that proves who it is, which no agent does.');
   }
   const { origin } = new URL(clientId);

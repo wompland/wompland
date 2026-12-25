@@ -19,7 +19,7 @@ import { continueAfterSignIn } from './account-steps.ts';
 /**
  * GET /authorize: sends a signed-in person back to the app with a code, or to
  * sign in first. With prompt=none it never shows a page: it answers the app
- * with a code or an error.
+ * with a code or an error. An agent always gets a page.
  */
 export function authorize(c: Context, deps: AppDeps, sessions: Sessions): Promise<Response> {
   return withValidRequest(c, deps, sessions, (request) => {
@@ -71,11 +71,12 @@ async function withValidRequest(
   const params = new URL(c.req.url).searchParams;
   const id = params.get('client_id') ?? '';
   let client = deps.store.clients.find(id);
+  // Anyone can publish an agent. So AuthWomp reads no document of one for a visitor who has not
+  // signed in, and sends nobody to its site before they answered the page that names it.
+  const isFromAgent = client === undefined ? isAgentAddress(id) : isAgent(client);
   let request: AuthorizationRequest;
   try {
-    // Anyone can publish an agent. So without a signed-in person AuthWomp reads no document of
-    // one, and sends nobody to its site.
-    if (client === undefined ? isAgentAddress(id) : isAgent(client)) {
+    if (isFromAgent) {
       const session = sessions.current(c);
       if (session === undefined) return signInFirst(c);
       client ??= await deps.agentDocuments.introduce(id as ClientId, session.user.id);
@@ -86,7 +87,7 @@ async function withValidRequest(
       return invalidLink(c, `The agent at ${id} cannot be connected. ${error.message}`);
     }
     if (!(error instanceof OAuthError)) throw error;
-    if (!error.redirectable) return invalidLink(c, error.message);
+    if (isFromAgent || !error.redirectable) return invalidLink(c, error.message);
     return c.redirect(redirectWithError(deps, params, error));
   }
   return respond(request);
@@ -140,10 +141,13 @@ function answer(
           : connectAgentPage({ ...page, agent: client, mcp, redirectUri }),
       );
     }
-    case 'denied':
-      return c.redirect(
-        errorRedirect(deps, request, 'access_denied', `This account may not use ${step.app.name}.`),
-      );
+    case 'denied': {
+      const message = `This account may not use ${step.app.name}.`;
+      if (request.mcp !== undefined) {
+        return c.html(messagePage({ title: 'This agent cannot be connected', message }), 403);
+      }
+      return c.redirect(errorRedirect(deps, request, 'access_denied', message));
+    }
     case 'code':
       return c.redirect(issueCode(deps, request, step.session));
   }

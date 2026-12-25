@@ -55,7 +55,7 @@ export function allowedScopes(client: Client, scopes: WompScope[]): WompScope[] 
 
 /**
  * Where a client may send a person back to after they sign out: anywhere on
- * the origin of one of its redirect URIs. Clients are first-party and
+ * the origin of one of its redirect URIs. Womps are first-party and
  * registered by admins, so the origin already says what belongs to the app,
  * and no second list of URIs needs registering.
  */

@@ -32,6 +32,7 @@ describe('reading the document of an agent', () => {
     ['without a redirect URI', { redirect_uris: [] }],
     ['with a name that hides something', { client_name: 'Clau\u200bde' }],
     ['of an app that proves who it is', { token_endpoint_auth_method: 'private_key_jwt' }],
+    ['of an app with keys', { jwks: { keys: [] } }],
   ];
   for (const [what, changes] of refused) {
     it(`refuses one ${what}`, () => {

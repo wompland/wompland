@@ -52,7 +52,8 @@ export function agentPage(props: {
           <h2 class="text-h3 font-bold">Removal</h2>
           <p class="text-small text-base-content/70">
             This also disconnects it for everyone. It comes back when someone connects it again. To
-            keep it out, choose <strong>Only these groups</strong> above, with no group.
+            keep it out, choose <strong>Only these groups</strong> above, with no group. Admins can
+            still use it.
           </p>
           <div class="card-actions">
             <button class="btn btn-sm btn-error" type="submit">Delete this agent</button>

@@ -34,7 +34,10 @@ export interface AuthorizationRequest {
   nonce?: string;
   /** S256 only. */
   codeChallenge: string;
-  /** `prompt=none`: answer with a code or an error, never with a page. */
+  /**
+   * `prompt=none`: answer with a code or an error, never with a page. Never true for an agent,
+   * whose site nobody is sent to before they see its page.
+   */
   silent: boolean;
 }
 
@@ -89,7 +92,7 @@ export function parseAuthorizationRequest(
     ...trusted,
     ...asked,
     codeChallenge,
-    silent: prompts.includes('none'),
+    silent: prompts.includes('none') && !isAgent(trusted.client),
   };
   const state = params.get('state');
   const nonce = params.get('nonce');

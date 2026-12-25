@@ -1,5 +1,6 @@
 import type { WompScope } from '@wompland/domain';
 import type { AppAccess } from '../../core/access.ts';
+import { isAgent } from '../../core/agent.ts';
 import type { Authentication, ClientKey } from '../../core/client-authentication.ts';
 import type { Client, ClientApi } from '../../core/client.ts';
 import type { ClientId, UserId } from '../../core/ids.ts';
@@ -105,6 +106,11 @@ export class ClientStore {
       .prepare(`${SELECT_CLIENTS} ORDER BY name COLLATE NOCASE`)
       .all()
       .map((row) => clientRowSchema.parse(row));
+  }
+
+  /** Every client but the agents. Anyone can publish an agent, so it keeps no name from an app. */
+  listApps(): Client[] {
+    return this.list().filter((client) => !isAgent(client));
   }
 
   update(id: ClientId, settings: ClientSettings): void {

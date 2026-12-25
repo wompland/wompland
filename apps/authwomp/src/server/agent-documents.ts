@@ -26,9 +26,7 @@ export class AgentDocuments {
    */
   async introduce(id: ClientId, asked: UserId): Promise<Client> {
     const { name, redirectUris } = await this.#read(id);
-    const app = this.#store.clients
-      .list()
-      .find((other) => !isAgent(other) && isSameName(other.name, name));
+    const app = this.#store.clients.listApps().find((other) => isSameName(other.name, name));
     if (app !== undefined) throw new InvalidDocumentError(`An app here is named ${app.name}.`);
     return {
       id,

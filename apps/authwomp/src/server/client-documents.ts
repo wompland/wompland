@@ -1,6 +1,5 @@
 import type { OutboundFetch } from '@wompland/outbound';
 import { log } from '@wompland/telemetry';
-import { isAgent } from '../core/agent.ts';
 import type { Change, DocumentState, Review } from '../core/client-changes.ts';
 import {
   appliesByItself,
@@ -95,7 +94,7 @@ export class ClientDocuments {
     const stored = this.#store.clientDocuments.find(client.id);
     const request = stored === undefined ? undefined : lastRequest(stored);
     if (stored === undefined || request === undefined) return undefined;
-    const clients = this.#apps();
+    const clients = this.#store.clients.listApps();
     // Another app may have taken its name or API since the document was read.
     if (conflictOf(request, sourceOf(stored), clients) !== undefined) return undefined;
     const review = reviewOf({
@@ -111,14 +110,9 @@ export class ClientDocuments {
   #parse(stored: StoredDocument, text: string): AppRequest {
     const source = sourceOf(stored);
     const request = parseClientDocument(text, source);
-    const conflict = conflictOf(request, source, this.#apps());
+    const conflict = conflictOf(request, source, this.#store.clients.listApps());
     if (conflict !== undefined) throw new InvalidDocumentError(conflict);
     return request;
-  }
-
-  /** Every client but the agents. Anyone can publish an agent, so it keeps no name from an app. */
-  #apps(): Client[] {
-    return this.#store.clients.list().filter((client) => !isAgent(client));
   }
 
   #applyOwnAddresses({ clientId, address }: StoredDocument): void {

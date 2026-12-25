@@ -427,7 +427,7 @@ export function partOfWompLandCheckbox({
   </label>`;
 }
 
-export function scopeCheckbox(scope: WompScope, isChecked: boolean): Html {
+function scopeCheckbox(scope: WompScope, isChecked: boolean): Html {
   const { allows, kind } = meaningOf(scope);
   return html`<label class="flex items-start gap-2">
     <input
