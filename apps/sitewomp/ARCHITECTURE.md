@@ -413,9 +413,10 @@ which refuses private networks.
 - **Text and lists never wait for a build.** During a build, the pages show them as SiteWomp last read or
   wrote them. It remembers the eight sites that were used last, with up to
   32 MB of text together. For another one, the person waits. A save waits, because the build has the files. So does the preview of a picture.
-- **A site cannot use up the memory of the server.** A list keeps only what it shows of each entry. A site can
+- **A site has limits, so that it does not use up the memory of the server.** A list keeps only what it shows of each entry. A site can
   have 16 MB of text and 10,000 files in the folders that SiteWomp lists, and each collection has a folder of its own.
-- **Changes to a site are saved one after the other,** so two posts that are saved at once never get the same address.
+- **The admin saves the changes to the entries of a site one after the other,** so two posts that are saved
+  at once get an address each. An agent chooses its addresses itself.
 - **The title names a new file.** A later change of the title keeps the file name.
 - **A published page keeps its address.** 11ty-mdweb makes the address from the title when the file does not
   name one. So SiteWomp writes `permalink` into a post or a page when it is published, or before a new title

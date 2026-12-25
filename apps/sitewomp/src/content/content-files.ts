@@ -47,6 +47,11 @@ class Seen {
     this.#files.set(path, content);
   }
 
+  delete(path: string): void {
+    this.set(path, undefined);
+    this.#files.delete(path);
+  }
+
   /** A folder is only known together with its files. */
   forget(): void {
     this.#files.clear();
@@ -110,6 +115,9 @@ export class ContentFiles {
         const names = (await workspace.namesIn(folder)).filter(
           (name) => name.endsWith(ending) && !name.startsWith('.'),
         );
+        // Files that a push took away do not count.
+        const gone = new Set(seen.folders.get(folder)).difference(new Set(names));
+        for (const name of gone) seen.delete(`${folder}/${name}`);
         for (const name of names) {
           const path = `${folder}/${name}` as FilePath;
           seen.set(path, await workspace.read(path));

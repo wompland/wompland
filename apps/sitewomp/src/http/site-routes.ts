@@ -13,7 +13,7 @@ import { parseRepository, parseSiteName, personIdOf, remoteOf, type Site } from 
 import { newSitePage, type NewSiteErrors } from '../ui/new-site.ts';
 import type { NewDomain } from '../ui/addresses.ts';
 import { hostingPath, statusOf } from '../ui/admin.ts';
-import { unreadablePage } from '../ui/collection.ts';
+import { publishingPage, unreadablePage } from '../ui/collection.ts';
 import { deskPage } from '../ui/desk.ts';
 import { byTime, summaryOf } from '../ui/entry-summary.ts';
 import { sitePage } from '../ui/site.ts';
@@ -83,6 +83,7 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
       try {
         return await handle(c, site);
       } catch (error) {
+        if (error instanceof BuildIsRunning) return page(c, publishingPage(site));
         return page(c, unreadablePage(site, problemIn(error)), 409);
       }
     });

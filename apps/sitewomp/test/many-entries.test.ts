@@ -5,6 +5,11 @@ import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { Worker } from 'node:worker_threads';
 
+import { ContentFiles } from '../src/content/content-files.ts';
+import type { Publisher } from '../src/publisher.ts';
+import type { SiteEditor } from '../src/site-editor.ts';
+import type { Site } from '../src/site.ts';
+
 const MANY = 1000;
 /** Entries that take long to read, so that there can be fewer. */
 const SLOW = 200;
@@ -91,6 +96,12 @@ const lists: [string, number, string, string][] = [
     'pagePathOf(collection, entry, "")',
   ],
   ['a long address of what it is about', MANY, `like-of: "https://${'x'.repeat(LONG)}/"`, SUMMARY],
+  [
+    'one long tag that it names many times',
+    MANY,
+    `tags: [&a "${'x'.repeat(LONG)}"${', *a'.repeat(29)}]`,
+    SUMMARY,
+  ],
   ['many tags', SLOW, `tags: [${TAGS}]`, SUMMARY],
 ];
 
@@ -121,5 +132,28 @@ describe('long texts', () => {
   it('of many sites fit in memory one after the other', async () => {
     const lists = 'await Array.fromAsync({ length: 8 }, (_, at) => list(`site-${at}`))';
     assert.deepEqual(await listSites(folder, lists), Array(8).fill(FILES));
+  });
+
+  it('count while the site has them, and are refused when they are too many', async () => {
+    const site = { name: 'one' } as unknown as Site;
+    const root = mkdtempSync(join(folder, 'site-'));
+    const write = (name: string, count: number) => {
+      mkdirSync(join(root, 'posts'));
+      for (let at = 0; at < count; at++) {
+        writeFileSync(join(root, 'posts', `${name}-${at}.md`), 'x'.repeat(250_000));
+      }
+    };
+    const publisher = {
+      isBusy: () => false,
+      withWorkspace: (_: Site, work: (root: string) => unknown) => work(root),
+    } as unknown as Publisher;
+    const files = new ContentFiles({ publisher, editor: {} as SiteEditor });
+    for (const name of ['before', 'after']) {
+      write(name, 40);
+      assert.equal((await files.list(site, 'posts', '.md')).size, 40);
+      rmSync(join(root, 'posts'), { recursive: true });
+    }
+    write('many', 70);
+    await assert.rejects(files.list(site, 'posts', '.md'), /too much text/);
   });
 });

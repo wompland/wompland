@@ -76,7 +76,11 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
   /** Two entries that are saved at once would otherwise both get an address that was free before. */
   const changes = new TurnsByName<SiteName>();
 
-  const withCollection = (handle: CollectionHandler) =>
+  type Work = () => Promise<Response>;
+  const withCollection = (
+    handle: CollectionHandler,
+    inTurn = (_site: SiteName, work: Work) => work(),
+  ) =>
     withSite(async (c, site) => {
       const answer = async (site: Site) => {
         const content = await contentOf(site);
@@ -88,14 +92,16 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
         const texts = await textsFrom(c);
         return texts.length === 0 ? c.notFound() : page(c, notSavedPage(site, texts), 409);
       };
-      const answerChange = () =>
+      const answerForm = () =>
         answer(sites.get(site.name) ?? site).catch(async (error: unknown) => {
           if (!(error instanceof BuildIsRunning)) throw error;
           return answer((await publisher.settled(site.name, SAVE_WAITS_MS)) ?? site);
         });
       try {
         if (c.req.method !== 'POST') return await answer(site);
-        return await changes.take(site.name, answerChange);
+        // First all of the form, because nobody should wait for the slow connection of someone else.
+        await c.req.formData();
+        return await inTurn(site.name, answerForm);
       } catch (error) {
         const isRunning = error instanceof BuildIsRunning;
         if (!isRunning && !(error instanceof SiteProblem)) throw error;
@@ -107,6 +113,10 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
         return page(c, unreadablePage(site, error.message), 409);
       }
     });
+
+  /** For what changes the site. */
+  const withTurn = (handle: CollectionHandler) =>
+    withCollection(handle, (site, work) => changes.take(site, work));
 
   const showList = async (c: PersonContext, asked: Asked, problem?: string) => {
     const { shown, site, name, collection, timeZone } = asked;
@@ -238,7 +248,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
 
   routes.post(
     '/new',
-    withCollection(async (c, asked) => {
+    withTurn(async (c, asked) => {
       const { site, collection, name, timeZone } = asked;
       const sent = await sentFrom(c, asked, true);
       try {
@@ -283,7 +293,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
 
   routes.post(
     '/entries/:entry',
-    withCollection(async (c, asked) => {
+    withTurn(async (c, asked) => {
       const { site, collection, timeZone } = asked;
       const place = { ...asked, name: c.req.param('entry') ?? '' };
       const { name } = place;
@@ -316,7 +326,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
 
   /** Changes where an entry is, and shows the list again. */
   const act = (work: (asked: Asked, entry: string, version: string) => Promise<void>) =>
-    withCollection(async (c, asked) => {
+    withTurn(async (c, asked) => {
       const version = lastText(await c.req.formData(), 'version') ?? '';
       try {
         await work(asked, c.req.param('entry') ?? '', version);

@@ -164,6 +164,26 @@ describe('a post', () => {
     assert.equal(new Set(addresses).size, 3, String(addresses));
   });
 
+  it('does not wait for the slow connection of another one', async () => {
+    const type = 'application/x-www-form-urlencoded';
+    let stop = () => {};
+    const body = new ReadableStream({ start: (sent) => (stop = () => sent.close()) });
+    const slow = lab.visit(`https://site.example${POSTS}/new`, {
+      method: 'POST',
+      headers: {
+        'x-person': 'ada',
+        origin: 'https://site.example',
+        'content-type': type,
+        'content-length': '100',
+      },
+      body,
+      duplex: 'half',
+    });
+    await add({ kind: 'note', body: 'Faster' });
+    stop();
+    await slow;
+  });
+
   it('is found by any of its tags, and offers them to others, most used first', async () => {
     await add({ kind: 'note', body: 'A tagged boat', 'field-tags': 'rare-tag, usual-tag' });
     await add({ kind: 'note', body: 'A tagged pier', 'field-tags': 'usual-tag' });
@@ -324,6 +344,18 @@ describe('the schedule', () => {
 });
 
 describe('the desk', () => {
+  it('says that the site goes live when its entries cannot be read yet', async () => {
+    await lab.restart();
+    await lab.settled();
+    // Reads the config, and no entry.
+    await pageAt(`${SITE}/media`);
+    lab.publisher.publish(siteName('blog'), 'Ada Lovelace');
+    const answer = await lab.open(SITE);
+    assert.equal(answer.status, 200);
+    assert.match(await answer.text(), /Putting the site live/);
+    await lab.settled();
+  });
+
   it('opens the editor with what the person wrote, which is not saved yet', async () => {
     const text = 'https://sea.example/ Look';
     const answer = await lab.submit(`${POSTS}/compose`, { kind: 'bookmark', body: text });

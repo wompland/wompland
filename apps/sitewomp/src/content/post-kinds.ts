@@ -165,11 +165,14 @@ export const ownText = (text: string): string => Buffer.from(text).toString();
 
 /** More than anyone gives one entry. A file can have thousands, which take a lot of memory in a list. */
 const MAX_TAGS = 30;
+const MAX_TAG_LENGTH = 100;
 
 /** The texts in a value such as the tags, which can also be only one. */
 export function tagsIn(value: unknown): string[] {
   const all: unknown[] = Array.isArray(value) ? value : [value];
-  return all.slice(0, MAX_TAGS).map(textOf).filter(Boolean);
+  const texts = all.slice(0, MAX_TAGS).map((one) => textOf(one).slice(0, MAX_TAG_LENGTH));
+  // A short file can name the same text many times.
+  return [...new Set(texts)].filter(Boolean);
 }
 
 function mapOf(value: unknown): Record<string, unknown> {
