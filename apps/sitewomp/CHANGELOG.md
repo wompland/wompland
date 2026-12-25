@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/wompland/wompland/compare/sitewomp-v1.3.0...sitewomp-v1.3.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **sitewomp:** start the worker of a build without what it does not use ([fc2644e](https://github.com/wompland/wompland/commit/fc2644ee9facb27cedc2a015f3ebc2a1140f1b47))
+* **sitewomp:** start the worker of a build without what it does not use ([a14bb85](https://github.com/wompland/wompland/commit/a14bb85b4290b0e98039bda2791d77c94f829d61))
+
 ## [1.3.0](https://github.com/wompland/wompland/compare/sitewomp-v1.2.0...sitewomp-v1.3.0) (2026-12-25)
 
 
