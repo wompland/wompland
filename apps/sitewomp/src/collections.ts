@@ -8,7 +8,8 @@ import type { Site } from './site.ts';
 import { MAX_TEXT_BYTES, WorkspaceFiles } from './workspace-files.ts';
 
 const ENDING = '.md';
-const MAX_NAME_LENGTH = 80;
+/** In characters of up to four bytes. A file name can have 255 bytes. */
+const MAX_NAME_LENGTH = 60;
 
 export interface ListedEntry {
   /** The file name without `.md`. */

@@ -109,7 +109,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
         return entry === undefined ? c.notFound() : page(c, entryPage(shown, name, entry));
       } catch (error) {
         const problem = `${name}.md cannot be opened. ${problemIn(error)}`;
-        const entries = await collections.list(site, collection);
+        const entries = await collections.list(site, collection).catch(() => []);
         return page(c, collectionPage(shown, entries, problem), 409);
       }
     }),
@@ -147,7 +147,7 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
         await collections.remove({ site, collection, name }, version, authorOf(site));
         return c.redirect(collectionPath(site.name, shown.name), 303);
       } catch (error) {
-        const entries = await collections.list(site, collection);
+        const entries = await collections.list(site, collection).catch(() => []);
         return page(c, collectionPage(shown, entries, problemIn(error)), 409);
       }
     }),

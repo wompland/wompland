@@ -131,6 +131,17 @@ describe('an entry', () => {
     );
   });
 
+  it('gets a file name that a disk can hold', async () => {
+    const answer = await lab.submit(`${STORIES}/new`, {
+      'field-title': '𠮷'.repeat(200),
+      body: '',
+    });
+    const [, name = ''] = /entries\/(.+)$/.exec(answer.headers.get('location') ?? '') ?? [];
+    assert.match(decodeURIComponent(name), /^𠮷+$/u);
+    assert.ok(Buffer.byteLength(`${decodeURIComponent(name)}.md`) <= 255);
+    await lab.settled();
+  });
+
   it('is not made without a title, or over another one', async () => {
     for (const title of ['', '?!', 'Bosses']) {
       const form = { 'field-title': title, body: 'My words' };
