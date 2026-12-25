@@ -76,9 +76,8 @@ To go back, restore the old records.
 Claude and other agents can read and change sites at `https://site.wompland.com/mcp`.
 
 1. At https://auth.wompland.com/admin, open SiteWomp and approve that it is an API.
-2. Choose **Add an agent**, or open the agent if it is there already. Tick what it may do in SiteWomp.
-   `docs/agents.md` in the repository root has the addresses of Claude's documents.
-3. In Claude, add a connector with the address above, and agree to what AuthWomp shows. For Claude
+   This is needed once.
+2. In Claude, add a connector with the address above, and agree to what AuthWomp shows. For Claude
    Code, run `claude mcp add --transport http sitewomp https://site.wompland.com/mcp`.
 
 An agent that may change files can also change the build command, so it can run any program in the
