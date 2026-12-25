@@ -35,6 +35,7 @@ export function pagePathOf(
   if (type === 'custom') return undefined;
   if (type === 'wiki') return `/${textOf(wikiBase) || 'wiki'}/${slugify(name) || 'untitled'}/`;
   const slug = slugify(textOf(data.title)) || wordsIn(name);
+  if (data.permalink === false) return undefined;
   if (textOf(data.permalink) !== '') return textOf(data.permalink);
   if (type === 'pages') return `/${slug}/`;
   const [, year, month] = /^(\d{4})-(\d{2})/.exec(textOf(data.date) || name) ?? [];
@@ -79,6 +80,8 @@ export function settledAddress(move: Move): FrontMatter {
   const { collection, timeZone, before, after, isNamed, taken } = move;
   const { type } = collection;
   if (type !== 'posts' && type !== 'pages') return {};
+  // Such a page is kept away from the site.
+  if (after.data.permalink === false) return {};
   const isDraft = after.data.draft === true;
   // The title of a draft can still change, but not the words that the person chose.
   if (isDraft && before === undefined && !isNamed) return {};
@@ -96,8 +99,9 @@ export function settledAddress(move: Move): FrontMatter {
   if (isDraft && !isNamed) return {};
   const title = isNamed ? '' : slugify(fileNameFor(textOf(after.data.title)));
   const words = title || slugify(wordsIn(after.name)) || wordsIn(after.name);
-  const day = toForm({ name: 'date', type: 'date-time' }, after.data.date, timeZone);
-  const folder = type === 'posts' && day ? `/${day.slice(0, 7).replace('-', '/')}` : '';
+  const day = toForm({ name: 'date', type: 'date-time' }, after.data.date, timeZone) || after.name;
+  const folder =
+    type === 'posts' && /^\d{4}-\d{2}/.test(day) ? `/${day.slice(0, 7).replace('-', '/')}` : '';
   for (let count = 1; ; count++) {
     const permalink = `${folder}/${words}${count === 1 ? '' : `-${count}`}/`;
     if (!taken.has(permalink)) return { permalink };

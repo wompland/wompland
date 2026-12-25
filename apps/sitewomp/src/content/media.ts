@@ -1,4 +1,5 @@
-import { open } from 'node:fs/promises';
+import { once } from 'node:events';
+import { createReadStream } from 'node:fs';
 import { extname, join } from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -61,7 +62,7 @@ export class MediaLibrary {
       .toSorted((a, b) => b.path.localeCompare(a.path, 'en', { numeric: true }));
   }
 
-  /** One file, a piece at a time, and its type. Undefined when it is not a file of this library. */
+  /** One file, a piece at a time, and its type. Whoever does not read it has to cancel it. Undefined when it is not a file of this library. */
   async open(site: Site, media: Media, name: string) {
     const path = parseFilePath(`${media.folder}/${name}`);
     const type = path && typeOf(path);
@@ -70,8 +71,9 @@ export class MediaLibrary {
       const size = await new WorkspaceFiles(root).sizeOf(path);
       if (size === undefined) return undefined;
       // The open file stays the same when a build comes, so the browser can take its time.
-      const file = await open(join(root, path));
-      const content = Readable.toWeb(file.createReadStream()) as ReadableStream<Uint8Array>;
+      const file = createReadStream(join(root, path));
+      await once(file, 'open');
+      const content = Readable.toWeb(file) as ReadableStream<Uint8Array>;
       return { type, size, content };
     });
   }

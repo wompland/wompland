@@ -153,6 +153,19 @@ describe('a post', () => {
     assert.match(await answer.text(), /already has the address/);
   });
 
+  it('keeps the name that the person chose for a draft, below its month', async () => {
+    const draft = { kind: 'article', body: 'x', 'field-title': 'Sailing', slug: 'my-sail' };
+    const { text } = await add({ ...draft, status: 'draft' });
+    assert.match(text, /permalink: \/\d{4}\/\d\d\/my-sail\/\n/);
+  });
+
+  it('waits for a build, also after a restart', async () => {
+    await lab.restart();
+    lab.publisher.publish(BLOG);
+    const { text } = await add({ kind: 'note', body: 'While it builds' });
+    assert.match(text, /While it builds/);
+  });
+
   it('gets the address of its last title, and not of a page', async () => {
     const draft = { kind: 'article', body: 'x', status: 'draft' };
     const { name } = await add({ ...draft, 'field-title': 'Untitled ideas' });
@@ -315,6 +328,9 @@ describe('the media of a site', () => {
     // The page does not wait for the build that this started.
     assert.match(await pageAt(`${SITE}/media`), /my-cat-2\.jpg/);
     await lab.settled();
+    const head = { method: 'HEAD', headers: { 'x-person': 'ada' } };
+    const address = `https://site.example${SITE}/media/files/${month}/my-cat.jpg`;
+    assert.equal((await lab.visit(address, head)).status, 200);
     const file = await lab.open(`${SITE}/media/files/${month}/my-cat.jpg`);
     assert.equal(file.headers.get('content-type'), 'image/jpeg');
     assert.match(file.headers.get('content-security-policy') ?? '', /sandbox/);

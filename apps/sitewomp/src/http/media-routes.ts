@@ -117,6 +117,8 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
     withMedia(async (c, { site, media }) => {
       const file = await library.open(site, media, c.req.param('file') ?? '');
       if (file === undefined) return c.notFound();
+      // Hono leaves out the content by itself, but the file would stay open.
+      if (c.req.method === 'HEAD') await file.content.cancel();
       return c.body(file.content, 200, {
         'Content-Length': String(file.size),
         'Content-Type': file.type,
@@ -160,7 +162,7 @@ async function uploadsIn(c: PersonContext): Promise<Upload[]> {
 
 /** Each part of a form takes memory and time, however small it is, so this looks before anything reads them. */
 function refuseManyParts(content: Buffer, type: string): void {
-  const [, boundary] = /boundary="?([^";]+)/.exec(type) ?? [];
+  const [, boundary] = /^multipart\/form-data;\s*boundary="?([^";]+)"?$/i.exec(type) ?? [];
   if (boundary === undefined) throw new SiteProblem('There are no files in it.');
   let at = -1;
   for (let count = 0; (at = content.indexOf(`--${boundary}`, at + 1)) >= 0; count++) {

@@ -48,6 +48,8 @@ import {
 } from './site-content.ts';
 
 const ENTRIES_ON_A_PAGE = 50;
+/** For how long a save waits for a build. Most of them take seconds. */
+const SAVE_WAITS_MS = 60_000;
 
 export interface CollectionRoutesDeps extends SiteContentDeps {
   sites: Sites;
@@ -64,14 +66,14 @@ type CollectionHandler = (c: PersonContext, asked: Asked) => Response | Promise<
 
 /** Where a person edits the content of their sites. */
 export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
-  const { sites, collections, config } = deps;
+  const { sites, collections, publisher, config } = deps;
   const page = pageSender(config.signIn.issuer);
   const withSite = siteFinder(sites);
   const contentOf = siteContentReader(deps);
 
   const withCollection = (handle: CollectionHandler) =>
     withSite(async (c, site) => {
-      try {
+      const answer = async (site: Site) => {
         const content = await contentOf(site);
         const name = c.req.param('collection') ?? '';
         const all = content.shown.collections;
@@ -80,6 +82,12 @@ export function collectionRoutes(deps: CollectionRoutesDeps): Hono<OidcEnv> {
           return await handle(c, { ...content, site, name, collection });
         const texts = await textsFrom(c);
         return texts.length === 0 ? c.notFound() : page(c, notSavedPage(site, texts), 409);
+      };
+      try {
+        return await answer(site).catch(async (error: unknown) => {
+          if (!(error instanceof BuildIsRunning) || c.req.method !== 'POST') throw error;
+          return answer((await publisher.settled(site.name, SAVE_WAITS_MS)) ?? site);
+        });
       } catch (error) {
         const isRunning = error instanceof BuildIsRunning;
         if (!isRunning && !(error instanceof SiteProblem)) throw error;

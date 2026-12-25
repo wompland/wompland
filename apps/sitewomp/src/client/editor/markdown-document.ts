@@ -40,7 +40,9 @@ export const schema = new Schema<NodeName, MarkName>({
 });
 
 /** As 11ty-mdweb reads Markdown, so that both agree on what is a block. */
-const reader = new MarkdownIt({ html: true });
+const reader = new MarkdownIt({ html: true, linkify: true });
+// The text of an address stays as it is written.
+reader.normalizeLinkText = (address) => address;
 
 const SHOWN = new Set([
   ...['paragraph_open', 'paragraph_close', 'heading_open', 'heading_close', 'inline', 'text'],
@@ -126,7 +128,7 @@ function read(markdown: string): { blocks: Block[]; nodes: Node[]; ending: strin
     while (from < to && isEmpty(lines[from])) empty.push(lines[from++] ?? '');
     add(from, to, sourceNode);
   };
-  for (const tokens of blocksOf(reader.parse(markdown, {}))) {
+  for (const tokens of blocksOf(tokensOf(markdown))) {
     const [from, to] = tokens[0]?.map ?? [end, end];
     addRest(from);
     add(from, to, (source) => nodeFrom(tokens) ?? sourceNode(source));
@@ -134,6 +136,15 @@ function read(markdown: string): { blocks: Block[]; nodes: Node[]; ending: strin
   }
   addRest(lines.length);
   return { blocks, nodes, ending: empty.map((line) => `\n${line}`).join('') };
+}
+
+/** An address without anything around it is no link here, but text, so that it is written again without. */
+function tokensOf(markdown: string): Token[] {
+  const tokens = reader.parse(markdown, {});
+  for (const token of tokens) {
+    token.children &&= token.children.filter(({ markup }) => markup !== 'linkify');
+  }
+  return tokens;
 }
 
 const isEmpty = (line = '') => line.trim() === '';
