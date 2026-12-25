@@ -2,6 +2,7 @@ import type { DestinationName, WompScope } from '@wompland/domain';
 import { html } from 'hono/html';
 import type { AppAccess, Group } from '../core/access.ts';
 import type { User } from '../core/account.ts';
+import { isAgent } from '../core/agent.ts';
 import { needsAdmin } from '../core/client-changes.ts';
 import type { Authentication } from '../core/client-authentication.ts';
 import type { DocumentState } from '../core/client-changes.ts';
@@ -43,9 +44,33 @@ export function adminPage(props: {
   return layout(
     { title: 'Admin', user: props.user },
     html`<h1 class="text-h1 font-extrabold">Admin</h1>
-      ${clientsCard(props)} ${templatesCard(props.templates, props.mailOn)}
-      ${groupsCard(props.groups)} ${usersCard(props, groupNames)} ${keysCard(props.keys)}`,
+      ${reviewNotice(props.documents)} ${clientsCard(props)}
+      ${templatesCard(props.templates, props.mailOn)} ${groupsCard(props.groups)}
+      ${usersCard(props, groupNames)} ${keysCard(props.keys)}`,
   );
+}
+
+/** Names every app that waits for an admin, so that nobody has to open each one to find out. */
+function reviewNotice(documents: DocumentState[]): Html {
+  const waiting = documents.filter(isWaiting);
+  if (waiting.length === 0) return html``;
+  return html`<section class="alert alert-warning" role="status">
+    <div class="flex flex-col gap-2">
+      <h2 class="font-bold">Waiting for your approval</h2>
+      <ul class="flex flex-wrap gap-2">
+        ${waiting.map(
+          ({ client }) =>
+            html`<li>
+              <a class="btn btn-sm" href="${adminPathOf(client)}">Review ${client.name}</a>
+            </li>`,
+        )}
+      </ul>
+    </div>
+  </section>`;
+}
+
+function isWaiting({ review }: DocumentState): boolean {
+  return review !== undefined && needsAdmin(review);
 }
 
 function clientsCard({
@@ -61,10 +86,7 @@ function clientsCard({
     <div class="card-body gap-4">
       <div class="flex items-center justify-between gap-4">
         <h2 class="text-h3 font-bold">Apps</h2>
-        <span class="flex gap-2">
-          <a class="btn btn-sm btn-outline" href="/admin/clients/new/agent">Add an agent</a>
-          <a class="btn btn-sm btn-primary" href="/admin/clients/new">Add an app</a>
-        </span>
+        <a class="btn btn-sm btn-primary" href="/admin/clients/new">Add an app</a>
       </div>
       ${
         clients.length === 0
@@ -75,7 +97,10 @@ function clientsCard({
                   html`<li class="flex flex-wrap items-center justify-between gap-2 py-3">
                     <span class="flex flex-col">
                       <a class="link font-semibold" href="${adminPathOf(client)}">${client.name}</a>
-                      <code class="text-label text-base-content/70 font-mono">${client.id}</code>
+                      <code class="text-label text-base-content/70 font-mono break-all"
+                        >${client.id}</code
+                      >
+                      ${isAgent(client) ? html`<span class="badge badge-outline mt-1">Agent</span>` : ''}
                       ${documentStatus(documents.find((state) => state.client.id === client.id))}
                     </span>
                     <span class="text-small text-base-content/70"
@@ -91,11 +116,9 @@ function clientsCard({
 
 function documentStatus(state: DocumentState | undefined): Html {
   if (state === undefined) return html``;
-  const { review, failure } = state;
+  const { failure } = state;
   return html`${
-    review !== undefined && needsAdmin(review)
-      ? html`<span class="badge badge-warning mt-1">Something to review</span>`
-      : ''
+    isWaiting(state) ? html`<span class="badge badge-warning mt-1">Something to review</span>` : ''
   }
   ${
     failure === undefined

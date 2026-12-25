@@ -497,6 +497,15 @@ describe('a document that changes', () => {
     assert.deepEqual(reload(river), river);
   });
 
+  it('is read when an admin opens the list, which names each app that waits', async () => {
+    const river = await approvedRiverWomp({ scope: 'openid' });
+    assert.doesNotMatch(await get('/admin'), /Waiting for your approval/);
+    publish(RIVER, river, FULL);
+    const page = await get('/admin');
+    assert.match(page, /Waiting for your approval/);
+    assert.match(page, /Review RiverWomp/);
+  });
+
   it('applies another logo or home page on its own site by itself', async () => {
     const river = await approvedRiverWomp();
     publish(RIVER, river, { ...FULL, logo_uri: `${RIVER}/new.svg`, client_uri: `${RIVER}/home` });
