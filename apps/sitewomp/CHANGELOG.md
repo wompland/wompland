@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.4.0](https://github.com/wompland/wompland/compare/sitewomp-v1.3.1...sitewomp-v1.4.0) (2026-12-25)
+
+
+### Features
+
+* **sitewomp:** edit posts, pages, media and settings in the admin ([4512270](https://github.com/wompland/wompland/commit/45122708288374b2545890fda31f505fb6c28278))
+* **sitewomp:** edit posts, pages, media and settings in the admin ([3e994c4](https://github.com/wompland/wompland/commit/3e994c41441d0440701e818a14166ccbdc9bc650))
+* **sitewomp:** start an empty repository from 11ty-mdweb ([3792142](https://github.com/wompland/wompland/commit/37921425252dc9672a95b45054768027033b588e))
+* **sitewomp:** start an empty repository from 11ty-mdweb ([6e543f8](https://github.com/wompland/wompland/commit/6e543f8c9a2063ece3af06b15d9691432eebfa30))
+
+
+### Bug Fixes
+
+* **sitewomp:** keep addresses and text that a save did not change ([b0ab9a7](https://github.com/wompland/wompland/commit/b0ab9a7f3be8cbcf84b32d47536383d1424ae725))
+* **sitewomp:** keep what others changed, and limit the memory of one site ([d8cd948](https://github.com/wompland/wompland/commit/d8cd948d0734e41a6864034680838501c8675eb1))
+* **sitewomp:** let a save wait for a build, and close every preview ([069a91e](https://github.com/wompland/wompland/commit/069a91ea1d3c8213bdf4cd1e2521b2e5a17afed4))
+* **sitewomp:** push the starter before the site goes live ([a1e3db0](https://github.com/wompland/wompland/commit/a1e3db0e61369439aebb1cf43cacad80cc3154f0))
+* **sitewomp:** take an upload only in the form that browsers send ([f8e9b94](https://github.com/wompland/wompland/commit/f8e9b948fc67d8646c35d3d5487b08d5807391f3))
+
 ## [1.3.1](https://github.com/wompland/wompland/compare/sitewomp-v1.3.0...sitewomp-v1.3.1) (2026-12-25)
 
 
