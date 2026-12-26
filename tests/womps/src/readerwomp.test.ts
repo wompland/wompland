@@ -178,6 +178,21 @@ describe('ReaderWomp', () => {
     }
   });
 
+  it('has what a feed published while it was not in the list, when an app adds it again', async () => {
+    const blog = await startSlowBlog(3, 100);
+    const { app, stop } = await startReaderInAnApp();
+    try {
+      const feed = await app.addFeed(blog.feedUrl, 'Blogs');
+      await app.removeFeed(feed);
+      blog.publish('New post');
+      await app.addFeed(blog.feedUrl, 'Blogs');
+      assert.equal(app.articles.size, 4);
+    } finally {
+      await stop();
+      blog.stop();
+    }
+  });
+
   it('signs people in and says what is missing while OpmlWomp and RiverWomp are not there', async () => {
     const { address } = await ada.add('readerwomp', {
       OPMLWOMP_URL: await freeAddress(),

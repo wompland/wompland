@@ -109,24 +109,31 @@ async function newAppPassword({ browser }: Operator, reader: string): Promise<st
 
 export interface Blog {
   feedUrl: string;
+  publish: (title: string) => void;
   stop: () => void;
 }
 
-/** A blog on this machine with `posts` posts of yesterday, that takes a while to answer. */
+/**
+ * A blog on this machine with `posts` posts of yesterday, that takes a while to answer. It names
+ * an rssCloud server that never does.
+ */
 export async function startSlowBlog(posts: number, answersAfterMs: number): Promise<Blog> {
   const pubDate = new Date(Date.now() - 24 * 60 * 60_000).toUTCString();
-  const items = Array.from(
-    { length: posts },
-    (_, n) => `<item><title>Post ${n}</title><guid>${n}</guid><pubDate>${pubDate}</pubDate></item>`,
-  );
-  const server = createServer((_request, response) => {
+  const item = (title: string) =>
+    `<item><title>${title}</title><guid>${title}</guid><pubDate>${pubDate}</pubDate></item>`;
+  const items = Array.from({ length: posts }, (_, n) => item(`Post ${n}`));
+  const server = createServer((request, response) => {
+    if (request.url === '/cloud') return;
     void delay(answersAfterMs).then(() =>
-      response.end(`<rss><channel><title>A blog</title>${items.join('')}</channel></rss>`),
+      response.end(`<rss><channel><title>A blog</title>${cloud}${items.join('')}</channel></rss>`),
     );
   }).listen(0);
   await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  const cloud = `<cloud domain="localhost" port="${port}" path="/cloud" registerProcedure="" protocol="http-post"/>`;
   return {
-    feedUrl: `http://localhost:${(server.address() as AddressInfo).port}/feed`,
+    feedUrl: `http://localhost:${port}/feed`,
+    publish: (title) => void items.push(item(title)),
     stop: () => {
       server.close();
       server.closeAllConnections();

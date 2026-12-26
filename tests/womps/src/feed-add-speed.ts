@@ -21,8 +21,8 @@ interface Run {
 }
 
 async function measure(): Promise<Run> {
-  const blog = await startSlowBlog(POSTS, BLOG_ANSWERS_AFTER_MS);
   const { app, stop } = await startReaderInAnApp();
+  const blog = await startSlowBlog(POSTS, BLOG_ANSWERS_AFTER_MS);
   try {
     const start = performance.now();
     const elapsed = () => performance.now() - start;
