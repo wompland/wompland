@@ -82,6 +82,7 @@ beforeEach(async () => {
     signIn: headerSignIn,
     syncLists: () => poller.syncLists(),
     readList: (address) => poller.readList(address),
+    readRiver: (river) => poller.readRiver(river),
     listChanged: (address) => poller.listChanged(address),
   }));
   host();
@@ -490,5 +491,29 @@ describe('a notice that a list changed', () => {
     const before = opmlWomp.asked.length;
     for (let n = 0; n < 20; n++) await notify(list);
     expect(opmlWomp.asked).toHaveLength(before);
+  });
+});
+
+describe('refreshing a river', () => {
+  const refresh = (id: string, person: OwnerId) =>
+    app.request(`/api/rivers/${id}/refresh`, {
+      method: 'POST',
+      headers: { authorization: `Bearer riverwomp.rivers.write for ${person} from reader` },
+    });
+  const readTitles = () => store.feeds.syncedFor(copyOfAda()).map(({ title }) => title);
+  const copyOfAda = () => store.privateLists.copyFor(ada, list)!.key;
+
+  it('reads a feed that the list just got before it answers', async () => {
+    const { river } = await make(ada);
+    const body = CANARY_FEED.replace('Canary feed', 'New feed');
+    elsewhere.pages.set('/new.xml', { status: 200, body });
+    host({ body: opml('Canary list', outline('canary'), outline('new')) });
+    expect((await refresh(river.id, ada)).status).toBe(204);
+    expect(readTitles()).toEqual(['Canary feed', 'New feed']);
+  });
+
+  it('is only for its owner', async () => {
+    const { river } = await make(ada);
+    expect((await refresh(river.id, bob)).status).toBe(404);
   });
 });

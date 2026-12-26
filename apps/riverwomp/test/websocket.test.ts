@@ -34,6 +34,7 @@ async function listen() {
     },
     syncLists: () => {},
     readList: () => Promise.resolve(),
+    readRiver: () => Promise.resolve(),
     listChanged: () => {},
   });
   const server = serve({ fetch: app.fetch, port: 0, hostname: '127.0.0.1', websocket });

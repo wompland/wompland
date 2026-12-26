@@ -32,6 +32,9 @@ const MAX_BODY_BYTES = 64 * 1024;
  */
 const LIST_WAIT_MS = 5_000;
 
+/** How long a refresh waits for the list and its new feeds. They are still read after that. */
+const REFRESH_WAIT_MS = 20_000;
+
 const newRiver: z.ZodType<NewRiver> = z.object({
   listUrl: z.string(),
   title: z.string().exactOptional(),
@@ -126,6 +129,14 @@ export function riversApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCalle
   routes.get('/:id/feeds', mayRead, async (c) =>
     c.json(await riverFeeds(deps.store, listCopyOf(c, c.req.param('id')))),
   );
+  routes.post('/:id/refresh', mayWrite, async (c) => {
+    const river = rivers.getOwned(callerOf(c), c.req.param('id'));
+    await Promise.race([
+      deps.readRiver(river),
+      setTimeout(REFRESH_WAIT_MS, undefined, { ref: false }),
+    ]);
+    return c.body(null, 204);
+  });
   routes.get('/:id/posts', mayRead, (c) => {
     const page = riverPosts(deps.store, listCopyOf(c, c.req.param('id')), pageRequestOf(c));
     if (page === 'cursor-too-old') return c.json({ error: page, message: CURSOR_TOO_OLD }, 410);

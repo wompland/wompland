@@ -11,7 +11,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { WebSocketServer } from 'ws';
 
 import type { Config } from '../config.ts';
-import type { Store } from '../db/store.ts';
+import type { River, Store } from '../db/store.ts';
 import { LOCAL_OWNER } from '../owner.ts';
 import type { Push } from '../push/index.ts';
 import type { FeedRecord } from '../types.ts';
@@ -47,6 +47,8 @@ export interface AppDeps {
   syncLists: () => void;
   /** Reads a list now, and ends when it has. For a list that a river just began to need. */
   readList: (address: string) => Promise<void>;
+  /** Reads a river's list and its new feeds now, and ends when it has. */
+  readRiver: (river: River) => Promise<void>;
   /** Has a list read again soon, because its womp says that it changed. */
   listChanged: (address: string) => void;
   /** When set, managing rivers needs a signed-in, allowed person. Without it, anyone may. */

@@ -1,5 +1,5 @@
 import { DAY, HOUR, MINUTE } from '../time.ts';
-import type { ListRow } from '../db/store.ts';
+import type { ListRow, River } from '../db/store.ts';
 import type { PollContext } from './context.ts';
 import { FeedChecker } from './feed-checker.ts';
 import { KeyedLimiter } from './limiter.ts';
@@ -69,6 +69,14 @@ export class Poller {
     const isFirst = this.ctx.store.lists.get(address)?.whenChecked === null;
     if (!isFirst) await this.limiter.settled(`list:${address}`);
     await this.refreshList(address);
+  }
+
+  /** Reads a river's list now, and then the feeds in it that were never read. */
+  async readRiver(river: River): Promise<void> {
+    await this.readList(river.opmlUrl);
+    const { feeds, visibility } = this.ctx.store;
+    const unread = feeds.neverChecked(visibility.copyShownBy(river).key);
+    await Promise.all(unread.map((feedUrl) => this.checkFeed(feedUrl)));
   }
 
   /** The womp that has this list says that it changed, or who may read it. */
