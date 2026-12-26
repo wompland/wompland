@@ -6,7 +6,7 @@
 # symlink to it. Run it again with an older tag to roll back.
 #
 #   scripts/deploy-site <site> <tag>
-#   scripts/deploy-site homepage homepage-v0.1.0
+#   scripts/deploy-site branding branding-v0.5.0
 #
 # DEPLOY_HOST and DEPLOY_ROOT override the server and the folder that holds
 # the sites, for a test deploy that Caddy does not serve.
@@ -21,14 +21,13 @@ die() {
   exit 1
 }
 
-[ $# -eq 2 ] || die "usage: deploy-site <branding|homepage> <tag>"
+[ $# -eq 2 ] || die "usage: deploy-site branding <tag>"
 site=$1
 tag=$2
 
 case $site in
-  branding) domain=brand.wompland.com output=sites/branding/dist build=yes ;;
-  homepage) domain=wompland.com output=sites/homepage build=no ;;
-  *) die "unknown site '$site': use branding or homepage" ;;
+  branding) domain=brand.wompland.com output=sites/branding/dist ;;
+  *) die "unknown site '$site': use branding" ;;
 esac
 
 [[ $tag =~ ^$site-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$tag' is not a $site release tag, such as $site-v0.1.0"
@@ -48,9 +47,7 @@ upload() {
   trap "git worktree remove --force '$worktree'" EXIT
   git worktree add --quiet --detach "$worktree" "$tag"
 
-  if [ $build = yes ]; then
-    (cd "$worktree" && pnpm install --frozen-lockfile && pnpm --filter "$site" build)
-  fi
+  (cd "$worktree" && pnpm install --frozen-lockfile && pnpm --filter "$site" build)
 
   # Upload beside the release and rename it when complete, so a failed
   # upload never looks like a finished release. Files are compared by content

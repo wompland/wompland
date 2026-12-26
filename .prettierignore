@@ -21,6 +21,5 @@ apps/opmlwomp/src/client/daisyui-theme.css
 apps/readerwomp/src/client/daisyui-theme.css
 apps/sitewomp/src/client/daisyui-theme.css
 
-# Moved in from their own repos; not formatted yet.
+# Moved in from its own repo; not formatted yet.
 sites/branding/
-sites/homepage/
