@@ -143,19 +143,19 @@ describe('push registration for a list and feed that answer 304', () => {
 });
 
 describe('a river that turns private', () => {
-  it('has the hubs and clouds let go of its list and feeds at once', async () => {
+  it('keeps the push of its list and feeds, until it is deleted', async () => {
     serveWebSubFeed();
     await pollEverything();
-    expect(world.store.subscriptions.all()).toHaveLength(2);
-
     const river = world.store.rivers.listFor(LOCAL_OWNER)[0]!;
     world.store.rivers.update(LOCAL_OWNER, river.id, { ...river, isPrivate: true });
     poller!.syncLists();
+    expect(world.store.subscriptions.all()).toHaveLength(2);
 
+    for (const { id } of world.store.rivers.listFor(LOCAL_OWNER))
+      world.store.rivers.delete(LOCAL_OWNER, id);
+    poller!.syncLists();
     expect(world.store.subscriptions.all()).toEqual([]);
     await vi.waitFor(() => expect(remote.unsubscribeVerified).toBe(true));
-    await poller!.checkFeed(feedUrl());
-    expect(world.store.subscriptions.all()).toEqual([]);
   });
 });
 

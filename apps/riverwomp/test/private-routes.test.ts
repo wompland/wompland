@@ -85,7 +85,7 @@ function requestFor(route: string, asked: Asked): [path: string, init: RequestIn
       if (value === undefined) throw new Error(`Add to PARAMS what is private in :${name}`);
       return q(value(asked));
     });
-  if (method === 'GET') return [`${path}?url=${q(asked.url)}`, {}];
+  if (method === 'GET') return [`${path}?url=${q(asked.url)}&challenge=c`, {}];
   const body = BODIES[route];
   if (body === undefined) throw new Error(`Add to BODIES what ${route} takes`);
   return [path, { method, ...body(asked) }];

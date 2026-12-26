@@ -152,6 +152,11 @@ describe('a private list that is shared with RiverWomp', () => {
     expect(res.headers.get('cache-control')).toBe('private, no-store');
   });
 
+  it('is not registered for push, which would name it and its owner to a hub', async () => {
+    await follow(ada, 'mine');
+    expect([...subscribed]).toEqual([[list, {}]]);
+  });
+
   it('is asked for with the token first once it is known, and not sent again unchanged', async () => {
     await follow(ada, 'mine');
     expect(opmlWomp.requestsFor(PATH)).toEqual(['plain', 'token']);

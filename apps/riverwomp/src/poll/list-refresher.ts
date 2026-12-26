@@ -106,7 +106,8 @@ export class ListRefresher {
       clock.iso(),
     );
     if (!change) return [];
-    await this.ctx.push.syncList(copy.key, document.opml.head);
+    // OpmlWomp itself says when a private list changes. The key names the owner: no hub may have it.
+    if (copy.key === copy.address) await this.ctx.push.syncList(copy.key, document.opml.head);
     this.report(copy, flat, change);
     return change.joined;
   }
@@ -122,11 +123,11 @@ export class ListRefresher {
     this.dropPush(change.left);
   }
 
-  /** Drops push for the feeds that no public list names any more. */
+  /** Drops push for the feeds that no list names any more. */
   private dropPush(feedUrls: string[]): void {
     const { store, push } = this.ctx;
     for (const feedUrl of feedUrls) {
-      if (!store.visibility.isPublic(feedUrl)) void push.drop(feedUrl);
+      if (!store.subscriptions.isFollowed(feedUrl)) void push.drop(feedUrl);
     }
   }
 

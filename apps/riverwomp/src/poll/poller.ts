@@ -110,13 +110,13 @@ export class Poller {
 
   /**
    * Makes the lists match what the rivers name, drops push for the lists and feeds that no
-   * public river uses any more, and fetches the new lists. Call it after any change to a river.
+   * river uses any more, and fetches the new lists. Call it after any change to a river.
    */
   syncLists(): void {
     const { store, push, clock } = this.ctx;
     store.lists.sync(store.rivers.opmlUrls(), clock.iso());
     for (const { resourceUrl } of store.subscriptions.all()) {
-      if (!store.visibility.isPublic(resourceUrl)) void push.drop(resourceUrl);
+      if (!store.subscriptions.isFollowed(resourceUrl)) void push.drop(resourceUrl);
     }
     this.refreshDueLists();
   }

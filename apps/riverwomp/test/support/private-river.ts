@@ -1,6 +1,7 @@
 import { ANYONE, openStore, type Store } from '../../src/db/store.ts';
 import { ownerId, type OwnerId } from '../../src/owner.ts';
 import type { RiverDraft } from '../../src/river-draft.ts';
+import type { Subscription } from '../../src/types.ts';
 import { ago } from './http-app.ts';
 import { PNG_ICON } from './icons.ts';
 
@@ -55,6 +56,19 @@ export function fillList(store: Store, opmlUrl: string, word: string, feeds: str
   }
 }
 
+/** A confirmed rssCloud registration, as private rivers have too. */
+const registration = (resourceUrl: string): Subscription => ({
+  resourceUrl,
+  protocol: 'rsscloud',
+  endpoint: 'https://cloud.example/pleaseNotify',
+  topic: resourceUrl,
+  secret: '',
+  whenConfirmed: ago(1),
+  expiresAt: ago(-24),
+  lastAttemptAt: ago(1),
+  lastError: null,
+});
+
 /** Ada has a private river, and Bob a public one with one of its feeds. */
 export function seedPrivateRiver(): { store: Store; riverId: string } {
   const store = openStore(':memory:');
@@ -85,6 +99,8 @@ export function seedPrivateRiver(): { store: Store; riverId: string } {
       ago(1),
     );
   }
+  for (const url of [SECRET.list, SECRET.feed, SECRET.failing, SECRET.privateFeed])
+    store.subscriptions.put(registration(url));
   store.icons.syncSites(ago(0));
   store.icons.record('https://secret.example', { kind: 'image', image: PNG_ICON }, ago(-1));
   return { store, riverId: id };

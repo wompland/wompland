@@ -12,11 +12,15 @@ function isRegistered(deps: CallbackDeps, url: string | undefined): url is strin
   return !!url && deps.subscriptions.get(url)?.protocol === 'rsscloud';
 }
 
-/** The cloud server proves the callback is River's by having it echo a challenge. */
+/**
+ * The cloud server proves the callback is River's by having it echo a challenge. River answers
+ * only while it is registering: at any other time a stranger could find out what it follows.
+ */
 function answerChallenge(c: Context, deps: CallbackDeps): Response {
   const challenge = c.req.query('challenge');
-  if (challenge === undefined || !isRegistered(deps, c.req.query('url'))) return c.body(null, 404);
-  return c.text(challenge);
+  const url = c.req.query('url');
+  const isExpected = isRegistered(deps, url) && deps.pending.has(url, deps.now());
+  return isExpected && challenge !== undefined ? c.text(challenge) : c.body(null, 404);
 }
 
 async function notifiedUrl(c: Context): Promise<string | undefined> {
