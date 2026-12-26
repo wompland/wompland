@@ -48,7 +48,7 @@ export function labApp({
     syncs,
     icons: new FeedIcons(rivers, clock),
     access: new AppAccess({ store, askAgain: (person) => syncs.sync(person), clock }),
-    editing: new ListEditing({ store, opmlLists, syncs }),
+    editing: new ListEditing({ store, opmlLists, syncs, newPostsWaitMs: 500 }),
     addressOf: (c) => c.req.header('x-address') ?? 'home',
     clock,
   });

@@ -15,7 +15,7 @@ const PAGES_PER_SYNC = 100;
 export interface SyncDeps {
   store: Store;
   opmlLists: Pick<OpmlLists, 'contents'>;
-  rivers: Pick<Rivers, 'feeds' | 'posts'>;
+  rivers: Pick<Rivers, 'feeds' | 'posts' | 'refresh'>;
   clock: Clock;
 }
 

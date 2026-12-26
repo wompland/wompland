@@ -96,12 +96,7 @@ export class NetNewsWire {
   async refresh(): Promise<void> {
     await this.readFolders();
     await this.readFeeds();
-    for (const id of await this.ids('all')) this.#know(id);
-    await this.refreshStatuses();
-    const missing = [...this.statuses.keys()].filter((id) => !this.articles.has(id));
-    for (const ids of inChunks(missing, POSTS_PER_CALL)) {
-      for (const entry of await this.contents(ids)) this.articles.set(shortId(entry.id), entry);
-    }
+    await this.#download(await this.ids('all'));
   }
 
   async readFolders(): Promise<void> {
@@ -168,7 +163,10 @@ export class NetNewsWire {
     }
   }
 
-  /** The feed has to be in the list at once. Then it goes into its folder. */
+  /**
+   * The feed has to be in the list at once. Then it goes into its folder, and the app asks for its
+   * posts. It does that once: posts that are not there yet wait for the next refresh.
+   */
   async addFeed(url: string, folder: string): Promise<string> {
     const text = await this.#write('/reader/api/0/subscription/quickadd', `quickadd=${typed(url)}`);
     const { numResults, streamId } = quickAddSchema.parse(JSON.parse(text));
@@ -177,7 +175,7 @@ export class NetNewsWire {
       throw new Error('The feed couldn’t be found and can’t be added.');
     }
     await this.editFeed(streamId, `a=${LABEL}${typed(folder)}`);
-    await this.ids({ feed: streamId });
+    await this.#download(await this.ids({ feed: streamId }));
     return streamId;
   }
 
@@ -230,6 +228,16 @@ export class NetNewsWire {
       .filter(([, status]) => status[state] === isOn)
       .map(([id]) => this.articles.get(id)?.title ?? id)
       .sort();
+  }
+
+  /** Gets the state of every post, and the posts that the app does not have. */
+  async #download(ids: string[]): Promise<void> {
+    for (const id of ids) this.#know(id);
+    await this.refreshStatuses();
+    const missing = [...this.statuses.keys()].filter((id) => !this.articles.has(id));
+    for (const chunk of inChunks(missing, POSTS_PER_CALL)) {
+      for (const entry of await this.contents(chunk)) this.articles.set(shortId(entry.id), entry);
+    }
   }
 
   #know(id: string): void {
