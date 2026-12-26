@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.5.1](https://github.com/wompland/wompland/compare/readerwomp-v1.5.0...readerwomp-v1.5.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **readerwomp:** have the posts of a feed as soon as an app adds it ([98a9e6f](https://github.com/wompland/wompland/commit/98a9e6fb8e13329ad8fd6a19723401cd1837bd12))
+* **readerwomp:** tell RiverWomp which feed an app added ([ae7780c](https://github.com/wompland/wompland/commit/ae7780c6f4e24246bd0ba9fc2e1d45d71fc9e5ad))
+
+
+### Performance Improvements
+
+* **readerwomp:** show a new feed's posts as soon as it is added ([a853ef2](https://github.com/wompland/wompland/commit/a853ef204b4dfd5594d796dab73ea8f75852df53))
+
 ## [1.5.0](https://github.com/wompland/wompland/compare/readerwomp-v1.4.0...readerwomp-v1.5.0) (2026-12-24)
 
 
