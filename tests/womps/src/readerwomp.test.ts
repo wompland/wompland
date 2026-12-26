@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { Browser } from './browser.ts';
 import { Operator } from './operator.ts';
+import { addReaderWomps, startReaderInAnApp, startSlowBlog } from './reader-in-an-app.ts';
 import { freeAddress } from './running-app.ts';
 
 let ada: Operator;
@@ -16,34 +17,6 @@ beforeEach(async () => {
 });
 
 afterEach(() => ada.stop());
-
-/** ReaderWomp and the two womps it is built on, each knowing the others. */
-async function addAllThree() {
-  const riverAddress = await freeAddress();
-  const readerAddress = await freeAddress();
-  // The womps and feeds of a test are on this machine.
-  const ALLOW_PRIVATE_NETWORKS = 'true';
-  const opmlWomp = await ada.add('opmlwomp', {
-    RIVERWOMP_URL: riverAddress,
-    RIVERWOMP_CLIENT_ID: `${riverAddress}/auth/client.json`,
-    READERWOMP_URL: readerAddress,
-    ALLOW_PRIVATE_NETWORKS,
-  });
-  const riverWomp = await ada.add('riverwomp', {
-    APP_URL: riverAddress,
-    OPMLWOMP_URL: opmlWomp.address,
-    READERWOMP_URL: readerAddress,
-    ALLOW_PRIVATE_NETWORKS,
-  });
-  const readerWomp = await ada.add('readerwomp', {
-    APP_URL: readerAddress,
-    OPMLWOMP_URL: opmlWomp.address,
-    RIVERWOMP_URL: riverWomp.address,
-    ALLOW_PRIVATE_NETWORKS,
-  });
-  await ada.approve(opmlWomp);
-  return { opmlWomp, riverWomp, readerWomp };
-}
 
 /** Published yesterday, in every way that a feed can say which post it is. */
 const ITEMS = [
@@ -87,7 +60,7 @@ describe('ReaderWomp', () => {
   });
 
   it('asks a new person only which list to read when it is part of WompLand', async () => {
-    const { opmlWomp, readerWomp } = await addAllThree();
+    const { opmlWomp, readerWomp } = await addReaderWomps(ada);
     await ada.makePartOfWompLand(readerWomp);
     const setup = await ada.browser.open(readerWomp.address);
     assert.equal(setup.url.href, `${readerWomp.address}/setup`);
@@ -102,7 +75,7 @@ describe('ReaderWomp', () => {
   });
 
   it('stays connected, unseen, for someone who connected before it was part of WompLand', async () => {
-    const { readerWomp } = await addAllThree();
+    const { readerWomp } = await addReaderWomps(ada);
     const { address } = readerWomp;
     await ada.agree(await ada.browser.open(`${address}/auth/connect?return_to=/setup`));
     await ada.browser.submit(`${address}/setup/new-list`, { title: 'My feeds' });
@@ -115,7 +88,7 @@ describe('ReaderWomp', () => {
   });
 
   it('keeps a private list and its river to the person, and takes only the river away again', async () => {
-    const { opmlWomp, riverWomp, readerWomp } = await addAllThree();
+    const { opmlWomp, riverWomp, readerWomp } = await addReaderWomps(ada);
     const { address } = readerWomp;
     await ada.agree(await ada.browser.open(`${address}/auth/connect?return_to=/setup`));
 
@@ -139,7 +112,7 @@ describe('ReaderWomp', () => {
   });
 
   it('leads to the list in OpmlWomp, which leads back to the reader and the river', async () => {
-    const { opmlWomp, riverWomp, readerWomp } = await addAllThree();
+    const { opmlWomp, riverWomp, readerWomp } = await addReaderWomps(ada);
     const { address } = readerWomp;
     await ada.agree(await ada.browser.open(`${address}/auth/connect?return_to=/setup`));
     const reader = await ada.browser.submit(`${address}/setup/new-list`, { title: 'My feeds' });
@@ -163,7 +136,7 @@ describe('ReaderWomp', () => {
   it('has every post of a feed, as the script that compares them finds', async () => {
     const blog = await startBlog(ITEMS);
     try {
-      const { opmlWomp, readerWomp } = await addAllThree();
+      const { opmlWomp, readerWomp } = await addReaderWomps(ada);
       // Opening it signs her in.
       await ada.browser.open(opmlWomp.address);
       const list = await ada.browser.submit(`${opmlWomp.address}/lists`, {
@@ -190,6 +163,18 @@ describe('ReaderWomp', () => {
     } finally {
       blog.close();
       blog.closeAllConnections();
+    }
+  });
+
+  it('has the posts of a feed as soon as an app adds it', async () => {
+    const blog = await startSlowBlog(3, 100);
+    const { app, stop } = await startReaderInAnApp();
+    try {
+      await app.addFeed(blog.feedUrl, 'Blogs');
+      assert.equal(app.articles.size, 3);
+    } finally {
+      await stop();
+      blog.stop();
     }
   });
 
