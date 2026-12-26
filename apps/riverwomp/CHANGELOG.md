@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.14.0](https://github.com/wompland/wompland/compare/riverwomp-v1.13.0...riverwomp-v1.14.0) (2026-12-26)
+
+
+### Features
+
+* **riverwomp:** give private rivers push updates too ([725dca7](https://github.com/wompland/wompland/commit/725dca7799c0bf4eb998a9c21937597e6d44d027))
+* **riverwomp:** read a river's list and new feeds when a womp asks ([bdd38e7](https://github.com/wompland/wompland/commit/bdd38e7490c918b30f53e8596a2f70058959041e))
+
+
+### Bug Fixes
+
+* **riverwomp:** have a new feed's posts ready whatever other servers do ([f030d9f](https://github.com/wompland/wompland/commit/f030d9f0cebfb154f564d2a72d3d87670d560f1d))
+
+
+### Performance Improvements
+
+* **readerwomp:** show a new feed's posts as soon as it is added ([a853ef2](https://github.com/wompland/wompland/commit/a853ef204b4dfd5594d796dab73ea8f75852df53))
+
 ## [1.13.0](https://github.com/wompland/wompland/compare/riverwomp-v1.12.0...riverwomp-v1.13.0) (2026-12-23)
 
 

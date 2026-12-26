@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.0](https://github.com/wompland/wompland/compare/sitewomp-v1.5.1...sitewomp-v1.6.0) (2026-12-26)
+
+
+### Features
+
+* **sitewomp:** put each push to GitHub live, and let agents manage deploys ([b3b3b32](https://github.com/wompland/wompland/commit/b3b3b32c2b1fd22c36c7a3b4448696b770412a88))
+* **sitewomp:** put each push to GitHub live, and let agents manage deploys ([2fdb565](https://github.com/wompland/wompland/commit/2fdb5654986a3ae1798c1bc35a383d847f3b50ca))
+
+
+### Bug Fixes
+
+* **sitewomp:** keep the warning about a push that did not come in ([81c8011](https://github.com/wompland/wompland/commit/81c801103d5d1fccac76a0e424f6ea804fb37f85))
+
 ## [1.5.1](https://github.com/wompland/wompland/compare/sitewomp-v1.5.0...sitewomp-v1.5.1) (2026-12-25)
 
 
