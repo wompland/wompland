@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { realFolderIn, type Folders } from './folders.ts';
 import { hashOfFile } from './hash.ts';
 import { SiteProblem } from './site-problem.ts';
-import type { ReleaseId, SiteName } from './site.ts';
+import type { ReleaseId, Site, SiteName } from './site.ts';
 
 const KEPT = 5;
 /** The time comes first, so the names sort from old to new. */
@@ -59,6 +59,12 @@ export class Releases {
   /** The release with the id `wanted`, which can be anything that someone sent. */
   async find(site: SiteName, wanted: string): Promise<ReleaseId | undefined> {
     return (await this.list(site)).find((release) => release === wanted);
+  }
+
+  /** Whether visitors see an earlier release, because someone went back to it. */
+  async wentBack({ name, liveRelease }: Pick<Site, 'name' | 'liveRelease'>): Promise<boolean> {
+    const [newest] = await this.list(name);
+    return newest !== liveRelease;
   }
 
   async files(site: SiteName, release: ReleaseId): Promise<ReleaseFiles> {

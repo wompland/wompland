@@ -209,13 +209,17 @@ export class Publisher {
     void this.#push(name);
   }
 
-  /** Sends what the repository does not have. If it has newer commits, those come in first. */
+  /**
+   * Sends what the repository does not have. If it has newer commits, those come in first. A site with
+   * a problem looks at its repository even with nothing to send, because the problem may be over.
+   */
   async #push(name: SiteName): Promise<void> {
     const site = this.#deps.sites.get(name);
     if (site === undefined) return;
     const git = this.#deps.gitOf(site);
     try {
-      if (!(await git.hasFiles()) || !(await git.isAhead())) return;
+      if (!(await git.hasFiles())) return;
+      if (site.syncProblem === undefined && !(await git.isAhead())) return;
       await this.#remotes.take(async () => {
         await git.fetch();
         if (await git.isBehind()) return;

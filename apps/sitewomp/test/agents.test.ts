@@ -225,8 +225,14 @@ describe('an update by an agent', () => {
     lab.write({ 'page.txt': 'ours' });
     laptop.push({ 'page.txt': 'theirs' });
     const answer = (await agent.use('update_site', { site: BLOG })).join();
-    assert.match(answer, /pushed[\s\S]*is not in the site[\s\S]*same lines, in page\.txt/);
+    const conflict = /pushed[\s\S]*is not in the site[\s\S]*same lines, in page\.txt/;
+    assert.match(answer, conflict);
     assert.equal(await lab.page(), 'one\ntwo\nthree\n');
+    assert.match((await agent.use('build_site', { site: BLOG })).join(), conflict);
+    lab.write({ 'package.json': '{"scripts":{"build":"echo the reason; exit 3"}}' });
+    const failed = (await agent.use('build_site', { site: BLOG })).join();
+    assert.match(failed, /the reason/);
+    assert.match(failed, conflict);
   });
 });
 
@@ -276,6 +282,23 @@ describe('the releases of a site', () => {
     const answer = await agent.use('go_back', { site: BLOG, release: '../../keys' });
     assert.match(answer.join(), /There is no release/);
     assert.equal(lab.site().liveRelease, release);
+  });
+
+  it('are told from the last save, also when that came during the build of the one before', async () => {
+    const build =
+      'cp page.txt seen; until [ -e go ]; do sleep 0.05; done; mkdir -p _site; cp seen _site/index.html';
+    lab.write({ 'package.json': JSON.stringify({ scripts: { build } }), 'page.txt': 'first' });
+    lab.publisher.publish(BLOG, 'Ada');
+    const seen = join(lab.folders.workspace(BLOG), 'seen');
+    await until('the build has the page', () => existsSync(seen) && lab.read('seen') === 'first');
+    lab.write({ 'page.txt': 'second' });
+    lab.publisher.publish(BLOG, 'Ada');
+    lab.write({ go: '' });
+    await lab.settled();
+    const [, before = ''] = await releases();
+    await agent.use('go_back', { site: BLOG, release: before.split(':')[0] });
+    assert.equal(await lab.page(), 'first');
+    assert.match((await agent.use('build_status', { site: BLOG })).join(), /an earlier release/);
   });
 
   it('get a new one when an agent builds the site again', async () => {

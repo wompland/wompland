@@ -299,7 +299,7 @@ async function statusAfterBuild({ name }: Site, deps: AgentDeps): Promise<string
 }
 
 async function statusOf(site: Site, deps: AgentDeps): Promise<string> {
-  const { publisher, live } = deps;
+  const { publisher, live, releases } = deps;
   const { failure, liveRelease } = site;
   const differs = await differenceOf(site, deps);
   if (publisher.isBusy(site)) {
@@ -313,7 +313,7 @@ async function statusOf(site: Site, deps: AgentDeps): Promise<string> {
     return `The site has no files yet. The person chooses "Get the files" in SiteWomp.${differs}`;
   }
   const address = live.addressOf(site.name);
-  if (publishedAt(liveRelease).getTime() < site.savedAt) {
+  if (await releases.wentBack(site)) {
     return `Visitors at ${address} see an earlier release, because someone went back to it. build_site publishes the files of the site again.${differs}`;
   }
   return `The last save is live at ${address}${differs}`;

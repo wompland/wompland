@@ -293,7 +293,8 @@ A site can have a webhook, by which GitHub says that someone pushed. The push th
   answer.
 - **A push to the main branch does what Update does,** in the background, because GitHub waits only ten
   seconds. Other branches and events change nothing. A conflict and a failed build show where they do after
-  **Update**.
+  **Update**. The warning stays through later saves and builds, until SiteWomp could make the site and its
+  repository equal.
 - **A push of SiteWomp itself changes nothing.** GitHub tells about those too. The site has their newest
   commit already, so SiteWomp does not even look at the repository. A delivery that comes twice ends in the
   same way.

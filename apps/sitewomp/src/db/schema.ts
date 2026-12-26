@@ -36,4 +36,6 @@ export const MIGRATIONS = [
     heard_at INTEGER
   ) STRICT;
   `,
+  // The save after which the problem showed. A later one can have what repairs it.
+  'ALTER TABLE sites ADD COLUMN sync_problem_at INTEGER NOT NULL DEFAULT 0',
 ];

@@ -1,8 +1,8 @@
 import type { BuildFailure, PersonId, ReleaseId, Site, SiteName } from '../site.ts';
 import type { Database, Row } from './database.ts';
 
-const NEEDS_COMMIT = `built_at = saved_at AND failed_at IS NULL AND sync_problem IS NULL
-  AND uncommitted_by <> '[]'`;
+const NEEDS_COMMIT = `built_at = saved_at AND failed_at IS NULL AND uncommitted_by <> '[]'
+  AND (sync_problem IS NULL OR sync_problem_at < saved_at)`;
 
 /** Every site and what has become of its last save. */
 export class Sites {
@@ -69,7 +69,7 @@ export class Sites {
       const authors = new Set(site.uncommittedBy);
       if (author !== undefined) authors.add(author);
       this.#db.run(
-        'UPDATE sites SET saved_at = ?, uncommitted_by = ?, sync_problem = NULL WHERE name = ?',
+        'UPDATE sites SET saved_at = ?, uncommitted_by = ? WHERE name = ?',
         Math.max(Date.now(), site.savedAt + 1),
         JSON.stringify([...authors]),
         name,
@@ -116,8 +116,10 @@ export class Sites {
     this.#db.run(sql, name, savedAt);
   }
 
+  /** Stays until the site and its repository are looked at again. A save alone does not end it. */
   setSyncProblem(name: SiteName, problem: string | null): void {
-    this.#db.run('UPDATE sites SET sync_problem = ? WHERE name = ?', problem, name);
+    const sql = 'UPDATE sites SET sync_problem = ?, sync_problem_at = saved_at WHERE name = ?';
+    this.#db.run(sql, problem, name);
   }
 
   #first(sql: string, ...params: string[]): Site | undefined {
