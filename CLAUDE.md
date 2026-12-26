@@ -3,7 +3,8 @@
 Wompland is a pnpm monorepo. `packages/` holds TypeScript building blocks,
 published as `@wompland/*`. `apps/` holds the products built from them, called
 womps, such as `tubewomp`, `riverwomp`, `opmlwomp`, `readerwomp`, `sitewomp` and `authwomp`. `sites/` holds the
-static websites, such as `homepage` (wompland.com). Sites are not womps.
+static websites, such as `branding` (brand.wompland.com). Sites are not womps.
+wompland.com is not here: it lives in the `wompland/wompland.com` repository and runs on SiteWomp.
 
 ## Philosophy
 
@@ -80,7 +81,7 @@ files, and run the typecheck and tests before a push.
 ## Releases
 
 Each package, app and site has its own version, changelog and tag, for example
-`homepage-v0.1.0`. release-please keeps one release pull request for all of
+`branding-v0.5.0`. release-please keeps one release pull request for all of
 them, and merging it tags each one with releasable changes. A commit counts
 toward a component when it changes files under that component's folder, so
 keep each commit to one component and name it in the scope. Only `feat` and

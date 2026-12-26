@@ -54,10 +54,6 @@
     "sites/branding": {
       "component": "branding",
       "changelog-path": "CHANGELOG.md"
-    },
-    "sites/homepage": {
-      "component": "homepage",
-      "changelog-path": "CHANGELOG.md"
     }
   }
 }

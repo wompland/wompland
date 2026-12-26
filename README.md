@@ -171,7 +171,7 @@ scopes. The `pre-commit` hook lints and formats staged files, and the
 
 release-please reads the commits on `main` and keeps a release pull request
 open. Merging it tags each release, for example `tubewomp-v0.1.0` or
-`homepage-v0.1.0`.
+`branding-v0.5.0`.
 
 ## Deploying a site
 
@@ -180,13 +180,17 @@ The sites in `sites/` are deployed from their release tags, never from `main`.
 switches the site to it in one step:
 
 ```sh
-scripts/deploy-site homepage homepage-v0.1.0
+scripts/deploy-site branding branding-v0.5.0
 ```
 
 Each site on web01 has a `releases/<tag>/` folder per deploy and a `current`
 symlink that Caddy serves. The script keeps the five newest releases. To roll
 back, run it with an older tag. A failed build or upload stops before the
 switch, so the live site stays as it was.
+
+wompland.com is not one of these sites. It lives in the
+[`wompland/wompland.com`](https://github.com/wompland/wompland.com) repository and
+runs on SiteWomp.
 
 ## Deploying an app
 

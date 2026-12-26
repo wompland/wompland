@@ -19,7 +19,6 @@
  * - `rsscloud`    packages/rsscloud
  * - `telemetry`   packages/telemetry
  * - `branding`    sites/branding
- * - `homepage`    sites/homepage
  * - `deps`        dependency updates
  * - `ci`          GitHub Actions and git hooks
  * - `docs`        README and other documentation
@@ -46,7 +45,6 @@ export default {
         'rsscloud',
         'telemetry',
         'branding',
-        'homepage',
         'deps',
         'ci',
         'docs',

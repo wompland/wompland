@@ -18,13 +18,7 @@ export default tseslint.config(
   {
     name: 'wompland/ignores',
     // sites/branding runs in the browser and has never been linted.
-    ignores: [
-      '**/node_modules/**',
-      '**/dist/**',
-      '**/.turbo/**',
-      'sites/branding/**',
-      'sites/homepage/assets/vendor/**',
-    ],
+    ignores: ['**/node_modules/**', '**/dist/**', '**/.turbo/**', 'sites/branding/**'],
   },
 
   {
@@ -105,12 +99,6 @@ export default tseslint.config(
   {
     name: 'riverwomp/client',
     files: ['apps/riverwomp/public/client/**/*.js'],
-    languageOptions: { globals: globals.browser },
-  },
-
-  {
-    name: 'homepage/scripts',
-    files: ['sites/homepage/**/*.js'],
     languageOptions: { globals: globals.browser },
   },
 

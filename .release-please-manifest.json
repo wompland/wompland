@@ -10,6 +10,5 @@
   "packages/outbound": "1.0.0",
   "packages/rsscloud": "1.0.0",
   "packages/telemetry": "0.3.2",
-  "sites/branding": "0.5.0",
-  "sites/homepage": "0.7.0"
+  "sites/branding": "0.5.0"
 }
