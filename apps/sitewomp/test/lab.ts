@@ -21,6 +21,7 @@ import { Schedule } from '../src/content/schedule.ts';
 import { Database } from '../src/db/database.ts';
 import { Domains } from '../src/db/domains.ts';
 import { Sites } from '../src/db/sites.ts';
+import { Webhooks } from '../src/db/webhooks.ts';
 import { DeployKeys } from '../src/deploy-keys.ts';
 import { Folders } from '../src/folders.ts';
 import { SiteGit } from '../src/git.ts';
@@ -124,6 +125,11 @@ export class Laptop {
     git(this.#folder, 'push', '--quiet', 'origin', 'trunk');
   }
 
+  /** Gets what SiteWomp pushed. */
+  pull(): void {
+    git(this.#folder, 'pull', '--quiet', 'origin', 'trunk');
+  }
+
   /** What `git log` says about the repository, from new to old. */
   log(format: string): string[] {
     return git(this.remote, 'log', `--format=${format}`, 'trunk').trimEnd().split('\n');
@@ -180,6 +186,7 @@ export class Lab {
     const db = new Database(join(root, 'data', 'sitewomp.db'));
     this.sites = new Sites(db);
     const domains = new Domains(db);
+    const webhooks = new Webhooks(db);
     const { sites } = this;
     const keys = new DeployKeys(folders);
     const releases = new Releases(folders);
@@ -209,6 +216,8 @@ export class Lab {
     const admin = createAdmin({
       sites,
       domains,
+      webhooks,
+      gitOf,
       registry: new SiteRegistry(sites, folders, keys),
       keys,
       releases,
@@ -227,6 +236,7 @@ export class Lab {
     });
     this.#fetch = byHost({ appUrl: APP_URL, admin: admin.fetch, live });
     await this.publisher.start();
+    for (const name of webhooks.sites()) void this.publisher.update(name);
   }
 
   /** Leaves the files until the end, because a push in the background can still need them. */
@@ -353,9 +363,9 @@ export function hiddenOn(page: string): { version: string; seen: string } {
 }
 
 /** Waits for something that happens in the background. */
-export async function until(what: string, isTrue: () => boolean): Promise<void> {
+export async function until(what: string, isTrue: () => boolean | Promise<boolean>): Promise<void> {
   const giveUpAt = Date.now() + WAIT_MS;
-  while (!isTrue()) {
+  while (!(await isTrue())) {
     if (Date.now() > giveUpAt) throw new Error(`Waited too long until ${what}`);
     await delay(10);
   }

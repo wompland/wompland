@@ -35,6 +35,8 @@ export class Publisher {
   /** Everything that changes which release is live. It is short, so going back never waits for a build. */
   readonly #switches = new Turns();
   readonly #updating = new Set<SiteName>();
+  /** Sites that someone wanted to update during an update, which may have looked too early. */
+  readonly #toUpdateAgain = new Set<SiteName>();
   /** Sites that the builder has, or may still have from before a restart. */
   readonly #atBuilder = new Set<SiteName>();
   #isWorking = false;
@@ -91,7 +93,24 @@ export class Publisher {
     void this.#work();
   }
 
-  /** Brings in what was pushed to the repository from elsewhere, and publishes that. */
+  /** Builds what is on the server, as it is. Before a site has its first files there is nothing to build. */
+  buildAgain({ name, savedAt }: Site, author: string): void {
+    if (savedAt > 0) this.publish(name, author);
+  }
+
+  /** Updates the site after a push to its repository, unless that brought only what the site has. */
+  async takePush(name: SiteName, newest: string): Promise<void> {
+    const site = this.#deps.sites.get(name);
+    if (site === undefined) return;
+    // Such as a push of SiteWomp itself. A site with a problem looks again, because that may be over.
+    if (site.syncProblem === undefined && (await this.#deps.gitOf(site).has(newest))) return;
+    await this.update(name);
+  }
+
+  /**
+   * Brings in what was pushed to the repository from elsewhere, and publishes that. During another
+   * update it returns at once, and one more follows.
+   */
   async update(name: SiteName): Promise<void> {
     if (await this.#whileUpdating(name, () => this.#bringIn(name))) await this.#push(name);
   }
@@ -213,7 +232,10 @@ export class Publisher {
 
   /** Whether `work` came to its end. The page of the site says why it did not. */
   async #whileUpdating(name: SiteName, work: () => Promise<void>): Promise<boolean> {
-    if (this.#updating.has(name)) return false;
+    if (this.#updating.has(name)) {
+      this.#toUpdateAgain.add(name);
+      return false;
+    }
     this.#updating.add(name);
     try {
       this.#deps.sites.setSyncProblem(name, null);
@@ -225,6 +247,7 @@ export class Publisher {
     } finally {
       this.#updating.delete(name);
       void this.#work();
+      if (this.#toUpdateAgain.delete(name)) void this.update(name);
     }
   }
 

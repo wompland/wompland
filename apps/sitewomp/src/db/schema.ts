@@ -28,4 +28,12 @@ export const MIGRATIONS = [
   ) STRICT;
   CREATE INDEX domains_site ON domains(site);
   `,
+  `
+  CREATE TABLE webhooks (
+    site TEXT PRIMARY KEY REFERENCES sites(name) ON DELETE CASCADE,
+    -- As it is, because a signature cannot be checked with a hash of it.
+    secret TEXT NOT NULL,
+    heard_at INTEGER
+  ) STRICT;
+  `,
 ];

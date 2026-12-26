@@ -56,6 +56,11 @@ export class Releases {
       .toReversed() as ReleaseId[];
   }
 
+  /** The release with the id `wanted`, which can be anything that someone sent. */
+  async find(site: SiteName, wanted: string): Promise<ReleaseId | undefined> {
+    return (await this.list(site)).find((release) => release === wanted);
+  }
+
   async files(site: SiteName, release: ReleaseId): Promise<ReleaseFiles> {
     const folder = this.#folderOf(site, release);
     const files = new Map<string, ReleaseFile>();

@@ -46,6 +46,8 @@ describe('the admin', () => {
       'domains',
       'main-domain',
       'remove-domain',
+      'webhook',
+      'remove-webhook',
     ]) {
       const path = `/sites/blog/${action}`;
       assert.equal((await lab.submit(path, {}, { person: 'eve' })).status, 404);

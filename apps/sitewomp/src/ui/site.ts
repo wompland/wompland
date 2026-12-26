@@ -3,7 +3,7 @@ import { html } from 'hono/html';
 import type { SiteDomain } from '../db/domains.ts';
 import { NO_COMMITS } from '../git.ts';
 import { publishedAt } from '../releases.ts';
-import type { BuildFailure, ReleaseId, Site } from '../site.ts';
+import { githubNameOf, type BuildFailure, type ReleaseId, type Site } from '../site.ts';
 import { MDWEB } from '../starter.ts';
 import { addresses, type NewDomain } from './addresses.ts';
 import { heading, siteLayout, type ShownSite } from './admin.ts';
@@ -12,6 +12,7 @@ import { pageLayout, type Html } from './layout.ts';
 import { moment, seconds } from './moments.ts';
 import { notice } from './notice.ts';
 import { waiting } from './waiting.ts';
+import { webhookSection, type ShownWebhook } from './webhook.ts';
 
 export interface SitePageProps {
   site: Site;
@@ -23,6 +24,7 @@ export interface SitePageProps {
   domains: SiteDomain[];
   /** What the person typed, when it could not be added. */
   newDomain?: NewDomain | undefined;
+  webhook: ShownWebhook | undefined;
   /** Whether a build or an update is still to come. */
   isBusy: boolean;
   publicKey: string;
@@ -87,7 +89,7 @@ ${log}</pre>`,
 
 /** What to do before SiteWomp can get the files. */
 function connecting({ site, publicKey }: SitePageProps): Html {
-  const [, repository = ''] = /^git@github\.com:(.+)\.git$/.exec(site.remote) ?? [];
+  const repository = githubNameOf(site);
   return html`<ol class="mb-6 list-decimal space-y-4 pl-6">
       <li>
         <p>Copy this key. It lets SiteWomp into this one repository.</p>
@@ -134,7 +136,8 @@ function overview(props: SitePageProps): Html {
       <b>Build</b> puts the files on the server live. <b>Update</b> first gets what was pushed to
       the repository.
     </p>
-    ${releases.length === 0 ? '' : releaseList(site, releases)} ${addresses(props)}`;
+    ${releases.length === 0 ? '' : releaseList(site, releases)}
+    ${webhookSection(site, props.webhook)} ${addresses(props)}`;
 }
 
 function releaseList(site: Site, releases: ReleaseId[]): Html {

@@ -15,6 +15,7 @@ import { mediaRoutes, type MediaRoutesDeps } from './media-routes.ts';
 import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 import { settingsRoutes } from './settings-routes.ts';
 import { siteRoutes, type SiteRoutesDeps } from './site-routes.ts';
+import { webhookRoutes } from './webhook-routes.ts';
 
 /** Room for the longest text that a file can have in the admin, however the form encodes it. */
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -44,6 +45,7 @@ export function createAdmin(deps: AdminDeps): Hono<OidcEnv> {
     return c.html(homePage());
   });
   app.all('/mcp', signIn.requireAgentToken(), (c) => answerAgent(c.req.raw, c.var.caller, deps));
+  app.route('/', webhookRoutes(deps));
   app.use(signIn.requireUser);
   app.use((c, next) => {
     const { sub, name, username } = c.var.user;

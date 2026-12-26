@@ -5,6 +5,7 @@ import { Hono, type Context } from 'hono';
 import type { Config } from '../config.ts';
 import type { Domains } from '../db/domains.ts';
 import type { Sites } from '../db/sites.ts';
+import type { Webhooks } from '../db/webhooks.ts';
 import type { SiteRegistry } from '../site-registry.ts';
 import { isWithin, parseDomain } from '../domain.ts';
 import type { DeployKeys } from '../deploy-keys.ts';
@@ -20,6 +21,7 @@ import { sitePage } from '../ui/site.ts';
 import { sitesPage } from '../ui/sites.ts';
 import { formText } from './form-text.ts';
 import { pageSender, siteFinder } from './own-site.ts';
+import { newWebhookSecret, webhookAddress } from './webhook-routes.ts';
 import {
   problemIn,
   siteContentReader,
@@ -34,12 +36,14 @@ export interface SiteRoutesDeps extends SiteContentDeps {
   keys: DeployKeys;
   releases: Releases;
   domains: Domains;
+  webhooks: Webhooks;
   config: Pick<Config, 'signIn' | 'sitesUrl'>;
 }
 
 /** What a signed-in person does with their sites. */
 export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
-  const { sites, domains, registry, keys, releases, live, publisher, collections, config } = deps;
+  const { sites, domains, webhooks, registry, keys, releases, live } = deps;
+  const { publisher, collections, config } = deps;
   const { appUrl, issuer } = config.signIn;
   const ourHosts = [config.sitesUrl, appUrl, issuer].map((url) => new URL(url).hostname);
 
@@ -58,6 +62,7 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
   const pageOf = async (site: Site, newDomain?: NewDomain) => {
     const isBusy = publisher.isBusy(site);
     const content = await contentIfSeen(site);
+    const webhook = webhooks.of(site.name);
     return sitePage({
       site,
       shown: content?.shown ?? {
@@ -71,6 +76,7 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
       ownAddress: live.ownAddressOf(site.name),
       domains: domains.of(site.name),
       newDomain,
+      webhook: webhook && { ...webhook, address: webhookAddress(site.name, appUrl) },
       isBusy,
       publicKey: await keys.publicKey(site.name),
       releases: await releases.list(site.name),
@@ -88,6 +94,8 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
       }
     });
   const backToSite = (c: Context, { name }: Site) => c.redirect(hostingPath(name), 303);
+  const backToWebhook = (c: Context, { name }: Site) =>
+    c.redirect(`${hostingPath(name)}#webhook`, 303);
 
   const routes = new Hono<OidcEnv>();
 
@@ -187,11 +195,27 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
     }),
   );
 
+  /** Also for a new secret in place of the one that it has. */
+  routes.post(
+    '/sites/:name/webhook',
+    withSite((c, site) => {
+      webhooks.set(site.name, newWebhookSecret());
+      return backToWebhook(c, site);
+    }),
+  );
+
+  routes.post(
+    '/sites/:name/remove-webhook',
+    withSite((c, site) => {
+      webhooks.remove(site.name);
+      return backToWebhook(c, site);
+    }),
+  );
+
   routes.post(
     '/sites/:name/build',
     withSite((c, site) => {
-      // Before the first update there is nothing to build.
-      if (site.savedAt > 0) publisher.publish(site.name, site.ownerName ?? 'SiteWomp');
+      publisher.buildAgain(site, site.ownerName ?? 'SiteWomp');
       return backToSite(c, site);
     }),
   );
@@ -221,8 +245,7 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
   routes.post(
     '/sites/:name/rollback',
     withSite(async (c, site) => {
-      const wanted = await formText(c, 'release');
-      const release = (await releases.list(site.name)).find((id) => id === wanted);
+      const release = await releases.find(site.name, await formText(c, 'release'));
       if (release === undefined) return c.notFound();
       await publisher.rollBack(site.name, release);
       return backToSite(c, site);
