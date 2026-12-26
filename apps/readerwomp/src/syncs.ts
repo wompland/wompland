@@ -67,17 +67,17 @@ export class Syncs {
   }
 
   /**
-   * Gets the posts of the feeds that the person's list just got, which RiverWomp has yet to read.
+   * Gets the posts of a feed that the person's list just got, which RiverWomp has yet to read.
    * Never fails: without RiverWomp, they come with a later sync.
    */
-  async syncNewFeeds(person: PersonId): Promise<void> {
+  async syncNewFeed(person: PersonId, feedUrl: string): Promise<void> {
     const { connection, link } = this.linkOf(person);
     if (connection === undefined || link === undefined) return;
     try {
-      await this.deps.rivers.refresh(connection, link.riverId);
+      await this.deps.rivers.refresh(connection, link.riverId, feedUrl);
     } catch (error) {
       if (!(error instanceof RiverError)) throw error;
-      log.error('RiverWomp did not read the new feeds of a list', error);
+      log.error('RiverWomp did not read a new feed of a list', error);
       return;
     }
     // One that runs already may have asked for the posts too early.

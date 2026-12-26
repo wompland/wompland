@@ -46,8 +46,8 @@ export class FakeRiverWomp {
   refusal: string | undefined;
   /** The status RiverWomp answers everything with, when set. */
   failure: number | undefined;
-  /** What RiverWomp does when it is asked to read a river's list and its new feeds. */
-  onRefresh: () => void | Promise<void> = () => {};
+  /** What RiverWomp does when it is asked to read a river's list and a new feed. */
+  onRefresh: (feedUrl: string) => void | Promise<void> = () => {};
   /** Called with the path of each request, before it is answered. */
   onRequest: (path: string) => void | Promise<void> = () => {};
   readonly #removed: ({ id: number; feedId: number } & Change)[] = [];
@@ -75,7 +75,7 @@ export class FakeRiverWomp {
       const [, id, part] = /^\/api\/rivers\/([^/]+)(?:\/(\w+))?$/.exec(pathname) ?? [];
       const river = this.rivers.find((one) => one.id === id);
       if (isAdas && river && part === 'refresh' && method === 'POST') {
-        await this.onRefresh();
+        await this.onRefresh((JSON.parse(body) as { feedUrl: string }).feedUrl);
         return new Response(null, { status: 204 });
       }
       if (isAdas && pathname === '/api/rivers' && method === 'POST') {

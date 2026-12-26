@@ -195,9 +195,14 @@ describe('changing feeds in an app', () => {
   });
 
   it('has the posts of a new feed as soon as it is added', async () => {
-    lab.riverWomp.onRefresh = readNewFeed;
+    const asked: string[] = [];
+    lab.riverWomp.onRefresh = (feedUrl) => {
+      asked.push(feedUrl);
+      readNewFeed();
+    };
     await device.addFeed('https://new.example/', 'Other');
     assert.ok(device.titles('isRead', false).includes('Title of new1'));
+    assert.deepEqual(asked, ['https://new.example/']);
   });
 
   it('has them also when a sync was running that asked for posts too early', async () => {

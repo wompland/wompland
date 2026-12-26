@@ -144,11 +144,11 @@ export class Rivers {
     });
   }
 
-  /** Has RiverWomp read the river's list and its new feeds, and ends when their posts are there. */
-  refresh(grant: Grant, riverId: string): Promise<void> {
+  /** Has RiverWomp read the river's list and a feed that it just got, and ends when its posts are there. */
+  refresh(grant: Grant, riverId: string, feedUrl: string): Promise<void> {
     return this.ask(grant, {
       path: `${pathOf(riverId)}/refresh`,
-      change: { method: 'POST' },
+      change: withBody('POST', { feedUrl }),
       toAnswer: async (response) => {
         if (response.ok) await response.body?.cancel();
         else await answerOf(response);

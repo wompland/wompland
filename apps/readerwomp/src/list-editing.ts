@@ -23,7 +23,7 @@ export interface ListEditingDeps {
     OpmlLists,
     'addFeed' | 'changeFeed' | 'removeFeed' | 'renameFolder' | 'removeFolder'
   >;
-  syncs: Pick<Syncs, 'syncList' | 'syncNewFeeds'>;
+  syncs: Pick<Syncs, 'syncList' | 'syncNewFeed'>;
   /** How long adding a feed waits for its posts. */
   newPostsWaitMs?: number;
 }
@@ -77,7 +77,7 @@ export class ListEditing {
     if (added.outcome === 'added') {
       const { syncs, newPostsWaitMs = NEW_POSTS_WAIT_MS } = this.deps;
       await Promise.race([
-        syncs.syncNewFeeds(person),
+        syncs.syncNewFeed(person, added.feed.feedUrl),
         delay(newPostsWaitMs, undefined, { ref: false }),
       ]);
     }
