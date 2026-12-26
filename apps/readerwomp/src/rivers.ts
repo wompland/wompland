@@ -144,6 +144,18 @@ export class Rivers {
     });
   }
 
+  /** Has RiverWomp read the river's list and a feed that it just got, and ends when its posts are there. */
+  refresh(grant: Grant, riverId: string, feedUrl: string): Promise<void> {
+    return this.ask(grant, {
+      path: `${pathOf(riverId)}/refresh`,
+      change: withBody('POST', { feedUrl }),
+      toAnswer: async (response) => {
+        if (response.ok) await response.body?.cancel();
+        else await answerOf(response);
+      },
+    });
+  }
+
   feeds(grant: Grant, riverId: string): Promise<RiverFeeds> {
     return this.ask(grant, {
       path: `${pathOf(riverId)}/feeds`,

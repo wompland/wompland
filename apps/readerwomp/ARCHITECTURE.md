@@ -108,8 +108,11 @@ the change in OpmlWomp and then reads the list again, so the change shows at onc
 - **A feed is in one folder of the list's own.** Adding one that is already in another folder leaves it
   there. Moving it takes it out of the other.
 - **Deleting a folder** keeps its feeds, in no folder.
-- RiverWomp reads a list again after a minute at the soonest, so the posts of a new feed can take a
-  few minutes. The feed is in the list before that, without posts.
+- **Adding a feed waits for its posts**, for 10 seconds at most. ReaderWomp has RiverWomp read the
+  list and the new feed at once, and then syncs. NetNewsWire asks for the posts of a new feed once,
+  right after it is added, and otherwise has none until its next refresh. After an import, or while
+  RiverWomp is away, the posts come with a later sync. `pnpm --filter womps-tests feed-add-speed` in
+  the root measures how long it takes.
 
 The web pages do not change the list. They link to its page in OpmlWomp, which has everything for that.
 A change made there shows here after the next sync, or at once with **Refresh**.

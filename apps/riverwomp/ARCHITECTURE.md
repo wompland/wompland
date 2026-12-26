@@ -41,10 +41,11 @@ river, as three kinds of strangers, and fails for a route it does not know how t
 
 What else keeps private rivers private:
 
-- **Nobody outside is told.** Hubs and rssCloud servers get no registration for a list or feed
-  that only private rivers use, and lose the one they had when a river turns private. Such
-  feeds are found by polling, so their posts can be half an hour late. The icon service is not
-  asked about their sites.
+- **Private rivers get push like public ones.** A private OpmlWomp list does not: it names no
+  rssCloud server, and OpmlWomp sends its own notices.
+- **Callbacks tell a stranger nothing.** `/rsscloud` echoes a challenge for any address, and ignores
+  notifications for those that it did not register.
+- **The icon service** is not asked about the sites of feeds that only private rivers use.
 - **The websocket goes to everyone,** so it says nothing about such feeds, and a private river's
   blogroll does not update live.
 - **`feeds` is shared by everyone,** so what only a private list calls a feed stays in

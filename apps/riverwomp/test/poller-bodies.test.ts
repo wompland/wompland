@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { openStore, type Store } from '../src/db/store.ts';
+import { Background } from '../src/poll/background.ts';
 import { Clock } from '../src/poll/clock.ts';
 import { FeedChecker } from '../src/poll/feed-checker.ts';
 import type { FeedRecord } from '../src/types.ts';
@@ -72,7 +73,9 @@ async function poll(store: Store): Promise<string[]> {
     clock: new Clock(() => new Date(NOW)),
     log: () => {},
   };
-  await new FeedChecker(context, new AbortController().signal).check(feedUrl);
+  const pushes = new Background(() => {});
+  await new FeedChecker(context, new AbortController().signal, pushes).check(feedUrl);
+  await pushes.settled();
   return announced;
 }
 

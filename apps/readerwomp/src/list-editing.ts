@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import type { FolderChoice } from '@wompland/domain';
 
 import type { Store } from './db/store.ts';
@@ -10,6 +11,11 @@ import type { Syncs } from './syncs.ts';
 
 /** How many feeds of an import OpmlWomp looks for at once. */
 const IMPORTS_AT_ONCE = 8;
+/**
+ * An app asks for the posts of a new feed once, right after adding it. It gives
+ * up after 60 seconds, and OpmlWomp can take 25 of those to find the feed.
+ */
+const NEW_POSTS_WAIT_MS = 10_000;
 
 export interface ListEditingDeps {
   store: Pick<Store, 'setups' | 'syncs' | 'feeds' | 'posts'>;
@@ -17,7 +23,9 @@ export interface ListEditingDeps {
     OpmlLists,
     'addFeed' | 'changeFeed' | 'removeFeed' | 'renameFolder' | 'removeFolder'
   >;
-  syncs: Pick<Syncs, 'syncList'>;
+  syncs: Pick<Syncs, 'syncList' | 'syncNewFeed'>;
+  /** How long adding a feed waits for its posts. */
+  newPostsWaitMs?: number;
 }
 
 export interface FeedChanges {
@@ -54,7 +62,10 @@ export class ListEditing {
     this.deps = deps;
   }
 
-  /** Adds what is at `address`, in no folder. A feed that is already there stays where it is. */
+  /**
+   * Adds what is at `address`, in no folder, and waits a while for the posts of a new feed. A feed
+   * that is already there stays where it is.
+   */
   async add(person: PersonId, address: string): Promise<Added> {
     const { result: added, isRead } = await this.editAndRead(person, (list) =>
       this.deps.opmlLists.addFeed(list, address),
@@ -63,6 +74,13 @@ export class ListEditing {
     const isKept = added.kind === 'feed' && added.outcome === 'kept';
     if (!isRead && !isKept) throw new UnreadChangeError();
     if (added.kind === 'include') return added;
+    if (added.outcome === 'added') {
+      const { syncs, newPostsWaitMs = NEW_POSTS_WAIT_MS } = this.deps;
+      await Promise.race([
+        syncs.syncNewFeed(person, added.feed.feedUrl),
+        delay(newPostsWaitMs, undefined, { ref: false }),
+      ]);
+    }
     const id = this.deps.store.feeds.idAt(person, normalized(added.feed.feedUrl));
     if (id === undefined) throw new UnreadChangeError();
     return { kind: 'feed', id };

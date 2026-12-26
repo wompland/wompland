@@ -46,6 +46,8 @@ export class FakeRiverWomp {
   refusal: string | undefined;
   /** The status RiverWomp answers everything with, when set. */
   failure: number | undefined;
+  /** What RiverWomp does when it is asked to read a river's list and a new feed. */
+  onRefresh: (feedUrl: string) => void | Promise<void> = () => {};
   /** Called with the path of each request, before it is answered. */
   onRequest: (path: string) => void | Promise<void> = () => {};
   readonly #removed: ({ id: number; feedId: number } & Change)[] = [];
@@ -70,9 +72,15 @@ export class FakeRiverWomp {
       const { pathname, searchParams } = new URL(path, 'https://river.example');
       if (pathname === '/api/icon') return this.#icon(searchParams.get('url')!);
       const isAdas = grant.refreshToken === 'connection of ada';
-      if (isAdas && method === 'POST') return this.#follow((JSON.parse(body) as NewRiver).listUrl);
       const [, id, part] = /^\/api\/rivers\/([^/]+)(?:\/(\w+))?$/.exec(pathname) ?? [];
       const river = this.rivers.find((one) => one.id === id);
+      if (isAdas && river && part === 'refresh' && method === 'POST') {
+        await this.onRefresh((JSON.parse(body) as { feedUrl: string }).feedUrl);
+        return new Response(null, { status: 204 });
+      }
+      if (isAdas && pathname === '/api/rivers' && method === 'POST') {
+        return this.#follow((JSON.parse(body) as NewRiver).listUrl);
+      }
       if (isAdas && method === 'DELETE') return this.#remove(river);
       if (isAdas && river && part === 'feeds') return Response.json(this.#feeds());
       if (isAdas && river && part === 'posts') return this.#page(searchParams);

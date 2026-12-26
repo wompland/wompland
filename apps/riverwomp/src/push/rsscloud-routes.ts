@@ -12,11 +12,14 @@ function isRegistered(deps: CallbackDeps, url: string | undefined): url is strin
   return !!url && deps.subscriptions.get(url)?.protocol === 'rsscloud';
 }
 
-/** The cloud server proves the callback is River's by having it echo a challenge. */
-function answerChallenge(c: Context, deps: CallbackDeps): Response {
+/**
+ * The cloud server proves the callback is River's by having it echo a challenge. River echoes one
+ * for any URL, so the answer does not say what it follows. A notification for a URL that it did
+ * not register does nothing.
+ */
+function answerChallenge(c: Context): Response {
   const challenge = c.req.query('challenge');
-  if (challenge === undefined || !isRegistered(deps, c.req.query('url'))) return c.body(null, 404);
-  return c.text(challenge);
+  return challenge === undefined ? c.body(null, 404) : c.text(challenge);
 }
 
 async function notifiedUrl(c: Context): Promise<string | undefined> {
@@ -37,7 +40,7 @@ async function receiveNotification(c: Context, deps: CallbackDeps): Promise<Resp
 
 export function rssCloudRoutes(deps: CallbackDeps): Hono {
   const routes = new Hono();
-  routes.get(RSSCLOUD_PATH, (c) => answerChallenge(c, deps));
+  routes.get(RSSCLOUD_PATH, answerChallenge);
   routes.post(RSSCLOUD_PATH, bodyLimit({ maxSize: MAX_NOTIFY_BYTES }), (c) =>
     receiveNotification(c, deps),
   );

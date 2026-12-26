@@ -73,11 +73,4 @@ export class VisibilityRepository {
     );
     return row && feedUrl;
   }
-
-  /** Whether anyone may learn that RiverWomp follows this list or feed. */
-  isPublic(resourceUrl: string): boolean {
-    return (
-      this.maySeeList(resourceUrl, ANYONE) || this.visibleFeed(resourceUrl, ANYONE) !== undefined
-    );
-  }
 }

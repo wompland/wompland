@@ -23,6 +23,7 @@ let store: Store;
 let poller: Poller;
 let now: number;
 let subscribed: Map<string, object>;
+let dropped: string[];
 let app: ReturnType<typeof createApp>['app'];
 let list: string;
 
@@ -53,6 +54,7 @@ beforeEach(async () => {
   list = opmlWomp.origin + PATH;
   now = Date.now();
   subscribed = new Map();
+  dropped = [];
   store = openStore(':memory:');
   store.usernames.recordUsername(ada, 'ada', 100);
   store.usernames.recordUsername(bob, 'bob', 100);
@@ -64,7 +66,10 @@ beforeEach(async () => {
       return Promise.resolve();
     },
     syncFeed: () => Promise.resolve(),
-    drop: () => Promise.resolve(),
+    drop: (address: string) => {
+      dropped.push(address);
+      return Promise.resolve();
+    },
     renewDue: () => Promise.resolve(),
   };
   poller = new Poller({
@@ -82,6 +87,7 @@ beforeEach(async () => {
     signIn: headerSignIn,
     syncLists: () => poller.syncLists(),
     readList: (address) => poller.readList(address),
+    readNewFeed: (river, feedUrl) => poller.readNewFeed(river, feedUrl),
     listChanged: (address) => poller.listChanged(address),
   }));
   host();
@@ -149,6 +155,18 @@ describe('a private list that is shared with RiverWomp', () => {
     expect(await leaksTo(ada, ways)).toEqual(ways);
     const res = await browser(ada).get(`/api/river?url=${q(list)}`);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('is not registered for push, which would name it and its owner to a hub', async () => {
+    await follow(ada, 'mine');
+    expect([...subscribed]).toEqual([[list, {}]]);
+  });
+
+  it('lets go of the push of a feed that leaves as the list is made public', async () => {
+    await follow(ada, 'mine');
+    host({ isPrivate: false, body: opml('Canary list') });
+    await poll();
+    expect(dropped).toEqual([`${elsewhere.origin}/canary.xml`]);
   });
 
   it('is asked for with the token first once it is known, and not sent again unchanged', async () => {
@@ -490,5 +508,45 @@ describe('a notice that a list changed', () => {
     const before = opmlWomp.asked.length;
     for (let n = 0; n < 20; n++) await notify(list);
     expect(opmlWomp.asked).toHaveLength(before);
+  });
+});
+
+describe('refreshing a river', () => {
+  const refresh = (id: string, person: OwnerId, feed = 'new') =>
+    app.request(`/api/rivers/${id}/refresh`, {
+      method: 'POST',
+      headers: { authorization: `Bearer riverwomp.rivers.write for ${person} from reader` },
+      body: JSON.stringify({ feedUrl: `${elsewhere.origin}/${feed}.xml` }),
+    });
+  const readTitles = () => store.feeds.syncedFor(copyOfAda()).map(({ title }) => title);
+  const addNewFeed = () => {
+    const body = CANARY_FEED.replace('Canary feed', 'New feed');
+    elsewhere.pages.set('/new.xml', { status: 200, body });
+    elsewhere.delayMs = 100;
+  };
+  const copyOfAda = () => store.privateLists.copyFor(ada, list)!.key;
+
+  it('reads a feed that the list just got before it answers', async () => {
+    const { river } = await make(ada);
+    await poller.checkFeed(`${elsewhere.origin}/canary.xml`);
+    addNewFeed();
+    host({ body: opml('Canary list', outline('canary'), outline('new')) });
+    expect((await refresh(river.id, ada)).status).toBe(204);
+    expect(readTitles()).toEqual(['Canary feed', 'New feed']);
+  });
+
+  it('reads it also when the list has just turned private', async () => {
+    host({ isPrivate: false });
+    await follow(ada, 'mine', { isPrivate: false });
+    const [river] = store.rivers.listFor(ada);
+    addNewFeed();
+    host({ isPrivate: true, body: opml('Canary list', outline('canary'), outline('new')) });
+    await refresh(river!.id, ada);
+    expect(readTitles()).toEqual(['Canary feed', 'New feed']);
+  });
+
+  it('is only for its owner', async () => {
+    const { river } = await make(ada);
+    expect((await refresh(river.id, bob)).status).toBe(404);
   });
 });

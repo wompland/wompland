@@ -53,6 +53,7 @@ const BODIES: Record<string, (asked: Asked) => RequestInit> = {
   'POST /api/problems': ({ url }) => json({ urls: [url] }),
   // With a good address it makes the caller a river of their own: see rivers-api.test.ts.
   'POST /api/rivers': ({ url }) => json({ title: url }),
+  'POST /api/rivers/:id/refresh': ({ url }) => json({ feedUrl: url }),
   'POST /api/list-changes': ({ url }) => json({ url }),
   'POST /rivers': ({ url }) => form({ url, slug: 'mine' }),
   'POST /rivers/:id': ({ url }) => form({ url, slug: 'mine' }),
@@ -84,7 +85,7 @@ function requestFor(route: string, asked: Asked): [path: string, init: RequestIn
       if (value === undefined) throw new Error(`Add to PARAMS what is private in :${name}`);
       return q(value(asked));
     });
-  if (method === 'GET') return [`${path}?url=${q(asked.url)}`, {}];
+  if (method === 'GET') return [`${path}?url=${q(asked.url)}&challenge=c`, {}];
   const body = BODIES[route];
   if (body === undefined) throw new Error(`Add to BODIES what ${route} takes`);
   return [path, { method, ...body(asked) }];

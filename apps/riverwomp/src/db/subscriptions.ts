@@ -55,6 +55,17 @@ export class SubscriptionRepository {
     return row !== undefined;
   }
 
+  /** Whether a river, public or private, still uses this list or feed. */
+  isFollowed(resourceUrl: string): boolean {
+    const row = this.db.get(
+      `SELECT 1 FROM lists WHERE opml_url = ?
+       UNION ALL SELECT 1 FROM list_feeds WHERE feed_url = ? LIMIT 1`,
+      resourceUrl,
+      resourceUrl,
+    );
+    return row !== undefined;
+  }
+
   /** Removes registrations for lists and feeds River no longer tracks. */
   deleteOrphans(): number {
     return this.db.run(

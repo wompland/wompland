@@ -3,6 +3,7 @@ import { log } from '@wompland/telemetry';
 import type { Link } from './db/syncs.ts';
 import type { PersonId } from './person.ts';
 import { PersonSync, SyncOvertaken, type SyncDeps } from './person-sync.ts';
+import { RiverError } from './rivers.ts';
 import type { Connection } from './setup.ts';
 import { HOUR_MS, isNewlyFollowed, MINUTE_MS, SECOND_MS } from './time.ts';
 
@@ -63,6 +64,25 @@ export class Syncs {
    */
   syncList(person: PersonId): Promise<void> {
     return this.run(person, (sync) => sync.syncList());
+  }
+
+  /**
+   * Gets the posts of a feed that the person's list just got, which RiverWomp has yet to read.
+   * Never fails: without RiverWomp, they come with a later sync.
+   */
+  async syncNewFeed(person: PersonId, feedUrl: string): Promise<void> {
+    const { connection, link } = this.linkOf(person);
+    if (connection === undefined || link === undefined) return;
+    try {
+      await this.deps.rivers.refresh(connection, link.riverId, feedUrl);
+    } catch (error) {
+      if (!(error instanceof RiverError)) throw error;
+      log.error('RiverWomp did not read a new feed of a list', error);
+      return;
+    }
+    // One that runs already may have asked for the posts too early.
+    await this.running.get(person);
+    await this.sync(person);
   }
 
   private async run(person: PersonId, work: (sync: PersonSync) => Promise<void>): Promise<void> {

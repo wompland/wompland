@@ -80,6 +80,7 @@ export function setup(overrides: Partial<AppDeps> = {}) {
     },
     syncLists: () => store.lists.sync(store.rivers.opmlUrls(), ago(0)),
     readList: () => Promise.resolve(),
+    readNewFeed: () => Promise.resolve(),
     listChanged: () => {},
     ...overrides,
   };

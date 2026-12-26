@@ -5,6 +5,7 @@
   "description": "Runs womps as an operator does, each in its own process with its own settings.",
   "scripts": {
     "test": "node --test",
+    "feed-add-speed": "node src/feed-add-speed.ts",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {

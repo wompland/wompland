@@ -63,7 +63,13 @@ async function pollEverything(): Promise<void> {
   follow(world.store, [listUrl()]);
   world.store.lists.sync([listUrl()], iso(0));
   await poller.refreshList(listUrl());
-  await poller.checkFeed(feedUrl());
+  await checkFeed();
+}
+
+/** One poll of the feed, and what it asks of its hub or cloud. */
+async function checkFeed(): Promise<void> {
+  await poller!.checkFeed(feedUrl());
+  await poller!.pushSettled();
 }
 
 const registered = () => remote.cloud.map((r) => r.form.url1).sort();
@@ -143,19 +149,19 @@ describe('push registration for a list and feed that answer 304', () => {
 });
 
 describe('a river that turns private', () => {
-  it('has the hubs and clouds let go of its list and feeds at once', async () => {
+  it('keeps the push of its list and feeds, until it is deleted', async () => {
     serveWebSubFeed();
     await pollEverything();
-    expect(world.store.subscriptions.all()).toHaveLength(2);
-
     const river = world.store.rivers.listFor(LOCAL_OWNER)[0]!;
     world.store.rivers.update(LOCAL_OWNER, river.id, { ...river, isPrivate: true });
     poller!.syncLists();
+    expect(world.store.subscriptions.all()).toHaveLength(2);
 
+    for (const { id } of world.store.rivers.listFor(LOCAL_OWNER))
+      world.store.rivers.delete(LOCAL_OWNER, id);
+    poller!.syncLists();
     expect(world.store.subscriptions.all()).toEqual([]);
     await vi.waitFor(() => expect(remote.unsubscribeVerified).toBe(true));
-    await poller!.checkFeed(feedUrl());
-    expect(world.store.subscriptions.all()).toEqual([]);
   });
 });
 
@@ -165,7 +171,7 @@ describe('a pushed feed that answers 410 Gone', () => {
     await pollEverything();
     remote.gone = ['feed.xml'];
     remote.hub = [];
-    await poller?.checkFeed(feedUrl());
+    await checkFeed();
   });
 
   it('unsubscribes from its hub and keeps no registration', () => {
@@ -192,7 +198,7 @@ describe('a pushed feed that moves permanently', () => {
     remote.documents['moved.xml'] = remote.documents['feed.xml']!.replace(feedUrl(), movedUrl());
     remote.moved['feed.xml'] = 'moved.xml';
     remote.hub = [];
-    await poller?.checkFeed(feedUrl());
+    await checkFeed();
   });
 
   it('unsubscribes the old URL from its hub and subscribes the new one', () => {

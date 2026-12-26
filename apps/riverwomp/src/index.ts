@@ -40,6 +40,7 @@ function main(): void {
     push,
     syncLists: () => untraced(() => poller.syncLists()),
     readList: (address) => untraced(() => poller.readList(address)),
+    readNewFeed: (river, feedUrl) => untraced(() => poller.readNewFeed(river, feedUrl)),
     listChanged: (address) => untraced(() => poller.listChanged(address)),
     signIn,
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,

@@ -29,6 +29,11 @@ async function publishSome(): Promise<void> {
   await lab.sync();
 }
 
+/** RiverWomp finds the feed at https://new.example/ in the list, with one post. */
+function readNewFeed(): void {
+  lab.riverWomp.publish(lab.riverWomp.addFeed('https://new.example/'), 'new1');
+}
+
 async function open(path: string, person = 'ada'): Promise<string> {
   return (await app.request(path, { headers: { 'x-person': person } })).text();
 }
@@ -187,6 +192,52 @@ describe('changing feeds in an app', () => {
       feed,
       'same number',
     );
+  });
+
+  it('has the posts of a new feed as soon as it is added', async () => {
+    const asked: string[] = [];
+    lab.riverWomp.onRefresh = (feedUrl) => {
+      asked.push(feedUrl);
+      readNewFeed();
+    };
+    await device.addFeed('https://new.example/', 'Other');
+    assert.ok(device.titles('isRead', false).includes('Title of new1'));
+    assert.deepEqual(asked, ['https://new.example/']);
+  });
+
+  it('has them also when a sync was running that asked for posts too early', async () => {
+    let syncing: Promise<void> | undefined;
+    lab.riverWomp.onRefresh = async () => {
+      const hasAsked = Promise.withResolvers<void>();
+      const mayGoOn = Promise.withResolvers<void>();
+      lab.riverWomp.onRequest = async (path) => {
+        if (!path.includes('/feeds')) return;
+        lab.riverWomp.onRequest = () => {};
+        hasAsked.resolve();
+        await mayGoOn.promise;
+        throw new Error('timeout');
+      };
+      syncing = lab.sync();
+      await hasAsked.promise;
+      readNewFeed();
+      setImmediate(mayGoOn.resolve);
+    };
+    await device.addFeed('https://new.example/', 'Other');
+    await syncing;
+    assert.ok(device.titles('isRead', false).includes('Title of new1'));
+  });
+
+  it('adds a feed without its posts while RiverWomp is away', async () => {
+    lab.riverWomp.failure = 502;
+    const feed = await device.addFeed('https://new.example/', 'Other');
+    assert.deepEqual(foldersOf(feed), []);
+    assert.equal(lab.list.feeds.length, 3);
+  });
+
+  it('does not wait for ever for the posts of a new feed', async () => {
+    lab.riverWomp.onRefresh = () => new Promise(() => {});
+    await device.addFeed('https://new.example/', 'Other');
+    assert.equal(device.feeds.size, 3);
   });
 
   it('renames a folder, and removes it with its feeds', async () => {

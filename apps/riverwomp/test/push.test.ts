@@ -57,13 +57,23 @@ describe('rssCloud registration', () => {
     expect(world.store.subscriptions.isLive(FEED, iso(0))).toBe(true);
   });
 
-  it('registers nothing for a list and feed that only a private river uses, and lets go of those it had', async () => {
-    await world.push.syncList(LIST, listHead());
-    await world.push.syncFeed(FEED, cloudFeed('http-post'));
+  it('registers a list and feed that only a private river uses', async () => {
     const [river] = world.store.rivers.listFor(LOCAL_OWNER);
     world.store.rivers.update(LOCAL_OWNER, river!.id, { ...river!, isPrivate: true });
+
+    await world.push.syncList(LIST, listHead());
+    await world.push.syncFeed(FEED, cloudFeed('http-post'));
+
+    expect(remote.cloud.map(({ form }) => form.url1)).toEqual([LIST, FEED]);
+    expect(world.store.subscriptions.isLive(LIST, iso(0))).toBe(true);
+    expect(world.store.subscriptions.isLive(FEED, iso(0))).toBe(true);
+  });
+
+  it('registers nothing for a list and feed that no river uses, and lets go of those it had', async () => {
+    await world.push.syncList(LIST, listHead());
+    await world.push.syncFeed(FEED, cloudFeed('http-post'));
+    world.store.lists.sync([], iso(0));
     remote.cloud = [];
-    world.clock = START + 25 * HOUR;
 
     await world.push.syncList(LIST, listHead());
     await world.push.syncFeed(FEED, cloudFeed('http-post'));
@@ -316,16 +326,13 @@ describe('rssCloud callback', () => {
       body: new URLSearchParams({ url }),
     });
 
-  it('echoes the challenge for a registered URL', async () => {
+  it('echoes a challenge for any URL, which does not say what River follows', async () => {
     await world.push.syncList(LIST, listHead());
-    const res = await challenge(LIST);
-
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe('abc123');
-  });
-
-  it('refuses a challenge for a URL it never registered', async () => {
-    expect((await challenge('https://elsewhere.example/feed.xml')).status).toBe(404);
+    for (const url of [LIST, 'https://elsewhere.example/feed.xml']) {
+      const res = await challenge(url);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe('abc123');
+    }
   });
 
   it('re-fetches a registered URL when the server notifies', async () => {
