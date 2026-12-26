@@ -537,11 +537,11 @@ describe('refreshing a river', () => {
 
   it('reads it also when the list has just turned private', async () => {
     host({ isPrivate: false });
-    const { river } = await make(ada);
-    await poller.checkFeed(`${elsewhere.origin}/canary.xml`);
+    await follow(ada, 'mine', { isPrivate: false });
+    const [river] = store.rivers.listFor(ada);
     addNewFeed();
     host({ isPrivate: true, body: opml('Canary list', outline('canary'), outline('new')) });
-    await refresh(river.id, ada);
+    await refresh(river!.id, ada);
     expect(readTitles()).toEqual(['Canary feed', 'New feed']);
   });
 
