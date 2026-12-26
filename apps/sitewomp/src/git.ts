@@ -80,6 +80,11 @@ export class SiteGit {
     return !(await this.#isAncestor(theirs, 'HEAD'));
   }
 
+  /** Whether `commit` is in the history of the site. */
+  async has(commit: string): Promise<boolean> {
+    return this.#isAncestor(commit, 'HEAD');
+  }
+
   /** Whether there are commits here that the remote does not have. */
   async isAhead(): Promise<boolean> {
     return !(await this.#isAncestor('HEAD', tracking(await this.#branch())));

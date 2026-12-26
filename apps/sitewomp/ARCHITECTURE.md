@@ -282,6 +282,36 @@ second repository. The owner adds the public half to the repository with write a
   where the site has one that it ignores.
 - **SiteWomp never force-pushes.**
 
+### Updates by GitHub
+
+A site can have a webhook, by which GitHub says that someone pushed. The push then goes live without
+**Update**. The owner makes it on the Hosting page, which shows what to copy to GitHub.
+
+- **The address is `/webhooks/github/<site>` on the host of `APP_URL`.** Nobody is signed in there, so the
+  signature is all that counts. SiteWomp checks the `X-Hub-Signature-256` of the body as it came, before it
+  reads anything in it. A wrong signature, a site without a webhook and a name without a site get the same
+  answer.
+- **A push to the main branch does what Update does,** in the background, because GitHub waits only ten
+  seconds. Other branches and events change nothing. A conflict and a failed build show where they do after
+  **Update**. The warning stays through later saves and builds, until SiteWomp could make the site and its
+  repository equal.
+- **A push of SiteWomp itself changes nothing.** GitHub tells about those too. The site has their newest
+  commit already, so SiteWomp does not even look at the repository. A delivery that comes twice ends in the
+  same way.
+- **Many pushes make few builds.** A push during an update leads to one more update after it, however many
+  there are. So none is lost.
+- **After a restart, every site with a webhook looks at its repository once.** GitHub does not call again
+  about a push that nobody heard of, such as one during a deploy.
+- **A delivery can have 5 MB,** and ten can arrive at a time. Anyone can send something to the address, and
+  the memory of the container has to hold it. GitHub's own limit is 25 MB. A push that is too long for
+  SiteWomp needs **Update**.
+
+**The secret is in the database as it is.** A signature cannot be checked with a hash of the secret. A key to
+encrypt it would be in the same folder, which has the deploy keys too, and no build can read that folder.
+Each site has a secret of its own, of 32 random bytes. Whoever has it can only make SiteWomp get what is in
+the repository. It is in a table of its own and not in `Site`, so it cannot get into a log or an answer to
+an agent by mistake. Only the Hosting page shows it.
+
 **Rollback** points the site at an earlier release at once. It does not change the files, so
 the admin says that the next save publishes them again. A build that runs at that moment changes
 nothing that visitors see. The five newest releases of each
@@ -329,7 +359,7 @@ site belongs to an AuthWomp account id, and another person's site answers 404.
   needs attention.
 - **One site:** its desk, where a person writes. A site without collections shows its hosting instead.
 - **Hosting:** the log of a failed build, the releases, and **Build** and **Update**. **Go back** next
-  to a release is the rollback. The domains of the site are here too.
+  to a release is the rollback. The domains of the site and [its webhook](#updates-by-github) are here too.
 - **Add a site:** a repository address and a name. The page then shows the deploy key and where on
   GitHub to add it. A site that was never live can be removed.
 - **An empty repository:** SiteWomp offers to start with
@@ -344,19 +374,28 @@ It has to work well on a phone.
 
 `/mcp` lets an agent work on a site without SSH:
 
-| Tool           | Does                                                          |
-| -------------- | ------------------------------------------------------------- |
-| `list_sites`   | Names the person's sites                                      |
-| `list_files`   | Names the files of the site, without those that git ignores   |
-| `read_file`    | Gives a text file and its version                             |
-| `save_files`   | Writes and deletes files as one save, and waits for the build |
-| `build_status` | Gives the last build, with its log when it failed             |
-| `update_site`  | Does what **Update** does                                     |
+| Tool            | Does                                                               |
+| --------------- | ------------------------------------------------------------------ |
+| `list_sites`    | Names the person's sites                                           |
+| `list_files`    | Names the files of the site, without those that git ignores        |
+| `read_file`     | Gives a text file and its version                                  |
+| `save_files`    | Writes and deletes files as one save, and waits for the build      |
+| `build_status`  | Gives the last build, and says whether the site has a given commit |
+| `list_releases` | Names the releases, with their times and the one that is live      |
+| `update_site`   | Does what **Update** does                                          |
+| `build_site`    | Does what **Build** does                                           |
+| `go_back`       | Does what **Go back** does                                         |
 
 `save_files` names the version of each file that it changes. When someone else changed the
 file since, nothing is saved, and the agent has to read it again. The answer says whether the
 change is live or why the build failed, so the agent can fix its own mistake. After 45 seconds it
 says that the build is not done yet, because agents give up on slow answers. A request can have 1 MB.
+
+An agent that pushes to the repository itself names its commit in `build_status`. The answer says whether
+the site has the commit, and whether that is live. After a conflict, it says that visitors do not see what
+was pushed, and names the files.
+
+**Domains, webhooks, and adding and removing sites stay in the admin.** An agent has no tools for them.
 
 Reads and saves take turns with the builds, as git does. So they can look for symbolic links first and
 trust what they find. The cost is that a read waits while packages of the same site are installed.
@@ -466,7 +505,6 @@ builds their site again. A site that it cannot read does not stop the others. It
 | rssCloud pings, webmentions sent            | The first site has no feed. They would run after step 4, with `@wompland/rsscloud`   |
 | Netlify's config and plugins                | `wompland.json` says what SiteWomp needs                                             |
 | Incremental builds                          | They left pages out of date                                                          |
-| Builds started by a push to GitHub          | A save is the normal way to publish. **Update** covers the rest                      |
 | A preview of a draft                        | The visual editor shows the text. The page around it needs a build                   |
 | Limits per person, proof of a domain        | Only [people that the admins trust](#one-build-cannot-reach-another-site) have sites |
 

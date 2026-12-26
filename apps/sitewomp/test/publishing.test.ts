@@ -90,6 +90,36 @@ describe('a save', () => {
     assert.equal(lab.site().syncProblem, undefined);
   });
 
+  it('brings in what was pushed while the repository could not be reached', async () => {
+    const away = `${laptop.remote}.away`;
+    laptop.push({ 'page.txt': 'pushed\n' });
+    renameSync(laptop.remote, away);
+    await lab.publisher.update(BLOG);
+    assert.notEqual(lab.site().syncProblem, undefined);
+    renameSync(away, laptop.remote);
+    await lab.build();
+    await until('the push is live', async () => (await lab.page()) === 'pushed\n');
+    await until('the warning is gone', () => lab.site().syncProblem === undefined);
+  });
+
+  it('leaves a warning about the repository until that is repaired', async () => {
+    laptop.push({ '.gitignore': '_site\nlocal.txt\n' });
+    await lab.publisher.update(BLOG);
+    await lab.settled();
+    lab.write({ 'local.txt': 'only here' });
+    laptop.push({ '.gitignore': '_site\n', 'local.txt': 'pushed', 'page.txt': 'pushed\n' });
+    await lab.publisher.update(BLOG);
+    const warning = lab.site().syncProblem ?? '';
+    assert.match(warning, /which it ignores/);
+    lab.publisher.publish(BLOG);
+    await lab.settled();
+    assert.equal(lab.site().syncProblem, warning);
+    rmSync(join(lab.folders.workspace(BLOG), 'local.txt'));
+    await lab.build();
+    await until('the push is live', async () => (await lab.page()) === 'pushed\n');
+    assert.equal(lab.site().syncProblem, undefined);
+  });
+
   it('takes pages of deleted files offline', async () => {
     rmSync(join(lab.folders.workspace(BLOG), 'extra/about'), { recursive: true });
     await lab.build();

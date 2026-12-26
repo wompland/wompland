@@ -42,7 +42,8 @@ export class Schedule {
 
   async #isDue(site: Site, now: number): Promise<boolean> {
     if (site.liveRelease === undefined || this.#deps.publisher.isBusy(site)) return false;
-    return (await this.#nextOf(site)) <= now && !(await this.#wentBack(site));
+    // Whoever went back to an earlier release keeps it until they save again.
+    return (await this.#nextOf(site)) <= now && !(await this.#deps.releases.wentBack(site));
   }
 
   async #nextOf(site: Site): Promise<number> {
@@ -67,11 +68,5 @@ export class Schedule {
       ),
     );
     return dates.flat().filter((date) => date !== undefined);
-  }
-
-  /** Whoever went back to an earlier release keeps it until they save again. */
-  async #wentBack({ name, liveRelease }: Site): Promise<boolean> {
-    const [newest] = await this.#deps.releases.list(name);
-    return newest !== liveRelease;
   }
 }

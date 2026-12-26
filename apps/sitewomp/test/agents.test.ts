@@ -23,8 +23,8 @@ const pushed = (subject: string) =>
 
 describe('an agent', () => {
   it('gets only the tools that the person allowed', async () => {
-    const reading = ['list_sites', 'list_files', 'read_file', 'build_status'];
-    const writing = ['save_files', 'update_site'];
+    const reading = ['list_sites', 'list_files', 'read_file', 'build_status', 'list_releases'];
+    const writing = ['save_files', 'update_site', 'build_site', 'go_back'];
     assert.deepEqual(await agent.tools(), [...reading, ...writing]);
     assert.deepEqual(await (await lab.agent(['sitewomp.sites.read'])).tools(), reading);
     assert.deepEqual(await (await lab.agent(['sitewomp.sites.write'])).tools(), writing);
@@ -45,6 +45,9 @@ describe('an agent', () => {
       ['build_status', {}],
       ['save_files', { write: [{ path: 'new.txt', text: 'eve' }] }],
       ['update_site', {}],
+      ['list_releases', {}],
+      ['build_site', {}],
+      ['go_back', { release: lab.site().liveRelease }],
     ] as const) {
       assert.deepEqual(await eves.use(tool, { site: BLOG, ...input }), [
         'There is no site blog. See list_sites.',
@@ -216,5 +219,103 @@ describe('an update by an agent', () => {
     laptop.push({ 'page.txt': 'from the laptop' });
     assert.match((await agent.use('update_site', { site: BLOG })).join(), /is live/);
     assert.equal(await lab.page(), 'from the laptop');
+  });
+
+  it('says that a conflict keeps the push away from visitors', async () => {
+    lab.write({ 'page.txt': 'ours' });
+    laptop.push({ 'page.txt': 'theirs' });
+    const answer = (await agent.use('update_site', { site: BLOG })).join();
+    const conflict = /pushed[\s\S]*is not in the site[\s\S]*same lines, in page\.txt/;
+    assert.match(answer, conflict);
+    assert.equal(await lab.page(), 'one\ntwo\nthree\n');
+    assert.match((await agent.use('build_site', { site: BLOG })).join(), conflict);
+    lab.write({ 'package.json': '{"scripts":{"build":"echo the reason; exit 3"}}' });
+    const failed = (await agent.use('build_site', { site: BLOG })).join();
+    assert.match(failed, /the reason/);
+    assert.match(failed, conflict);
+  });
+});
+
+describe('an agent that pushed a commit', () => {
+  it('hears whether the site has it, and whether it is live', async () => {
+    const statusOf = async (commit: string) =>
+      (await agent.use('build_status', { site: BLOG, commit })).join();
+    laptop.push({ 'page.txt': 'pushed by the agent' });
+    const [commit = ''] = laptop.log('%H');
+    assert.match(await statusOf(commit), /does not have the commit/);
+    await agent.use('update_site', { site: BLOG });
+    for (const known of [commit, commit.slice(0, 7)]) {
+      const answer = await statusOf(known);
+      assert.match(answer, /has the commit/);
+      assert.match(answer, /is live/);
+    }
+    laptop.push({ 'package.json': '{"scripts":{"build":"echo the reason; exit 3"}}' });
+    await agent.use('update_site', { site: BLOG });
+    const answer = await statusOf(laptop.log('%H')[0] ?? '');
+    assert.match(answer, /has the commit[\s\S]*build failed[\s\S]*the reason/);
+    assert.doesNotMatch(await statusOf('--help'), /is live/);
+  });
+});
+
+describe('the releases of a site', () => {
+  const releases = async () => {
+    const [text = ''] = await agent.use('list_releases', { site: BLOG });
+    return text.split('\n');
+  };
+
+  it('are named from new to old, with the one that is live', async () => {
+    await lab.build();
+    const [newest = '', first = '', ...rest] = await releases();
+    assert.deepEqual(rest, []);
+    assert.match(newest, /^\d{13}-[0-9a-f]{8}: made at \d{4}-\d\d-\d\dT[\d:.]+Z, live$/);
+    assert.match(first, /^\d{13}-[0-9a-f]{8}: made at \d{4}-\d\d-\d\dT[\d:.]+Z$/);
+  });
+
+  it('can be gone back to by an agent, as in the admin, and to nothing else', async () => {
+    lab.write({ 'page.txt': 'second' });
+    await lab.build();
+    const [, first = ''] = await releases();
+    const [release] = first.split(':');
+    assert.match((await agent.use('go_back', { site: BLOG, release })).join(), /see the release/);
+    assert.equal(await lab.page(), 'one\ntwo\nthree\n');
+    assert.equal(lab.read('page.txt'), 'second');
+    const answer = await agent.use('go_back', { site: BLOG, release: '../../keys' });
+    assert.match(answer.join(), /There is no release/);
+    assert.equal(lab.site().liveRelease, release);
+  });
+
+  it('are told from the last save, also when that came during the build of the one before', async () => {
+    const build =
+      'cp page.txt seen; until [ -e go ]; do sleep 0.05; done; mkdir -p _site; cp seen _site/index.html';
+    lab.write({ 'package.json': JSON.stringify({ scripts: { build } }), 'page.txt': 'first' });
+    lab.publisher.publish(BLOG, 'Ada');
+    const seen = join(lab.folders.workspace(BLOG), 'seen');
+    await until('the build has the page', () => existsSync(seen) && lab.read('seen') === 'first');
+    lab.write({ 'page.txt': 'second' });
+    lab.publisher.publish(BLOG, 'Ada');
+    lab.write({ go: '' });
+    await lab.settled();
+    const [, before = ''] = await releases();
+    await agent.use('go_back', { site: BLOG, release: before.split(':')[0] });
+    assert.equal(await lab.page(), 'first');
+    assert.match((await agent.use('build_status', { site: BLOG })).join(), /an earlier release/);
+  });
+
+  it('get a new one when an agent builds the site again', async () => {
+    await lab.open('/');
+    lab.write({ 'page.txt': 'changed over SSH' });
+    assert.match((await agent.use('build_site', { site: BLOG })).join(), /is live/);
+    assert.equal(await lab.page(), 'changed over SSH');
+    await pushed('Update page.txt');
+    assert.equal(laptop.log('%an')[0], 'ada Lovelace with claude.example');
+  });
+
+  it('are none for a site that has no files yet', async () => {
+    const notes = { name: siteName('notes'), owner: personIdOf('ada'), remote: laptop.remote };
+    lab.sites.add(notes);
+    const on = { site: 'notes' };
+    assert.match((await agent.use('list_releases', on)).join(), /no releases yet/);
+    assert.match((await agent.use('build_site', on)).join(), /no files yet/);
+    assert.equal(lab.site(notes.name).savedAt, 0);
   });
 });

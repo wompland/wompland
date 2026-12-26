@@ -73,6 +73,19 @@ Then add the site:
 3. Choose **Get the files**. SiteWomp installs the packages, builds the site and puts it live. For an
    empty repository, SiteWomp then offers **Start with 11ty-mdweb**.
 
+## Putting each push live
+
+With a webhook, a push to the main branch on GitHub goes live by itself. Otherwise, choose **Update**
+after each push. You need admin access to the repository.
+
+1. Open the site in the admin, go to **Hosting**, and choose **Make a webhook** under **Updates by GitHub**.
+2. Follow the link there to GitHub, and copy the address and the secret from the page to GitHub's form.
+3. Set **Content type** to **application/json**, leave **Just the push event**, and choose **Add webhook**.
+4. Load the Hosting page again. It says when GitHub last called.
+
+If it says that GitHub has not called yet, open the webhook on GitHub and look at **Recent Deliveries**. The
+answer of SiteWomp there says what is wrong. A 401 means that the two secrets differ.
+
 ## Giving a site its own domain
 
 1. On the page of the site, under **Addresses**, add the domain, and also its `www` subdomain if it has
@@ -88,7 +101,8 @@ To go back, restore the old records.
 
 ## Connecting an agent
 
-Claude and other agents can read and change sites at `https://site.wompland.com/mcp`.
+Claude and other agents can read and change sites at `https://site.wompland.com/mcp`. They can also update
+and build a site, and go back to an earlier release.
 
 1. At https://auth.wompland.com/admin, open SiteWomp and approve that it is an API.
    This is needed once.
@@ -133,5 +147,7 @@ its repository, except changes whose build failed.
 `data/sitewomp.db.sign-in.json` holds SiteWomp's key and session secret, and `data/keys/` holds the
 keys that can write to the repositories. Treat a copy of either like a password. If someone else may
 have the keys, delete them on GitHub, under **Settings** and then **Deploy keys** of each repository.
+`data/sitewomp.db` holds the secrets of the webhooks. With one, someone can only make SiteWomp update the
+site. **Make a new secret** on the Hosting page ends that.
 
 Keep the droplet's user data empty. A build can read it at `169.254.169.254`.

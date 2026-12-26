@@ -13,6 +13,7 @@ import { Schedule } from './content/schedule.ts';
 import { Database } from './db/database.ts';
 import { Domains } from './db/domains.ts';
 import { Sites } from './db/sites.ts';
+import { Webhooks } from './db/webhooks.ts';
 import { DeployKeys } from './deploy-keys.ts';
 import { Folders } from './folders.ts';
 import { SiteGit } from './git.ts';
@@ -45,6 +46,7 @@ async function main(): Promise<void> {
   const db = new Database(config.dbPath);
   const sites = new Sites(db);
   const domains = new Domains(db);
+  const webhooks = new Webhooks(db);
   const folders = new Folders(config);
   const keys = new DeployKeys(folders);
   const releases = new Releases(folders);
@@ -73,6 +75,8 @@ async function main(): Promise<void> {
   const admin = createAdmin({
     sites,
     domains,
+    webhooks,
+    gitOf,
     registry: new SiteRegistry(sites, folders, keys),
     keys,
     releases,
@@ -89,6 +93,8 @@ async function main(): Promise<void> {
   });
   // The sites are there before the first visitor is.
   await publisher.start();
+  // GitHub does not call again about a push that nobody heard of.
+  for (const name of webhooks.sites()) void publisher.update(name);
   const schedule = new Schedule({ sites, releases, publisher, collections });
   setInterval(() => {
     schedule

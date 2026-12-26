@@ -60,4 +60,8 @@ export function parseRepository(text: string): Repository | undefined {
   return owner === undefined || name === undefined ? undefined : { owner, name };
 }
 
+/** Such as `ada/blog`. */
+export const githubNameOf = ({ remote }: Pick<Site, 'remote'>) =>
+  /^git@github\.com:(.+)\.git$/.exec(remote)?.[1] ?? '';
+
 export const remoteOf = ({ owner, name }: Repository) => `git@github.com:${owner}/${name}.git`;
