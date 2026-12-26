@@ -101,17 +101,6 @@ export class FeedRepository {
       .map(toPollState);
   }
 
-  /** The list's feeds that nothing has fetched yet, or tried to. */
-  neverChecked(opmlUrl: string): string[] {
-    return this.db
-      .all(
-        `SELECT f.feed_url FROM feeds f JOIN list_feeds lf ON lf.feed_url = f.feed_url
-         WHERE lf.opml_url = ? AND f.when_checked IS NULL`,
-        opmlUrl,
-      )
-      .map((row) => row.feed_url as string);
-  }
-
   /** A gone feed has none, so nothing fetches it again: not the timer, a push or a list. */
   pollState(feedUrl: string): FeedPollState | undefined {
     const row = this.db.get('SELECT * FROM feeds WHERE feed_url = ? AND gone_at IS NULL', feedUrl);

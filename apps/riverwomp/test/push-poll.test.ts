@@ -63,7 +63,13 @@ async function pollEverything(): Promise<void> {
   follow(world.store, [listUrl()]);
   world.store.lists.sync([listUrl()], iso(0));
   await poller.refreshList(listUrl());
-  await poller.checkFeed(feedUrl());
+  await checkFeed();
+}
+
+/** One poll of the feed, and what it asks of its hub or cloud. */
+async function checkFeed(): Promise<void> {
+  await poller!.checkFeed(feedUrl());
+  await poller!.pushSettled();
 }
 
 const registered = () => remote.cloud.map((r) => r.form.url1).sort();
@@ -165,7 +171,7 @@ describe('a pushed feed that answers 410 Gone', () => {
     await pollEverything();
     remote.gone = ['feed.xml'];
     remote.hub = [];
-    await poller?.checkFeed(feedUrl());
+    await checkFeed();
   });
 
   it('unsubscribes from its hub and keeps no registration', () => {
@@ -192,7 +198,7 @@ describe('a pushed feed that moves permanently', () => {
     remote.documents['moved.xml'] = remote.documents['feed.xml']!.replace(feedUrl(), movedUrl());
     remote.moved['feed.xml'] = 'moved.xml';
     remote.hub = [];
-    await poller?.checkFeed(feedUrl());
+    await checkFeed();
   });
 
   it('unsubscribes the old URL from its hub and subscribes the new one', () => {

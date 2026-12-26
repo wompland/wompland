@@ -1,5 +1,6 @@
 import { DAY, HOUR, MINUTE } from '../time.ts';
 import type { ListRow, River } from '../db/store.ts';
+import { Background } from './background.ts';
 import type { PollContext } from './context.ts';
 import { FeedChecker } from './feed-checker.ts';
 import { KeyedLimiter } from './limiter.ts';
@@ -26,6 +27,7 @@ const REMOVAL_RETENTION_MS = 30 * DAY;
 export class Poller {
   private readonly ctx: PollContext;
   private readonly limiter: KeyedLimiter;
+  private readonly pushes: Background;
   private readonly lists: ListRefresher;
   private readonly feeds: FeedChecker;
   private readonly timers: NodeJS.Timeout[] = [];
@@ -38,8 +40,11 @@ export class Poller {
     this.limiter = new KeyedLimiter(ctx.config.fetchConcurrency, (key, err) =>
       ctx.log(`poller: ${key}: ${(err as Error).stack ?? String(err)}`),
     );
-    this.lists = new ListRefresher(ctx, this.stopping.signal);
-    this.feeds = new FeedChecker(ctx, this.stopping.signal);
+    this.pushes = new Background((err) =>
+      ctx.log(`poller: push: ${(err as Error).stack ?? String(err)}`),
+    );
+    this.lists = new ListRefresher(ctx, this.stopping.signal, this.pushes);
+    this.feeds = new FeedChecker(ctx, this.stopping.signal, this.pushes);
   }
 
   /**
@@ -71,12 +76,23 @@ export class Poller {
     await this.refreshList(address);
   }
 
-  /** Reads a river's list now, and then the feeds in it that were never read. */
-  async readRiver(river: River): Promise<void> {
-    await this.readList(river.opmlUrl);
-    const { feeds, visibility } = this.ctx.store;
-    const unread = feeds.neverChecked(visibility.copyShownBy(river).key);
-    await Promise.all(unread.map((feedUrl) => this.checkFeed(feedUrl)));
+  /**
+   * Reads a river's list, which just got a feed, and then that feed. A reading of the list under
+   * way may have begun before that, so another one follows it.
+   */
+  async readNewFeed({ owner, id, opmlUrl }: River, feedUrl: string): Promise<void> {
+    await this.limiter.settled(`list:${opmlUrl}`);
+    await this.refreshList(opmlUrl);
+    const { rivers, lists, visibility, feedAliases } = this.ctx.store;
+    // The reading may have made the river private, or it may be gone by now.
+    const river = rivers.listFor(owner).find((one) => one.id === id);
+    const listed = river ? lists.feedUrls(visibility.copyShownBy(river).key) : [];
+    if (listed.includes(feedAliases.canonical(feedUrl))) await this.checkFeed(feedUrl);
+  }
+
+  /** Resolves when the push registrations under way have ended. */
+  pushSettled(): Promise<void> {
+    return this.pushes.settled();
   }
 
   /** The womp that has this list says that it changed, or who may read it. */
@@ -141,6 +157,7 @@ export class Poller {
     this.limiter.close();
     this.stopping.abort();
     await this.limiter.drain();
+    await this.pushSettled();
   }
 
   /** A refresh already running may have fetched the list already, so it is due anyway. */

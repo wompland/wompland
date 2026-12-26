@@ -32,7 +32,7 @@ const MAX_BODY_BYTES = 64 * 1024;
  */
 const LIST_WAIT_MS = 5_000;
 
-/** How long a refresh waits for the list and its new feeds. They are still read after that. */
+/** How long a refresh waits for the list and the new feed. They are still read after that. */
 const REFRESH_WAIT_MS = 20_000;
 
 const newRiver: z.ZodType<NewRiver> = z.object({
@@ -40,6 +40,8 @@ const newRiver: z.ZodType<NewRiver> = z.object({
   title: z.string().exactOptional(),
   description: z.string().exactOptional(),
 });
+
+const refreshRequest = z.object({ feedUrl: z.string() });
 
 const pageRequest = z.object({
   after: z.string().optional(),
@@ -113,7 +115,7 @@ export function riversApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCalle
   );
   routes.post('/', mayWrite, async (c) => {
     const owner = callerOf(c);
-    const draft = privateDraft(deps.store, owner, await bodyOf(c));
+    const draft = privateDraft(deps.store, owner, await bodyOf(c, newRiver));
     const existing = rivers.listFor(owner).find((river) => river.opmlUrl === draft.opmlUrl);
     const river = existing ?? rivers.create(owner, draft, c.var.caller.clientId);
     if (existing === undefined) deps.syncLists();
@@ -131,8 +133,9 @@ export function riversApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCalle
   );
   routes.post('/:id/refresh', mayWrite, async (c) => {
     const river = rivers.getOwned(callerOf(c), c.req.param('id'));
+    const { feedUrl } = await bodyOf(c, refreshRequest);
     await Promise.race([
-      deps.readRiver(river),
+      deps.readNewFeed(river, feedUrl),
       setTimeout(REFRESH_WAIT_MS, undefined, { ref: false }),
     ]);
     return c.body(null, 204);
@@ -157,12 +160,12 @@ export function riversApiRoutes(deps: AppDeps, signIn: SignIn): Hono<PersonCalle
   return routes;
 }
 
-async function bodyOf(c: ApiContext): Promise<NewRiver> {
+async function bodyOf<Asked>(c: ApiContext, schema: z.ZodType<Asked>): Promise<Asked> {
   const body: unknown = await c.req.json().catch((error: unknown) => {
     if (error instanceof SyntaxError) throw new InvalidRequestError('Send JSON.');
     throw error;
   });
-  return parsed(newRiver, body);
+  return parsed(schema, body);
 }
 
 const pageRequestOf = (c: ApiContext): PageRequest => parsed(pageRequest, c.req.query());

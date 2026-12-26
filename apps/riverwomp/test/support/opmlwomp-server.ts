@@ -25,6 +25,8 @@ export class Site {
   readonly asked: Asked[] = [];
   readonly pages = new Map<string, { status: number; body?: string; location?: string }>();
   readonly #server: Server;
+  /** How long each answer takes. */
+  delayMs = 0;
   origin = '';
 
   constructor() {
@@ -33,7 +35,9 @@ export class Site {
         const path = req.url ?? '';
         this.asked.push({ path, headers: req.headers });
         const { status, body, headers } = this.answer(path, req.headers);
-        res.writeHead(status, { ...responseHeaders(), ...headers }).end(body);
+        const send = () => res.writeHead(status, { ...responseHeaders(), ...headers }).end(body);
+        if (this.delayMs === 0) send();
+        else setTimeout(send, this.delayMs);
       }),
     );
   }

@@ -10,7 +10,7 @@ export type Outcome = { ok: true; body: string } | { ok: false; error: string };
 /** What the callback routes need. They answer even when registration is off. */
 export interface CallbackDeps {
   subscriptions: Subscriptions;
-  /** The requests a cloud server or hub may still verify. */
+  /** The WebSub subscribe requests a hub may still verify. */
   pending: PendingVerifications;
   log: (msg: string) => void;
   now: () => Date;

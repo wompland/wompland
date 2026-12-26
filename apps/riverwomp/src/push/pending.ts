@@ -4,7 +4,7 @@ import { HOUR } from '../time.ts';
 const PENDING_MS = HOUR;
 
 /**
- * The requests River has sent and a cloud server or hub may still verify. Kept in memory:
+ * The subscribe requests River has sent and a hub may still verify. Kept in memory:
  * a restart forgets them, the late verification is refused, and the registrar asks again.
  */
 export class PendingVerifications {

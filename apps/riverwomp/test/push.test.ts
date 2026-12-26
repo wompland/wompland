@@ -326,15 +326,13 @@ describe('rssCloud callback', () => {
       body: new URLSearchParams({ url }),
     });
 
-  it('does not say that a URL is registered once the server has answered', async () => {
+  it('echoes a challenge for any URL, which does not say what River follows', async () => {
     await world.push.syncList(LIST, listHead());
-    expect(world.store.subscriptions.isLive(LIST, iso(0))).toBe(true);
-
-    expect((await challenge(LIST)).status).toBe(404);
-  });
-
-  it('refuses a challenge for a URL it never registered', async () => {
-    expect((await challenge('https://elsewhere.example/feed.xml')).status).toBe(404);
+    for (const url of [LIST, 'https://elsewhere.example/feed.xml']) {
+      const res = await challenge(url);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe('abc123');
+    }
   });
 
   it('re-fetches a registered URL when the server notifies', async () => {

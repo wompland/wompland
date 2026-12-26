@@ -48,7 +48,7 @@ export interface AppDeps {
   /** Reads a list now, and ends when it has. For a list that a river just began to need. */
   readList: (address: string) => Promise<void>;
   /** Reads a river's list and its new feeds now, and ends when it has. */
-  readRiver: (river: River) => Promise<void>;
+  readNewFeed: (river: River, feedUrl: string) => Promise<void>;
   /** Has a list read again soon, because its womp says that it changed. */
   listChanged: (address: string) => void;
   /** When set, managing rivers needs a signed-in, allowed person. Without it, anyone may. */

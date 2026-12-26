@@ -179,7 +179,7 @@ describe('a list with includes', () => {
       push: { routes: new Hono() } as never,
       syncLists: () => {},
       readList: () => Promise.resolve(),
-      readRiver: () => Promise.resolve(),
+      readNewFeed: () => Promise.resolve(),
       listChanged: () => {},
     });
     const response = await app.request(

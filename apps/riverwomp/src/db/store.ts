@@ -116,21 +116,27 @@ export class Store {
    * Stores one list refresh at once: the list, or a 304 for it, its members, and what
    * was learned about each include. Writes nothing, and returns undefined, when the
    * last river naming the list went while it was being fetched. A list that everyone can
-   * read has no private copies any more.
+   * read has no private copies any more, so the feeds that only those had left too.
    */
   recordListRefresh(refresh: ListRefresh, now: IsoDate): MemberChange | undefined {
     const { opmlUrl, fetched, outlines, includes } = refresh;
     return this.db.transaction(() => {
       if (!this.lists.get(opmlUrl)) return undefined;
-      for (const { key } of this.privateLists.copiesOf(opmlUrl)) this.lists.delete(key, now);
+      const copies = this.privateLists.copiesOf(opmlUrl);
+      const inCopies = copies.flatMap(({ key }) => this.lists.feedUrls(key));
+      for (const { key } of copies) this.lists.delete(key, now);
       for (const check of includes) this.includes.record(opmlUrl, check, now);
       this.includes.retain(
         opmlUrl,
         includes.map((check) => check.url),
       );
-      if (fetched) return this.lists.recordFetched(opmlUrl, { ...fetched, outlines }, now);
-      this.lists.recordNotModified(opmlUrl, now);
-      return this.lists.updateMembers(opmlUrl, outlines, now);
+      if (!fetched) this.lists.recordNotModified(opmlUrl, now);
+      const change = fetched
+        ? this.lists.recordFetched(opmlUrl, { ...fetched, outlines }, now)
+        : this.lists.updateMembers(opmlUrl, outlines, now);
+      const listed = new Set(this.lists.feedUrls(opmlUrl));
+      const left = new Set([...change.left, ...inCopies.filter((url) => !listed.has(url))]);
+      return { ...change, left: [...left] };
     });
   }
 

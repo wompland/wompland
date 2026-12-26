@@ -43,8 +43,8 @@ What else keeps private rivers private:
 
 - **Private rivers get push like public ones.** A private OpmlWomp list does not: it names no
   rssCloud server, and OpmlWomp sends its own notices.
-- **Callbacks tell a stranger nothing.** `/rsscloud` echoes a challenge only while RiverWomp waits
-  for that server's answer, and otherwise answers as for an address that it does not follow.
+- **Callbacks tell a stranger nothing.** `/rsscloud` echoes a challenge for any address, and ignores
+  notifications for those that it did not register.
 - **The icon service** is not asked about the sites of feeds that only private rivers use.
 - **The websocket goes to everyone,** so it says nothing about such feeds, and a private river's
   blogroll does not update live.

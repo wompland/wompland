@@ -21,15 +21,15 @@ const river = (await response.json()) as RiverSummary;
 `GET` needs the scope `riverwomp.rivers.read`. Everything else needs `riverwomp.rivers.write`.
 Neither includes the other. Bodies are JSON, up to 64 KB. No answer may be cached.
 
-| Request                        | Body       | Answer                       |
-| ------------------------------ | ---------- | ---------------------------- |
-| `GET /api/rivers`              |            | `{ rivers: RiverSummary[] }` |
-| `POST /api/rivers`             | `NewRiver` | `RiverSummary`               |
-| `GET /api/rivers/:id`          |            | `RiverSummary`               |
-| `DELETE /api/rivers/:id`       |            | 204                          |
-| `GET /api/rivers/:id/feeds`    |            | `RiverFeeds`                 |
-| `POST /api/rivers/:id/refresh` |            | 204                          |
-| `GET /api/rivers/:id/posts`    |            | `RiverPostPage`              |
+| Request                        | Body          | Answer                       |
+| ------------------------------ | ------------- | ---------------------------- |
+| `GET /api/rivers`              |               | `{ rivers: RiverSummary[] }` |
+| `POST /api/rivers`             | `NewRiver`    | `RiverSummary`               |
+| `GET /api/rivers/:id`          |               | `RiverSummary`               |
+| `DELETE /api/rivers/:id`       |               | 204                          |
+| `GET /api/rivers/:id/feeds`    |               | `RiverFeeds`                 |
+| `POST /api/rivers/:id/refresh` | `{ feedUrl }` | 204                          |
+| `GET /api/rivers/:id/posts`    |               | `RiverPostPage`              |
 
 A river's `id` never changes. Its `url` changes with its slug and with its owner's username, so
 store the id. `url` is a page for the person: a private river's page opens only when they are
@@ -103,9 +103,10 @@ includes.
 
 ## Refreshing a river
 
-`POST /api/rivers/:id/refresh` has RiverWomp read the river's list now, and then each feed in it that it
-never read before. Send it after you change the list, for someone who waits for the posts of a new
-feed. It answers when the posts can be copied, or after 20 seconds. RiverWomp goes on reading then.
+`POST /api/rivers/:id/refresh` has RiverWomp read the river's list now, and then the feed at
+`feedUrl`, written as in the list. Send it after you add a feed to the list, for someone who waits
+for its posts. It answers when the posts can be copied, or after 20 seconds. RiverWomp goes on
+reading then. It does not read a feed that is not in the list.
 
 It says nothing about how that went. See the river's feeds for that.
 

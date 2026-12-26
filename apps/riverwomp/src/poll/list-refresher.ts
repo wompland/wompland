@@ -3,6 +3,7 @@ import type { ListCopy, MemberChange } from '../db/store.ts';
 import type { OwnerId } from '../owner.ts';
 import { flattenList, type FlatList } from '../parse/includes.ts';
 import type { FetchResult, ParsedOpml } from '../types.ts';
+import type { Background } from './background.ts';
 import type { PollContext } from './context.ts';
 import { readOpml, validators, type FetchedDocument } from './fetched-document.ts';
 import { IncludeLoader } from './include-loader.ts';
@@ -17,13 +18,18 @@ import { OpmlWomp } from './opmlwomp.ts';
 export class ListRefresher {
   private readonly ctx: PollContext;
   private readonly stop: AbortSignal;
+  private readonly pushes: Background;
   private readonly opmlWomp: OpmlWomp;
   private readonly reader: ListReader;
 
-  /** `stop` aborts the fetches in flight; nothing is recorded for an aborted one. */
-  constructor(ctx: PollContext, stop: AbortSignal) {
+  /**
+   * `stop` aborts the fetches in flight; nothing is recorded for an aborted one. Hubs are asked in
+   * `pushes`, so that a slow one keeps no new feed waiting.
+   */
+  constructor(ctx: PollContext, stop: AbortSignal, pushes: Background) {
     this.ctx = ctx;
     this.stop = stop;
+    this.pushes = pushes;
     this.opmlWomp = new OpmlWomp(ctx, stop);
     this.reader = new ListReader(ctx, this.opmlWomp, stop);
   }
@@ -107,7 +113,8 @@ export class ListRefresher {
     );
     if (!change) return [];
     // OpmlWomp itself says when a private list changes. The key names the owner: no hub may have it.
-    if (copy.key === copy.address) await this.ctx.push.syncList(copy.key, document.opml.head);
+    if (copy.key === copy.address)
+      this.pushes.start(() => this.ctx.push.syncList(copy.key, document.opml.head));
     this.report(copy, flat, change);
     return change.joined;
   }

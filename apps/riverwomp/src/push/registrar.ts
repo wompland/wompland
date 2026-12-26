@@ -97,17 +97,7 @@ export class Registrar {
   }
 
   private register(sub: Subscription): Promise<Outcome> {
-    return sub.protocol === 'websub' ? this.subscribe(sub) : this.registerAtCloud(sub);
-  }
-
-  /** A cloud server sends its challenge before it answers, so nothing is pending after that. */
-  private async registerAtCloud(sub: Subscription): Promise<Outcome> {
-    this.deps.pending.start(sub.resourceUrl, this.deps.now());
-    const outcome = await this.deps.rssCloud.register(sub);
-    const current = this.deps.subscriptions.get(sub.resourceUrl);
-    // Another registration may have taken its place meanwhile, with a verification of its own.
-    if (!current || sameTarget(current, sub)) this.deps.pending.clear(sub.resourceUrl);
-    return outcome;
+    return sub.protocol === 'websub' ? this.subscribe(sub) : this.deps.rssCloud.register(sub);
   }
 
   /** Pending from before the request: a hub may verify before it answers. */
