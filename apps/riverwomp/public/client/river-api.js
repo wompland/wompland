@@ -130,11 +130,12 @@ export class ServerBody {
 /**
  * @typedef {object} RiverItem
  * @property {string} id
- * @property {Date | null} whenUpdated
+ * @property {Date | null} pubDate
  * @property {string | null} link
  * @property {ServerBody} body
  * @property {string | null} imageUrl  an image enclosure, shown under the body
- * @property {string | null} enclosureUrl  any other enclosure, behind a button
+ * @property {string | null} audioUrl  an audio enclosure, played under the body
+ * @property {string | null} enclosureUrl  any enclosure but an image, behind a button
  */
 
 /**
@@ -202,13 +203,15 @@ function parseItem(raw) {
   if (!isRecord(raw) || typeof raw.body !== 'string') return null;
   const enclosure = isRecord(raw.enclosure) ? raw.enclosure : {};
   const url = safeHref(enclosure.url);
-  const isImage = text(enclosure.type).startsWith('image/');
+  const type = text(enclosure.type);
+  const isImage = type.startsWith('image/');
   return {
     id: typeof raw.id === 'number' ? String(raw.id) : '',
-    whenUpdated: parseDate(raw.whenUpdated),
+    pubDate: parseDate(raw.pubDate),
     link: safeHref(raw.link),
     body: new ServerBody(MAKER, raw.body),
     imageUrl: isImage ? url : null,
+    audioUrl: type.startsWith('audio/') ? url : null,
     enclosureUrl: isImage ? null : url,
   };
 }

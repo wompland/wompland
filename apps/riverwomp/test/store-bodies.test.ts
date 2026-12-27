@@ -44,6 +44,7 @@ const fetched = (store: TestStore, hour: number, items: ParsedItem[]) =>
     { now: at(hour), nextCheckAt: at(hour), oldestAllowed: at(0), etag: `"${hour}"` },
   );
 const served = (store: TestStore) => store.items.riverRows(LIST, 5)[0];
+const whenUpdated = (store: TestStore) => store.items.forRiver(LIST, 5)[0]?.whenUpdated;
 
 /** Runs `sql` on the database file while no store has it open. */
 function tamper(sql: string): void {
@@ -73,10 +74,8 @@ describe('the body of a stored item', () => {
     const store = open();
     fetched(store, 1, [item]);
     expect(fetched(store, 2, [{ ...item, title: 'New' }])).toBe(1);
-    expect(served(store)).toMatchObject({
-      body: renderItem({ ...item, title: 'New' }).body,
-      whenUpdated: at(2),
-    });
+    expect(served(store)?.body).toBe(renderItem({ ...item, title: 'New' }).body);
+    expect(whenUpdated(store)).toBe(at(2));
     store.close();
   });
 
@@ -96,7 +95,8 @@ describe('the body of a stored item', () => {
     tamper(`UPDATE items SET body_html = 'as stored'`);
     const reopened = open();
     expect(fetched(reopened, 2, [item])).toBe(0);
-    expect(served(reopened)).toMatchObject({ body: 'as stored', whenUpdated: at(1) });
+    expect(served(reopened)?.body).toBe('as stored');
+    expect(whenUpdated(reopened)).toBe(at(1));
     reopened.close();
   });
 });
@@ -133,7 +133,7 @@ describe('bodies built by another version of the renderer', () => {
     builtBy('0');
     const store = open();
     expect(store.feeds.pollState(A)?.etag).toBe('"1"');
-    expect(served(store)?.whenUpdated).toBe(at(1));
+    expect(whenUpdated(store)).toBe(at(1));
     expect(fetched(store, 2, [item, drummer])).toBe(0);
     store.close();
   });

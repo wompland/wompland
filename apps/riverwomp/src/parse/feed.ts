@@ -43,7 +43,7 @@ function isJson(body: string, contentType: string): boolean {
 
 /**
  * Text fields come from a reading that leaves numeric references alone, because
- * `html.ts` decodes them. A body that has any is parsed again for its URLs, and once more
+ * `html.ts` decodes them. A body that has any is parsed again for its URLs and dates, and once more
  * for its items' HTML, where `src=&#34;` has to be a quote before the markup is read. The
  * other references stay for the HTML parser, which reads `&#146;` as an apostrophe.
  */
@@ -51,19 +51,23 @@ function readXmlFeed(body: string): RawFeed {
   const feed = readXml(body, false);
   if (!body.includes('&#')) return feed;
   const named = readXml(withNamedReferences(body), false);
-  return withHtmlOf(named, withUrlsOf(readXml(body, true), feed));
+  return withHtmlOf(named, withUrlsAndDatesOf(readXml(body, true), feed));
 }
 
-/** `feed` with the URLs of `decoded`, the same document read with its references decoded. */
-function withUrlsOf(decoded: RawFeed, feed: RawFeed): RawFeed {
-  const { link, hub, self, cloud } = decoded;
+/**
+ * `feed` with the URLs and dates of `decoded`, the same document read with its references
+ * decoded. Go writes the `+` of a time zone as `&#43;`.
+ */
+function withUrlsAndDatesOf(decoded: RawFeed, feed: RawFeed): RawFeed {
+  const { link, date, hub, self, cloud } = decoded;
   const items = feed.items.map((item, index) => ({
     ...item,
     link: decoded.items[index]?.link,
+    date: decoded.items[index]?.date,
     enclosure: decoded.items[index]?.enclosure,
     undecoded: { link: item.link, enclosure: item.enclosure },
   }));
-  return { ...feed, link, hub, self, cloud, items };
+  return { ...feed, link, date, hub, self, cloud, items };
 }
 
 /** `feed` with the HTML of the items of `named`, the same document read with named references. */

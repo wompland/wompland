@@ -515,4 +515,9 @@ export const MIGRATIONS: readonly string[] = [
   -- still in the feed.
   UPDATE feeds SET etag = NULL, last_modified = NULL;
   `,
+  `
+  -- The parser once could not read a date with a numeric reference, such as &#43;0000. Every
+  -- feed's next check reads all of it, which dates the posts still in the feed.
+  UPDATE feeds SET etag = NULL, last_modified = NULL;
+  `,
 ];

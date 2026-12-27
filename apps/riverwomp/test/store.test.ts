@@ -313,6 +313,25 @@ describe('item records', () => {
   });
 });
 
+it('gives a post stored undated the date its feed has for it later, and keeps other dates', () => {
+  const store = setup();
+  const now = '2026-11-02T00:00:00.000Z';
+  const window = { now, nextCheckAt: now, oldestAllowed: '2026-10-01' };
+  const fetched = (undated: string | undefined, dated: string): ParsedFeed => ({
+    items: [
+      { guid: 'undated', title: 'U', ...(undated && { pubDate: undated }) },
+      { guid: 'dated', title: 'D', pubDate: dated },
+    ],
+  });
+  store.feeds.recordFetched(A, fetched(undefined, '2026-10-20T00:00:00.000Z'), window);
+  const again = fetched('2026-10-10T00:00:00.000Z', '2026-10-30T00:00:00.000Z');
+  store.feeds.recordFetched(A, again, window);
+  expect(store.items.forFeed(A, 5).map(({ guid, pubDate }) => [guid, pubDate])).toEqual([
+    ['dated', '2026-10-20T00:00:00.000Z'],
+    ['undated', '2026-10-10T00:00:00.000Z'],
+  ]);
+});
+
 describe('swept items', () => {
   const T0 = '2026-11-02T00:00:00.000Z';
   const T31 = '2026-12-03T00:00:00.000Z';
@@ -353,6 +372,15 @@ describe('swept items', () => {
     const republished = dated('2026-12-02T00:00:00.000Z');
     expect(store.feeds.recordFetched(A, republished, window(T31, '2026-11-03'))).toBe(1);
     expect(store.items.forFeed(A, 5).map((i) => i.guid)).toEqual(['post']);
+  });
+
+  it('take posts that were stored undated and turn out to be old', () => {
+    const store = setup();
+    store.feeds.recordFetched(A, undated, window(T0, '2026-10-01'));
+    const items = [{ guid: 'undated', title: 'No date', pubDate: '2026-09-01T00:00:00.000Z' }];
+    store.feeds.recordFetched(A, { items }, window(T0, '2026-10-01'));
+    expect(sweepAt(store, T0, '2025-12-03').items).toBe(1);
+    expect(store.items.forFeed(A, 5)).toEqual([]);
   });
 
   it('stay remembered while the feed keeps carrying them', () => {

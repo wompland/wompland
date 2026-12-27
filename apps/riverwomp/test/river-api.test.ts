@@ -25,9 +25,11 @@ async function river(app = setup()): Promise<RiverView> {
   return (await res.json()) as RiverView;
 }
 
+const PUBLISHED = ago(0.5);
+
 /** The one item the test stored, newest in the river. */
 async function newest(item: Omit<ParsedItem, 'pubDate'>) {
-  const view = await river(withItems(A, [{ ...item, pubDate: ago(0.5) }]));
+  const view = await river(withItems(A, [{ ...item, pubDate: PUBLISHED }]));
   return view.sections[0]!.items[0]!;
 }
 
@@ -46,7 +48,6 @@ describe('GET /api/river', () => {
 
   it('sends each item lean: its id, time, link, body and enclosure, no source fields', async () => {
     const enclosure = { url: 'https://a.example/a.mp3', type: 'audio/mpeg', length: 9 };
-    const stored = new Date().toISOString();
     const item = await newest({
       guid: 'g',
       title: 'Hi',
@@ -55,9 +56,9 @@ describe('GET /api/river', () => {
       markdowntext: '*There*',
       enclosure,
     });
-    expect(Object.keys(item).sort()).toEqual(['body', 'enclosure', 'id', 'link', 'whenUpdated']);
+    expect(Object.keys(item).sort()).toEqual(['body', 'enclosure', 'id', 'link', 'pubDate']);
     expect(item.enclosure).toEqual({ url: enclosure.url, type: enclosure.type });
-    expect(item.whenUpdated >= stored && item.whenUpdated <= new Date().toISOString()).toBe(true);
+    expect(item.pubDate).toBe(PUBLISHED);
   });
 
   it('answers 400 without a url, and 403 for a list it does not serve', async () => {
@@ -206,7 +207,7 @@ describe('the room a river has for bodies', () => {
       id: n,
       feedUrl: A,
       whenReceived: ago(1),
-      whenUpdated: ago(1),
+      pubDate: ago(1),
       title: `Post ${n}`,
       preview: '',
       body,

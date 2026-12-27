@@ -29,7 +29,7 @@ function river(sections: unknown[], feeds: Record<string, unknown> = {}) {
 
 const item = (extra: Record<string, unknown> = {}) => ({
   id: 7,
-  whenUpdated: minutesAgo(5),
+  pubDate: minutesAgo(5),
   link: 'https://a.example/1',
   body: TITLED,
   ...extra,
@@ -172,7 +172,17 @@ describe('the layout', () => {
     const root = await mount();
     const titles = [...root.querySelectorAll('.spHtmlLink')].map((span) => span.textContent);
     expect(titles).toEqual([`${'x'.repeat(50)}...`, 'b.example']);
-    expect(root.querySelector('.spFeedPubDate')?.textContent).toBe('[ no date ]');
+  });
+
+  it('dates a section by its newest post when the feed has no date', async () => {
+    river([
+      { feedUrl: A, items: [item({ pubDate: '2020-05-18T12:00:00.000Z' }), item({ id: 2 })] },
+      { feedUrl: B, items: [item({ id: 3, pubDate: undefined })] },
+    ]);
+    const root = await mount();
+    const dates = [...root.querySelectorAll('.spFeedPubDate')].map((span) => span.textContent);
+    expect(dates[0]).toContain('2020');
+    expect(dates[1]).toBe('[\u00a0no date\u00a0]');
   });
 
   it('puts the server’s body in as markup, adding only text directions', async () => {
@@ -204,7 +214,7 @@ describe('the layout', () => {
     expect(link.getAttribute('rel')).toBe('noopener');
   });
 
-  it('shows an image enclosure under the body, and links any other', async () => {
+  it('shows an image enclosure under the body, plays audio, and links any other', async () => {
     river([
       {
         feedUrl: A,
@@ -229,6 +239,12 @@ describe('the layout', () => {
     expect(button.getAttribute('href')).toBe('https://a.example/a.mp3');
     expect(button.getAttribute('aria-label')).toMatch(/enclosure/);
     expect(audio!.querySelector('.divRiverItemImageEnclosure')).toBeNull();
+    const player = audio!.querySelector('audio.river-audio')!;
+    expect(player.getAttribute('src')).toBe('https://a.example/a.mp3');
+    expect(player.hasAttribute('controls')).toBe(true);
+    expect(player.getAttribute('preload')).toBe('none');
+    expect(image!.querySelector('audio')).toBeNull();
+    expect(untyped!.querySelector('audio')).toBeNull();
     expect(untyped!.querySelector('.spEnclosureButton a')?.getAttribute('href')).toBe(
       'https://a.example/x',
     );
@@ -376,10 +392,7 @@ describe('the clock', () => {
     river([
       {
         feedUrl: A,
-        items: [
-          item({ whenUpdated: minutesAgo(0.5) }),
-          item({ id: 2, whenUpdated: minutesAgo(60 * 30) }),
-        ],
+        items: [item({ pubDate: minutesAgo(0.5) }), item({ id: 2, pubDate: minutesAgo(60 * 30) })],
       },
     ]);
     const root = await mount();

@@ -119,7 +119,8 @@ describe('a post stored with a reference in its link', () => {
     upgraded((store) => {
       const items = feedOf(`<guid>${WRITTEN}</guid><link>${WRITTEN}2</link>${media}`);
       expect(fetched(store, FEED, 5, items)).toBe(1);
-      expect(river(store)[1]).toMatchObject({ link: `${DECODED}2`, whenUpdated: at(5) });
+      expect(river(store)[1]?.link).toBe(`${DECODED}2`);
+      expect(store.items.forRiver(LIST, 10)[1]?.whenUpdated).toBe(at(5));
     });
   });
 });

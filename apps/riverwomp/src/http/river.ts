@@ -53,8 +53,8 @@ export interface RiverFeed {
 
 export interface RiverItem {
   id: number;
-  /** When River last stored a change to the item, which riverviewer.js shows. */
-  whenUpdated: IsoDate;
+  /** When the feed says it was published, or else when River first saw it. */
+  pubDate: IsoDate;
   link?: string;
   /** Markup `renderItem` built, or text. */
   body: string;
@@ -97,9 +97,9 @@ function riverFeed({ title, link, description, pubDate }: FeedRecord): RiverFeed
 }
 
 function riverItem(item: RiverRow, body: string): RiverItem {
-  const { id, whenUpdated, link, enclosure } = item;
+  const { id, pubDate, link, enclosure } = item;
   const media = enclosure && withoutEmpty({ url: enclosure.url, type: enclosure.type });
-  return withoutEmpty({ id, whenUpdated, link, body, enclosure: media });
+  return withoutEmpty({ id, pubDate, link, body, enclosure: media });
 }
 
 /**

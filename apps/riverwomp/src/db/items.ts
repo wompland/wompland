@@ -61,6 +61,7 @@ export class ItemRepository {
   upsertAll(feedUrl: string, items: ParsedItem[], window: ItemWindow): UpsertCounts {
     const counts = { added: 0, updated: 0 };
     for (const item of items) {
+      if (item.pubDate !== undefined) this.dateUndated(feedUrl, item.guid, item.pubDate);
       const stored = { ...item, pubDate: item.pubDate ?? window.now };
       if (stored.pubDate < window.oldestAllowed) continue;
       if (item.pubDate === undefined && this.wasSwept(feedUrl, item.guid, window.now)) {
@@ -70,6 +71,20 @@ export class ItemRepository {
       if (outcome !== 'unchanged') counts[outcome]++;
     }
     return counts;
+  }
+
+  /**
+   * Gives an item stored without a date, whose date is then when River first saw it, the one
+   * the feed has for it now. The sweep takes it when that is past the TTL.
+   */
+  private dateUndated(feedUrl: string, guid: string, pubDate: IsoDate): void {
+    this.db.run(
+      `UPDATE items SET pub_date = ?1
+       WHERE feed_url = ?2 AND guid = ?3 AND pub_date = when_received AND pub_date <> ?1`,
+      pubDate,
+      feedUrl,
+      guid,
+    );
   }
 
   /** Newest first, within FEEDLAND_CONTENT_BYTES. */
