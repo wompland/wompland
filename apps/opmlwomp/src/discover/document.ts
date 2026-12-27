@@ -20,6 +20,9 @@ export type LoadDocument = (url: Url) => Promise<LoadedDocument>;
 
 export class UnreachableError extends Error {}
 
+/** The site takes no connection from here. Some do that to every server of a hosting company. */
+export class RefusedError extends UnreachableError {}
+
 /** A YouTube channel page is over 3 MB. */
 const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -48,7 +51,9 @@ export function documentLoader({ outbound, userAgent, signal }: LoaderOptions): 
         body: decodeBody(bytes, response.headers.get('content-type') ?? ''),
       };
     } catch (error) {
-      throw new UnreachableError(describeNetworkError(error), { cause: error });
+      const reason = describeNetworkError(error);
+      const Failure = reason === 'ECONNREFUSED' ? RefusedError : UnreachableError;
+      throw new Failure(reason, { cause: error });
     }
   };
 }

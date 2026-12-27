@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { Url } from '@wompland/domain';
 
 import { discover, DiscoveryError } from '../src/discover/discover.ts';
-import { UnreachableError, type LoadDocument } from '../src/discover/document.ts';
+import { RefusedError, UnreachableError, type LoadDocument } from '../src/discover/document.ts';
 
 type Reply = string | { body: string; status?: number; url?: string };
 
@@ -232,6 +232,14 @@ describe('a page that names no feed', () => {
 
   it('says so when the site cannot be reached', async () => {
     await assert.rejects(discover('a.example', web({})), /Could not reach a\.example/);
+  });
+
+  it('does not blame the address when the site refuses the connection', async () => {
+    const refuse: LoadDocument = () => Promise.reject(new RefusedError('ECONNREFUSED'));
+    await assert.rejects(
+      discover('https://a.example/feed', refuse),
+      /a\.example refused the connection\. The address may be right/,
+    );
   });
 });
 

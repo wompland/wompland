@@ -5,7 +5,12 @@ import { NotOpmlError, readOpml } from '../opml/read-opml.ts';
 import { titleOrHost } from '../subscription.ts';
 import { webUrl } from '../web-url.ts';
 import { rootName } from '../xml.ts';
-import { UnreachableError, type LoadDocument, type LoadedDocument } from './document.ts';
+import {
+  RefusedError,
+  UnreachableError,
+  type LoadDocument,
+  type LoadedDocument,
+} from './document.ts';
 import { findFeedLinks } from './feed-links.ts';
 import { readFeed, type FeedFormat } from './read-feed.ts';
 import { channelOfVideo, youtubeSources, type YouTubeSource } from './youtube.ts';
@@ -91,14 +96,21 @@ async function firstReachable(
   urls: [Url, ...Url[]],
   load: LoadDocument,
 ): Promise<{ asked: Url; page: LoadedDocument }> {
+  let isRefused = false;
   for (const asked of urls) {
     try {
       return { asked, page: await load(asked) };
     } catch (error) {
       if (!(error instanceof UnreachableError)) throw error;
+      isRefused ||= error instanceof RefusedError;
     }
   }
-  throw new DiscoveryError(`Could not reach ${new URL(urls[0]).hostname}. Check the address.`);
+  const host = new URL(urls[0]).hostname;
+  throw new DiscoveryError(
+    isRefused
+      ? `${host} refused the connection. The address may be right, but some sites block servers like this one.`
+      : `Could not reach ${host}. Check the address.`,
+  );
 }
 
 /** The document itself when it is a feed, or else every feed it links to that can be read. */
