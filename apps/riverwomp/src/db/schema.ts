@@ -520,4 +520,10 @@ export const MIGRATIONS: readonly string[] = [
   -- feed's next check reads all of it, which dates the posts still in the feed.
   UPDATE feeds SET etag = NULL, last_modified = NULL;
   `,
+  `
+  -- A post or a feed dated ahead of when River saw it stayed on top until that time came.
+  UPDATE items SET pub_date = when_received WHERE pub_date > when_received;
+  UPDATE feeds SET pub_date = min(pub_date, when_checked),
+    when_updated = min(when_updated, when_checked) WHERE when_checked IS NOT NULL;
+  `,
 ];

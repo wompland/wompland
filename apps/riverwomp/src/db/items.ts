@@ -2,6 +2,7 @@ import type { SyncedPost } from '@wompland/domain';
 import { log } from '@wompland/telemetry';
 
 import { renderItem } from '../render/item-body.ts';
+import { DAY, earlier, MINUTE } from '../time.ts';
 import type { IsoDate, ItemRecord, ParsedItem } from '../types.ts';
 import type { Database, Row } from './database.ts';
 import { feedWindow, listWindow, selectFeedLandItems } from './feedland-items.ts';
@@ -26,6 +27,21 @@ export interface ItemWindow {
   now: IsoDate;
   /** Items published before this are skipped, so the TTL sweep and the next poll agree. */
   oldestAllowed: IsoDate;
+}
+
+/**
+ * True when an item's date does not show that it was published again since the sweep. It may
+ * have none, or one its feed makes up for every fetch. Or the item is from the last day of the
+ * TTL: one dated ahead, which `parseDate` allows for a day, is swept by when River first saw it
+ * and so before its own date expires.
+ */
+function mayBeSwept(pubDate: IsoDate | undefined, window: ItemWindow): boolean {
+  if (pubDate === undefined) return true;
+  const published = Date.parse(pubDate);
+  return (
+    published >= Date.parse(window.now) - MINUTE ||
+    published < Date.parse(window.oldestAllowed) + DAY
+  );
 }
 
 /**
@@ -55,16 +71,17 @@ export class ItemRepository {
 
   /**
    * Inserts new items and updates changed ones, and counts each kind.
-   * Items past the TTL are skipped, and so are undated items the sweep already
-   * removed. A dated item is judged by its date, so a republished post comes back.
+   * No item is dated later than when River first saw it, or it would stay on top of the
+   * river. Items past the TTL are skipped, and so are ones the sweep already removed, unless
+   * their date shows that they were published again.
    */
   upsertAll(feedUrl: string, items: ParsedItem[], window: ItemWindow): UpsertCounts {
     const counts = { added: 0, updated: 0 };
     for (const item of items) {
       if (item.pubDate !== undefined) this.dateUndated(feedUrl, item.guid, item.pubDate);
-      const stored = { ...item, pubDate: item.pubDate ?? window.now };
+      const stored = { ...item, pubDate: earlier(item.pubDate ?? window.now, window.now) };
       if (stored.pubDate < window.oldestAllowed) continue;
-      if (item.pubDate === undefined && this.wasSwept(feedUrl, item.guid, window.now)) {
+      if (mayBeSwept(item.pubDate, window) && this.wasSwept(feedUrl, item.guid, window.now)) {
         continue;
       }
       const outcome = this.upsert(feedUrl, stored, window.now);
@@ -74,13 +91,13 @@ export class ItemRepository {
   }
 
   /**
-   * Gives an item stored without a date, whose date is then when River first saw it, the one
-   * the feed has for it now. The sweep takes it when that is past the TTL.
+   * Gives an item that has the time River first saw it for a date the one the feed has for it
+   * now, when that is earlier. The sweep takes it when that is past the TTL.
    */
   private dateUndated(feedUrl: string, guid: string, pubDate: IsoDate): void {
     this.db.run(
       `UPDATE items SET pub_date = ?1
-       WHERE feed_url = ?2 AND guid = ?3 AND pub_date = when_received AND pub_date <> ?1`,
+       WHERE feed_url = ?2 AND guid = ?3 AND pub_date = when_received AND pub_date > ?1`,
       pubDate,
       feedUrl,
       guid,
@@ -113,13 +130,14 @@ export class ItemRepository {
   }
 
   /**
-   * Deletes expired items. Undated ones, whose stored date is when River first saw
-   * them, are remembered so the next poll does not take them for new posts.
+   * Deletes expired items. Ones dated when River first saw them, or in the minute before,
+   * are remembered, so the next poll does not take them for new posts (`mayBeSwept`).
    */
   deletePublishedBefore(cutoff: IsoDate, now: IsoDate): number {
     this.db.run(
       `INSERT INTO swept_items (feed_url, guid, seen_at)
-       SELECT feed_url, guid, ? FROM items WHERE pub_date < ? AND pub_date = when_received
+       SELECT feed_url, guid, ? FROM items WHERE pub_date < ?
+         AND pub_date >= strftime('%Y-%m-%dT%H:%M:%fZ', when_received, '-1 minute')
        ON CONFLICT (feed_url, guid) DO UPDATE SET seen_at = excluded.seen_at`,
       now,
       cutoff,

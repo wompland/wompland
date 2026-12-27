@@ -107,7 +107,8 @@ Posts are deleted `ITEM_TTL_DAYS` (30) after they were published, so a river
 never reaches further back than that.
 
 Under each post is when it was published, as its feed says. A post without a date gets the time
-River first saw it, until its feed has a date for it. A post with an audio file has a player,
+River first saw it, until its feed has an earlier date for it. So does a post dated in the future,
+which would stay on top of the river until then. A post with an audio file has a player,
 which loads nothing before someone plays it.
 
 A visitor can pick one of the list's **folders** and see the newest posts from
