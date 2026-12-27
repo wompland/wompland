@@ -6,7 +6,7 @@ import { after, before, describe, it } from 'node:test';
 import type { Url } from '@wompland/domain';
 import { outboundFetchFor } from '@wompland/outbound';
 
-import { documentLoader, UnreachableError } from '../src/discover/document.ts';
+import { documentLoader, RefusedError, UnreachableError } from '../src/discover/document.ts';
 
 describe('documentLoader', () => {
   let server: Server;
@@ -50,6 +50,16 @@ describe('documentLoader', () => {
 
   it('refuses private addresses', async () => {
     await assert.rejects(load('/page', { allowPrivateNetworks: false }), UnreachableError);
+  });
+
+  it('tells a refused connection apart', async () => {
+    const closed = createServer();
+    await new Promise<void>((resolve) => closed.listen(0, '127.0.0.1', resolve));
+    const { port } = closed.address() as AddressInfo;
+    await new Promise((resolve) => closed.close(resolve));
+    const outbound = outboundFetchFor({ allowPrivateNetworks: true });
+    const loader = documentLoader({ outbound, userAgent: 'x', signal: AbortSignal.timeout(5_000) });
+    await assert.rejects(loader(`http://127.0.0.1:${port}/` as Url), RefusedError);
   });
 
   it('gives up in time', async () => {
