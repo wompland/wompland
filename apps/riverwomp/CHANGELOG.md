@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.14.1](https://github.com/wompland/wompland/compare/riverwomp-v1.14.0...riverwomp-v1.14.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **riverwomp:** decode numeric references in the HTML of posts ([fee5d2e](https://github.com/wompland/wompland/commit/fee5d2e0787edf36b6df967d5fb593851a631617))
+* **riverwomp:** decode numeric references in the HTML of posts ([5139198](https://github.com/wompland/wompland/commit/5139198c66f86b002f1f30ba910f4eb3ccf9b309))
+
 ## [1.14.0](https://github.com/wompland/wompland/compare/riverwomp-v1.13.0...riverwomp-v1.14.0) (2026-12-26)
 
 
