@@ -1,3 +1,6 @@
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import type { FilePath } from './file-path.ts';
 import { CONFIG_FILE, USUAL_OUTPUT } from './site-config.ts';
 import { WorkspaceFiles } from './workspace-files.ts';
@@ -6,17 +9,19 @@ import { WorkspaceFiles } from './workspace-files.ts';
 export interface Starter {
   name: string;
   repository: string;
-  /** A fixed one, so that a change of the starter cannot break new sites. */
-  commit: string;
+  /** New sites get the newest release of it. A release that could break them has the next one. */
+  major: number;
 }
 
 export const MDWEB: Starter = {
   name: '11ty-mdweb',
   repository: 'https://github.com/geekitycom/11ty-mdweb',
-  commit: 'f17e08992e4d8aaedfc550009410dd80ba96068a',
+  major: 1,
 };
 
 const SETTINGS = 'content/_data/site.json' as FilePath;
+/** What releases the starter itself. A site has no use for it. */
+const RELEASE_FILES = ['.github', 'CHANGELOG.md'];
 const CONFIG = {
   build: 'npm run build',
   output: USUAL_OUTPUT,
@@ -31,6 +36,7 @@ const CONFIG = {
 
 /** Tells SiteWomp how to build 11ty-mdweb, and tells 11ty-mdweb where the site is. */
 export async function configureStarter(root: string, address: string): Promise<void> {
+  for (const path of RELEASE_FILES) await rm(join(root, path), { recursive: true, force: true });
   const files = new WorkspaceFiles(root);
   await files.write(CONFIG_FILE as FilePath, asJson(CONFIG));
   const { text = '{}' } = await files.read(SETTINGS);

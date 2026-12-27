@@ -91,12 +91,12 @@ export class SiteGit {
   }
 
   /**
-   * Pushes the files of `starter` to an empty repository, as its first commit. They come back as those
-   * of any other repository do, so nothing is here before the repository has it. `configure` changes
-   * the files before that.
+   * Pushes the files of the newest release of `starter` to an empty repository, as its first commit.
+   * They come back as those of any other repository do, so nothing is here before the repository has
+   * it. `configure` changes the files before that.
    */
   async pushStarter(
-    { name, repository, commit }: Starter,
+    starter: Starter,
     ignored: string,
     configure: () => Promise<void>,
   ): Promise<void> {
@@ -104,15 +104,16 @@ export class SiteGit {
     if ((await this.hasFiles()) || (await this.#remoteBranch()) !== undefined) {
       throw new SiteProblem('The repository is not empty any more. Get its files instead.');
     }
-    await this.#git('fetch', '--no-tags', '--depth', '1', repository, commit).catch((cause) => {
+    const { name } = starter;
+    const version = await this.#fetchStarter(starter).catch((cause) => {
       log.error(`${name} could not be fetched`, cause);
       throw new SiteProblem(`SiteWomp could not get ${name}. Get the files to try again.`);
     });
-    await this.#git('read-tree', '--reset', '-u', commit);
+    await this.#git('read-tree', '--reset', '-u', 'FETCH_HEAD');
     await configure();
     await this.#stage(ignored);
     const files = await this.#read('write-tree');
-    const first = await this.#read('commit-tree', files, '-m', `Start from ${name}`);
+    const first = await this.#read('commit-tree', files, '-m', `Start from ${name} ${version}`);
     await this.#git('push', 'origin', `${first}:refs/heads/main`);
   }
 
@@ -170,6 +171,15 @@ export class SiteGit {
 
   async push(): Promise<void> {
     await this.#git('push', 'origin', `HEAD:refs/heads/${await this.#branch()}`);
+  }
+
+  /** Fetches the newest release of the starter, and gives its version. */
+  async #fetchStarter({ repository, major }: Starter): Promise<string> {
+    const tags = await this.#read('ls-remote', '--tags', '--refs', repository, `v${major}.*`);
+    const version = newestVersion(tags);
+    if (version === undefined) throw new Error(`${repository} has no release of version ${major}`);
+    await this.#git('fetch', '--no-tags', '--depth', '1', repository, `refs/tags/v${version}`);
+    return version;
   }
 
   /** The main branch of the remote. Undefined when nobody pushed to it yet. */
@@ -285,6 +295,13 @@ export class SiteGit {
 }
 
 const tracking = (branch: string) => `refs/remotes/origin/${branch}`;
+
+/** The newest version with a tag such as `v1.2.3`, of tags with one major version. Prereleases do not count. */
+function newestVersion(tags: string): string | undefined {
+  return [...tags.matchAll(/\trefs\/tags\/v(\d+\.(\d+)\.(\d+))$/gm)]
+    .toSorted((a, b) => Number(a[2]) - Number(b[2]) || Number(a[3]) - Number(b[3]))
+    .at(-1)?.[1];
+}
 
 /** The first of `existing` that is at the place of a new file, or of a folder that one needs. */
 function firstInTheWay(added: string[], existing: string[]): string | undefined {

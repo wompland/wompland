@@ -118,6 +118,12 @@ export class Laptop {
     git(this.#folder, 'push', '--quiet', 'origin', 'trunk');
   }
 
+  /** Tags the newest commit, and pushes that. */
+  tag(name: string): void {
+    git(this.#folder, 'tag', name);
+    git(this.#folder, 'push', '--quiet', 'origin', name);
+  }
+
   /** Deletes a file, and pushes that. */
   remove(path: string): void {
     git(this.#folder, 'rm', '--quiet', path);
@@ -151,7 +157,7 @@ export class Lab {
   publisher!: Publisher;
   schedule!: Schedule;
   /** What an empty repository starts from. A test sets it before it starts a site. */
-  readonly starter: Starter = { name: 'starter', repository: '', commit: '' };
+  readonly starter: Starter = { name: 'starter', repository: '', major: 1 };
   /** Answers for the rest of the web. */
   fetchPage: (address: string) => Promise<Response> = () => Promise.reject(new Error('offline'));
   #fetch!: ReturnType<typeof byHost>;
