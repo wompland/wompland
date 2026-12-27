@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.15.0](https://github.com/wompland/wompland/compare/riverwomp-v1.14.1...riverwomp-v1.15.0) (2026-12-27)
+
+
+### Features
+
+* **riverwomp:** play podcasts in the river, and date posts as their feed does ([a9716f2](https://github.com/wompland/wompland/commit/a9716f2c9aa7776de89358409df3a4ddcdc33ed1))
+* **riverwomp:** play podcasts in the river, and date posts as their feed does ([02f4c06](https://github.com/wompland/wompland/commit/02f4c06a6ecdc6f2effa0d064e9ecdf04b8dc913))
+
 ## [1.14.1](https://github.com/wompland/wompland/compare/riverwomp-v1.14.0...riverwomp-v1.14.1) (2026-12-27)
 
 
