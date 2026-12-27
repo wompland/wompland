@@ -1,5 +1,6 @@
 import type { ParsedFeed } from '../types.ts';
 import { ATOM_CONTENT_NODES, readAtom } from './atom.ts';
+import { withNamedReferences } from './html.ts';
 import { readJsonFeed } from './jsonfeed.ts';
 import { withoutNul } from './limits.ts';
 import { normalizeFeed, type RawFeed } from './normalize.ts';
@@ -42,11 +43,15 @@ function isJson(body: string, contentType: string): boolean {
 
 /**
  * Text fields come from a reading that leaves numeric references alone, because
- * `html.ts` decodes them. A body that has any is parsed again for its URLs.
+ * `html.ts` decodes them. A body that has any is parsed again for its URLs, and once more
+ * for its items' HTML, where `src=&#34;` has to be a quote before the markup is read. The
+ * other references stay for the HTML parser, which reads `&#146;` as an apostrophe.
  */
 function readXmlFeed(body: string): RawFeed {
   const feed = readXml(body, false);
-  return body.includes('&#') ? withUrlsOf(readXml(body, true), feed) : feed;
+  if (!body.includes('&#')) return feed;
+  const named = readXml(withNamedReferences(body), false);
+  return withHtmlOf(named, withUrlsOf(readXml(body, true), feed));
 }
 
 /** `feed` with the URLs of `decoded`, the same document read with its references decoded. */
@@ -59,6 +64,16 @@ function withUrlsOf(decoded: RawFeed, feed: RawFeed): RawFeed {
     undecoded: { link: item.link, enclosure: item.enclosure },
   }));
   return { ...feed, link, hub, self, cloud, items };
+}
+
+/** `feed` with the HTML of the items of `named`, the same document read with named references. */
+function withHtmlOf(named: RawFeed, feed: RawFeed): RawFeed {
+  const items = feed.items.map((item, index) => ({
+    ...item,
+    html: named.items[index]?.html,
+    texts: named.items[index]?.texts,
+  }));
+  return { ...feed, items };
 }
 
 function readXml(body: string, numericReferences: boolean): RawFeed {

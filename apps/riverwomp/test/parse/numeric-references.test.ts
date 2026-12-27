@@ -39,6 +39,27 @@ describe('numeric references in a feed', () => {
     expect(item(`<guid>&#49;</guid><link>${written}</link>`)?.link).toBe(link);
   });
 
+  it.each(['description', 'content:encoded'])('are decoded in the attributes of a %s', (name) => {
+    const markup = `&lt;img src=&#34;${BASE}a.jpg&#34; width=&#34;450&#34; alt=&#34;&#34;&gt;`;
+    const image = `<img src="${BASE}a.jpg" width="450" alt="" />`;
+    const xml = `<item><guid>1</guid><link>${BASE}post</link><${name}>${markup}</${name}></item>`;
+    expect(rss(xml).items[0]?.description).toBe(image);
+    expect(
+      parse(`<rdf:RDF><channel><title>A</title></channel>${xml}</rdf:RDF>`).items[0]?.description,
+    ).toBe(image);
+  });
+
+  it.each([
+    ['an old apostrophe', 'It&#146;s &#34;here&#34;', 'It’s "here"'],
+    ['no semicolon', 'caf&#233 au lait &#39;x&#39;', "café au lait 'x'"],
+    ['an escaped tag', '&#38;lt;b&#38;gt; &#34;', '&lt;b&gt; "'],
+    ['CDATA', '<![CDATA[&#60;b&#62; &#34;]]>&#34;', '&lt;b&gt; ""'],
+  ])('are read once, as HTML reads them, in a body with %s', (_, written, description) => {
+    expect(item(`<guid>1</guid><description>${written}</description>`)).toMatchObject({
+      description,
+    });
+  });
+
   it('are not decoded twice in titles and bodies', () => {
     const text = '&amp;amp;#39; &#8217;';
     expect(item(`<guid>1</guid><title>${text}</title><description>${text}</description>`)).toEqual(

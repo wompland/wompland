@@ -102,6 +102,17 @@ function decodeReferences(text: string): string {
   );
 }
 
+const MARKUP_REFERENCES: Record<string, string> = { ...ESCAPES, "'": '&apos;' };
+const CDATA_OR_REFERENCE = /<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|&(#x[0-9a-f]+|#\d+);/gi;
+
+/** XML with the numeric references to `&`, `<`, `>` and quotes as named ones. CDATA has none. */
+export function withNamedReferences(xml: string): string {
+  return xml.replace(CDATA_OR_REFERENCE, (match, entity: string | undefined) => {
+    const character = entity === undefined ? undefined : decodeEntity(entity);
+    return (character !== undefined && MARKUP_REFERENCES[character]) || match;
+  });
+}
+
 /** Only `&#38;` and its like decoded, once. */
 export function decodeNumericReferences(text: string): string {
   return text.replace(
