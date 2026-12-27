@@ -461,6 +461,35 @@ describe('swept items', () => {
     expect(store.items.forFeed(A, 5)).toEqual([]);
   });
 
+  it('come back rewritten, even in the minute they are published, and take later edits', () => {
+    const store = setup();
+    const post = (title: string, pubDate: string): ParsedFeed => ({
+      items: [{ guid: 'post', title, pubDate }],
+    });
+    store.feeds.recordFetched(A, post('First', T0), window(T0, '2026-10-01'));
+    sweepAt(store, T31, '2025-12-03');
+
+    const justBefore = '2026-12-02T23:59:55.000Z';
+    const next = window(T31, '2026-11-03');
+    expect(store.feeds.recordFetched(A, post('Second', justBefore), next)).toBe(1);
+    expect(store.feeds.recordFetched(A, post('Edited', justBefore), next)).toBe(1);
+    expect(store.items.forFeed(A, 5).map((item) => item.title)).toEqual(['Edited']);
+  });
+
+  it('take edits after they come back unchanged with a fresh date', () => {
+    const store = setup();
+    const post = (title: string, pubDate: string): ParsedFeed => ({
+      items: [{ guid: 'post', title, pubDate }],
+    });
+    store.feeds.recordFetched(A, post('Same', T0), window(T0, '2026-10-01'));
+    sweepAt(store, T31, '2025-12-03');
+
+    const next = window(T31, '2026-11-03');
+    store.feeds.recordFetched(A, post('Same', '2026-12-02T00:00:00.000Z'), next);
+    store.feeds.recordFetched(A, post('Edited', T31), next);
+    expect(store.items.forFeed(A, 5).map((item) => item.title)).toEqual(['Edited']);
+  });
+
   it('stay remembered while the feed keeps carrying them', () => {
     const store = setup();
     store.feeds.recordFetched(A, undated, window(T0, '2026-10-01'));

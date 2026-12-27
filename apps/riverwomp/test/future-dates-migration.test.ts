@@ -33,6 +33,7 @@ function storeWithDatesAhead(): void {
   const db = new DatabaseSync(path);
   db.exec(`UPDATE items SET pub_date = '${AHEAD}' WHERE guid = 'ahead'`);
   db.exec(`UPDATE feeds SET pub_date = '${AHEAD}', when_updated = '${AHEAD}'`);
+  db.exec('ALTER TABLE swept_items DROP COLUMN content_hash');
   db.exec(`DELETE FROM schema_migrations WHERE version = ${REPAIR}`);
   db.close();
 }

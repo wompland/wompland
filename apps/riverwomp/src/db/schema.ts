@@ -525,5 +525,9 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE items SET pub_date = when_received WHERE pub_date > when_received;
   UPDATE feeds SET pub_date = min(pub_date, when_checked),
     when_updated = min(when_updated, when_checked) WHERE when_checked IS NOT NULL;
+
+  -- What a swept item was, to tell whether one with a new date is the same. NULL on the ones
+  -- swept before this, which had no date.
+  ALTER TABLE swept_items ADD COLUMN content_hash TEXT;
   `,
 ];
