@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.15.1](https://github.com/wompland/wompland/compare/riverwomp-v1.15.0...riverwomp-v1.15.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **riverwomp:** keep posts dated ahead from staying on top ([0c622fc](https://github.com/wompland/wompland/commit/0c622fc01eda69674bbd76d81363062f044a62cb))
+* **riverwomp:** keep posts dated ahead from staying on top ([687ce08](https://github.com/wompland/wompland/commit/687ce08b5831f9a848f2667aeaf9b5651401c095))
+* **riverwomp:** let a rewritten post come back after the sweep ([4ef63ce](https://github.com/wompland/wompland/commit/4ef63ce30f3fdafbdd09ce359fc2979966293a4c))
+
 ## [1.15.0](https://github.com/wompland/wompland/compare/riverwomp-v1.14.1...riverwomp-v1.15.0) (2026-12-27)
 
 
