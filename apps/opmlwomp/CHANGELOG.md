@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.1](https://github.com/wompland/wompland/compare/opmlwomp-v1.9.0...opmlwomp-v1.9.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **opmlwomp:** say when a site refuses the connection ([52e29b1](https://github.com/wompland/wompland/commit/52e29b194d694a8d0bc96f9a50902426338e4b21))
+* **opmlwomp:** say when a site refuses the connection ([13a210d](https://github.com/wompland/wompland/commit/13a210d6582aa4db8523fa20b41ed9c2f8727fb7))
+
 ## [1.9.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.8.0...opmlwomp-v1.9.0) (2026-12-23)
 
 
