@@ -2,8 +2,9 @@ import type { SyncedPost } from '@wompland/domain';
 import { log } from '@wompland/telemetry';
 
 import { renderItem } from '../render/item-body.ts';
+import { DAY, earlier, MINUTE } from '../time.ts';
 import type { IsoDate, ItemRecord, ParsedItem } from '../types.ts';
-import type { Database, Row } from './database.ts';
+import { nullableString, type Database, type Row } from './database.ts';
 import { feedWindow, listWindow, selectFeedLandItems } from './feedland-items.ts';
 import {
   contentHash,
@@ -26,6 +27,19 @@ export interface ItemWindow {
   now: IsoDate;
   /** Items published before this are skipped, so the TTL sweep and the next poll agree. */
   oldestAllowed: IsoDate;
+}
+
+/**
+ * True when an item the sweep removed was published again since. Its date must be past the
+ * first day of the TTL: an item dated ahead, which `parseDate` allows for a day, is swept by
+ * when River first saw it and so before its own date expires. Some feeds date every item at the
+ * time of the fetch, so an item dated in the last minute must also differ from the swept one.
+ */
+function isPublishedAgain(item: ParsedItem, sweptHash: string | null, window: ItemWindow): boolean {
+  if (item.pubDate === undefined) return false;
+  const published = Date.parse(item.pubDate);
+  if (published < Date.parse(window.oldestAllowed) + DAY) return false;
+  return published < Date.parse(window.now) - MINUTE || contentHash(item) !== sweptHash;
 }
 
 /**
@@ -55,18 +69,17 @@ export class ItemRepository {
 
   /**
    * Inserts new items and updates changed ones, and counts each kind.
-   * Items past the TTL are skipped, and so are undated items the sweep already
-   * removed. A dated item is judged by its date, so a republished post comes back.
+   * No item is dated later than when River first saw it, or it would stay on top of the
+   * river. Items past the TTL are skipped, and so are ones the sweep already removed, unless
+   * they were published again.
    */
   upsertAll(feedUrl: string, items: ParsedItem[], window: ItemWindow): UpsertCounts {
     const counts = { added: 0, updated: 0 };
     for (const item of items) {
       if (item.pubDate !== undefined) this.dateUndated(feedUrl, item.guid, item.pubDate);
-      const stored = { ...item, pubDate: item.pubDate ?? window.now };
+      const stored = { ...item, pubDate: earlier(item.pubDate ?? window.now, window.now) };
       if (stored.pubDate < window.oldestAllowed) continue;
-      if (item.pubDate === undefined && this.wasSwept(feedUrl, item.guid, window.now)) {
-        continue;
-      }
+      if (this.isSwept(feedUrl, item, window)) continue;
       const outcome = this.upsert(feedUrl, stored, window.now);
       if (outcome !== 'unchanged') counts[outcome]++;
     }
@@ -74,13 +87,13 @@ export class ItemRepository {
   }
 
   /**
-   * Gives an item stored without a date, whose date is then when River first saw it, the one
-   * the feed has for it now. The sweep takes it when that is past the TTL.
+   * Gives an item that has the time River first saw it for a date the one the feed has for it
+   * now, when that is earlier. The sweep takes it when that is past the TTL.
    */
   private dateUndated(feedUrl: string, guid: string, pubDate: IsoDate): void {
     this.db.run(
       `UPDATE items SET pub_date = ?1
-       WHERE feed_url = ?2 AND guid = ?3 AND pub_date = when_received AND pub_date <> ?1`,
+       WHERE feed_url = ?2 AND guid = ?3 AND pub_date = when_received AND pub_date > ?1`,
       pubDate,
       feedUrl,
       guid,
@@ -113,14 +126,16 @@ export class ItemRepository {
   }
 
   /**
-   * Deletes expired items. Undated ones, whose stored date is when River first saw
-   * them, are remembered so the next poll does not take them for new posts.
+   * Deletes expired items. Ones dated when River first saw them, or in the minute before,
+   * are remembered, so the next poll does not take them for new posts.
    */
   deletePublishedBefore(cutoff: IsoDate, now: IsoDate): number {
     this.db.run(
-      `INSERT INTO swept_items (feed_url, guid, seen_at)
-       SELECT feed_url, guid, ? FROM items WHERE pub_date < ? AND pub_date = when_received
-       ON CONFLICT (feed_url, guid) DO UPDATE SET seen_at = excluded.seen_at`,
+      `INSERT INTO swept_items (feed_url, guid, seen_at, content_hash)
+       SELECT feed_url, guid, ?, content_hash FROM items WHERE pub_date < ?
+         AND pub_date >= strftime('%Y-%m-%dT%H:%M:%fZ', when_received, '-1 minute')
+       ON CONFLICT (feed_url, guid) DO UPDATE
+         SET seen_at = excluded.seen_at, content_hash = excluded.content_hash`,
       now,
       cutoff,
     );
@@ -152,15 +167,28 @@ export class ItemRepository {
     return this.db.run('DELETE FROM swept_items WHERE seen_at < ?', cutoff);
   }
 
-  /** True when the sweep removed this guid. Notes that the feed still carries it. */
-  private wasSwept(feedUrl: string, guid: string, now: IsoDate): boolean {
-    const touched = this.db.run(
-      'UPDATE swept_items SET seen_at = ? WHERE feed_url = ? AND guid = ?',
-      now,
+  /**
+   * True when the sweep removed this item, and notes that the feed still carries it. Forgets
+   * one that was published again, since it is stored from then on.
+   */
+  private isSwept(feedUrl: string, item: ParsedItem, window: ItemWindow): boolean {
+    const swept = this.db.get(
+      'SELECT content_hash FROM swept_items WHERE feed_url = ? AND guid = ?',
       feedUrl,
-      guid,
+      item.guid,
     );
-    return touched > 0;
+    if (swept === undefined) return false;
+    if (isPublishedAgain(item, nullableString(swept.content_hash), window)) {
+      this.db.run('DELETE FROM swept_items WHERE feed_url = ? AND guid = ?', feedUrl, item.guid);
+      return false;
+    }
+    this.db.run(
+      'UPDATE swept_items SET seen_at = ? WHERE feed_url = ? AND guid = ?',
+      window.now,
+      feedUrl,
+      item.guid,
+    );
+    return true;
   }
 
   /**

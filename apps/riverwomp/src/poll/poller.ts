@@ -14,7 +14,7 @@ const DUE_BATCH_PER_SLOT = 4;
 const NOTIFY_COOLDOWN_MS = MINUTE;
 /** A womp that says a list changed is trusted, but one import can change a list hundreds of times. */
 const NOTICE_COOLDOWN_MS = 5_000;
-/** A swept guid is forgotten once its feed has stopped carrying it for this long. */
+/** A swept guid is forgotten once this long has passed since a fetch last skipped it. */
 const TOMBSTONE_RETENTION_MS = 365 * DAY;
 /** A womp that copies posts and was away for longer reads them all again. */
 const REMOVAL_RETENTION_MS = 30 * DAY;

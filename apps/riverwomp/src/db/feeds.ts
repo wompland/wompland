@@ -1,3 +1,4 @@
+import { earlier } from '../time.ts';
 import type { FeedPush, FeedRecord, IsoDate, ParsedFeed } from '../types.ts';
 import { nullableString, type Database, type Row } from './database.ts';
 import type { ItemRepository, ItemWindow } from './items.ts';
@@ -213,7 +214,7 @@ export class FeedRepository {
       feed.title ?? '',
       feed.link ?? '',
       feed.description ?? null,
-      feed.pubDate ?? null,
+      feed.pubDate ? earlier(feed.pubDate, meta.now) : null,
       meta.now,
       meta.nextCheckAt,
       meta.etag ?? null,
@@ -229,16 +230,18 @@ export class FeedRepository {
  * since item dates can lag: some feeds date posts at midnight. A feed's first fetch
  * finds every item new, so it uses its newest dated item instead, older than the TTL
  * or not, and a quiet blog keeps its place in the blogroll. New undated items count as now.
+ * Later fetches do not go by item dates: some feeds date every item at the time of the fetch.
  */
 function lastPosted(
   feed: ParsedFeed,
   fetch: { added: number; firstFetch: boolean; now: IsoDate },
 ): IsoDate | undefined {
+  if (!fetch.firstFetch) return fetch.added > 0 ? fetch.now : undefined;
   const dates = feed.items.map((item) => item.pubDate).filter((d) => d !== undefined);
-  const newest = dates.sort().at(-1);
   const undated = dates.length < feed.items.length;
-  const postedNow = fetch.added > 0 && (!fetch.firstFetch || undated);
-  return postedNow ? fetch.now : newest;
+  const newest = dates.sort().at(-1);
+  if (fetch.added > 0 && undated) return fetch.now;
+  return newest && earlier(newest, fetch.now);
 }
 
 /** Before the first successful fetch, the OPML outline's values stand in. */
