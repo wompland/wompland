@@ -41,21 +41,24 @@ function isJson(body: string, contentType: string): boolean {
 }
 
 /**
- * Text fields come from a reading that leaves numeric references alone, because
- * `html.ts` decodes them. A body that has any is parsed again for its URLs.
+ * Titles and other plain text come from a reading that leaves numeric references alone,
+ * because `html.ts` decodes them. A body that has any is parsed again for its URLs and its
+ * items' HTML, where `src=&#34;` has to be a quote before the markup is read.
  */
 function readXmlFeed(body: string): RawFeed {
   const feed = readXml(body, false);
-  return body.includes('&#') ? withUrlsOf(readXml(body, true), feed) : feed;
+  return body.includes('&#') ? withUrlsAndHtmlOf(readXml(body, true), feed) : feed;
 }
 
-/** `feed` with the URLs of `decoded`, the same document read with its references decoded. */
-function withUrlsOf(decoded: RawFeed, feed: RawFeed): RawFeed {
+/** `feed` with the URLs and HTML of `decoded`, the same document read with its references decoded. */
+function withUrlsAndHtmlOf(decoded: RawFeed, feed: RawFeed): RawFeed {
   const { link, hub, self, cloud } = decoded;
   const items = feed.items.map((item, index) => ({
     ...item,
     link: decoded.items[index]?.link,
     enclosure: decoded.items[index]?.enclosure,
+    html: decoded.items[index]?.html,
+    texts: decoded.items[index]?.texts,
     undecoded: { link: item.link, enclosure: item.enclosure },
   }));
   return { ...feed, link, hub, self, cloud, items };

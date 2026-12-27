@@ -39,6 +39,16 @@ describe('numeric references in a feed', () => {
     expect(item(`<guid>&#49;</guid><link>${written}</link>`)?.link).toBe(link);
   });
 
+  it.each(['description', 'content:encoded'])('are decoded in the attributes of a %s', (name) => {
+    const markup = `&lt;img src=&#34;${BASE}a.jpg&#34; width=&#34;450&#34; alt=&#34;&#34;&gt;`;
+    const image = `<img src="${BASE}a.jpg" width="450" alt="" />`;
+    const xml = `<item><guid>1</guid><link>${BASE}post</link><${name}>${markup}</${name}></item>`;
+    expect(rss(xml).items[0]?.description).toBe(image);
+    expect(
+      parse(`<rdf:RDF><channel><title>A</title></channel>${xml}</rdf:RDF>`).items[0]?.description,
+    ).toBe(image);
+  });
+
   it('are not decoded twice in titles and bodies', () => {
     const text = '&amp;amp;#39; &#8217;';
     expect(item(`<guid>1</guid><title>${text}</title><description>${text}</description>`)).toEqual(

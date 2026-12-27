@@ -509,4 +509,10 @@ export const MIGRATIONS: readonly string[] = [
     UPDATE items SET content = NULL WHERE id = NEW.id;
   END;
   `,
+  `
+  -- The parser once left numeric references such as &#34; in the HTML of posts, which broke
+  -- their pictures and links. Every feed's next check reads all of it, which repairs the posts
+  -- still in the feed.
+  UPDATE feeds SET etag = NULL, last_modified = NULL;
+  `,
 ];
