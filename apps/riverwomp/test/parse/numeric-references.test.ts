@@ -49,6 +49,17 @@ describe('numeric references in a feed', () => {
     ).toBe(image);
   });
 
+  it.each([
+    ['an old apostrophe', 'It&#146;s &#34;here&#34;', 'It’s "here"'],
+    ['no semicolon', 'caf&#233 au lait &#39;x&#39;', "café au lait 'x'"],
+    ['an escaped tag', '&#38;lt;b&#38;gt; &#34;', '&lt;b&gt; "'],
+    ['CDATA', '<![CDATA[&#60;b&#62; &#34;]]>&#34;', '&lt;b&gt; ""'],
+  ])('are read once, as HTML reads them, in a body with %s', (_, written, description) => {
+    expect(item(`<guid>1</guid><description>${written}</description>`)).toMatchObject({
+      description,
+    });
+  });
+
   it('are not decoded twice in titles and bodies', () => {
     const text = '&amp;amp;#39; &#8217;';
     expect(item(`<guid>1</guid><title>${text}</title><description>${text}</description>`)).toEqual(
