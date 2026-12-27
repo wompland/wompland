@@ -363,7 +363,9 @@ site belongs to an AuthWomp account id, and another person's site answers 404.
 - **Add a site:** a repository address and a name. The page then shows the deploy key and where on
   GitHub to add it. A site that was never live can be removed.
 - **An empty repository:** SiteWomp offers to start with
-  [11ty-mdweb](https://github.com/geekitycom/11ty-mdweb), at a fixed commit. It adds `wompland.json`,
+  [11ty-mdweb](https://github.com/geekitycom/11ty-mdweb), at the newest release of the major version in
+  `src/starter.ts`. A release that breaks what SiteWomp knows about it has to be a new major version. SiteWomp
+  leaves out `.github` and `CHANGELOG.md`, which are only for releases of the starter. It adds `wompland.json`,
   writes the `womp.land` address of the site into `content/_data/site.json`, and pushes that as the first
   commit. Then it gets the files as it does for any other site. So nothing is live before the repository
   has it, and a deploy key without write access shows at once.

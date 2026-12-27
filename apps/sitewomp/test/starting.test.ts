@@ -16,8 +16,19 @@ before(async () => {
   lab = await Lab.start();
   const { 'wompland.json': _, ...files } = SITE_FILES;
   const settings = JSON.stringify({ title: 'Starter', url: 'https://old.example' });
-  const starter = new Laptop(join(lab.root, 'starter'), { ...files, [SETTINGS]: settings });
-  Object.assign(lab.starter, { repository: starter.remote, commit: starter.log('%H')[0] });
+  const starter = new Laptop(join(lab.root, 'starter'), { 'page.txt': 'old\n' });
+  starter.tag('v1.9.0');
+  starter.push({
+    ...files,
+    [SETTINGS]: settings,
+    'CHANGELOG.md': 'Of the starter\n',
+    '.github/workflows/ci.yml': 'name: ci\n',
+  });
+  starter.tag('v1.10.0');
+  // None of these is for new sites.
+  starter.push({ 'page.txt': 'not released\n' });
+  for (const tag of ['v1.11.0-beta.1', 'v2.0.0', 'v10.0.0']) starter.tag(tag);
+  Object.assign(lab.starter, { repository: starter.remote });
 });
 after(() => lab.stop());
 
@@ -72,12 +83,31 @@ describe('a site with an empty repository', () => {
 
   it('gets one commit, which knows how to build and where the site is', async () => {
     await start();
-    assert.equal(git(remote, 'log', '--format=%s', 'main').trim(), 'Start from starter');
+    assert.equal(git(remote, 'log', '--format=%s', 'main').trim(), 'Start from starter 1.10.0');
     assert.match(git(remote, 'show', 'main:wompland.json'), /"build": "npm run build"/);
     assert.deepEqual(JSON.parse(git(remote, 'show', `main:${SETTINGS}`)), {
       title: 'Starter',
       url: `https://${name}.sites.example`,
     });
+  });
+
+  it('does not get the files that release the starter', async () => {
+    await start();
+    const files = git(remote, 'ls-tree', '-r', '--name-only', 'main').split('\n');
+    assert.deepEqual(
+      files.filter((file) => file.startsWith('.github') || file === 'CHANGELOG.md'),
+      [],
+    );
+  });
+
+  it('says so when the starter has no release, and can start later', async () => {
+    lab.starter.major = 3;
+    await start();
+    assert.match(lab.site(name).syncProblem ?? '', /could not get starter/);
+    lab.starter.major = 1;
+    await update();
+    await start();
+    assert.equal(await visit(), 'one\ntwo\nthree\n');
   });
 
   it('starts once', async () => {
