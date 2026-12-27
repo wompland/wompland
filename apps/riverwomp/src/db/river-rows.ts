@@ -12,7 +12,7 @@ export interface RiverRow {
   id: number;
   feedUrl: string;
   whenReceived: IsoDate;
-  whenUpdated: IsoDate;
+  pubDate: IsoDate;
   title?: string;
   link?: string;
   enclosure?: Enclosure;
@@ -21,7 +21,7 @@ export interface RiverRow {
   body?: string;
 }
 
-const RIVER_SQL = `SELECT i.id, i.feed_url, i.when_received, i.when_updated, i.link,
+const RIVER_SQL = `SELECT i.id, i.feed_url, i.when_received, i.pub_date, i.link,
     i.enclosure_json, substr(i.title, 1, ?1) AS title,
     substr(i.description, 1, ?1) AS preview,
     i.body_html AS body
@@ -50,7 +50,7 @@ function toRiverRow(r: Row): RiverRow {
     id: r.id as number,
     feedUrl: r.feed_url as string,
     whenReceived: r.when_received as string,
-    whenUpdated: r.when_updated as string,
+    pubDate: r.pub_date as string,
     preview: (r.preview as string | null) ?? '',
   };
   if (r.title !== null) row.title = r.title as string;

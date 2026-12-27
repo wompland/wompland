@@ -4,7 +4,7 @@
  *
  *   div.divRiverSection[data-feedurl]
  *     div.divSectionHeader
- *       span.spFeedPubDate             the feed's pubDate
+ *       span.spFeedPubDate             the feed's pubDate, or else its newest post's here
  *       span.spFeedTitle               favicon and the feed's title, linked
  *     div.divRiverItem …
  */
@@ -25,7 +25,6 @@ export class RiverSectionView {
   #pubDate;
   #date = el('span', {
     className: 'spFeedPubDate',
-    attrs: { title: 'The feed’s pubDate' },
   });
 
   /**
@@ -33,7 +32,9 @@ export class RiverSectionView {
    * @param {Date} now
    */
   constructor(section, now) {
-    this.#pubDate = section.feed.pubDate;
+    const { pubDate } = section.feed;
+    this.#pubDate = pubDate ?? section.items[0]?.pubDate ?? null;
+    this.#date.title = pubDate ? 'The feed’s pubDate' : 'The newest post’s pubDate';
     this.items = section.items.map((item) => new RiverItemView(item, now));
     const header = el('div', { className: 'divSectionHeader' }, this.#date, feedTitle(section));
     this.element = el(

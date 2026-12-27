@@ -21,6 +21,13 @@ describe('numeric references in a feed', () => {
     expect(feed.items[0]).toMatchObject({ link: DECODED, enclosure: { url: DECODED } });
   });
 
+  it('are decoded in the dates of a channel and an item', () => {
+    const date = '<pubDate>Sun, 01 Nov 2026 00:00:13 &#43;0100</pubDate>';
+    const pubDate = '2026-10-31T23:00:13.000Z';
+    const feed = rss(`${date}<item><guid>1</guid>${date}</item>`);
+    expect(feed).toMatchObject({ pubDate, items: [{ pubDate }] });
+  });
+
   it('are decoded in the links of an Atom entry', () => {
     const entry = `<entry><id>1</id><link href="${BASE}?p=1&#x26;q=2"/></entry>`;
     expect(parse(`<feed>${entry}</feed>`).items[0]?.link).toBe(DECODED);

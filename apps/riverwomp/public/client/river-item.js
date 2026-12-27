@@ -1,11 +1,13 @@
 // @ts-check
 /**
  * One river item in riverviewer.js's markup: the body the server built, an image
- * enclosure under it, and a footer with the item's time and any other enclosure.
+ * enclosure under it, a player for an audio enclosure, and a footer with the item's
+ * time and a link to any enclosure but an image.
  *
  *   div.divRiverItem[data-id]
  *     div.divRiverItemBody            the body, then div.divRiverItemImageEnclosure
  *     button.river-more               opens a body the height cap cuts off
+ *     audio.river-audio               plays an audio enclosure
  *     div.divRiverItemFooter
  *       span.spRiverItemPermalink     a link to the item, its text the time
  *       span.spEnclosureButton        a link to the enclosure
@@ -44,6 +46,7 @@ export class RiverItemView {
       { className: 'divRiverItem', attrs: { 'data-id': item.id } },
       body,
       more,
+      ...(item.audioUrl ? [audioPlayer(item.audioUrl)] : []),
       this.#footer(),
     );
     this.tick(now);
@@ -51,7 +54,7 @@ export class RiverItemView {
 
   /** @param {Date} now */
   tick(now) {
-    const when = this.#item.whenUpdated;
+    const when = this.#item.pubDate;
     if (!this.#when || !when) return;
     const text = longRelativeTime(when, now);
     setText(this.#when, text);
@@ -60,7 +63,7 @@ export class RiverItemView {
 
   #footer() {
     const footer = el('div', { className: 'divRiverItemFooter' });
-    if (this.#item.whenUpdated) footer.append(this.#permalink());
+    if (this.#item.pubDate) footer.append(this.#permalink());
     if (this.#item.enclosureUrl) footer.append(enclosureButton(this.#item.enclosureUrl));
     return footer;
   }
@@ -110,6 +113,18 @@ function imageEnclosure(url) {
   const image = el('img', { attrs: { src: url, alt: '', loading: 'lazy' } });
   const frame = el('div', { className: 'divInlineImage' }, image);
   return el('div', { className: 'divRiverItemImageEnclosure' }, frame);
+}
+
+/**
+ * A river can hold hundreds of episodes, so none loads before someone plays it.
+ *
+ * @param {string} url
+ */
+function audioPlayer(url) {
+  return el('audio', {
+    className: 'river-audio',
+    attrs: { src: url, controls: '', preload: 'none', 'aria-label': 'Audio of this post' },
+  });
 }
 
 /** @param {string} url */

@@ -106,6 +106,10 @@ A river shows its list's newest posts, however old they are, up to
 Posts are deleted `ITEM_TTL_DAYS` (30) after they were published, so a river
 never reaches further back than that.
 
+Under each post is when it was published, as its feed says. A post without a date gets the time
+River first saw it, until its feed has a date for it. A post with an audio file has a player,
+which loads nothing before someone plays it.
+
 A visitor can pick one of the list's **folders** and see the newest posts from
 its feeds alone. The limit applies to those posts, so a quiet folder shows ones
 that the whole river has no room for.
