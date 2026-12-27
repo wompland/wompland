@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.0](https://github.com/wompland/wompland/compare/sitewomp-v1.6.0...sitewomp-v1.7.0) (2026-12-27)
+
+
+### Features
+
+* **sitewomp:** start new sites from the newest 1.x release of 11ty-mdweb ([dc98284](https://github.com/wompland/wompland/commit/dc98284569573cd057dd5d9313727ed182c68b29))
+* **sitewomp:** start new sites from the newest 1.x release of 11ty-mdweb ([fe78337](https://github.com/wompland/wompland/commit/fe7833746c9e1a432f20aa3c6553270513d128c9))
+
 ## [1.6.0](https://github.com/wompland/wompland/compare/sitewomp-v1.5.1...sitewomp-v1.6.0) (2026-12-26)
 
 
