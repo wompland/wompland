@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.18.0](https://github.com/wompland/wompland/compare/authwomp-v1.17.0...authwomp-v1.18.0) (2026-12-29)
+
+
+### Features
+
+* **authwomp:** let an app email someone who is away ([ea1a0ff](https://github.com/wompland/wompland/commit/ea1a0ffddbd3cbc06e801b653bb672b0b5a517be))
+* **authwomp:** let an app email someone who is away ([ff782b2](https://github.com/wompland/wompland/commit/ff782b2ead567c078dacb06ecef84376e1b0a1d4))
+
 ## [1.17.0](https://github.com/wompland/wompland/compare/authwomp-v1.16.0...authwomp-v1.17.0) (2026-12-25)
 
 
