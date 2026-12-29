@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.9.0](https://github.com/wompland/wompland/compare/sitewomp-v1.8.0...sitewomp-v1.9.0) (2026-12-29)
+
+
+### Features
+
+* **sitewomp:** email the owner when a webmention waits for them ([ed8acbd](https://github.com/wompland/wompland/commit/ed8acbd960a1e42cdd45023b367b352504319030))
+* **sitewomp:** email the owner when a webmention waits for them ([ab76c4e](https://github.com/wompland/wompland/commit/ab76c4e882953e0618ad55f816f2671e85e9bdb5))
+
+
+### Bug Fixes
+
+* **sitewomp:** start also when git removes its own lock meanwhile ([b0fbc94](https://github.com/wompland/wompland/commit/b0fbc94fb7626137082aaec745fdcb9c32361699))
+
 ## [1.8.0](https://github.com/wompland/wompland/compare/sitewomp-v1.7.0...sitewomp-v1.8.0) (2026-12-29)
 
 

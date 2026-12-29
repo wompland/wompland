@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.0](https://github.com/wompland/wompland/compare/domain-v1.8.0...domain-v1.9.0) (2026-12-29)
+
+
+### Features
+
+* **authwomp:** let an app email someone who is away ([ea1a0ff](https://github.com/wompland/wompland/commit/ea1a0ffddbd3cbc06e801b653bb672b0b5a517be))
+* **domain:** add the scope for emailing people through AuthWomp ([c22c34b](https://github.com/wompland/wompland/commit/c22c34bcc4968fc59aeeeef4415551e35bf086a9))
+
 ## [1.8.0](https://github.com/wompland/wompland/compare/domain-v1.7.0...domain-v1.8.0) (2026-12-24)
 
 
