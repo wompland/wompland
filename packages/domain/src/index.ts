@@ -375,7 +375,11 @@ export type PersonScope =
   | 'sitewomp.sites.write';
 
 /** What a womp may do at another one as itself, which is never enough to read a person's data. */
-export type AppScope = 'opmlwomp.shared-lists.read' | 'riverwomp.lists.notify';
+export type AppScope =
+  | 'opmlwomp.shared-lists.read'
+  | 'riverwomp.lists.notify'
+  /** AuthWomp itself accepts this one. */
+  | 'authwomp.people.email';
 
 /** One thing a token allows at one destination. */
 export type WompScope = PersonScope | AppScope;
