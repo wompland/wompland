@@ -1,10 +1,11 @@
-import type { OidcEnv } from '@wompland/oidc-client';
+import type { OidcClient, OidcEnv } from '@wompland/oidc-client';
 import { Hono } from 'hono';
 
 import type { Config } from '../config.ts';
 import { BuildIsRunning } from '../content/content-files.ts';
 import { settingAt } from '../content/site-settings.ts';
 import type { Sites } from '../db/sites.ts';
+import type { WebmentionNews } from '../db/webmention-news.ts';
 import type { Site } from '../site.ts';
 import { webmentionsPath } from '../ui/admin.ts';
 import { publishingPage, unreadablePage } from '../ui/collection.ts';
@@ -29,6 +30,8 @@ export interface WebmentionRoutesDeps extends SiteContentDeps {
   sites: Sites;
   comments: CommentFiles;
   moderation: Moderation;
+  news: WebmentionNews;
+  signIn: Pick<OidcClient, 'connectsWomps'>;
   config: Pick<Config, 'signIn'>;
 }
 
@@ -41,7 +44,7 @@ type Handler = (c: PersonContext, asked: Asked) => Response | Promise<Response>;
 
 /** Where a person decides which webmentions show on their site. */
 export function webmentionRoutes(deps: WebmentionRoutesDeps): Hono<OidcEnv> {
-  const { sites, inbox, comments, moderation, config } = deps;
+  const { sites, inbox, comments, moderation, news, signIn, config } = deps;
   const page = pageSender(config.signIn.issuer);
   const withSite = siteFinder(sites);
   const contentOf = siteContentReader(deps);
@@ -78,6 +81,7 @@ export function webmentionRoutes(deps: WebmentionRoutesDeps): Hono<OidcEnv> {
       endpoint: moderation.endpointOf(site),
       namedEndpoint: settingAt(settings, ENDPOINT_SETTING),
       blockedDomains: inbox.blockedDomains(site.name),
+      mail: signIn.connectsWomps ? news.stateOf(site.name) : undefined,
     });
     return page(c, body, problem === undefined ? 200 : 409);
   };
@@ -109,6 +113,14 @@ export function webmentionRoutes(deps: WebmentionRoutesDeps): Hono<OidcEnv> {
   routes.post(
     '/stop',
     doing((_, { site, settingsFile }) => moderation.stop(site, settingsFile, authorOf(site))),
+  );
+  routes.post(
+    '/mail-on',
+    doing((_, { site }) => news.turnOn(site.name)),
+  );
+  routes.post(
+    '/mail-off',
+    doing((_, { site }) => news.turnOff(site.name)),
   );
   routes.post(
     '/unblock',

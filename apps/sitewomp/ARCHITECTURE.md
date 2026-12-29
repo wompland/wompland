@@ -526,6 +526,12 @@ because the pages name it from there.
 - **Anyone can send them, so there are limits.** A site has up to 100 new ones in line, 10 of them from one host,
   and 500 that wait for the person. SiteWomp looks at those of a site one after the other. It tries a source that it
   cannot read three more times, over about seven hours.
+- **The owner can get an email** when one waits for them. They turn it on for each site, and what waits then is not in
+  an email. AuthWomp sends it from a template that an admin wrote, so SiteWomp has no key for mail and never sees an
+  address. It comes within about a minute, and then at most once an hour with everything since. It is about what SiteWomp
+  has checked, never about what was only sent. The link in it leads to the page, because a link that approves by itself
+  would also do that for a mail scanner. When AuthWomp does not send it, the page says so, and SiteWomp tries again an
+  hour later.
 - **The file format is that of Geekity CMS,** with the same names and ids, so a site can move between the two.
 
 Someone who sends one for a page without comments, such as a list of posts, also hears 202. SiteWomp finds that out later and forgets it.

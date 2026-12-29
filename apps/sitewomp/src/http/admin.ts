@@ -24,7 +24,10 @@ const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 /** The part of the sign-in client the admin uses. */
-export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'requireAgentToken' | 'signedIn'>;
+export type SignIn = Pick<
+  OidcClient,
+  'routes' | 'requireUser' | 'requireAgentToken' | 'signedIn' | 'connectsWomps'
+>;
 
 export interface AdminDeps
   extends SiteRoutesDeps, MediaRoutesDeps, WebmentionRoutesDeps, AgentDeps {

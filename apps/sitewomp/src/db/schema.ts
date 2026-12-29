@@ -75,4 +75,12 @@ export const MIGRATIONS = [
     PRIMARY KEY (site, domain)
   ) STRICT;
   `,
+  `
+  -- Whether the owner gets emails about what waits, and from when the next one may go.
+  ALTER TABLE webmention_sites ADD COLUMN is_mailed INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE webmention_sites ADD COLUMN mail_due_at INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE webmention_sites ADD COLUMN mail_problem TEXT;
+  -- What it said when the owner last heard of it.
+  ALTER TABLE webmentions ADD COLUMN told_version TEXT;
+  `,
 ];
