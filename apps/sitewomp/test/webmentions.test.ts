@@ -101,7 +101,9 @@ describe('a webmention', () => {
         url: GRACE,
       },
     ]);
-    await until('it is in the repository', () => laptop.log('%an').includes('ada Lovelace'));
+    await until('it is in the repository', () =>
+      laptop.log('%an %s').some((commit) => /^ada Lovelace .*comments/.test(commit)),
+    );
     assert.match(laptop.read(FILE), /Well said/);
   });
 
