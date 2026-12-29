@@ -323,8 +323,8 @@ const photoRow = ({ url, alt }: Photo) =>
         class="input w-full"
         name="photo-alt"
         value="${alt}"
-        aria-label="What the picture shows"
-        placeholder="What it shows, for people who cannot see it"
+        aria-label="Alt text"
+        placeholder="Alt text, for people who cannot see it"
       />
     </div>
     <button class="btn btn-ghost btn-sm" type="button" data-remove-row hidden>Remove</button>
@@ -457,22 +457,20 @@ function datalists(known: Record<string, string[]>): Html {
 }
 
 function deletion({ collection }: ShownEntry, path: string, version: string): Html {
-  const hasTrash = collection.type !== 'custom';
-  return disclosure(
-    {
-      title: hasTrash ? 'Move to the trash' : 'Delete this entry',
-      isQuiet: true,
-      style: 'mt-10 max-w-md',
-    },
-    html`<form method="post" action="${path}/delete">
+  const form = (label: string, hint: string) =>
+    html`<form class="flex flex-wrap items-center gap-3" method="post" action="${path}/delete">
       <input type="hidden" name="version" value="${version}" />
-      <p class="text-small mb-3">
-        Its page goes away.
-        ${hasTrash ? 'You can restore it.' : 'The repository keeps what was live.'}
-      </p>
-      <button class="btn btn-sm btn-outline border-base-content" type="submit">
-        ${hasTrash ? 'Move to the trash' : 'Delete entry'}
-      </button>
-    </form>`,
+      <button class="btn btn-sm btn-outline border-base-content" type="submit">${label}</button>
+      <p class="text-small text-(--muted)">${hint}</p>
+    </form>`;
+  // Only what a person cannot take back here is worth a second click.
+  if (collection.type !== 'custom') {
+    return html`<div class="mt-10">
+      ${form('Move to the trash', 'Its page goes away. You can restore it.')}
+    </div>`;
+  }
+  return disclosure(
+    { title: 'Delete this entry', isQuiet: true, style: 'mt-10 max-w-md' },
+    form('Delete entry', 'Its page goes away. The repository keeps what was live.'),
   );
 }

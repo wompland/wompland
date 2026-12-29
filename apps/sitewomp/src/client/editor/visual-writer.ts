@@ -20,7 +20,8 @@ import { EditorView } from 'prosemirror-view';
 
 import { takeFiles } from './take-files.ts';
 import { OpenedMarkdown, schema } from './markdown-document.ts';
-import { readSize, writeSize } from './picture-size.ts';
+import { readSize, resized, writeSize } from './picture-size.ts';
+import { pictureView } from './picture-view.ts';
 import type { Command, Picture, Selected, Writer, WriterOptions } from './writer.ts';
 
 const { nodes, marks } = schema;
@@ -32,7 +33,13 @@ export function visualWriter(options: WriterOptions): Writer {
   const view: EditorView = new EditorView(parent, {
     state: EditorState.create({ doc: opened.document, plugins: plugins() }),
     attributes: { class: 'prose-editor', 'aria-label': 'Text', role: 'textbox' },
-    nodeViews: { image: (node) => ({ dom: imageOf(node, sourceOf) }) },
+    nodeViews: {
+      image: (node) => {
+        const picture = pictureOf(node);
+        const resize = (width: number) => changePicture(resized(picture, width));
+        return pictureView(picture, sourceOf(picture.address), resize);
+      },
+    },
     dispatchTransaction(transaction) {
       view.updateState(view.state.apply(transaction));
       if (transaction.docChanged) onChange();
@@ -41,6 +48,14 @@ export function visualWriter(options: WriterOptions): Writer {
     handlePaste: (_view, event) => takeFiles(event, event.clipboardData, onFiles),
     handleDrop: (_view, event) => takeFiles(event, event.dataTransfer, onFiles),
   });
+  const changePicture = (picture: Picture) => {
+    const { selection, tr } = view.state;
+    if (!isPicture(selection)) return;
+    const { address: src } = picture;
+    const alt = writeSize(picture) || null;
+    tr.setNodeMarkup(selection.from, null, { ...selection.node.attrs, src, alt });
+    view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, selection.from)));
+  };
   const run = (command: EditorCommand) => {
     command(view.state, view.dispatch);
     view.focus();
@@ -52,14 +67,7 @@ export function visualWriter(options: WriterOptions): Writer {
     setLink: (address) => run(linkTo(address)),
     addPicture: ({ address, alt }) =>
       run(onItsOwn(nodes.image.create({ src: address, alt: alt || null }))),
-    changePicture: (picture) => {
-      const { selection, tr } = view.state;
-      if (!isPicture(selection)) return;
-      const { address: src } = picture;
-      const alt = writeSize(picture) || null;
-      tr.setNodeMarkup(selection.from, null, { ...selection.node.attrs, src, alt });
-      view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, selection.from)));
-    },
+    changePicture,
     focus: () => view.focus(),
     destroy: () => view.destroy(),
   };
@@ -213,14 +221,4 @@ function selectedIn(state: EditorState): Selected {
 function pictureOf(node: Node): Picture {
   const { src, alt } = node.attrs as { src: string; alt: string | null };
   return { address: src, ...readSize(alt ?? '') };
-}
-
-function imageOf(node: Node, sourceOf: (address: string) => string): HTMLImageElement {
-  const { address, alt, width, height } = pictureOf(node);
-  const image = document.createElement('img');
-  image.src = sourceOf(address);
-  image.alt = alt;
-  if (width !== undefined) image.width = width;
-  if (height !== undefined) image.style.aspectRatio = `${width} / ${height}`;
-  return image;
 }

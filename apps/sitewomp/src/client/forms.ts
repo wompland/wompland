@@ -1,46 +1,56 @@
 import { all, find } from './dom.ts';
 
+const GUARDED = '[data-entry], [data-guarded]';
+
 /** Keeps a person from leaving with changes that they did not save, and from sending them twice. */
 export function guardForms(): void {
   // What a person wrote on the desk, or what could not be saved, is only on this page.
   let hasChanges = find('[data-unsaved]') !== null;
   let isLeaving = false;
+  let isSaving = false;
+  let pressed: HTMLElement | null = null;
   for (const form of document.querySelectorAll('form')) {
-    if (form.matches('[data-entry], [data-guarded]')) {
+    const saves = form.matches(GUARDED);
+    if (saves) {
       form.addEventListener('input', () => (hasChanges = true));
     }
     form.addEventListener('submit', (event) => {
       if (isLeaving) return event.preventDefault();
       if (event.defaultPrevented) return;
       isLeaving = true;
+      isSaving = saves;
       const { submitter } = event;
+      pressed = submitter;
       if (form.method === 'post' && submitter !== null) {
         submitter.ariaDisabled = 'true';
-        if (form.matches('[data-entry], [data-guarded]')) submitter.textContent = 'Saving…';
+        if (saves) submitter.textContent = 'Saving…';
       }
     });
   }
   // A page that the browser keeps for the back button can be used again.
   addEventListener('pageshow', () => (isLeaving = false));
   addEventListener('beforeunload', (event) => {
-    if (hasChanges && !isLeaving) event.preventDefault();
+    if (!hasChanges || (isLeaving && isSaving)) return;
+    event.preventDefault();
+    // The person can stay, and press the same button later.
+    isLeaving = false;
+    pressed?.removeAttribute('aria-disabled');
   });
 }
 
 /** Saves as other editors do. It does what the first button does, so that it never publishes a draft. */
 export function saveWithKeys(): void {
-  const forms = '[data-entry], [data-guarded]';
   /** The one that the person changed last. A page can have two, and the focus can be outside both. */
   let changed: Element | null = null;
   document.addEventListener('input', ({ target }) => {
-    changed = (target as Element).closest(forms) ?? changed;
+    changed = (target as Element).closest(GUARDED) ?? changed;
   });
   document.addEventListener('keydown', (event) => {
     const { key, metaKey, ctrlKey, shiftKey, altKey, repeat } = event;
     // Chrome sends one without a key when a person picks something that it filled in.
     if (key?.toLowerCase() !== 's' || !(metaKey || ctrlKey) || shiftKey || altKey) return;
     const focused = document.activeElement as HTMLElement | null;
-    const form = focused?.closest(forms) ?? changed ?? find(forms);
+    const form = focused?.closest(GUARDED) ?? changed ?? find(GUARDED);
     if (form === null) return;
     event.preventDefault();
     if (repeat || find('dialog[open]') !== null) return;
