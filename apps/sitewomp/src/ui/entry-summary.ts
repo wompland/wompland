@@ -131,7 +131,7 @@ export function statusBadge(status: EntryStatus): Html {
   >`;
 }
 
-function shortDate(at: Temporal.Instant, timeZone: string): Html {
+export function shortDate(at: Temporal.Instant, timeZone: string): Html {
   const date = at.toZonedDateTimeISO(timeZone);
   const isThisYear = date.year === Temporal.Now.zonedDateTimeISO(timeZone).year;
   const text = date.toLocaleString('en', {

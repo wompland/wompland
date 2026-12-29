@@ -14,12 +14,14 @@ import { Database } from './db/database.ts';
 import { Domains } from './db/domains.ts';
 import { Sites } from './db/sites.ts';
 import { Webhooks } from './db/webhooks.ts';
+import { WebmentionInbox } from './db/webmentions.ts';
 import { DeployKeys } from './deploy-keys.ts';
 import { Folders } from './folders.ts';
 import { SiteGit } from './git.ts';
 import { createAdmin } from './http/admin.ts';
 import { byHost } from './http/hosts.ts';
 import { createSignIn } from './http/sign-in.ts';
+import { webmentionEndpoint } from './http/webmention-endpoint.ts';
 import { LiveSites } from './live-sites.ts';
 import { Publisher } from './publisher.ts';
 import { Releases } from './releases.ts';
@@ -27,11 +29,14 @@ import { SiteEditor } from './site-editor.ts';
 import { SiteRegistry } from './site-registry.ts';
 import type { Site } from './site.ts';
 import { MDWEB } from './starter.ts';
+import { CommentFiles } from './webmentions/comment-files.ts';
+import { Moderation } from './webmentions/moderation.ts';
+import { WebmentionReceiver } from './webmentions/receiver.ts';
 
 /** Below compose's `stop_grace_period`, so the database closes before SIGKILL. */
 const TELEMETRY_DEADLINE_MS = 5_000;
 
-/** How late a post can be that has a date. */
+/** How late a post can be that has a date, or another look at a webmention. */
 const SCHEDULE_EVERY_MS = 60_000;
 
 /** Where `pnpm build` puts the style sheet, the script and the brand files. */
@@ -47,6 +52,7 @@ async function main(): Promise<void> {
   const sites = new Sites(db);
   const domains = new Domains(db);
   const webhooks = new Webhooks(db);
+  const inbox = new WebmentionInbox(db);
   const folders = new Folders(config);
   const keys = new DeployKeys(folders);
   const releases = new Releases(folders);
@@ -72,6 +78,8 @@ async function main(): Promise<void> {
   const editor = new SiteEditor({ publisher, gitOf });
   const files = new ContentFiles({ publisher, editor });
   const collections = new Collections(files);
+  const comments = new CommentFiles(files);
+  const fetchPage = outboundFetchFor(config);
   const admin = createAdmin({
     sites,
     domains,
@@ -86,7 +94,10 @@ async function main(): Promise<void> {
     files,
     collections,
     media: new MediaLibrary({ publisher, files }),
-    fetchPage: outboundFetchFor(config),
+    fetchPage,
+    inbox,
+    comments,
+    moderation: new Moderation({ live, files, comments, inbox }),
     config,
     signIn: createSignIn(config),
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
@@ -96,14 +107,30 @@ async function main(): Promise<void> {
   // GitHub does not call again about a push that nobody heard of.
   for (const name of webhooks.sites()) void publisher.update(name);
   const schedule = new Schedule({ sites, releases, publisher, collections });
+  const receiver = new WebmentionReceiver({
+    sites,
+    live,
+    releases,
+    files,
+    collections,
+    comments,
+    inbox,
+    fetchPage,
+  });
   setInterval(() => {
+    void receiver.checkDue();
     schedule
       .publishDue()
       .catch((error: unknown) => log.error('Posts with a date could not be published', error));
   }, SCHEDULE_EVERY_MS).unref();
   const server = serve(
     {
-      fetch: byHost({ appUrl, admin: admin.fetch, live }),
+      fetch: byHost({
+        appUrl,
+        admin: admin.fetch,
+        live,
+        takeWebmention: webmentionEndpoint({ inbox, receiver }),
+      }),
       port: config.port,
       hostname: config.host,
     },

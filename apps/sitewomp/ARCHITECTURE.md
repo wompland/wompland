@@ -360,6 +360,7 @@ site belongs to an AuthWomp account id, and another person's site answers 404.
 - **One site:** its desk, where a person writes. A site without collections shows its hosting instead.
 - **Hosting:** the log of a failed build, the releases, and **Build** and **Update**. **Go back** next
   to a release is the rollback. The domains of the site and [its webhook](#updates-by-github) are here too.
+- **Webmentions:** [what others wrote](#webmentions) about the pages, for the person to approve.
 - **Add a site:** a repository address and a name. The page then shows the deploy key and where on
   GitHub to add it. A site that was never live can be removed.
 - **An empty repository:** SiteWomp offers to start with
@@ -498,17 +499,48 @@ person at a time, because reading it needs several times its size in memory. The
 A build leaves out posts with a later date. SiteWomp looks once a minute for posts whose date has come, and
 builds their site again. A site that it cannot read does not stop the others. It does not build when a person went back to an earlier release, because that has to stay.
 
+## Webmentions
+
+A site of 11ty-mdweb can take [webmentions](https://www.w3.org/TR/webmention/). Another site then says
+that it links to a page, and the page shows that once the person approves it. **Take webmentions** on the page
+**Webmentions** starts it. It writes the address, `/webmention` on the site, into the settings of the site,
+because the pages name it from there.
+
+1. **Someone sends one.** SiteWomp checks that the live site has the page, puts the webmention in line and
+   answers 202. It asks no other server while the sender waits.
+2. **SiteWomp reads the source** through `@wompland/outbound`. The source has to link to the page. The
+   microformats on it say whether it is a reply, a like, a repost or a mention, and who wrote it.
+3. **It waits for the person,** who approves it, rejects it, or blocks the site that it came from.
+4. **An approval is a save** like any other. It writes the webmention into a file in
+   `content/_data/comments`, so the next build has it in the HTML and in the Markdown of the page.
+
+- **Only approved ones are in the files.** The repository can be public, so what waits and what was rejected
+  is in the database.
+- **The person approves what they read.** When the source changed since, SiteWomp asks again. When an approved
+  one is sent again with other words, the page keeps the old ones until then.
+- **Its author can take it back.** When the source is gone or has no link any more, and it is sent again,
+  SiteWomp takes it off the site without asking. It waits with that while a person went back to an earlier release.
+- **A no stays.** One that was rejected or taken off the site does not come back when it is sent again.
+- **SiteWomp keeps plain text,** because 11ty-mdweb puts the HTML of a comment on the page as it is. Links and
+  pictures in a reply are lost.
+- **Anyone can send them, so there are limits.** A site has up to 100 new ones in line, 10 of them from one host,
+  and 500 that wait for the person. SiteWomp looks at those of a site one after the other. It tries a source that it
+  cannot read three more times, over about seven hours.
+- **The file format is that of Geekity CMS,** with the same names and ids, so a site can move between the two.
+
+Someone who sends one for a page without comments, such as a list of posts, also hears 202. SiteWomp finds that out later and forgets it.
+
 ## What is left out
 
-| Left out                                    | Why                                                                                  |
-| ------------------------------------------- | ------------------------------------------------------------------------------------ |
-| ActivityPub, comments, webmentions received | They need a live server. andrewshell.org stays on Geekity CMS, which has them        |
-| Micropub, IndieAuth                         | Geekity CMS has both, and they were not used                                         |
-| rssCloud pings, webmentions sent            | The first site has no feed. They would run after step 4, with `@wompland/rsscloud`   |
-| Netlify's config and plugins                | `wompland.json` says what SiteWomp needs                                             |
-| Incremental builds                          | They left pages out of date                                                          |
-| A preview of a draft                        | The visual editor shows the text. The page around it needs a build                   |
-| Limits per person, proof of a domain        | Only [people that the admins trust](#one-build-cannot-reach-another-site) have sites |
+| Left out                                   | Why                                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| ActivityPub, comments without a webmention | They need more of a live server. andrewshell.org stays on Geekity CMS, which has them |
+| Micropub, IndieAuth                        | Geekity CMS has both, and they were not used                                          |
+| rssCloud pings, webmentions sent           | The first site has no feed. They would run after step 4, with `@wompland/rsscloud`    |
+| Netlify's config and plugins               | `wompland.json` says what SiteWomp needs                                              |
+| Incremental builds                         | They left pages out of date                                                           |
+| A preview of a draft                       | The visual editor shows the text. The page around it needs a build                    |
+| Limits per person, proof of a domain       | Only [people that the admins trust](#one-build-cannot-reach-another-site) have sites  |
 
 ## Order of work
 

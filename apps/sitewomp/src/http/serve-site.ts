@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { posix } from 'node:path';
 import { Readable } from 'node:stream';
 
-import type { ReleaseFile, ReleaseFiles } from '../releases.ts';
+import { decodePath, type ReleaseFile, type ReleaseFiles } from '../releases.ts';
 
 const TYPES: Record<string, string> = {
   '.atom': 'application/atom+xml; charset=utf-8',
@@ -73,14 +73,6 @@ function indexOf(folder: string, files: ReleaseFiles) {
 
 function typeOf(name: string): string {
   return TYPES[posix.extname(name).toLowerCase()] ?? 'application/octet-stream';
-}
-
-function decodePath(pathname: string): string | undefined {
-  try {
-    return decodeURIComponent(pathname.slice(1));
-  } catch {
-    return undefined;
-  }
 }
 
 function notFound(request: Request, files: ReleaseFiles): Response {

@@ -1,12 +1,11 @@
-import { decodeBody, readLimited, type OutboundFetch } from '@wompland/outbound';
+import type { OutboundFetch } from '@wompland/outbound';
 import { Parser } from 'htmlparser2';
 
 import { SiteProblem } from '../site-problem.ts';
+import { readHtml } from './html-page.ts';
 import { oneLine } from './one-line.ts';
 import type { Cite } from './post-kinds.ts';
 
-const MAX_BYTES = 2 * 1024 * 1024;
-const TIMEOUT_MS = 10_000;
 const MAX_TEXT_LENGTH = 300;
 
 /** Asks a page what it is, for a post about it. */
@@ -15,13 +14,10 @@ export async function readCitedPage(fetch: OutboundFetch, address: string): Prom
   if (url === null || !/^https?:$/.test(url.protocol)) {
     throw new SiteProblem('Use an address that starts with https://.');
   }
-  const headers = { accept: 'text/html', 'user-agent': 'SiteWomp' };
   try {
-    const response = await fetch(url.href, { headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`It answered ${response.status}`);
-    const type = response.headers.get('content-type') ?? '';
-    const bytes = await readLimited(response, MAX_BYTES);
-    return citeFrom(type.includes('html') ? decodeBody(bytes, type) : '', url);
+    const page = await readHtml(fetch, url.href);
+    if (!page.isThere) throw new Error('There is no such page');
+    return citeFrom(page.html, url);
   } catch {
     throw new SiteProblem('The page could not be read. You can fill in what it is yourself.');
   }

@@ -16,6 +16,7 @@ import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 import { settingsRoutes } from './settings-routes.ts';
 import { siteRoutes, type SiteRoutesDeps } from './site-routes.ts';
 import { webhookRoutes } from './webhook-routes.ts';
+import { webmentionRoutes, type WebmentionRoutesDeps } from './webmention-routes.ts';
 
 /** Room for the longest text that a file can have in the admin, however the form encodes it. */
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -25,7 +26,8 @@ const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 /** The part of the sign-in client the admin uses. */
 export type SignIn = Pick<OidcClient, 'routes' | 'requireUser' | 'requireAgentToken' | 'signedIn'>;
 
-export interface AdminDeps extends SiteRoutesDeps, MediaRoutesDeps, AgentDeps {
+export interface AdminDeps
+  extends SiteRoutesDeps, MediaRoutesDeps, WebmentionRoutesDeps, AgentDeps {
   config: Pick<Config, 'signIn' | 'sitesUrl'>;
   signIn: SignIn;
   /** The built style sheet, script and brand files, served at /. */
@@ -70,6 +72,7 @@ export function createAdmin(deps: AdminDeps): Hono<OidcEnv> {
   app.route('/', siteRoutes(deps));
   app.route('/', collectionRoutes(deps));
   app.route('/', mediaRoutes(deps));
+  app.route('/', webmentionRoutes(deps));
   app.route('/', settingsRoutes(deps));
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
