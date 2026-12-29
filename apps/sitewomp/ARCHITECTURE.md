@@ -490,6 +490,11 @@ Each file has a page of its own, with its address to copy and the entries that n
 the text of every entry for that, and says so when it cannot read some. It does not look at the settings or the
 layouts of the site.
 
+A person can rename a file there. Its name is a part of its address, so SiteWomp puts the new one into the
+text of every entry, also of those in the trash, and into the settings. Everything is in one save. It changes only the name in an address,
+and leaves the same path at another host alone. Without the text of every entry it renames nothing. Layouts and
+data files keep the old address.
+
 Pictures are in git like everything else. That keeps a site in one place, and makes its repository
 grow. A file can have 20 MB, and one request can have 25 MB. SiteWomp takes one request of a
 person at a time, because reading it needs several times its size in memory. The browser sends more files in several requests.

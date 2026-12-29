@@ -90,6 +90,31 @@ export class Collections {
     return taken;
   }
 
+  /**
+   * What `change` makes of the text of every entry, for those where that is something else. Only one that
+   * is no text stops it, because nobody can say what is in it.
+   */
+  rewrite(
+    site: Site,
+    collections: Collection[],
+    change: (text: string) => string,
+  ): Promise<FileWrite[]> {
+    return this.#lists.take(site.name, async () => {
+      const writes: FileWrite[] = [];
+      for (const { folder } of collections) {
+        for (const [name, { text, version }] of await this.#files.list(site, folder, ENDING)) {
+          const path = parseFilePath(`${folder}/${name}`);
+          if (path === undefined) continue;
+          if (text === undefined) throw new SiteProblem(`${path} is not text, or it is too long.`);
+          const content = change(text);
+          if (content !== text) writes.push({ path, content, version });
+          await setImmediate();
+        }
+      }
+      return writes;
+    });
+  }
+
   /** Undefined when there is no such entry. */
   async open({ site, collection, name }: EntryPlace): Promise<Entry | undefined> {
     const file = await this.#read(site, collection, name);

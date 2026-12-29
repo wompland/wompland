@@ -1,5 +1,7 @@
 import { html } from 'hono/html';
 
+import { extname } from 'node:path';
+
 import { inAddress, isPicture, type MediaFile } from '../content/media.ts';
 import type { Media } from '../site-config.ts';
 import { heading, mediaPath, siteLayout, type ShownSite } from './admin.ts';
@@ -167,6 +169,8 @@ export interface MediaFilePageProps {
   /** Whether every entry could be read to look for it. */
   isComplete: boolean;
   timeZone: string;
+  /** The new name that it could not get, and why. */
+  refused?: { problem: string; typed: string } | undefined;
 }
 
 /** One file: what it looks like, where it is used, and what a person can do with it. */
@@ -197,9 +201,9 @@ export function mediaFilePage(shown: ShownSite, props: MediaFilePageProps): Html
           <p class="text-small mb-5 text-(--muted) tabular-nums">${sizeText(file.size)}</p>
           ${copyable('Address', address)} ${copyable('Markdown', markdown)}
           <h2 class="text-h3 mt-8 mb-3 font-bold">Where it is used</h2>
-          ${usesList(props)}
+          ${usesList(props)} ${renameForm(`${path}/rename`, name, props.refused)}
           ${disclosure(
-            { title: 'Delete this file', isQuiet: true, style: 'mt-8' },
+            { title: 'Delete this file', isQuiet: true, style: 'mt-4' },
             html`<form method="post" action="${path}/delete">
               <input type="hidden" name="name" value="${name}" />
               <p class="text-small mb-3">Pages that show it lose it.</p>
@@ -208,6 +212,33 @@ export function mediaFilePage(shown: ShownSite, props: MediaFilePageProps): Html
           )}
         </div>
       </div>`,
+  );
+}
+
+function renameForm(action: string, name: string, refused: MediaFilePageProps['refused']): Html {
+  const ending = extname(name);
+  const typed = refused?.typed ?? fileNameOf(name).slice(0, -ending.length);
+  return disclosure(
+    {
+      title: 'Rename this file',
+      isQuiet: true,
+      isOpen: refused !== undefined,
+      style: 'mt-8',
+    },
+    html`<form method="post" action="${action}">
+      ${refused && notice(refused.problem)}
+      <input type="hidden" name="name" value="${name}" />
+      <label class="input w-full">
+        <span class="sr-only">New name</span>
+        <input type="text" name="new-name" value="${typed}" required autocomplete="off" />
+        <span class="text-(--muted)">${ending}</span>
+      </label>
+      <p class="text-small my-3">
+        Its address changes too. The entries and the settings that show it get the new one. Links on
+        other sites and in the layouts of this one stop working.
+      </p>
+      <button class="btn btn-sm btn-outline border-base-content" type="submit">Rename</button>
+    </form>`,
   );
 }
 
