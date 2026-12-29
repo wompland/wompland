@@ -50,7 +50,10 @@ export class SiteGit {
     for (const folder of [gitDir, join(gitDir, 'refs')]) {
       const recursive = folder !== gitDir;
       const names = await readdir(folder, { recursive }).catch(() => []);
-      for (const name of names) if (name.endsWith('.lock')) await rm(join(folder, name));
+      for (const name of names) {
+        // A git that outlived SiteWomp can have removed its own in the meantime.
+        if (name.endsWith('.lock')) await rm(join(folder, name), { force: true });
+      }
     }
   }
 
