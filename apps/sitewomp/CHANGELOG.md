@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.12.0](https://github.com/wompland/wompland/compare/sitewomp-v1.11.0...sitewomp-v1.12.0) (2026-12-29)
+
+
+### Features
+
+* **sitewomp:** drag the corner of a picture to resize it ([041f7d1](https://github.com/wompland/wompland/commit/041f7d1fe505120cb90018177967e638da3c9ecd))
+* **sitewomp:** drag the corner of a picture to resize it ([83ddaf1](https://github.com/wompland/wompland/commit/83ddaf15eba8b2e7bf1697965b56572696f2b152))
+
+
+### Bug Fixes
+
+* **sitewomp:** move an entry to the trash with one button ([e436349](https://github.com/wompland/wompland/commit/e436349a9bbf3a200e87956ab08e9417629c41a3))
+
 ## [1.11.0](https://github.com/wompland/wompland/compare/sitewomp-v1.10.0...sitewomp-v1.11.0) (2026-12-29)
 
 
