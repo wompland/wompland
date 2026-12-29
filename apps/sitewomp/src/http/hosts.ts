@@ -1,5 +1,6 @@
 import type { LiveSites } from '../live-sites.ts';
 import { serveSite } from './serve-site.ts';
+import { isWebmention, type TakeWebmention } from './webmention-endpoint.ts';
 
 type Fetch = (request: Request) => Response | Promise<Response>;
 
@@ -7,10 +8,11 @@ export interface HostsOptions {
   appUrl: string;
   admin: Fetch;
   live: LiveSites;
+  takeWebmention: TakeWebmention;
 }
 
 /** Answers for every host name on one port: the admin's, each site's, and this machine's own. */
-export function byHost({ appUrl, admin, live }: HostsOptions): Fetch {
+export function byHost({ appUrl, admin, live, takeWebmention }: HostsOptions): Fetch {
   const adminHost = new URL(appUrl).host;
   return (request) => {
     const url = new URL(request.url);
@@ -18,6 +20,8 @@ export function byHost({ appUrl, admin, live }: HostsOptions): Fetch {
     if (url.hostname === '127.0.0.1') return answerServer(url, live);
     const site = live.at(url.host);
     if (site === undefined) return notFound();
+    // Also at an earlier main address, which pages elsewhere can still name.
+    if (isWebmention(request, url)) return takeWebmention(request, site.name);
     return site.movedTo === undefined ? serveSite(request, site.files) : lead(url, site.movedTo);
   };
 }

@@ -71,6 +71,7 @@ export function siteRoutes(deps: SiteRoutesDeps): Hono<OidcEnv> {
         isBusy,
         collections: {},
         media: undefined,
+        webmentions: undefined,
       },
       address: live.addressOf(site.name),
       ownAddress: live.ownAddressOf(site.name),

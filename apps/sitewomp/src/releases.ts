@@ -21,6 +21,15 @@ export interface ReleaseFile {
 /** The files of a release by their path in the site, such as `about/index.html`. */
 export type ReleaseFiles = ReadonlyMap<string, ReleaseFile>;
 
+/** The path in the site that the path of an address names. Undefined when it names none. */
+export function decodePath(pathname: string): string | undefined {
+  try {
+    return decodeURIComponent(pathname.slice(1));
+  } catch {
+    return undefined;
+  }
+}
+
 /** What visitors get and got. A build cannot change these files. */
 export class Releases {
   readonly #folders: Folders;

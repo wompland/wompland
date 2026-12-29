@@ -28,27 +28,39 @@ function slugify(text: string): string {
 /** The file name without its day. */
 const wordsIn = (name: string) => name.replace(/^\d{4}-\d{2}-\d{2}-(?=.)/, '');
 
-/** Where 11ty-mdweb puts the page of an entry. Undefined for a site that decides that itself. */
+/** Where 11ty-mdweb puts the page of an entry. Undefined when that is not known, or it has none. */
 export function pagePathOf(
+  collection: Collection,
+  entry: Named,
+  wikiBase: unknown,
+): string | undefined {
+  const [path, other] = possiblePagePaths(collection, entry, wikiBase);
+  return other === undefined ? path : undefined;
+}
+
+/** Where the page of an entry can be. None for a site that decides that itself. */
+export function possiblePagePaths(
   { type }: Collection,
   { name, data }: Named,
   wikiBase: unknown,
-): string | undefined {
-  if (type === 'custom') return undefined;
+): string[] {
+  if (type === 'custom') return [];
   if (type === 'wiki') {
     const base = textOf(wikiBase) || 'wiki';
     // It is in the address of every page, so a long one would take a lot of memory.
-    return base.length > MAX_BASE_LENGTH ? undefined : `/${base}/${slugify(name) || 'untitled'}/`;
+    return base.length > MAX_BASE_LENGTH ? [] : [`/${base}/${slugify(name) || 'untitled'}/`];
   }
   const slug = slugify(textOf(data.title)) || wordsIn(name);
-  if (data.permalink === false) return undefined;
-  if (textOf(data.permalink) !== '') return textOf(data.permalink);
-  if (type === 'pages') return `/${slug}/`;
+  if (data.permalink === false) return [];
+  if (textOf(data.permalink) !== '') return [textOf(data.permalink)];
+  if (type === 'pages') return [`/${slug}/`];
   const [, year, month] = /^(\d{4})-(\d{2})/.exec(textOf(data.date) || name) ?? [];
   // At the end of a month it depends on the quotes around the date, which are not known here.
-  const inUtc = instantIn(data.date)?.toString().slice(0, 7);
-  if (inUtc !== undefined && inUtc !== `${year}-${month}`) return undefined;
-  return year === undefined ? undefined : `/${year}/${month}/${slug}/`;
+  if (year === undefined) return [];
+  const written = `${year}-${month}`;
+  const inUtc = instantIn(data.date)?.toString().slice(0, 7) ?? written;
+  const months = new Set([written, inUtc]);
+  return [...months].map((one) => `/${one.replace('-', '/')}/${slug}/`);
 }
 
 /** Where the other pages of a site are. */
@@ -67,6 +79,8 @@ export class TakenPaths {
 /** Such as `about` for `/about/`, `about/` and `/about/index.html`, which are the same file. */
 const bare = (path: string) =>
   path.replace(/(^|\/)index\.html$/, '').replace(/^\/+|(?<!\/)\/+$/g, '');
+
+export const isSamePath = (a: string, b: string) => bare(a) === bare(b);
 
 export interface Move {
   collection: Collection;

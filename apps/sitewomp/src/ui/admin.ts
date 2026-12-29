@@ -17,11 +17,14 @@ export interface ShownSite {
   collections: Record<string, Collection>;
   /** Undefined for a site that does not say where its pictures are. */
   media: Media | undefined;
+  /** How many webmentions wait for the person. Undefined for a site that cannot show any. */
+  webmentions: number | undefined;
 }
 
 export const sitePath = (name: SiteName) => `/sites/${name}`;
 export const hostingPath = (name: SiteName) => `/sites/${name}/hosting`;
 export const mediaPath = (name: SiteName) => `/sites/${name}/media`;
+export const webmentionsPath = (name: SiteName) => `/sites/${name}/webmentions`;
 export const settingsPath = (name: SiteName) => `/sites/${name}/settings`;
 export const collectionPath = (site: SiteName, collection: string) =>
   `/sites/${site}/collections/${collection}`;
@@ -38,7 +41,7 @@ export function newLabel({ type }: Collection): string {
   return { posts: 'New post', pages: 'New page', wiki: 'New wiki page', custom: 'New entry' }[type];
 }
 
-type Place = 'desk' | 'media' | 'settings' | 'hosting' | { collection: string };
+type Place = 'desk' | 'media' | 'webmentions' | 'settings' | 'hosting' | { collection: string };
 
 export interface SitePage extends Omit<AdminPage, 'sidebar'> {
   shown: ShownSite;
@@ -53,8 +56,8 @@ export function siteLayout({ shown, place, scripts = [], ...page }: SitePage, bo
 }
 
 function sidebar(shown: ShownSite, place: Place): Html {
-  const { site, address, collections, media } = shown;
-  const link = (path: string, name: IconName, label: string, isHere: boolean) =>
+  const { site, address, collections, media, webmentions } = shown;
+  const link = (path: string, name: IconName, label: Html | string, isHere: boolean) =>
     html`<li>
       <a
         class="${isHere ? 'bg-base-300 font-bold' : ''} gap-3 py-2"
@@ -85,6 +88,16 @@ function sidebar(shown: ShownSite, place: Place): Html {
     <ul class="menu text-small w-full">
       ${entries.length === 0 ? '' : link(sitePath(site.name), 'desk', 'Desk', place === 'desk')}
       ${entries} ${media ? link(mediaPath(site.name), 'media', 'Media', place === 'media') : ''}
+      ${
+        webmentions === undefined
+          ? ''
+          : link(
+              webmentionsPath(site.name),
+              'reply',
+              webmentionsLabel(webmentions),
+              place === 'webmentions',
+            )
+      }
     </ul>
     <ul class="menu text-small border-base-content mt-auto w-full border-t-2 pt-3">
       ${link(settingsPath(site.name), 'settings', 'Settings', place === 'settings')}
@@ -93,6 +106,14 @@ function sidebar(shown: ShownSite, place: Place): Html {
     </ul>
   </nav>`;
 }
+
+const webmentionsLabel = (waiting: number) =>
+  waiting === 0
+    ? 'Webmentions'
+    : html`Webmentions
+        <span class="badge badge-sm badge-accent tabular-nums"
+          >${waiting}<span class="sr-only"> waiting</span></span
+        >`;
 
 export interface LiveStatus {
   state: 'busy' | 'failed' | 'none' | 'live';

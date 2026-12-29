@@ -1,8 +1,9 @@
 import type { Domains } from './db/domains.ts';
-import type { ReleaseFiles } from './releases.ts';
+import { decodePath, type ReleaseFiles } from './releases.ts';
 import { parseSiteName, type SiteName } from './site.ts';
 
 export interface LiveSite {
+  name: SiteName;
   files: ReleaseFiles;
   /** The main address of the site, when a visitor came to another one. */
   movedTo: string | undefined;
@@ -40,7 +41,31 @@ export class LiveSites {
     const site = this.#siteAt(host);
     const files = site && this.#files.get(site);
     if (site === undefined || files === undefined) return undefined;
-    return { files, movedTo: host === this.#mainHostOf(site) ? undefined : this.addressOf(site) };
+    return {
+      name: site,
+      files,
+      movedTo: host === this.#mainHostOf(site) ? undefined : this.addressOf(site),
+    };
+  }
+
+  /** Every host that the site answers at. */
+  hostsOf(site: SiteName): Set<string> {
+    return new Set([this.#ownHostOf(site), ...this.#domains.of(site).map(({ domain }) => domain)]);
+  }
+
+  /** Finds the path of the page that an address leads to, such as `/about/`, when the live site has it. */
+  pageFinder(site: SiteName): (address: string) => string | undefined {
+    const hosts = this.hostsOf(site);
+    const files = this.#files.get(site);
+    return (address) => {
+      const url = URL.parse(address);
+      if (url === null || files === undefined || !hosts.has(url.host)) return undefined;
+      const path = decodePath(url.pathname)?.replace(/(^|\/)index\.html$/, '$1');
+      if (path === undefined) return undefined;
+      const folder = path === '' || path.endsWith('/') ? path : `${path}/`;
+      if (files.has(`${folder}index.html`)) return `/${folder}`;
+      return path.endsWith('.html') && files.has(path) ? `/${path}` : undefined;
+    };
   }
 
   #siteAt(host: string): SiteName | undefined {

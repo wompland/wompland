@@ -2,6 +2,7 @@ import type { Collections } from '../content/collections.ts';
 import type { ContentFiles } from '../content/content-files.ts';
 import { timeZoneOf } from '../content/fields.ts';
 import { parseSettings, type SiteSettings } from '../content/site-settings.ts';
+import type { WebmentionInbox } from '../db/webmentions.ts';
 import type { FilePath } from '../file-path.ts';
 import type { LiveSites } from '../live-sites.ts';
 import type { Publisher } from '../publisher.ts';
@@ -15,6 +16,7 @@ export interface SiteContentDeps {
   publisher: Publisher;
   files: ContentFiles;
   collections: Collections;
+  inbox: WebmentionInbox;
 }
 
 /** What the pages of a site need from its files, whatever they show. */
@@ -26,7 +28,8 @@ export interface SiteContent {
   timeZone: string;
 }
 
-export function siteContentReader({ live, publisher, files, collections }: SiteContentDeps) {
+export function siteContentReader(deps: SiteContentDeps) {
+  const { live, publisher, files, collections, inbox } = deps;
   const settingsOf = async (site: Site, config: SiteConfig | undefined) => {
     if (config?.settings === undefined) return {};
     try {
@@ -46,6 +49,7 @@ export function siteContentReader({ live, publisher, files, collections }: SiteC
       isBusy: publisher.isBusy(site),
       collections: config?.collections ?? {},
       media: config?.media,
+      webmentions: config?.settings === undefined ? undefined : inbox.count(site.name, 'waiting'),
     };
     return { shown, config, settings, timeZone: timeZoneOf(settings.timezone) };
   };

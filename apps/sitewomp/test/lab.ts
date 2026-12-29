@@ -22,11 +22,13 @@ import { Database } from '../src/db/database.ts';
 import { Domains } from '../src/db/domains.ts';
 import { Sites } from '../src/db/sites.ts';
 import { Webhooks } from '../src/db/webhooks.ts';
+import { WebmentionInbox } from '../src/db/webmentions.ts';
 import { DeployKeys } from '../src/deploy-keys.ts';
 import { Folders } from '../src/folders.ts';
 import { SiteGit } from '../src/git.ts';
 import { createAdmin, type SignIn } from '../src/http/admin.ts';
 import { byHost } from '../src/http/hosts.ts';
+import { webmentionEndpoint } from '../src/http/webmention-endpoint.ts';
 import { LiveSites } from '../src/live-sites.ts';
 import { Publisher } from '../src/publisher.ts';
 import { Releases } from '../src/releases.ts';
@@ -34,6 +36,9 @@ import { SiteEditor } from '../src/site-editor.ts';
 import { SiteRegistry } from '../src/site-registry.ts';
 import { parseSiteName, personIdOf, type Site, type SiteName } from '../src/site.ts';
 import type { Starter } from '../src/starter.ts';
+import { CommentFiles } from '../src/webmentions/comment-files.ts';
+import { Moderation } from '../src/webmentions/moderation.ts';
+import { WebmentionReceiver } from '../src/webmentions/receiver.ts';
 
 export const APP_URL = 'https://site.example';
 const SITES_URL = 'https://sites.example';
@@ -156,6 +161,9 @@ export class Lab {
   sites: Sites = undefined as unknown as Sites;
   publisher!: Publisher;
   schedule!: Schedule;
+  receiver!: WebmentionReceiver;
+  /** Whether a webmention is still to be looked at. */
+  hasChecksDue!: () => boolean;
   /** What an empty repository starts from. A test sets it before it starts a site. */
   readonly starter: Starter = { name: 'starter', repository: '', major: 1 };
   /** Answers for the rest of the web. */
@@ -193,6 +201,7 @@ export class Lab {
     this.sites = new Sites(db);
     const domains = new Domains(db);
     const webhooks = new Webhooks(db);
+    const inbox = new WebmentionInbox(db);
     const { sites } = this;
     const keys = new DeployKeys(folders);
     const releases = new Releases(folders);
@@ -218,6 +227,19 @@ export class Lab {
     const editor = new SiteEditor({ publisher: this.publisher, gitOf });
     const files = new ContentFiles({ publisher: this.publisher, editor });
     const collections = new Collections(files);
+    const comments = new CommentFiles(files);
+    const fetchPage = (address: string) => this.fetchPage(address);
+    this.hasChecksDue = () => inbox.sitesWithChecksDue().length > 0;
+    this.receiver = new WebmentionReceiver({
+      sites,
+      live,
+      releases,
+      files,
+      collections,
+      comments,
+      inbox,
+      fetchPage,
+    });
     this.schedule = new Schedule({ sites, releases, publisher: this.publisher, collections });
     const admin = createAdmin({
       sites,
@@ -233,14 +255,22 @@ export class Lab {
       files,
       collections,
       media: new MediaLibrary({ publisher: this.publisher, files }),
-      fetchPage: (address) => this.fetchPage(address),
+      fetchPage,
+      inbox,
+      comments,
+      moderation: new Moderation({ live, files, comments, inbox }),
       config: {
         sitesUrl: SITES_URL,
         signIn: { issuer: 'https://auth.example', clientId: 'sitewomp', appUrl: APP_URL },
       },
       signIn: headerSignIn,
     });
-    this.#fetch = byHost({ appUrl: APP_URL, admin: admin.fetch, live });
+    this.#fetch = byHost({
+      appUrl: APP_URL,
+      admin: admin.fetch,
+      live,
+      takeWebmention: webmentionEndpoint({ inbox, receiver: this.receiver }),
+    });
     await this.publisher.start();
     for (const name of webhooks.sites()) void this.publisher.update(name);
   }

@@ -38,4 +38,41 @@ export const MIGRATIONS = [
   `,
   // The save after which the problem showed. A later one can have what repairs it.
   'ALTER TABLE sites ADD COLUMN sync_problem_at INTEGER NOT NULL DEFAULT 0',
+  `
+  -- The sites that take webmentions.
+  CREATE TABLE webmention_sites (
+    site TEXT PRIMARY KEY REFERENCES sites(name) ON DELETE CASCADE,
+    -- What SiteWomp wrote into the settings of the site.
+    endpoint TEXT NOT NULL
+  ) STRICT;
+  -- What was sent, until SiteWomp has read the source.
+  CREATE TABLE webmention_checks (
+    site TEXT NOT NULL REFERENCES sites(name) ON DELETE CASCADE,
+    source TEXT NOT NULL,
+    target TEXT NOT NULL,
+    due_at INTEGER NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (site, source, target)
+  ) STRICT;
+  CREATE INDEX webmention_checks_due ON webmention_checks(due_at);
+  -- What waits for a person, and what they rejected. What they approved is in the files of the site.
+  CREATE TABLE webmentions (
+    site TEXT NOT NULL REFERENCES sites(name) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    permalink TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    author_url TEXT NOT NULL,
+    text TEXT NOT NULL,
+    submitted TEXT NOT NULL,
+    is_rejected INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (site, id)
+  ) STRICT;
+  CREATE TABLE webmention_blocks (
+    site TEXT NOT NULL REFERENCES sites(name) ON DELETE CASCADE,
+    domain TEXT NOT NULL,
+    PRIMARY KEY (site, domain)
+  ) STRICT;
+  `,
 ];
