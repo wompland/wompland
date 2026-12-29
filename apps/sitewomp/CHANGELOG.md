@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.0](https://github.com/wompland/wompland/compare/sitewomp-v1.7.0...sitewomp-v1.8.0) (2026-12-29)
+
+
+### Features
+
+* **sitewomp:** take webmentions and let the person approve them ([0fde0bf](https://github.com/wompland/wompland/commit/0fde0bf9f2e2cc75f14f86c1a2d4d2f275368121))
+* **sitewomp:** take webmentions and let the person approve them ([bcde9d3](https://github.com/wompland/wompland/commit/bcde9d330e66fa28d787f7156ee98c301534518f))
+
 ## [1.7.0](https://github.com/wompland/wompland/compare/sitewomp-v1.6.0...sitewomp-v1.7.0) (2026-12-27)
 
 
