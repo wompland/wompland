@@ -46,6 +46,7 @@ describe('discovery', () => {
       'sitewomp.sites.read',
       'sitewomp.sites.write',
       'riverwomp.lists.notify',
+      'authwomp.people.email',
     ]);
     assert.ok((body['claims_supported'] as string[]).includes('groups'));
     assert.deepEqual(body['id_token_signing_alg_values_supported'], ['RS256']);

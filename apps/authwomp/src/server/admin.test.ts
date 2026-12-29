@@ -3,7 +3,7 @@ import { beforeEach, describe, it } from 'node:test';
 import { hashToken } from '../core/ids.ts';
 import type { Client } from '../core/client.ts';
 import type { SignedIn, TestApp } from './testing.ts';
-import { createTestApp, formHeaders, signIn } from './testing.ts';
+import { createTestApp, formHeaders, ISSUER, signIn } from './testing.ts';
 
 let t: TestApp;
 let admin: SignedIn;
@@ -178,6 +178,12 @@ describe('what an app offers and may ask other womps for', () => {
       assert.deepEqual(t.store.clients.list(), []);
     });
   }
+
+  it('refuses the address of AuthWomp itself as that of an API', async () => {
+    const response = await post('/admin/clients', { ...opmlWomp, api_address: ISSUER });
+    assert.equal(response.status, 400);
+    assert.match(await response.text(), /AuthWomp itself has this API address/);
+  });
 
   it('refuses an API address that another app has', async () => {
     await post('/admin/clients', opmlWomp);

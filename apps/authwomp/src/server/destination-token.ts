@@ -1,6 +1,7 @@
-import type { DestinationName, WompScope } from '@wompland/domain';
+import type { WompScope } from '@wompland/domain';
 import type { User } from '../core/account.ts';
 import type { Client, ClientApi } from '../core/client.ts';
+import type { TokenDestination } from '../core/destinations.ts';
 import { allowedScopes } from '../core/client.ts';
 import { scopesForToken } from '../core/destinations.ts';
 import { OAuthError } from '../core/errors.ts';
@@ -44,11 +45,11 @@ export function tokenForPerson(
   return issueToken(deps, { client, ...tokenAt(destination.api), subject: user.id, scopes });
 }
 
-/** Answers with a token that names only the app, for client credentials. */
+/** Answers with a token that names only the app, for client credentials. It can also be for AuthWomp. */
 export function tokenForApp(deps: AppDeps, request: DestinationTokenRequest) {
   const { client } = request;
   if (request.scope === undefined) throw new OAuthError('invalid_scope', 'scope is required.');
-  const { api } = destinationOf(deps, request);
+  const api = isForAuthWomp(deps, request) ? ownApi(deps) : destinationOf(deps, request).api;
   const scopes = scopesForToken({
     destination: api.destination,
     kind: 'app',
@@ -65,6 +66,17 @@ export function requireConfidential(client: Client): void {
   }
 }
 
+/** Where a token works, and the address that it names. */
+interface TokenApi {
+  destination: TokenDestination;
+  address: string;
+}
+
+const ownApi = ({ issuer }: AppDeps): TokenApi => ({ destination: 'authwomp', address: issuer });
+
+const isForAuthWomp = ({ issuer }: AppDeps, { resources }: DestinationTokenRequest) =>
+  resources.length === 1 && resources[0] === issuer;
+
 function destinationOf(
   deps: AppDeps,
   { resources }: DestinationTokenRequest,
@@ -78,13 +90,13 @@ function destinationOf(
   return { client, api: client.api };
 }
 
-function tokenAt({ destination, address }: ClientApi) {
+function tokenAt({ destination, address }: TokenApi) {
   return { destination, audience: address, lifetimeSeconds: DESTINATION_TOKEN_LIFETIME_SECONDS };
 }
 
 export interface NewToken {
   client: Client;
-  destination: DestinationName;
+  destination: TokenDestination;
   /** The one address where it works. */
   audience: string;
   /** The person, or the app itself: a token whose `sub` is its `client_id` is an app's own (RFC 9068). */

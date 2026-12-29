@@ -62,7 +62,7 @@ export function adminRoutes(deps: AppDeps, sessions: Sessions): Hono<AdminEnv> {
 
   routes.route('/clients', adminAgentRoutes(deps));
   routes.route('/clients', adminClientDocumentRoutes(deps));
-  routes.route('/clients', adminClientRoutes(store));
+  routes.route('/clients', adminClientRoutes(deps));
   routes.route('/email-templates', adminEmailTemplateRoutes(store, deps.mailer !== undefined));
   routes.route('/groups', adminGroupRoutes(store));
   routes.route('/users', adminPeopleRoutes(store));

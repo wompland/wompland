@@ -46,10 +46,16 @@ export class AccountStore {
     });
   }
 
-  get(id: UserId): User {
+  /** Takes any text, such as an id that an app sent. */
+  find(id: string): User | undefined {
     const row = this.#db.prepare('SELECT * FROM users WHERE id = ?').get(id);
-    if (row === undefined) throw new NotFoundError(`No user with id ${id}`);
-    return userRowSchema.parse(row);
+    return row === undefined ? undefined : userRowSchema.parse(row);
+  }
+
+  get(id: UserId): User {
+    const user = this.find(id);
+    if (user === undefined) throw new NotFoundError(`No user with id ${id}`);
+    return user;
   }
 
   list(): User[] {

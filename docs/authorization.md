@@ -23,7 +23,8 @@ which apps are **Part of WompLand**. An app that is not, and every
 
 ## Words
 
-- A **destination** is a womp that accepts tokens.
+- A **destination** is a womp that accepts tokens. AuthWomp is one too, for a single
+  scope, with [answers of its own](../apps/authwomp/ARCHITECTURE.md#emailing-someone-who-is-away).
 - A **scope** is one thing a token allows at one destination.
 - A **sign-in grant** is the refresh token a womp gets when a person signs in. It
   ends after 30 days.
@@ -215,6 +216,7 @@ therefore never hold a scope that is meant for a person.
 | `riverwomp.rivers.read`      | person | Read your rivers and their posts and icons, private ones included | ReaderWomp   | #129, #131, #138 |
 | `riverwomp.rivers.write`     | person | Create private rivers, and remove them                            | ReaderWomp   | #129             |
 | `riverwomp.lists.notify`     | app    | Say that a list changed                                           | OpmlWomp     | #130             |
+| `authwomp.people.email`      | app    | Email people who may use it, with the templates that it may send  | SiteWomp     |                  |
 | `tubewomp.titles.read`       | person | See the names and addresses of the OPML lists you publish         | RiverWomp    | #126             |
 | `sitewomp.sites.read`        | person | See your sites and read their files                               | Agents only  |                  |
 | `sitewomp.sites.write`       | person | Change and delete the files of your sites, and put that live      | Agents only  |                  |
@@ -227,12 +229,17 @@ therefore never hold a scope that is meant for a person.
 - **No scope makes a private list or river public.** That stays on the womp's own page.
 - **`list-uses.read` is separate from `rivers.read`**, because OpmlWomp only links to the places that
   use a list, and needs none of their posts.
-- **AuthWomp is not a destination.** App passwords for NetNewsWire belong to ReaderWomp and stay there. They stop
+- **AuthWomp accepts one scope itself**, `authwomp.people.email`. Its `resource` is the issuer.
+  AuthWomp knows the address of each person and sends the mail, so a womp that has news for
+  someone who is away needs neither. An admin also picks which apps may send each template. See
+  [Emailing someone who is away](../apps/authwomp/ARCHITECTURE.md#emailing-someone-who-is-away).
+  No app can say that it is AuthWomp's API, and no person's token works there.
+- **App passwords for NetNewsWire** belong to ReaderWomp and stay there. They stop
   when AuthWomp refuses the person's connection, which ReaderWomp finds out within about
   10 minutes. See [its architecture](../apps/readerwomp/ARCHITECTURE.md#when-someone-loses-access).
 
 AuthWomp knows all of them, also those whose issue is not built yet. Such a scope does
-nothing: `/admin` offers it only for a womp that has an API here and an app that asks for
+nothing: `/admin` offers it only for AuthWomp, a womp that has an API here and an app that asks for
 it, and no route accepts it. If later issues find that a scope should be split, this table
 changes with them.
 

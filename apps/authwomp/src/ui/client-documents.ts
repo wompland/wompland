@@ -7,7 +7,7 @@ import { needsAdmin } from '../core/client-changes.ts';
 import type { Client, ClientApi } from '../core/client.ts';
 import type { StoredDocument } from '../core/client-document.ts';
 import { DOCUMENT_PATH } from '../core/client-document.ts';
-import { DESTINATION_LABELS, meaningOf } from '../core/destinations.ts';
+import { DESTINATION_LABELS, labelOf, meaningOf } from '../core/destinations.ts';
 import type { WompScope } from '@wompland/domain';
 import { accessFieldset, addressInput, dangerCard, partOfWompLandCheckbox } from './admin.ts';
 import { adminPathOf } from './client-path.ts';
@@ -267,7 +267,7 @@ function apiWords({ destination, address: at }: ClientApi): Html {
 
 function scopeWords(scope: WompScope): Html {
   const { destination, allows } = meaningOf(scope);
-  return html`<strong>In ${DESTINATION_LABELS[destination]}:</strong> ${allows}`;
+  return html`<strong>In ${labelOf(destination)}:</strong> ${allows}`;
 }
 
 function scopeName(scope: WompScope): Html {

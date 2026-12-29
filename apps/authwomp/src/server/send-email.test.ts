@@ -3,7 +3,14 @@ import { beforeEach, describe, it } from 'node:test';
 import type { Client } from '../core/client.ts';
 import type { EmailTemplate, TemplateKey } from '../core/email-template.ts';
 import type { SignedIn, TestApp } from './testing.ts';
-import { createTestApp, FakeMailer, registerClient, signIn } from './testing.ts';
+import {
+  CLIENT_SECRET,
+  createTestApp,
+  FakeMailer,
+  ISSUER,
+  registerClient,
+  signIn,
+} from './testing.ts';
 
 let t: TestApp;
 let mailer: FakeMailer;
@@ -287,5 +294,163 @@ describe('a template that adds the sender to a group', () => {
     mailer.failing = true;
     assert.equal((await send()).status, 502);
     assert.deepEqual(members(), []);
+  });
+});
+
+describe('POST /people/:id/email/:key', () => {
+  let site: Client;
+
+  beforeEach(() => {
+    site = registerClient(t, 'confidential', {
+      name: 'SiteWomp',
+      mayAskFor: ['authwomp.people.email'],
+    });
+    replaceTemplate();
+  });
+
+  function replaceTemplate(overrides: Partial<EmailTemplate> = {}): void {
+    t.store.emailTemplates.delete('beta' as TemplateKey);
+    saveTemplate({
+      to: { addresses: [], signedInUser: true },
+      allowedClientIds: [client.id, site.id],
+      ...overrides,
+    });
+  }
+
+  async function askForToken(resource = ISSUER, app = site) {
+    const response = await t.app.request('/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'client_credentials',
+        client_id: app.id,
+        client_secret: CLIENT_SECRET,
+        resource,
+        scope: 'authwomp.people.email',
+      }),
+    });
+    return (await response.json()) as { access_token: string; error?: string };
+  }
+
+  async function sendTo(id: string, bearer?: string, body: unknown = { why: 'Fun' }) {
+    const own = bearer ?? (await askForToken()).access_token;
+    return t.app.request(`/people/${id}/email/beta`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${own}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  async function assertAnswer(response: Response, status: number, error: string) {
+    const body = (await response.json()) as { error: string };
+    assert.deepEqual([response.status, body.error], [status, error]);
+    assert.deepEqual(mailer.sent, []);
+  }
+
+  it('sends to the person the app names, and tells the app no address', async () => {
+    const response = await sendTo(ada.user.id);
+    assert.equal(response.status, 202);
+    assert.deepEqual(await response.json(), { sent: true });
+    assert.deepEqual(
+      mailer.sent.map(({ to, subject, text }) => ({ to, subject, text })),
+      [{ to: 'ada@example.com', subject: 'Beta: Ada Fun', text: 'Why: Fun\nVia SiteWomp' }],
+    );
+  });
+
+  it('gives no token to an app that an admin has not allowed to email people', async () => {
+    const other = registerClient(t, 'confidential');
+    assert.equal((await askForToken(ISSUER, other)).error, 'invalid_scope');
+  });
+
+  it('refuses the token of a person', async () => {
+    await assertAnswer(await sendTo(ada.user.id, token), 401, 'invalid_token');
+  });
+
+  it('refuses a token that is for another womp', async () => {
+    const elsewhere = await t.signingKeys.signAccessToken({
+      iss: ISSUER,
+      aud: 'https://opml.example',
+      client_id: site.id,
+      sub: site.id,
+      scope: 'authwomp.people.email',
+      exp: Math.floor(t.clock.now() / 1000) + 60,
+    });
+    await assertAnswer(await sendTo(ada.user.id, elsewhere), 401, 'invalid_token');
+  });
+
+  it('refuses a token that names a person, even with the scope', async () => {
+    const forPerson = await t.signingKeys.signAccessToken({
+      iss: ISSUER,
+      aud: ISSUER,
+      client_id: site.id,
+      sub: ada.user.id,
+      scope: 'authwomp.people.email',
+      exp: Math.floor(t.clock.now() / 1000) + 60,
+    });
+    await assertAnswer(await sendTo(ada.user.id, forPerson), 401, 'invalid_token');
+  });
+
+  it('refuses a token with another scope', async () => {
+    const other = await t.signingKeys.signAccessToken({
+      iss: ISSUER,
+      aud: ISSUER,
+      client_id: site.id,
+      sub: site.id,
+      scope: 'opmlwomp.shared-lists.read',
+      exp: Math.floor(t.clock.now() / 1000) + 60,
+    });
+    await assertAnswer(await sendTo(ada.user.id, other), 401, 'invalid_token');
+  });
+
+  it('refuses an expired token', async () => {
+    const { access_token } = await askForToken();
+    t.clock.advance(5 * 60_000 + 1000);
+    await assertAnswer(await sendTo(ada.user.id, access_token), 401, 'invalid_token');
+  });
+
+  it('refuses a token at once when an admin takes the scope away', async () => {
+    const { access_token } = await askForToken();
+    const { id, createdBy: _createdBy, createdAt: _createdAt, ...settings } = site;
+    t.store.clients.update(id, { ...settings, mayAskFor: [] });
+    await assertAnswer(await sendTo(ada.user.id, access_token), 401, 'invalid_token');
+  });
+
+  it('answers 403 when the template does not allow the app, before it looks for the person', async () => {
+    replaceTemplate({ allowedClientIds: [client.id] });
+    await assertAnswer(await sendTo('nobody'), 403, 'app_not_allowed');
+  });
+
+  it('answers 403 for a template that also goes to a fixed address, or only there', async () => {
+    const addresses = ['andrew@example.com'];
+    for (const signedInUser of [true, false]) {
+      replaceTemplate({ to: { addresses, signedInUser } });
+      await assertAnswer(await sendTo(ada.user.id), 403, 'app_not_allowed');
+    }
+  });
+
+  it('answers 404 for someone who does not exist', async () => {
+    await assertAnswer(await sendTo('nobody'), 404, 'unknown_person');
+  });
+
+  it('answers 404 for someone who may not use the app', async () => {
+    const staff = t.store.groups.create('Staff');
+    const { id, createdBy: _createdBy, createdAt: _createdAt, ...settings } = site;
+    t.store.clients.update(id, {
+      ...settings,
+      access: { kind: 'groups', groupIds: [staff.id] },
+    });
+    await assertAnswer(await sendTo(ada.user.id), 404, 'unknown_person');
+  });
+
+  it('counts toward the same limit as what the person sends', async () => {
+    assert.equal((await send()).status, 202);
+    assert.equal((await sendTo(ada.user.id)).status, 429);
+  });
+
+  it('does not add the person to the group of the template', async () => {
+    const beta = t.store.groups.create('Beta');
+    replaceTemplate({ addSenderTo: beta.id });
+    assert.equal((await sendTo(ada.user.id)).status, 202);
+    assert.ok(!t.store.groups.idsOf(ada.user.id).includes(beta.id));
   });
 });

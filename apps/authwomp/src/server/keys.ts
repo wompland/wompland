@@ -7,6 +7,7 @@ import {
   exportJWK,
   generateKeyPair,
   importJWK,
+  jwtVerify,
   SignJWT,
 } from 'jose';
 import type { SigningKeyStatus } from '../core/signing-key.ts';
@@ -93,6 +94,23 @@ export class SigningKeys {
         algorithms: [ALGORITHM],
       });
       return protectedHeader.typ === 'JWT' ? decodeJwt(token) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The claims of an access token for AuthWomp itself, or undefined for anything else. */
+  async claimsOfOwnAccessToken(token: string, issuer: string): Promise<JWTPayload | undefined> {
+    try {
+      const { payload } = await jwtVerify(token, (header) => this.#keyFor(header.kid), {
+        algorithms: [ALGORITHM],
+        typ: 'at+jwt',
+        issuer,
+        audience: issuer,
+        requiredClaims: ['exp', 'sub', 'scope'],
+        currentDate: new Date(this.#now()),
+      });
+      return payload;
     } catch {
       return undefined;
     }
