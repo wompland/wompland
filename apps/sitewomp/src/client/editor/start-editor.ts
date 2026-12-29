@@ -1,5 +1,5 @@
 import { button, create, find, icon } from '../dom.ts';
-import { libraryOf, type LibraryFile } from '../media-library.ts';
+import { libraryOf, type LibraryFile, type MediaLibrary } from '../media-library.ts';
 import { visualWriter } from './visual-writer.ts';
 import { pictureBar } from './picture-bar.ts';
 import type { Command, Writer, WriterOptions } from './writer.ts';
@@ -34,7 +34,6 @@ function startEditor(holder: HTMLElement): void {
   const line = lineInput(() => writer?.focus());
   const picture = pictureBar({
     onChange: (changed) => writer?.changePicture(changed),
-    choose: library && (async () => (await library.choose({ multiple: false }))[0]?.address),
     onLeave: () => writer?.focus(),
   });
 
@@ -44,6 +43,16 @@ function startEditor(holder: HTMLElement): void {
   };
   const addPictures = (files: LibraryFile[]) => {
     for (const { address } of files) writer?.addPicture({ address, alt: '' });
+  };
+  /** Changes the picture that is selected, or adds some where none is. */
+  const choosePicture = async (from: MediaLibrary) => {
+    if (writer?.selected().picture === undefined) return addPictures(await from.choose());
+    const [file] = await from.choose({ multiple: false });
+    // Its alt text can have changed when the chooser took the focus.
+    const old = writer.selected().picture;
+    if (file === undefined || old === undefined) return;
+    // The new one can have another shape.
+    writer.changePicture({ ...old, address: file.address, height: undefined });
   };
   const options: Omit<WriterOptions, 'markdown'> = {
     parent: surface,
@@ -90,7 +99,7 @@ function startEditor(holder: HTMLElement): void {
   );
   tools.push(tool('Link', LINK, askLink));
   if (library !== undefined) {
-    tools.push(tool('Picture', PICTURE, () => void library.choose().then(addPictures)));
+    tools.push(tool('Picture', PICTURE, () => void choosePicture(library)));
   }
 
   const modes = create('div', 'join ml-auto');

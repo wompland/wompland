@@ -234,15 +234,44 @@ html {
 .prose-editor hr {
   border-top: 2px solid var(--color-base-content);
 }
+.prose-editor .picture {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
 .prose-editor img {
   display: inline-block;
   max-height: 28rem;
+}
+.prose-editor .picture img {
+  display: block;
 }
 .prose-editor img[width] {
   max-height: none;
 }
 .prose-editor .ProseMirror-selectednode {
   outline: 3px solid var(--color-primary);
+}
+.prose-editor .picture-corner {
+  position: absolute;
+  right: -0.625rem;
+  bottom: -0.625rem;
+  display: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 3px solid var(--color-base-100);
+  background: var(--color-primary);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.prose-editor .ProseMirror-selectednode .picture-corner {
+  display: block;
+}
+/* A finger needs more room than it shows. */
+.prose-editor .picture-corner::after {
+  position: absolute;
+  inset: -0.875rem;
+  content: '';
 }
 .ProseMirror-separator,
 .ProseMirror-hideselection *::selection {

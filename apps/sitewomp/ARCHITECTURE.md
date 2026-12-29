@@ -482,6 +482,7 @@ loads CodeMirror when the person wants Markdown.
 ### Pictures
 
 A picture in a text can have a width, and the visual editor writes it as Obsidian does: `![A kite|300](…)`.
+A person drags a corner of the picture or types the width.
 Markdown has no sizes of its own, and this is still Markdown that every reader knows. 11ty-mdweb shows the
 picture in that width. A template that does not know sizes shows the picture as it is, with the number in its
 description.

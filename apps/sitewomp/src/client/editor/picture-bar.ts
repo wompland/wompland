@@ -1,19 +1,18 @@
-import { button, create } from '../dom.ts';
+import { create } from '../dom.ts';
 import { resized, writeSize } from './picture-size.ts';
 import type { Picture } from './writer.ts';
 
 interface PictureBarOptions {
   onChange: (picture: Picture) => void;
-  /** Undefined where the site does not say where its pictures are. */
-  choose: (() => Promise<string | undefined>) | undefined;
   /** The person is done here. */
   onLeave: () => void;
 }
 
 /** One line below the toolbar, for the picture that is selected. */
-export function pictureBar({ onChange, choose, onLeave }: PictureBarOptions) {
+export function pictureBar({ onChange, onLeave }: PictureBarOptions) {
   let shown: Picture | undefined;
   const words = create('input', 'input input-sm min-w-0 flex-1');
+  words.title = 'What the picture shows, for people who cannot see it.';
   const width = create('input', 'input input-sm w-24');
   width.inputMode = 'numeric';
   width.placeholder = 'Original';
@@ -21,7 +20,7 @@ export function pictureBar({ onChange, choose, onLeave }: PictureBarOptions) {
   const element = create(
     'div',
     'border-base-content flex flex-wrap items-center gap-3 border-b-2 p-2',
-    labelled('What the picture shows', words, 'min-w-60 flex-1'),
+    labelled('Alt text', words, 'min-w-60 flex-1'),
     labelled('Width', width),
   );
   element.role = 'group';
@@ -60,18 +59,6 @@ export function pictureBar({ onChange, choose, onLeave }: PictureBarOptions) {
     if (text === '') return resized(picture, undefined);
     return /^[1-9]\d{0,3}$/.test(text) ? resized(picture, Number(text)) : picture;
   });
-  if (choose !== undefined) {
-    const replace = async () => {
-      const picture = shown;
-      const address = await choose();
-      if (picture === undefined || address === undefined) return;
-      // The new one can have another shape.
-      onChange({ ...picture, address, height: undefined });
-    };
-    element.append(
-      button('Replace', 'btn btn-outline border-base-content btn-sm', () => void replace()),
-    );
-  }
   return { element, show };
 }
 
