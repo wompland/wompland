@@ -293,7 +293,10 @@ export class Lab {
     for (const name of webhooks.sites()) void this.publisher.update(name);
   }
 
-  /** Leaves the files until the end, because a push in the background can still need them. */
+  /**
+   * Leaves the files until the end, because a push in the background can still need them. A build in the
+   * background looks for its builder for ever, so the tests run with `--test-force-exit`.
+   */
   stop(): void {
     this.#builder.close();
     process.once('exit', () => rmSync(this.root, { recursive: true, force: true }));
