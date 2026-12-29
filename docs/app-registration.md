@@ -235,7 +235,7 @@ their own. WompLand itself starts without ReaderWomp.
   Its document then does not mention it either. OpmlWomp, TubeWomp and RiverWomp work
   this way today.
 - **AuthWomp's code knows the names of all scopes. That says nothing about what is
-  installed.** `/admin` offers only the scopes of APIs that an approved app has.
+  installed.** `/admin` offers only AuthWomp's own scope and those of APIs that an approved app has.
 - **A document may ask for a womp that is not there**, because someone set its address
   before adding it. The page says "OpmlWomp is not set up here", and the rest can be
   approved. It does not count as something to review until OpmlWomp is added. The

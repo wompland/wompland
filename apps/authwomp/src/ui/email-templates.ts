@@ -18,7 +18,10 @@ export function templatesCard(templates: EmailTemplate[], mailOn: boolean): Html
       </div>
       <p class="text-small text-base-content/70">
         Apps send these for the signed-in person with
-        <code class="font-mono">POST /email/:key</code>.
+        <code class="font-mono">POST /email/:key</code>. An app that may email people who are away
+        sends them with <code class="font-mono">POST /people/:id/email/:key</code>. That works only
+        for a template that goes to the signed-in person and to no other address, and it adds nobody
+        to a group.
       </p>
       ${noMailBanner(mailOn)}
       ${

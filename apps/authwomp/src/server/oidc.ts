@@ -7,7 +7,7 @@ import { WOMP_SCOPES } from '../core/destinations.ts';
 import type { AppDeps } from './app.ts';
 import { answerConnectPage, authorize } from './authorize.ts';
 import { appMenu, userinfo } from './bearer.ts';
-import { sendTemplateEmail } from './send-email.ts';
+import { sendTemplateEmail, sendTemplateEmailTo } from './send-email.ts';
 import type { Sessions } from './session.ts';
 import { token } from './token.ts';
 
@@ -33,6 +33,7 @@ export function oidcRoutes(deps: AppDeps, sessions: Sessions): Hono {
   routes.on(['GET', 'POST'], '/userinfo', (c) => userinfo(c, deps));
   routes.get('/apps', (c) => appMenu(c, deps));
   routes.post('/email/:key', (c) => sendTemplateEmail(c, deps));
+  routes.post('/people/:id/email/:key', (c) => sendTemplateEmailTo(c, deps));
   return routes;
 }
 

@@ -195,6 +195,13 @@ describe('a token for a person', () => {
     assertRefused(await askForToken(forPerson(refreshToken, ['resource', TUBE])), 'invalid_scope');
   });
 
+  it('never works at AuthWomp itself', async () => {
+    assertRefused(
+      await askForToken(forPerson(refreshToken, ['resource', ISSUER])),
+      'invalid_target',
+    );
+  });
+
   it('is refused once an admin takes the scope away', async () => {
     t.store.clients.update(river.id, { ...settingsOf(river), mayAskFor: [] });
     assertRefused(await askForToken(forPerson(refreshToken, ['resource', OPML])), 'invalid_scope');
@@ -303,6 +310,11 @@ describe("an app's own token", () => {
   it('needs a scope, a resource and a registration', async () => {
     assertRefused(await askForToken(forApp(['resource', OPML])), 'invalid_scope');
     assertRefused(await askForToken(forApp(scope)), 'invalid_target');
+    const two: [string, string][] = [
+      ['resource', ISSUER],
+      ['resource', OPML],
+    ];
+    assertRefused(await askForToken(forApp(...two, scope)), 'invalid_target');
     assertRefused(await askForToken(forApp(['resource', OPML], scope), opml), 'invalid_scope');
   });
 

@@ -1,18 +1,19 @@
 import type { Counter, Meter } from '@opentelemetry/api';
-import type { DestinationName } from '@wompland/domain';
 import type { AccountDecision, ProviderId } from '../core/account.ts';
 import type { TemplateKey } from '../core/email-template.ts';
 import { isAgent } from '../core/agent.ts';
 import type { Client } from '../core/client.ts';
+import type { TokenDestination } from '../core/destinations.ts';
 import type { OAuthErrorCode } from '../core/errors.ts';
 
 export type SignInMethod = ProviderId | 'passkey';
 export type SignInResult = AccountDecision['kind'] | 'failed';
 export type EmailLinkResult = 'sent' | 'limited' | 'failed';
-/** `sent`, or the error code `POST /email/:key` answered with. */
+/** `sent`, or the error code that the request to send answered with. */
 export type TemplateEmailResult =
   | 'sent'
   | 'app_not_allowed'
+  | 'unknown_person'
   | 'missing_user_field'
   | 'invalid_fields'
   | 'rate_limited'
@@ -69,7 +70,7 @@ export class AuthMetrics {
   }
 
   /** Counts all agents as one, because people can connect any number of them. */
-  destinationTokenIssued(client: Client, destination: DestinationName): void {
+  destinationTokenIssued(client: Client, destination: TokenDestination): void {
     const client_id = isAgent(client) ? 'agent' : client.id;
     this.#tokens.add(1, { result: 'issued', client_id, destination });
   }

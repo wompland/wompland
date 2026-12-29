@@ -7,6 +7,7 @@ import { needsAdmin } from '../core/client-changes.ts';
 import type { Authentication } from '../core/client-authentication.ts';
 import type { DocumentState } from '../core/client-changes.ts';
 import type { Client } from '../core/client.ts';
+import type { TokenDestination } from '../core/destinations.ts';
 import {
   DESTINATION_LABELS,
   DESTINATION_NAMES,
@@ -219,8 +220,8 @@ export interface ClientFormProps {
   user: User;
   values: ClientFormValues;
   groups: Group[];
-  /** The APIs that apps registered here offer. */
-  installed: ReadonlySet<DestinationName>;
+  /** The APIs that apps registered here offer, and AuthWomp's own. */
+  installed: ReadonlySet<TokenDestination>;
   client?: Client | undefined;
   error?: string | undefined;
 }
@@ -380,14 +381,13 @@ function apiFields(values: ClientFormValues): Html {
 
 function scopesFieldset(
   { mayAskFor, mayConnect }: ClientFormValues,
-  installed: ReadonlySet<DestinationName>,
+  installed: ReadonlySet<TokenDestination>,
 ): Html {
   const offered = WOMP_SCOPES.filter(
     (scope) => installed.has(meaningOf(scope).destination) || mayAskFor.includes(scope),
   );
   return html`<fieldset class="flex flex-col gap-2">
-    <legend class="caps-label mb-1">May ask other womps for</legend>
-    ${offered.length === 0 ? html`<p>No app here offers other womps anything yet.</p>` : ''}
+    <legend class="caps-label mb-1">May ask AuthWomp and other womps for</legend>
     ${offered.map((scope) => scopeCheckbox(scope, mayAskFor.includes(scope)))}
     <label class="mt-2 flex items-start gap-2">
       <input

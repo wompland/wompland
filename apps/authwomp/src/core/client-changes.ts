@@ -3,6 +3,7 @@ import { SCOPES } from './claims.ts';
 import type { ClientKey } from './client-authentication.ts';
 import type { AppRequest, DocumentFailure } from './client-document.ts';
 import type { Client, ClientApi } from './client.ts';
+import type { TokenDestination } from './destinations.ts';
 import { DESTINATION_NAMES, isDestinationName, isWompScope, meaningOf } from './destinations.ts';
 
 /** One thing an app asks for that is not approved. `from` is what is approved in its place now. */
@@ -50,13 +51,13 @@ export interface Reviewed {
   request: AppRequest;
   /** Where the document came from, which is also the address of the app's API. */
   origin: string;
-  /** The APIs that approved apps offer. */
-  installed: ReadonlySet<DestinationName>;
+  /** The APIs that approved apps offer, and AuthWomp's own. */
+  installed: ReadonlySet<TokenDestination>;
 }
 
-/** The APIs that the apps registered here offer. */
-export function installedApis(clients: Client[]): Set<DestinationName> {
-  return new Set(clients.flatMap(({ api }) => api?.destination ?? []));
+/** The APIs that the apps registered here offer, and AuthWomp's own. */
+export function installedApis(clients: Client[]): Set<TokenDestination> {
+  return new Set(['authwomp', ...clients.flatMap(({ api }) => api?.destination ?? [])]);
 }
 
 /** Compares what an app asks for with what is approved. What it no longer lists stays approved. */

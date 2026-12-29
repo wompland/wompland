@@ -87,7 +87,8 @@ src/
     destination-token.ts  tokens for calling another womp, for /token
     bearer.ts             /userinfo and /apps, for an access token
     claims.ts             claimsOf(): gathers what claimsFor needs from the store
-    send-email.ts         POST /email/:key: an app sends an email template
+    send-email.ts         POST /email/:key and /people/:id/email/:key: an app
+                          sends an email template
     apps.ts               userMayUse(), and appsFor(): a person's app menu
     end-session.ts        /end-session: RP-initiated logout
     login.ts              /login, /logout, passkey sign-in, and the routes of
@@ -427,7 +428,8 @@ An agent is an outside app, such as Claude, that a person connects to a womp's M
   set in `/admin`. What each scope means is in `core/destinations.ts`.
   `docs/authorization.md` in the repository root is the design.
   - These tokens do not work at `/userinfo`, `/apps` or `/email/:key`, which take only
-    the opaque access token.
+    the opaque access token. An app's own token for AuthWomp itself, whose `resource` is the
+    issuer, works only at `/people/:id/email/:key`.
   - `/authorize` keeps the person scopes that a sign-in asks for, also those the app may
     not have, so that a missing setting never stops people from signing in. `/token`
     refuses them until an admin allows them, which then needs no new sign-in. A
@@ -615,6 +617,7 @@ learns its fields:
 | 503    | `{"error":"mail_unavailable"}`                                            | No mailer is configured.                                                                     |
 | 404    | `{"error":"unknown_template","key"}`                                      | No template has this key.                                                                    |
 | 403    | `{"error":"app_not_allowed"}`                                             | The token's app is not one the template allows.                                              |
+| 404    | `{"error":"unknown_person"}`                                              | Only when an app names the person. See below.                                                |
 | 422    | `{"error":"missing_user_field","field"}`                                  | The template needs a built-in the person lacks, such as `user.email` with no verified email. |
 | 400    | `{"error":"invalid_fields","missing","unexpected","tooLong","notString"}` | The body does not fit the fields. A body that is not a JSON object has no fields.            |
 | 429    | `{"error":"rate_limited","retryAfter"}` and `Retry-After`                 | Over 1 a minute or 5 an hour for this person and template.                                   |
@@ -627,6 +630,28 @@ No other answer changes anyone's groups. Deleting the group clears the
 template's setting (`ON DELETE SET NULL`), and the template keeps working
 without it. With the `groups` scope, an app can then see that the person has
 sent the template, for example to show that they have applied.
+
+### Emailing someone who is away
+
+An app that has something to say while the person is not there has no access token of
+theirs. It calls `POST /people/:id/email/:key`, where `:id` is the person's `sub`, with its
+own token for the scope `authwomp.people.email` (see `docs/authorization.md` in the
+repository root). An admin decides twice: which apps have the scope, and which of them each
+template allows. The app never learns the person's address.
+
+The body, the answers and the limits are the same, and the two routes share one count for each
+person and template. These things differ:
+
+- 401 also means that an admin took the scope away, which stops tokens that still work.
+- 403 also means that the template goes to a fixed address. To that inbox it would look as if the
+  person had asked for the email, and the limits for each person would not protect it.
+- 404 `unknown_person` means that nobody has this id, or that the person may not use the app,
+  as when they are blocked. The answer does not say which.
+- The template's group stays as it is. The person asked for nothing, so an app cannot use this
+  to give them access.
+- It takes no calls from pages on other origins, because only a womp's server has such a token.
+
+### What is sent
 
 Each recipient gets their own message, so no one sees another's address.
 Values in the subject have line breaks turned into spaces. The HTML part is

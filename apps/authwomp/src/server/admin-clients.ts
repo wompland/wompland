@@ -19,6 +19,7 @@ import {
   partOfWompLandField,
 } from './admin-form.ts';
 import type { ClientSettings } from './store/clients.ts';
+import type { AppDeps } from './app.ts';
 import type { Store } from './store/store.ts';
 
 /** An admin types everything but how the app proves itself. */
@@ -52,7 +53,10 @@ const NEW_CLIENT: ClientFormValues = {
   isPartOfWompLand: false,
 };
 
-export function adminClientRoutes(store: Store): Hono<AdminEnv> {
+type ClientFormDeps = Pick<AppDeps, 'store' | 'issuer'>;
+
+export function adminClientRoutes(deps: ClientFormDeps): Hono<AdminEnv> {
+  const { store } = deps;
   const routes = new Hono<AdminEnv>();
 
   routes.get('/new/form', (c) =>
@@ -69,7 +73,7 @@ export function adminClientRoutes(store: Store): Hono<AdminEnv> {
     const { user } = c.var.session;
     const values = await clientForm(c, store);
     const form = { user, ...choicesIn(store), values };
-    return saveOrShowAgain(c, store, form, (settings) => {
+    return saveOrShowAgain(c, deps, form, (settings) => {
       const secret = values.kind === 'confidential' ? randomToken() : undefined;
       const client = store.clients.create({
         ...settings,
@@ -101,7 +105,7 @@ export function adminClientRoutes(store: Store): Hono<AdminEnv> {
     if (store.clientDocuments.find(client.id) !== undefined) return c.redirect(adminPathOf(client));
     const values = { ...typed, kind: formValuesOf(client).kind };
     const form = { user, client, ...choicesIn(store), values };
-    return saveOrShowAgain(c, store, form, (settings) => {
+    return saveOrShowAgain(c, deps, form, (settings) => {
       store.clients.update(client.id, { ...settings, authentication: client.authentication });
       return c.redirect('/admin');
     });
@@ -131,7 +135,7 @@ function choicesIn(store: Store): Pick<ClientFormProps, 'groups' | 'installed'> 
 /** Saves what the form holds, or shows the form again with what is wrong with it. */
 function saveOrShowAgain(
   c: Context<AdminEnv>,
-  store: Store,
+  { store, issuer }: ClientFormDeps,
   form: ClientFormProps,
   save: (settings: TypedSettings) => Response | Promise<Response>,
 ): Response | Promise<Response> {
@@ -139,6 +143,9 @@ function saveOrShowAgain(
   try {
     settings = parseClientForm(form.values);
     assertNameIsFree(store, settings.name, form.client);
+    if (settings.api?.address === issuer) {
+      throw new InvalidClientError('AuthWomp itself has this API address.');
+    }
     assertApiAddressIsFree(store, settings.api, form.client);
   } catch (error) {
     if (!(error instanceof InvalidClientError)) throw error;

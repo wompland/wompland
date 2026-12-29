@@ -199,6 +199,15 @@ describe('adding an app by its address', () => {
     assert.deepEqual(reload(opml).mayAskFor, ['riverwomp.lists.notify']);
   });
 
+  it('offers what AuthWomp itself allows without any other womp', async () => {
+    const site = await addRiverWomp();
+    publish(RIVER, site, { scope: 'openid authwomp.people.email' });
+    const page = await pageOf(site);
+    assert.match(page, /In AuthWomp:/);
+    await approve(site, page);
+    assert.deepEqual(reload(site).mayAskFor, ['authwomp.people.email']);
+  });
+
   const refusals: [string, Record<string, string>, RegExp][] = [
     ['no address', { address: '' }, /Address is missing/],
     ['an address with a path', { address: `${RIVER}/app` }, /nothing after/],

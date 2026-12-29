@@ -4,8 +4,11 @@ import { OAuthError } from './errors.ts';
 /** Whether a token names a person, or only the app that asked for it. */
 export type TokenKind = 'person' | 'app';
 
+/** Where a token works: at a womp, or at AuthWomp itself, which no app can claim to be. */
+export type TokenDestination = DestinationName | 'authwomp';
+
 export interface ScopeMeaning {
-  destination: DestinationName;
+  destination: TokenDestination;
   kind: TokenKind;
   /** What it lets an app do, in words for the person it is about. */
   allows: string;
@@ -78,6 +81,11 @@ const MEANINGS: Record<PersonScope, ScopeMeaning & { kind: 'person' }> &
     kind: 'app',
     allows: 'Say that a list changed',
   },
+  'authwomp.people.email': {
+    destination: 'authwomp',
+    kind: 'app',
+    allows: 'Email people who may use it, with the templates that it may send',
+  },
 };
 
 export const DESTINATION_LABELS: Record<DestinationName, string> = {
@@ -87,6 +95,10 @@ export const DESTINATION_LABELS: Record<DestinationName, string> = {
   readerwomp: 'ReaderWomp',
   sitewomp: 'SiteWomp',
 };
+
+export function labelOf(destination: TokenDestination): string {
+  return destination === 'authwomp' ? 'AuthWomp' : DESTINATION_LABELS[destination];
+}
 
 export function isWompScope(name: string): name is WompScope {
   return Object.hasOwn(MEANINGS, name);
@@ -110,7 +122,7 @@ export function personScopesIn(requested: string): WompScope[] {
 }
 
 export interface TokenScopeRequest {
-  destination: DestinationName;
+  destination: TokenDestination;
   kind: TokenKind;
   /** The `scope` parameter. Without it, the token gets all of `allowed` that fits. */
   requested: string | undefined;
