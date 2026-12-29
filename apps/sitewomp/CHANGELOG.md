@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.0](https://github.com/wompland/wompland/compare/sitewomp-v1.9.0...sitewomp-v1.10.0) (2026-12-29)
+
+
+### Features
+
+* **sitewomp:** rename a file of the media ([9061ee5](https://github.com/wompland/wompland/commit/9061ee5050990f002ac1bad394d3e8b78f67e782))
+* **sitewomp:** rename a file of the media ([045d927](https://github.com/wompland/wompland/commit/045d927f846dc0368dbdef7169c17fabee09dec9))
+
 ## [1.9.0](https://github.com/wompland/wompland/compare/sitewomp-v1.8.0...sitewomp-v1.9.0) (2026-12-29)
 
 
