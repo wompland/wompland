@@ -99,6 +99,37 @@ answer of SiteWomp there says what is wrong. A 401 means that the two secrets di
 
 To go back, restore the old records.
 
+## Emails about webmentions
+
+SiteWomp can email the owner of a site when a webmention waits for them. AuthWomp sends the email, so it needs a mailer.
+Do this once, as an admin at https://auth.wompland.com/admin:
+
+1. Open SiteWomp and approve that it may email people.
+2. Under **Email templates**, choose **Add a template**, and fill it in as below. SiteWomp sends exactly the fields
+   `site`, `summary`, `webmentions` and `page`, and the template has to use all four.
+   - **Key:** `sitewomp-webmentions`
+   - **Subject:** `{{site}}: {{summary}}`
+   - **Body:**
+
+     ```text
+     Hi {{user.name}},
+
+     This waits for you on {{site}}:
+
+     {{webmentions}}
+
+     Approve or reject it: {{page}}
+
+     To stop these emails, choose "Stop the emails" on that page.
+     ```
+
+   - **Send to:** leave it empty, and tick **Also send to the signed-in person**. AuthWomp refuses the template with any
+     other address.
+   - **Apps that may send it:** SiteWomp
+
+Then each owner chooses **Email me** on the **Webmentions** page of their site. If no email comes, that page says so, and
+the log of SiteWomp has AuthWomp's answer.
+
 ## Connecting an agent
 
 Claude and other agents can read and change sites at `https://site.wompland.com/mcp`. They can also update

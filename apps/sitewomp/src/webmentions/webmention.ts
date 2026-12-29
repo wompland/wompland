@@ -4,6 +4,13 @@ import { hashOf } from '../hash.ts';
 
 export const WEBMENTION_KINDS = ['reply', 'like', 'repost', 'mention'] as const;
 export type WebmentionKind = (typeof WEBMENTION_KINDS)[number];
+/** What its author did, before the page that it is about. */
+export const KIND_VERBS: Record<WebmentionKind, string> = {
+  reply: 'replied to',
+  like: 'liked',
+  repost: 'reposted',
+  mention: 'mentioned',
+};
 
 /** What a page says about a page of a site. All of it is someone else's words, in plain text. */
 export interface Mention {

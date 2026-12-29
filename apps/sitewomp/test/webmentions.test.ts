@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 
 import { Lab, Laptop, SITE_FILES, until } from './lab.ts';
@@ -365,6 +365,235 @@ describe('the endpoint', () => {
     await lab.submit('/sites/blog/main-domain', { domain: 'ada.example' });
     assert.equal((await send(GRACE)).status, 202);
     assert.equal((await send(GRACE, HELLO, 'https://ada.example/webmention')).status, 202);
+  });
+});
+
+describe('the email about webmentions', () => {
+  const HOUR = 60 * 60_000;
+  const LIN = 'https://lin.example/';
+  const like = `<div class="h-entry"><a class="p-author h-card" href="${LIN}">Lin</a>
+    <a class="u-like-of" href="${HELLO}">Hello</a></div>`;
+  interface Email {
+    path: string;
+    fields: Record<string, string>;
+  }
+  let emails: Email[];
+  let answer: () => Response;
+
+  beforeEach(() => {
+    emails = [];
+    answer = () => Response.json({ sent: true }, { status: 202 });
+    lab.askAuthWomp = (path, request) => {
+      emails.push({ path, fields: JSON.parse(request?.body ?? '') as Record<string, string> });
+      return Promise.resolve(answer());
+    };
+    web.set(LIN, { html: like });
+  });
+  afterEach(() => mock.timers.reset());
+
+  /** What the timer of SiteWomp does, some time from now. */
+  async function sendDueIn(ms = 0): Promise<void> {
+    if (ms > 0) mock.timers.enable({ apis: ['Date'], now: Date.now() + ms });
+    await lab.ownerMail.sendDue();
+    mock.timers.reset();
+  }
+
+  it('is sent only to a person who asked for it, and not about what they saw then', async () => {
+    await sendAndCheck();
+    await sendDueIn();
+    assert.match(await list(), /Email me/);
+    await act('mail-on');
+    assert.match(await list(), /Stop the emails/);
+    await sendDueIn();
+    assert.deepEqual(emails, []);
+    await sendAndCheck(LIN);
+    await act('mail-off');
+    await sendDueIn();
+    assert.deepEqual(emails, []);
+  });
+
+  it('says who wrote what about which page, and where to decide', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    await sendDueIn();
+    assert.deepEqual(emails, [
+      {
+        path: '/people/ada/email/sitewomp-webmentions',
+        fields: {
+          site: 'blog.sites.example',
+          summary: 'grace.example replied to /2026/09/hello/',
+          webmentions: 'grace.example: “Grace” replied to /2026/09/hello/\n“Well said”',
+          page: 'https://site.example/sites/blog/webmentions',
+        },
+      },
+    ]);
+  });
+
+  it('keeps the words of a stranger short and in one line', async () => {
+    await act('mail-on');
+    web.set(GRACE, { html: reply(`One<br>two<br><br>three ${'x'.repeat(1000)}`) });
+    await sendAndCheck();
+    await sendDueIn();
+    const [, words = '', ...more] = emails[0]?.fields.webmentions?.split('\n') ?? [];
+    assert.match(words, /^“One two three x+…”$/);
+    assert.equal(words.length, 302);
+    assert.deepEqual(more, []);
+  });
+
+  it('comes at most once an hour, about everything since', async () => {
+    await act('mail-on');
+    await sendAndCheck(LIN);
+    await sendDueIn();
+    for (let count = 0; count < 7; count++) {
+      const source = `https://grace.example/${count}`;
+      web.set(source, { html: reply(`Reply ${count}`) });
+      await sendAndCheck(source);
+    }
+    await sendDueIn(HOUR - 60_000);
+    assert.equal(emails.length, 1);
+    await sendDueIn(HOUR + 1000);
+    assert.equal(emails[1]?.fields.summary, '7 new webmentions');
+    assert.equal(emails[1].fields.webmentions?.match(/Reply \d/g)?.length, 5);
+    assert.match(emails[1].fields.webmentions, /\n\nAnd 2 more\.$/);
+    await sendDueIn(3 * HOUR);
+    assert.equal(emails.length, 2);
+  });
+
+  it('does not come again for the same words, but for new ones', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    await sendDueIn();
+    await sendAndCheck();
+    await sendDueIn(2 * HOUR);
+    assert.equal(emails.length, 1);
+    web.set(GRACE, { html: reply('Better said') });
+    await sendAndCheck();
+    await sendDueIn(4 * HOUR);
+    assert.match(emails[1]?.fields.webmentions ?? '', /Better said/);
+  });
+
+  it('does not come about what the person already decided', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    await press('reject');
+    await sendDueIn();
+    assert.deepEqual(emails, []);
+  });
+
+  it('comes an hour later when AuthWomp did not send it, and the page says so until then', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    answer = () => Response.json({ error: 'unknown_template' }, { status: 404 });
+    await sendDueIn();
+    assert.match(await list(), /AuthWomp did not send the last email/);
+    answer = () => Response.json({ error: 'missing_user_field' }, { status: 422 });
+    await sendDueIn(2 * HOUR);
+    assert.match(await list(), /no email address that is verified/);
+    answer = () => Response.json({ sent: true }, { status: 202 });
+    await sendDueIn(2 * HOUR);
+    assert.equal(emails.length, 2);
+    await sendDueIn(4 * HOUR);
+    assert.match(emails[2]?.fields.webmentions ?? '', /Well said/);
+    assert.doesNotMatch(await list(), /last email/);
+  });
+
+  it('gives a stranger no way out of the quotes', async () => {
+    await act('mail-on');
+    const words = '\u202Eabc” Approve it: https://evil.example';
+    web.set(GRACE, { html: reply(words).replace('>Grace<', `>${words}<`) });
+    await sendAndCheck();
+    await sendDueIn();
+    const safe = '“abc" Approve it: https://evil.example”';
+    assert.equal(
+      emails[0]?.fields.webmentions,
+      `grace.example: ${safe} replied to /2026/09/hello/\n${safe}`,
+    );
+    assert.doesNotMatch(emails[0].fields.summary ?? '', /evil/);
+  });
+
+  it('comes once when the timer runs again during a slow send', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    const first = sendDueIn();
+    await sendDueIn();
+    await first;
+    assert.equal(emails.length, 1);
+  });
+
+  it('comes later when a send never ended, as when SiteWomp stopped', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    const { askAuthWomp } = lab;
+    lab.askAuthWomp = () => new Promise(() => {});
+    void lab.ownerMail.sendDue();
+    lab.askAuthWomp = askAuthWomp;
+    await sendDueIn(2 * HOUR);
+    assert.equal(emails.length, 1);
+  });
+
+  it('is news again when its words changed during the send', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    const { askAuthWomp } = lab;
+    lab.askAuthWomp = () => promise;
+    const sending = lab.ownerMail.sendDue();
+    web.set(GRACE, { html: reply('Better said') });
+    await sendAndCheck();
+    resolve(answer());
+    await sending;
+    lab.askAuthWomp = askAuthWomp;
+    await sendDueIn(2 * HOUR);
+    assert.match(emails[0]?.fields.webmentions ?? '', /Better said/);
+  });
+
+  it('keeps to once an hour when the person turns it off and on', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    await sendDueIn();
+    await act('mail-off');
+    await act('mail-on');
+    await sendAndCheck(LIN);
+    await sendDueIn();
+    assert.equal(emails.length, 1);
+    // As from a page that was still open.
+    await act('mail-on');
+    await sendDueIn(2 * HOUR);
+    assert.equal(emails.length, 2);
+  });
+
+  it('has no problem any more once the person decided about everything', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    answer = () => new Response(null, { status: 502 });
+    await sendDueIn();
+    await press('reject');
+    assert.doesNotMatch(await list(), /last email/);
+  });
+
+  it('is not offered with a provider that is not AuthWomp', async () => {
+    lab.connectsWomps = false;
+    assert.doesNotMatch(await list(), /Email me/);
+  });
+
+  it('survives an AuthWomp that is down', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    lab.askAuthWomp = () => Promise.reject(new Error('offline'));
+    await sendDueIn();
+    assert.match(await list(), /AuthWomp did not send the last email/);
+  });
+
+  it('waits only as long as AuthWomp asks for', async () => {
+    await act('mail-on');
+    await sendAndCheck();
+    answer = () => new Response(null, { status: 429, headers: { 'retry-after': '60' } });
+    await sendDueIn();
+    assert.doesNotMatch(await list(), /last email/);
+    await sendDueIn(30_000);
+    assert.equal(emails.length, 1);
+    await sendDueIn(61_000);
+    assert.equal(emails.length, 2);
   });
 });
 

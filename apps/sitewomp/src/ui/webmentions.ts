@@ -1,8 +1,14 @@
 import { html } from 'hono/html';
 
 import { instantIn } from '../content/fields.ts';
+import type { MailState } from '../db/webmention-news.ts';
 import { domainOf } from '../webmentions/blocks.ts';
-import { versionOf, type Webmention, type WebmentionKind } from '../webmentions/webmention.ts';
+import {
+  KIND_VERBS,
+  versionOf,
+  type Webmention,
+  type WebmentionKind,
+} from '../webmentions/webmention.ts';
 import { heading, siteLayout, webmentionsPath, type ShownSite } from './admin.ts';
 import { disclosure } from './disclosure.ts';
 import { shortDate } from './entry-summary.ts';
@@ -17,11 +23,11 @@ const VIEWS: Record<WebmentionView, { label: string; empty: string }> = {
   shown: { label: 'On the site', empty: 'No page shows a webmention yet.' },
   rejected: { label: 'Rejected', empty: 'You rejected none.' },
 };
-const KINDS: Record<WebmentionKind, { icon: IconName; says: string }> = {
-  reply: { icon: 'reply', says: 'replied to' },
-  like: { icon: 'like', says: 'liked' },
-  repost: { icon: 'repost', says: 'reposted' },
-  mention: { icon: 'bookmark', says: 'mentioned' },
+const ICONS: Record<WebmentionKind, IconName> = {
+  reply: 'reply',
+  like: 'like',
+  repost: 'repost',
+  mention: 'bookmark',
 };
 
 export interface ShownWebmentions {
@@ -36,6 +42,8 @@ export interface ShownWebmentions {
   /** What the settings of the site say about that. */
   namedEndpoint: unknown;
   blockedDomains: string[];
+  /** Undefined when the sign-in is not with AuthWomp, which sends the emails. */
+  mail: MailState | undefined;
 }
 
 export function webmentionsPage(shown: ShownSite, props: ShownWebmentions): Html {
@@ -55,6 +63,7 @@ export function webmentionsPage(shown: ShownSite, props: ShownWebmentions): Html
             </ul>`
         : ''
     }
+    ${isOpen && props.mail ? emails(shown, props.mail) : ''}
     ${isOpen ? receiving(shown, props) : ''}`,
   );
 }
@@ -103,11 +112,11 @@ function row(shown: ShownSite, props: ShownWebmentions, webmention: Webmention):
   const isChange = view === 'waiting' && lists.shown.some((one) => one.id === id);
   const lines = text.split('\n').map((line) => html`${line}<br />`);
   return html`<li class="border-base-300 flex items-start gap-4 border-b-2 py-4">
-    <span class="mt-1 text-(--muted)">${icon(KINDS[kind].icon)}</span>
+    <span class="mt-1 text-(--muted)">${icon(ICONS[kind])}</span>
     <div class="min-w-0 flex-1">
       <p>
         ${author.url === '' ? html`<b>${author.name}</b>` : outside(author.url, author.name, 'font-bold')}
-        ${KINDS[kind].says}
+        ${KIND_VERBS[kind]}
         <a class="link" href="${URL.parse(permalink, shown.address)?.href ?? shown.address}"
           >${permalink}</a
         >
@@ -136,6 +145,24 @@ function actions(shown: ShownSite, view: WebmentionView, webmention: Webmention)
   const approve = does('approve', 'Approve', 'btn-primary', { version: versionOf(webmention) });
   if (view === 'rejected') return approve;
   return html`${approve} ${does('reject', 'Reject')} ${does('block', `Block ${domainOf(source)}`)}`;
+}
+
+function emails(shown: ShownSite, { isOn, problem }: MailState): Html {
+  if (!isOn) {
+    return html`<section class="mt-10">
+      <p class="mb-3 max-w-prose">
+        SiteWomp can email you when a webmention waits for you, at most once an hour.
+      </p>
+      ${button(shown, 'mail-on', 'Email me', 'btn-sm btn-outline')}
+    </section>`;
+  }
+  return html`<section class="mt-10">
+    ${problem === undefined ? '' : notice(problem)}
+    <p class="mb-3 max-w-prose">
+      SiteWomp emails you when a webmention waits for you, at most once an hour.
+    </p>
+    ${button(shown, 'mail-off', 'Stop the emails', 'btn-sm btn-outline')}
+  </section>`;
 }
 
 function receiving(shown: ShownSite, { endpoint, blockedDomains }: ShownWebmentions): Html {

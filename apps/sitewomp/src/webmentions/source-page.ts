@@ -2,6 +2,7 @@ import type { OutboundFetch } from '@wompland/outbound';
 import { Parser } from 'htmlparser2';
 
 import { readHtml } from '../content/html-page.ts';
+import { cut } from '../content/cut.ts';
 import { oneLine } from '../content/one-line.ts';
 import { markdownSafe, type Mention, type WebmentionKind } from './webmention.ts';
 
@@ -207,12 +208,6 @@ const plain = (text: string) =>
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-
-/** By whole characters, because half of one is no text. */
-function cut(text: string, length: number): string {
-  if (text.length <= length) return text;
-  return `${text.slice(0, length - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
-}
 
 /** A page can say any date, and one that is still to come would stay at the end of the replies. */
 function pastDate(text: string): string {

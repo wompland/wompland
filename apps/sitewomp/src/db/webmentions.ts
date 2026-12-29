@@ -189,7 +189,7 @@ export class WebmentionInbox {
 
 const flagOf = (decision: Decision) => (decision === 'rejected' ? 1 : 0);
 
-const toWebmention = (row: Row): Webmention => ({
+export const toWebmention = (row: Row): Webmention => ({
   id: row.id as string,
   source: row.source as string,
   permalink: row.permalink as string,

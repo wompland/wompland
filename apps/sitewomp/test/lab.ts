@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { serve, type ServerType } from '@hono/node-server';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { PersonScope } from '@wompland/domain';
-import type { OidcEnv } from '@wompland/oidc-client';
+import type { FetchWithToken, OidcEnv } from '@wompland/oidc-client';
 import { Hono } from 'hono';
 
 import { builderApp } from '../src/builder/app.ts';
@@ -22,6 +22,7 @@ import { Database } from '../src/db/database.ts';
 import { Domains } from '../src/db/domains.ts';
 import { Sites } from '../src/db/sites.ts';
 import { Webhooks } from '../src/db/webhooks.ts';
+import { WebmentionNews } from '../src/db/webmention-news.ts';
 import { WebmentionInbox } from '../src/db/webmentions.ts';
 import { DeployKeys } from '../src/deploy-keys.ts';
 import { Folders } from '../src/folders.ts';
@@ -38,6 +39,7 @@ import { parseSiteName, personIdOf, type Site, type SiteName } from '../src/site
 import type { Starter } from '../src/starter.ts';
 import { CommentFiles } from '../src/webmentions/comment-files.ts';
 import { Moderation } from '../src/webmentions/moderation.ts';
+import { OwnerMail } from '../src/webmentions/owner-mail.ts';
 import { WebmentionReceiver } from '../src/webmentions/receiver.ts';
 
 export const APP_URL = 'https://site.example';
@@ -91,6 +93,7 @@ const headerSignIn: SignIn = {
     await next();
   },
   signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
+  connectsWomps: true,
 };
 
 export function git(folder: string, ...args: string[]): string {
@@ -162,12 +165,16 @@ export class Lab {
   publisher!: Publisher;
   schedule!: Schedule;
   receiver!: WebmentionReceiver;
+  ownerMail!: OwnerMail;
   /** Whether a webmention is still to be looked at. */
   hasChecksDue!: () => boolean;
   /** What an empty repository starts from. A test sets it before it starts a site. */
   readonly starter: Starter = { name: 'starter', repository: '', major: 1 };
   /** Answers for the rest of the web. */
   fetchPage: (address: string) => Promise<Response> = () => Promise.reject(new Error('offline'));
+  connectsWomps = true;
+  /** Answers for AuthWomp when SiteWomp calls it as itself. */
+  askAuthWomp: FetchWithToken = () => Promise.reject(new Error('offline'));
   #fetch!: ReturnType<typeof byHost>;
   readonly #builder: ServerType;
 
@@ -202,6 +209,7 @@ export class Lab {
     const domains = new Domains(db);
     const webhooks = new Webhooks(db);
     const inbox = new WebmentionInbox(db);
+    const news = new WebmentionNews(db);
     const { sites } = this;
     const keys = new DeployKeys(folders);
     const releases = new Releases(folders);
@@ -240,6 +248,13 @@ export class Lab {
       inbox,
       fetchPage,
     });
+    this.ownerMail = new OwnerMail({
+      sites,
+      live,
+      news,
+      askAuthWomp: (path, request) => this.askAuthWomp(path, request),
+      appUrl: APP_URL,
+    });
     this.schedule = new Schedule({ sites, releases, publisher: this.publisher, collections });
     const admin = createAdmin({
       sites,
@@ -259,11 +274,14 @@ export class Lab {
       inbox,
       comments,
       moderation: new Moderation({ live, files, comments, inbox }),
+      news,
       config: {
         sitesUrl: SITES_URL,
         signIn: { issuer: 'https://auth.example', clientId: 'sitewomp', appUrl: APP_URL },
       },
-      signIn: headerSignIn,
+      signIn: Object.defineProperty({ ...headerSignIn }, 'connectsWomps', {
+        get: () => this.connectsWomps,
+      }),
     });
     this.#fetch = byHost({
       appUrl: APP_URL,

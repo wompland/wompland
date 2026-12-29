@@ -14,13 +14,14 @@ import { Database } from './db/database.ts';
 import { Domains } from './db/domains.ts';
 import { Sites } from './db/sites.ts';
 import { Webhooks } from './db/webhooks.ts';
+import { WebmentionNews } from './db/webmention-news.ts';
 import { WebmentionInbox } from './db/webmentions.ts';
 import { DeployKeys } from './deploy-keys.ts';
 import { Folders } from './folders.ts';
 import { SiteGit } from './git.ts';
 import { createAdmin } from './http/admin.ts';
 import { byHost } from './http/hosts.ts';
-import { createSignIn } from './http/sign-in.ts';
+import { createSignIn, mailCaller } from './http/sign-in.ts';
 import { webmentionEndpoint } from './http/webmention-endpoint.ts';
 import { LiveSites } from './live-sites.ts';
 import { Publisher } from './publisher.ts';
@@ -31,6 +32,7 @@ import type { Site } from './site.ts';
 import { MDWEB } from './starter.ts';
 import { CommentFiles } from './webmentions/comment-files.ts';
 import { Moderation } from './webmentions/moderation.ts';
+import { OwnerMail } from './webmentions/owner-mail.ts';
 import { WebmentionReceiver } from './webmentions/receiver.ts';
 
 /** Below compose's `stop_grace_period`, so the database closes before SIGKILL. */
@@ -53,6 +55,7 @@ async function main(): Promise<void> {
   const domains = new Domains(db);
   const webhooks = new Webhooks(db);
   const inbox = new WebmentionInbox(db);
+  const news = new WebmentionNews(db);
   const folders = new Folders(config);
   const keys = new DeployKeys(folders);
   const releases = new Releases(folders);
@@ -80,6 +83,7 @@ async function main(): Promise<void> {
   const collections = new Collections(files);
   const comments = new CommentFiles(files);
   const fetchPage = outboundFetchFor(config);
+  const signIn = createSignIn(config);
   const admin = createAdmin({
     sites,
     domains,
@@ -98,8 +102,9 @@ async function main(): Promise<void> {
     inbox,
     comments,
     moderation: new Moderation({ live, files, comments, inbox }),
+    news,
     config,
-    signIn: createSignIn(config),
+    signIn,
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });
   // The sites are there before the first visitor is.
@@ -117,8 +122,13 @@ async function main(): Promise<void> {
     inbox,
     fetchPage,
   });
+  const askAuthWomp = mailCaller(signIn, config.signIn.issuer);
+  const ownerMail = new OwnerMail({ sites, live, news, askAuthWomp, appUrl });
   setInterval(() => {
     void receiver.checkDue();
+    ownerMail
+      .sendDue()
+      .catch((error: unknown) => log.error('Emails about webmentions could not be sent', error));
     schedule
       .publishDue()
       .catch((error: unknown) => log.error('Posts with a date could not be published', error));

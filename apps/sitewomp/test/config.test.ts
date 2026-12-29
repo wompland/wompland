@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 
 import type { ClientDocument } from '@wompland/domain';
 import { loadConfig } from '../src/config.ts';
-import { createSignIn } from '../src/http/sign-in.ts';
+import { createSignIn, mailCaller } from '../src/http/sign-in.ts';
 import { parseSiteConfig } from '../src/site-config.ts';
 import { parseRepository } from '../src/site.ts';
 
@@ -50,9 +50,15 @@ it('tells AuthWomp what SiteWomp is', async () => {
     client_uri: `${env.APP_URL}/`,
     logo_uri: `${env.APP_URL}/favicon.svg`,
     redirect_uris: [`${env.APP_URL}/auth/callback`],
-    scope: 'openid profile email',
+    scope: 'openid profile email authwomp.people.email',
     wompland_api: 'sitewomp',
   });
+});
+
+it('starts with a provider whose address has a path', () => {
+  const SITEWOMP_DATA = mkdtempSync(join(tmpdir(), 'sitewomp-'));
+  const config = loadConfig({ ...env, SITEWOMP_DATA, OIDC_ISSUER: 'https://id.example/realm' });
+  assert.doesNotThrow(() => mailCaller(createSignIn(config), config.signIn.issuer));
 });
 
 describe('wompland.json', () => {
