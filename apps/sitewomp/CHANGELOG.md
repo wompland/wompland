@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.0](https://github.com/wompland/wompland/compare/sitewomp-v1.10.0...sitewomp-v1.11.0) (2026-12-29)
+
+
+### Features
+
+* **sitewomp:** replace and resize a picture in the visual editor ([091e820](https://github.com/wompland/wompland/commit/091e82065f49c0ff7096bc57f93b006bc2b667f9))
+* **sitewomp:** replace and resize a picture in the visual editor ([3e7ff8e](https://github.com/wompland/wompland/commit/3e7ff8eca6d7d3081388b02447664be0fe36d0c4))
+
 ## [1.10.0](https://github.com/wompland/wompland/compare/sitewomp-v1.9.0...sitewomp-v1.10.0) (2026-12-29)
 
 
