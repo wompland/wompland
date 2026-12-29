@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
 
 import { BLOG, hiddenOn, Lab, Laptop, SITE_FILES, siteName } from './lab.ts';
@@ -482,7 +482,61 @@ describe('the media of a site', () => {
     assert.doesNotMatch(page, /No entry shows it/);
   });
 
+  const rename = (name: string, to: string, person = 'ada') =>
+    lab.submit(`${SITE}/media/rename`, { name, 'new-name': to }, { person });
+  const added = async (file: string) => {
+    const [first] = (await (await upload({ [file]: PIXEL })).json()) as {
+      address: string;
+      name: string;
+    }[];
+    await lab.settled();
+    return first!;
+  };
+
+  it('get another name, also where the site shows them', async () => {
+    const { address, name } = await added('dull.png');
+    const folder = address.slice(0, -'dull.png'.length);
+    const post = await add({ body: `Look ![](${address}) and https://a.example${address}` });
+    const broken = 'content/pages/no-yaml.md';
+    writeFileSync(`${lab.root}/workspace/blog/${broken}`, `---\na: [\n---\n${address}\n`);
+    const settings = `${SITE}/settings/site`;
+    const { version } = hiddenOn(await pageAt(settings));
+    await lab.submit(settings, { version, 'set-icon': address });
+    await lab.settled();
+
+    const answer = await rename(name, 'Our Icon!.png');
+    assert.equal(answer.status, 303);
+    assert.ok(answer.headers.get('location')?.endsWith('/our-icon.png'));
+    await lab.settled();
+
+    const after = `${folder}our-icon.png`;
+    assert.deepEqual(readFileSync(`${lab.root}/workspace/blog${after}`), PIXEL);
+    assert.equal((await lab.open(`${SITE}/media/about/${name}`)).status, 404);
+    const text = lab.read(POST(post.name));
+    assert.ok(text.includes(`Look ![](${after}) and https://a.example${address}`), text);
+    assert.equal(lab.read(broken), `---\na: [\n---\n${after}\n`);
+    rmSync(`${lab.root}/workspace/blog/${broken}`);
+    const { icon } = JSON.parse(lab.read('content/_data/site.json')) as { icon: string };
+    assert.equal(icon, after);
+  });
+
+  it('keep their name when the new one is taken or empty, or when a post cannot be read', async () => {
+    const { name } = await added('first.png');
+    await added('second.png');
+    const taken = await rename(name, 'second');
+    assert.equal(taken.status, 409);
+    assert.match(await taken.text(), /<details[^>]* open[\s\S]*already a file second\.png/);
+    assert.match(await (await rename(name, '!')).text(), /needs a letter or a digit/);
+    const unreadable = `${lab.root}/workspace/blog/content/pages/unreadable.md`;
+    writeFileSync(unreadable, Buffer.from([0]));
+    const refused = await (await rename(name, 'third')).text();
+    rmSync(unreadable);
+    assert.match(refused, /unreadable\.md is not text/);
+    assert.equal((await lab.open(`${SITE}/media/about/${name}`)).status, 200);
+  });
+
   it('is only for the owner', async () => {
+    assert.equal((await rename('old.pdf', 'mine', 'eve')).status, 404);
     assert.equal((await lab.open(`${SITE}/media`, 'eve')).status, 404);
   });
 });

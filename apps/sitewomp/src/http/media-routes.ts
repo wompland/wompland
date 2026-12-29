@@ -5,7 +5,14 @@ import { Hono } from 'hono';
 import type { Config } from '../config.ts';
 import { readCitedPage } from '../content/cited-page.ts';
 import type { Entry } from '../content/collections.ts';
-import { isNamedIn, type MediaFile, type MediaLibrary, type Upload } from '../content/media.ts';
+import { MediaRenaming } from '../content/media-renaming.ts';
+import {
+  inAddress,
+  isNamedIn,
+  type MediaFile,
+  type MediaLibrary,
+  type Upload,
+} from '../content/media.ts';
 import type { Sites } from '../db/sites.ts';
 import type { Media } from '../site-config.ts';
 import type { Site } from '../site.ts';
@@ -45,7 +52,8 @@ type MediaHandler = (
 
 /** The pictures and other files of a site, and what a cited page says about itself. */
 export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
-  const { sites, media: library, collections, fetchPage, config } = deps;
+  const { sites, live, media: library, collections, fetchPage, config } = deps;
+  const renaming = new MediaRenaming(deps);
   const page = pageSender(config.signIn.issuer);
   const withSite = siteFinder(sites);
   const contentOf = siteContentReader(deps);
@@ -111,15 +119,49 @@ export function mediaRoutes(deps: MediaRoutesDeps): Hono<OidcEnv> {
     return { uses: uses.toSorted((a, b) => byTime(a.entry, b.entry)), isComplete };
   };
 
+  const fileNamed = async (site: Site, media: Media, name: string) => {
+    const path = `${media.folder}/${name}`;
+    return (await library.list(site, media)).find((one) => one.path === path);
+  };
+
+  const showFile = async (
+    c: PersonContext,
+    content: SiteContent & { site: Site; media: Media },
+    file: MediaFile,
+    refused?: { problem: string; typed: string },
+  ) => {
+    const { shown, site, media, timeZone } = content;
+    const used = await usesOf(site, content, media, file);
+    const body = mediaFilePage(shown, { media, file, ...used, timeZone, refused });
+    return page(c, body, refused === undefined ? 200 : 409);
+  };
+
   routes.get(
     '/media/about/:file{.+}',
     withMedia(async (c, content) => {
-      const { shown, site, media, timeZone } = content;
-      const path = `${media.folder}/${c.req.param('file')}`;
-      const file = (await library.list(site, media)).find((one) => one.path === path);
-      if (file === undefined) return c.notFound();
-      const used = await usesOf(site, content, media, file);
-      return page(c, mediaFilePage(shown, { media, file, ...used, timeZone }));
+      const file = await fileNamed(content.site, content.media, c.req.param('file') ?? '');
+      return file === undefined ? c.notFound() : showFile(c, content, file);
+    }),
+  );
+
+  routes.post(
+    '/media/rename',
+    withMedia(async (c, content) => {
+      const { site, media, config } = content;
+      const file = await fileNamed(site, media, await formText(c, 'name'));
+      if (file === undefined || config === undefined) return c.notFound();
+      const typed = await formText(c, 'new-name');
+      const wanted = { file, typed, hosts: live.hostsOf(site.name) };
+      try {
+        const path = await turnsOf(personIdOf(c.var.user.sub)).take(() =>
+          renaming.rename(site, { ...config, media }, wanted, authorOf(site)),
+        );
+        const name = path.slice(media.folder.length + 1);
+        return c.redirect(`${mediaPath(site.name)}/about/${inAddress(name)}`, 303);
+      } catch (error) {
+        if (error instanceof BuildIsRunning) throw error;
+        return showFile(c, content, file, { problem: problemIn(error), typed });
+      }
     }),
   );
 
