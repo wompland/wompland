@@ -147,7 +147,7 @@ describe('a builder', () => {
   });
 
   it('does not get a build for ever that stops it each time', async () => {
-    const port = await listen(100);
+    const port = await listen(3);
     const result = remoteBuilder(`http://127.0.0.1:${port}`).build(ORDER);
     await assert.rejects(result, /stopped 3 times during this build/);
   });
