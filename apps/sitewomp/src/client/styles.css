@@ -238,6 +238,9 @@ html {
   display: inline-block;
   max-height: 28rem;
 }
+.prose-editor img[width] {
+  max-height: none;
+}
 .prose-editor .ProseMirror-selectednode {
   outline: 3px solid var(--color-primary);
 }

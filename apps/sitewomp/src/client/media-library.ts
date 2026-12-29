@@ -68,7 +68,7 @@ export class MediaLibrary {
   }
 
   /** Lets the person take pictures of the site, or new ones. Empty when they changed their mind. */
-  choose(): Promise<LibraryFile[]> {
+  choose({ multiple = true } = {}): Promise<LibraryFile[]> {
     return new Promise((resolve) => {
       const status = create('p', 'text-small text-(--muted)', 'Getting the pictures…');
       status.role = 'status';
@@ -76,8 +76,8 @@ export class MediaLibrary {
       const input = create('input', 'file-input w-full');
       input.type = 'file';
       input.accept = 'image/*';
-      input.multiple = true;
-      input.ariaLabel = 'Add new pictures';
+      input.multiple = multiple;
+      input.ariaLabel = multiple ? 'Add new pictures' : 'Add a new picture';
       const title = create('h2', 'text-h3 font-bold', 'Choose a picture');
       title.id = 'choose-picture';
       const dialog = create('dialog', 'modal');

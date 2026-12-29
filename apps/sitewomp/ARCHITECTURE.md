@@ -481,6 +481,11 @@ loads CodeMirror when the person wants Markdown.
 
 ### Pictures
 
+A picture in a text can have a width, and the visual editor writes it as Obsidian does: `![A kite|300](…)`.
+Markdown has no sizes of its own, and this is still Markdown that every reader knows. 11ty-mdweb shows the
+picture in that width. A template that does not know sizes shows the picture as it is, with the number in its
+description.
+
 A person adds pictures on the page **Media**, or right in a text by dropping or pasting them. The browser
 makes photos smaller first, which also removes the place where they were taken. It makes a JPEG from the
 format of an iPhone, or says that it cannot. They go into a folder

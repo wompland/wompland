@@ -132,7 +132,7 @@ export function markdownWriter(options: WriterOptions & { nonce: string }): Writ
       view.dispatch(view.state.replaceSelection(`![${alt}](${address})`));
       view.focus();
     },
-    describePicture: () => undefined,
+    changePicture: () => undefined,
     focus: () => view.focus(),
     destroy: () => view.destroy(),
   };
