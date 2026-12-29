@@ -1,6 +1,7 @@
 import { button, create, find, icon } from '../dom.ts';
 import { libraryOf, type LibraryFile } from '../media-library.ts';
 import { visualWriter } from './visual-writer.ts';
+import { pictureBar } from './picture-bar.ts';
 import type { Command, Writer, WriterOptions } from './writer.ts';
 
 type Mode = 'visual' | 'markdown';
@@ -31,6 +32,11 @@ function startEditor(holder: HTMLElement): void {
   const words = create('span', 'text-label tabular-nums text-(--muted)');
   let writer: Writer | undefined;
   const line = lineInput(() => writer?.focus());
+  const picture = pictureBar({
+    onChange: (changed) => writer?.changePicture(changed),
+    choose: library && (async () => (await library.choose({ multiple: false }))[0]?.address),
+    onLeave: () => writer?.focus(),
+  });
 
   const count = () => {
     const number = field.value.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)?.length ?? 0;
@@ -47,10 +53,8 @@ function startEditor(holder: HTMLElement): void {
       count();
     },
     onSelect: () => {
-      const picture = writer?.selected().picture;
-      if (picture !== undefined) {
-        line.ask('What the picture shows', picture.alt, (alt) => writer?.describePicture(alt));
-      } else line.close();
+      line.close();
+      picture.show(writer?.selected().picture);
     },
     onFiles: (files) => {
       if (library === undefined) return line.say('This site does not say where its pictures go.');
@@ -100,6 +104,7 @@ function startEditor(holder: HTMLElement): void {
     if (wanted !== mode) return;
     writer?.destroy();
     line.close();
+    picture.show(undefined);
     const { value: markdown } = field;
     writer =
       plain === undefined
@@ -137,6 +142,7 @@ function startEditor(holder: HTMLElement): void {
     'editor-frame border-base-content border-2',
     toolbar,
     line.element,
+    picture.element,
     surface,
   );
   field.hidden = true;
@@ -147,7 +153,7 @@ function startEditor(holder: HTMLElement): void {
   void show(chosen === 'markdown' ? 'markdown' : 'visual');
 }
 
-/** One line below the toolbar, for what a link or a picture still needs. */
+/** One line below the toolbar, for what a link still needs. */
 function lineInput(onCancel: () => void) {
   const label = create('span', 'caps-label shrink-0');
   const input = create('input', 'input input-sm min-w-0 flex-1');

@@ -1,8 +1,9 @@
+import type { Described } from './picture-size.ts';
+
 export type Command = 'bold' | 'italic' | 'code' | 'heading' | 'bullets' | 'numbers' | 'quote';
 
-export interface Picture {
+export interface Picture extends Described {
   address: string;
-  alt: string;
 }
 
 /** What the toolbar asks about where the cursor is. */
@@ -20,8 +21,8 @@ export interface Writer {
   /** Undefined takes the link away. */
   setLink(address: string | undefined): void;
   addPicture(picture: Picture): void;
-  /** Describes the picture that is selected. */
-  describePicture(alt: string): void;
+  /** Puts another one in the place of the picture that is selected. */
+  changePicture(picture: Picture): void;
   focus(): void;
   destroy(): void;
 }

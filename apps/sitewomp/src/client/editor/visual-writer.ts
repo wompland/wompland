@@ -20,6 +20,7 @@ import { EditorView } from 'prosemirror-view';
 
 import { takeFiles } from './take-files.ts';
 import { OpenedMarkdown, schema } from './markdown-document.ts';
+import { readSize, writeSize } from './picture-size.ts';
 import type { Command, Picture, Selected, Writer, WriterOptions } from './writer.ts';
 
 const { nodes, marks } = schema;
@@ -51,10 +52,12 @@ export function visualWriter(options: WriterOptions): Writer {
     setLink: (address) => run(linkTo(address)),
     addPicture: ({ address, alt }) =>
       run(onItsOwn(nodes.image.create({ src: address, alt: alt || null }))),
-    describePicture: (alt) => {
+    changePicture: (picture) => {
       const { selection, tr } = view.state;
       if (!isPicture(selection)) return;
-      tr.setNodeAttribute(selection.from, 'alt', alt || null);
+      const { address: src } = picture;
+      const alt = writeSize(picture) || null;
+      tr.setNodeMarkup(selection.from, null, { ...selection.node.attrs, src, alt });
       view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, selection.from)));
     },
     focus: () => view.focus(),
@@ -203,18 +206,21 @@ const isPicture = (selection: EditorState['selection']): selection is NodeSelect
 
 function selectedIn(state: EditorState): Selected {
   const { selection } = state;
-  if (isPicture(selection)) {
-    const { src, alt } = selection.node.attrs as { src: string; alt: string | null };
-    const picture: Picture = { address: src, alt: alt ?? '' };
-    return { picture };
-  }
+  if (isPicture(selection)) return { picture: pictureOf(selection.node) };
   return selection instanceof TextSelection ? { link: linkAround(state)?.address } : {};
 }
 
-function imageOf(node: Node, sourceOf: (address: string) => string): HTMLImageElement {
+function pictureOf(node: Node): Picture {
   const { src, alt } = node.attrs as { src: string; alt: string | null };
+  return { address: src, ...readSize(alt ?? '') };
+}
+
+function imageOf(node: Node, sourceOf: (address: string) => string): HTMLImageElement {
+  const { address, alt, width, height } = pictureOf(node);
   const image = document.createElement('img');
-  image.src = sourceOf(src);
-  image.alt = alt ?? '';
+  image.src = sourceOf(address);
+  image.alt = alt;
+  if (width !== undefined) image.width = width;
+  if (height !== undefined) image.style.aspectRatio = `${width} / ${height}`;
   return image;
 }
