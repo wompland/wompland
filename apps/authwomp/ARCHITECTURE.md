@@ -758,7 +758,8 @@ No attribute names a person. Logs stay in the container's output.
 `createApp` takes the counters as `AuthMetrics`, so tests read them from an
 in-memory meter. main.ts starts the SDK before it creates the app, because a
 meter taken before the SDK starts never records. On SIGTERM, AuthWomp
-finishes open requests and sends pending telemetry before it exits.
+gives open requests 3 seconds and pending telemetry 5, then closes its database
+and exits, before Docker would kill it.
 
 ## Deploy
 
