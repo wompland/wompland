@@ -1,10 +1,11 @@
+import type { Database, Row } from '@wompland/sqlite';
 import type { SyncedPost } from '@wompland/domain';
 import { log } from '@wompland/telemetry';
 
 import { renderItem } from '../render/item-body.ts';
 import { DAY, earlier, MINUTE } from '../time.ts';
 import type { IsoDate, ItemRecord, ParsedItem } from '../types.ts';
-import { nullableString, type Database, type Row } from './database.ts';
+import { nullableString } from './database.ts';
 import { feedWindow, listWindow, selectFeedLandItems } from './feedland-items.ts';
 import {
   contentHash,

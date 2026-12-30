@@ -1,8 +1,9 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import type { IconAnswer } from '../icons/find-icon.ts';
 import type { IconImage } from '../icons/image.ts';
 import { siteOf, type Site } from '../icons/site.ts';
 import type { IsoDate } from '../types.ts';
-import type { Database, Row } from './database.ts';
 
 /** A feed's icon, as far as River knows. `unknown` until its site first gives an answer. */
 export type FeedIcon = { kind: 'image'; image: IconImage } | { kind: 'none' } | { kind: 'unknown' };

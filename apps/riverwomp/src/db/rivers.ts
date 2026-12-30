@@ -1,8 +1,10 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import { ConflictError, NotFoundError } from '../errors.ts';
 import { ownerId, type OwnerId } from '../owner.ts';
 import type { RiverDraft } from '../river-draft.ts';
 import type { IsoDate } from '../types.ts';
-import { nullableString, type Database, type Row } from './database.ts';
+import { nullableString } from './database.ts';
 import type { PrivateListRepository } from './private-lists.ts';
 
 /** One OPML list that one person follows, under a slug of their own. */

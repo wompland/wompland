@@ -1,5 +1,7 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import type { IsoDate, ParsedOpml } from '../types.ts';
-import { nullableString, type Database, type Row } from './database.ts';
+import { nullableString } from './database.ts';
 import { storedError } from '../parse/limits.ts';
 
 /** One document a list includes. Each list keeps its own copy. */

@@ -1,4 +1,5 @@
-import { nullableString, type Database } from './database.ts';
+import type { Database } from '@wompland/sqlite';
+import { nullableString } from './database.ts';
 
 /** Small values River must remember across restarts. */
 export class SettingsRepository {

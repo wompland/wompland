@@ -1,6 +1,8 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import { earlier } from '../time.ts';
 import type { FeedPush, FeedRecord, IsoDate, ParsedFeed } from '../types.ts';
-import { nullableString, type Database, type Row } from './database.ts';
+import { nullableString } from './database.ts';
 import type { ItemRepository, ItemWindow } from './items.ts';
 import { storedError } from '../parse/limits.ts';
 import { ANYONE, VISIBLE_LISTS, type Viewer } from './visibility.ts';
