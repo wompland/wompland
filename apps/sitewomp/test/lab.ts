@@ -296,11 +296,14 @@ export class Lab {
 
   /**
    * Leaves the files until the end, because a push in the background can still need them. A build in the
-   * background looks for its builder for ever, so the tests run with `--test-force-exit`.
+   * background looks for its builder for ever, so the tests run with `--test-force-exit`. Git can still
+   * write a file while its folder is removed, so that is tried again.
    */
   stop(): void {
     this.#builder.close();
-    process.once('exit', () => rmSync(this.root, { recursive: true, force: true }));
+    process.once('exit', () =>
+      rmSync(this.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
+    );
   }
 
   /** Adds a site of Ada's with the repository `remote`, and waits until its files are here. */
