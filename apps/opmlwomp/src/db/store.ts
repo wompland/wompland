@@ -1,5 +1,6 @@
-import { Database } from './database.ts';
+import { Database } from '@wompland/sqlite';
 import { ListRepository } from './lists.ts';
+import { MIGRATIONS } from './schema.ts';
 import { UsernameRepository } from './usernames.ts';
 
 export class Store {
@@ -8,7 +9,7 @@ export class Store {
   private readonly db: Database;
 
   constructor(path: string) {
-    this.db = new Database(path);
+    this.db = new Database(path, { migrations: MIGRATIONS });
     this.lists = new ListRepository(this.db);
     this.usernames = new UsernameRepository(this.db);
   }
