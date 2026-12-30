@@ -1,5 +1,5 @@
 import type { Collections } from '../content/collections.ts';
-import type { ContentFiles } from '../content/content-files.ts';
+import { BuildIsRunning, type ContentFiles } from '../content/content-files.ts';
 import { timeZoneOf } from '../content/fields.ts';
 import { parseSettings, type SiteSettings } from '../content/site-settings.ts';
 import type { WebmentionInbox } from '../db/webmentions.ts';
@@ -52,6 +52,20 @@ export function siteContentReader(deps: SiteContentDeps) {
       webmentions: config?.settings === undefined ? undefined : inbox.count(site.name, 'waiting'),
     };
     return { shown, config, settings, timeZone: timeZoneOf(settings.timezone) };
+  };
+}
+
+/** Reads the content of a site, or nothing while there are no files of it to read. */
+export function seenContentReader(deps: SiteContentDeps) {
+  const contentOf = siteContentReader(deps);
+  return async (site: Site): Promise<SiteContent | undefined> => {
+    if (site.savedAt === 0) return undefined;
+    try {
+      return await contentOf(site);
+    } catch (error) {
+      if (error instanceof BuildIsRunning) return undefined;
+      throw error;
+    }
   };
 }
 

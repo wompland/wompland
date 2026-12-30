@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 
 import type { Sites } from '../db/sites.ts';
 import { personIdOf, type Site } from '../site.ts';
+import { hostingPath } from '../ui/admin.ts';
 import type { Html } from '../ui/layout.ts';
 import { pageCsp, setPageHeaders } from './page-headers.ts';
 
@@ -23,3 +24,5 @@ export function pageSender(issuer: string) {
     return c.html(body, status);
   };
 }
+
+export const backToHosting = (c: Context, { name }: Site) => c.redirect(hostingPath(name), 303);
