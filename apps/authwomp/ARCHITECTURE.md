@@ -663,6 +663,7 @@ every template's list.
 - The session cookie holds a random id; the store keeps its hash, the user
   and an expiry (30 days). It is `HttpOnly`, `SameSite=Lax`, and `Secure`
   when the issuer is HTTPS.
+- A request body can be up to 1 MB. AuthWomp answers a longer one with 413.
 - Forms are protected by Hono's `csrf` middleware (Origin check).
 - Hono's `secureHeaders` sets `X-Frame-Options: DENY`, `nosniff`,
   `Referrer-Policy: same-origin` and a Content Security Policy: scripts,
