@@ -1,9 +1,9 @@
+import type { Database, Row } from '@wompland/sqlite';
 import type { RiverFeeds } from '@wompland/domain';
 
 import { listContentsSchema, type ListContents, type ListsProblem } from '../opml-lists.ts';
 import type { PersonId } from '../person.ts';
 import { riverFeedsSchema, type RiverProblem } from '../rivers.ts';
-import type { Database, Row } from './database.ts';
 
 /** The list a person reads, and the river that reads its feeds. */
 export interface Link {

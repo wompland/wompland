@@ -1,9 +1,9 @@
+import type { Database } from '@wompland/sqlite';
 import type { Url } from '@wompland/domain';
 
 import { isFollowed, type JoinedFeed } from '../joined-feeds.ts';
 import type { PersonId } from '../person.ts';
 import { DAY_MS } from '../time.ts';
-import type { Database } from './database.ts';
 
 /** How long the unread posts of a feed wait for it to come back, after it left the list. */
 export const LEFT_FEED_DAYS = 30;

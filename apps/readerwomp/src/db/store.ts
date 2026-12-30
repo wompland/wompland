@@ -1,7 +1,9 @@
+import { Database } from '@wompland/sqlite';
+
 import { AppPasswordRepository } from './app-passwords.ts';
-import { Database } from './database.ts';
 import { FeedRepository } from './feeds.ts';
 import { PostRepository } from './posts.ts';
+import { MIGRATIONS } from './schema.ts';
 import { SetupRepository } from './setups.ts';
 import { SyncedPostRepository } from './synced-posts.ts';
 import { SyncRepository } from './syncs.ts';
@@ -16,7 +18,7 @@ export class Store {
   private readonly db: Database;
 
   constructor(path: string) {
-    this.db = new Database(path);
+    this.db = new Database(path, { migrations: MIGRATIONS });
     this.setups = new SetupRepository(this.db);
     this.syncs = new SyncRepository(this.db);
     this.feeds = new FeedRepository(this.db);

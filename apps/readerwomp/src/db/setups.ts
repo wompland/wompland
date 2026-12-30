@@ -1,8 +1,8 @@
+import type { Database, Row } from '@wompland/sqlite';
 import type { PersonScope } from '@wompland/domain';
 
 import type { PersonId } from '../person.ts';
 import type { Connection, LinkedRiver, Setup } from '../setup.ts';
-import type { Database, Row } from './database.ts';
 
 /** What setup has done for each person. */
 export class SetupRepository {

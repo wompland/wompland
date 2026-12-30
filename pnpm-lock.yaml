@@ -354,6 +354,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@5.0.1)
+      '@wompland/client-address':
+        specifier: workspace:*
+        version: link:../../packages/client-address
       '@wompland/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -363,6 +366,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/sqlite':
+        specifier: workspace:*
+        version: link:../../packages/sqlite
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
