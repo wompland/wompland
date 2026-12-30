@@ -151,6 +151,18 @@ describe('politeFetch', () => {
     assert.equal(await response.text(), 'landed');
   });
 
+  it('answers with the redirect itself when asked not to follow it', async () => {
+    const { polite, sentTo } = politeOver({
+      'https://a.test/robots.txt': robots(''),
+      'https://a.test/go': redirect('/there'),
+      'https://a.test/there': page(),
+    });
+    const response = await polite('https://a.test/go', { redirect: 'manual' });
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('location'), '/there');
+    assert.equal(sentTo('https://a.test/there'), 0);
+  });
+
   describe('Crawl-delay', () => {
     const delayed = {
       'https://a.test/robots.txt': robots('User-agent: *\nCrawl-delay: 5'),

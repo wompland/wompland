@@ -87,6 +87,66 @@ describe('discover-feed transformer', () => {
     });
   });
 
+  describe('when the feed redirects', () => {
+    const body = fixture('alice-feed.xml');
+    const redirect = (finalUrl: string, redirectStatus: number) => ({
+      body,
+      finalUrl,
+      redirectStatus,
+    });
+    const feedUrlWith = async (pages: Parameters<typeof stubContext>[0]) => {
+      const subscription = await discover('https://alice.example/', { ...alice, ...pages });
+      return (subscription as { feedUrl: string }).feedUrl;
+    };
+
+    it('gives the address it moved to for good', async () => {
+      const pages = {
+        'https://alice.example/feed.xml': redirect('https://new.example/rss', 301),
+        'https://new.example/rss': body,
+      };
+      assert.equal(await feedUrlWith(pages), 'https://new.example/rss');
+    });
+
+    it('keeps the address when the redirect is temporary', async () => {
+      const pages = { 'https://alice.example/feed.xml': redirect('https://cdn.example/rss', 302) };
+      assert.equal(await feedUrlWith(pages), 'https://alice.example/feed.xml');
+    });
+
+    it('stops at the first temporary redirect after a permanent one', async () => {
+      const start = redirect('https://cdn.example/rss', 308);
+      const context = stubContext({
+        ...alice,
+        'https://alice.example/feed.xml': start,
+        'https://new.example/rss': redirect('https://cdn.example/rss', 302),
+      });
+      const { fetch: serve } = context;
+      const fetch: typeof serve = (url, init) =>
+        url === 'https://alice.example/feed.xml' && init?.redirect === 'manual'
+          ? Promise.resolve(
+              new Response(null, { status: 308, headers: { location: 'https://new.example/rss' } }),
+            )
+          : serve(url, init);
+      const input = { in: { format: 'url', list: false, data: 'https://alice.example/' } } as never;
+      const { out } = await discoverFeedTransformer.run(input, {}, { ...context, fetch });
+      assert.equal((out?.data as { feedUrl: string }).feedUrl, 'https://new.example/rss');
+    });
+  });
+
+  it('passes over a linked feed that is gone for another the site has', async () => {
+    const pages = {
+      ...alice,
+      'https://alice.example/feed.xml': { body: 'Gone', status: 410 },
+      'https://alice.example/rss.xml': fixture('alice-feed.xml'),
+    };
+    const subscription = (await discover('https://alice.example/', pages)) as { feedUrl: string };
+    assert.equal(subscription.feedUrl, 'https://alice.example/rss.xml');
+  });
+
+  it('throws when the only feed is gone', async () => {
+    const pages = { ...alice, 'https://alice.example/feed.xml': { body: 'Gone', status: 410 } };
+    await assert.rejects(discover('https://alice.example/', pages), /No RSS or Atom feed found/);
+  });
+
   it('throws when the site has no feed', async () => {
     await assert.rejects(
       discover('https://carol.example/', {
