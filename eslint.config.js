@@ -18,7 +18,13 @@ export default tseslint.config(
   {
     name: 'wompland/ignores',
     // sites/branding runs in the browser and has never been linted.
-    ignores: ['**/node_modules/**', '**/dist/**', '**/.turbo/**', 'sites/branding/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/.turbo/**',
+      '.claude/worktrees/**',
+      'sites/branding/**',
+    ],
   },
 
   {

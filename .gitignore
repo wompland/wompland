@@ -6,6 +6,9 @@ dist/
 .env.*
 .DS_Store
 
+# Worktrees, each a checkout of its own
+.claude/worktrees/
+
 # Design check state (impeccable); config.json is shared
 .impeccable/hook.cache.json
 .impeccable/config.local.json

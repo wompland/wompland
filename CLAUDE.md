@@ -70,6 +70,11 @@ links into `packages/`. Copy `apps/authwomp/Dockerfile`.
 2. Add its scope to `commitlint.config.js`.
 3. Add it to `release-please-config.json` and `.release-please-manifest.json`.
 
+## Worktrees
+
+Several sessions work on this repository at once. Make every change in a worktree of your own
+under `.claude/worktrees/`, never in the main checkout. Git ignores that folder.
+
 ## Tests
 
 Each package and app tests itself. `tests/womps` runs the apps together, each in its own
