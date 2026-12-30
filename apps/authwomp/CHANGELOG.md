@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.18.1](https://github.com/wompland/wompland/compare/authwomp-v1.18.0...authwomp-v1.18.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **authwomp:** refuse request bodies over 1 MB ([1bd5ff5](https://github.com/wompland/wompland/commit/1bd5ff50fe53fb64df53caafb6c55bc3c3ebc8e8))
+* **authwomp:** stop before Docker kills it ([792cd96](https://github.com/wompland/wompland/commit/792cd9649f6978a8384488caa702e1005f2f6b38))
+* limit requests, protect the TubeWomp admin and stop in time ([76dc33a](https://github.com/wompland/wompland/commit/76dc33a64304e1d16df8e5e443fa3de1d05ae6ec))
+
 ## [1.18.0](https://github.com/wompland/wompland/compare/authwomp-v1.17.0...authwomp-v1.18.0) (2026-12-29)
 
 

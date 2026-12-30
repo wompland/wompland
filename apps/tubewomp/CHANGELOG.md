@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.15.1](https://github.com/wompland/wompland/compare/tubewomp-v1.15.0...tubewomp-v1.15.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* limit requests, protect the TubeWomp admin and stop in time ([76dc33a](https://github.com/wompland/wompland/commit/76dc33a64304e1d16df8e5e443fa3de1d05ae6ec))
+* **tubewomp:** protect the admin from other pages ([efebbb5](https://github.com/wompland/wompland/commit/efebbb5cee80f2d4e44faa0a8b2dcb73b6fff942))
+* **tubewomp:** stop before Docker kills it ([924e279](https://github.com/wompland/wompland/commit/924e2793254e9f049c6586e2ebfc9cc56bed191f))
+
 ## [1.15.0](https://github.com/wompland/wompland/compare/tubewomp-v1.14.3...tubewomp-v1.15.0) (2026-12-23)
 
 

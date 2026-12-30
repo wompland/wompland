@@ -1,6 +1,6 @@
 {
   "name": "@wompland/client-address",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Finds the address a request came from, also behind a reverse proxy.",
