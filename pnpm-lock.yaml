@@ -305,6 +305,9 @@ importers:
       '@wompland/rsscloud':
         specifier: workspace:*
         version: link:../../packages/rsscloud
+      '@wompland/shutdown':
+        specifier: workspace:*
+        version: link:../../packages/shutdown
       '@wompland/sqlite':
         specifier: workspace:*
         version: link:../../packages/sqlite
