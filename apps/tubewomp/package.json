@@ -35,6 +35,7 @@
     "@wompland/domain": "workspace:*",
     "@wompland/oidc-client": "workspace:*",
     "@wompland/rsscloud": "workspace:*",
+    "@wompland/sqlite": "workspace:*",
     "@wompland/telemetry": "workspace:*",
     "@xyflow/react": "^13.0.3",
     "fast-xml-parser": "^5.12.1",
