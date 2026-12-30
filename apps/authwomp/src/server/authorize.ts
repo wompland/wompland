@@ -112,27 +112,20 @@ function answer(
   request: AuthorizationRequest,
   step: Step,
 ): Response | Promise<Response> {
+  if (step.kind === 'code') return c.redirect(issueCode(deps, request, step.session));
+  const { error, message } = refusalOf(step);
+  if (step.kind === 'denied' && request.mcp !== undefined) {
+    return c.html(messagePage({ title: 'This agent cannot be connected', message }), 403);
+  }
+  if (request.silent || step.kind === 'other_person' || step.kind === 'denied') {
+    return c.redirect(errorRedirect(deps, request, error, message));
+  }
   switch (step.kind) {
     case 'sign_in':
-      if (request.silent) {
-        return c.redirect(errorRedirect(deps, request, 'login_required', 'No one is signed in.'));
-      }
       return signInFirst(c);
-    case 'other_person': {
-      const message = 'Someone else is signed in.';
-      return c.redirect(errorRedirect(deps, request, 'account_selection_required', message));
-    }
     case 'finish_account':
-      if (request.silent) {
-        const message = 'The account must be finished on AuthWomp first.';
-        return c.redirect(errorRedirect(deps, request, 'interaction_required', message));
-      }
       return c.redirect(step.location);
     case 'connect': {
-      if (request.silent) {
-        const message = 'The person must agree to the connection first.';
-        return c.redirect(errorRedirect(deps, request, 'consent_required', message));
-      }
       const { client, wompScopes, mcp, redirectUri } = request;
       const page = { user: step.session.user, wompScopes, action: continuationOf(c) };
       return c.html(
@@ -141,15 +134,6 @@ function answer(
           : connectAgentPage({ ...page, agent: client, mcp, redirectUri }),
       );
     }
-    case 'denied': {
-      const message = `This account may not use ${step.app.name}.`;
-      if (request.mcp !== undefined) {
-        return c.html(messagePage({ title: 'This agent cannot be connected', message }), 403);
-      }
-      return c.redirect(errorRedirect(deps, request, 'access_denied', message));
-    }
-    case 'code':
-      return c.redirect(issueCode(deps, request, step.session));
   }
 }
 
@@ -185,21 +169,35 @@ function mustAsk({ connects, mcp, client }: AuthorizationRequest): boolean {
   return connects && (mcp !== undefined || !client.isPartOfWompLand);
 }
 
-function silentResult(step: Step): SilentSignInResult {
+/** Why the app gets no code, when it is told at once instead of the person being shown a page. */
+function refusalOf(step: Exclude<Step, { kind: 'code' }>): Refusal {
   switch (step.kind) {
     case 'sign_in':
-      return 'login_required';
+      return { error: 'login_required', message: 'No one is signed in.' };
     case 'other_person':
-      return 'account_selection_required';
+      return { error: 'account_selection_required', message: 'Someone else is signed in.' };
     case 'finish_account':
-      return 'interaction_required';
+      return {
+        error: 'interaction_required',
+        message: 'The account must be finished on AuthWomp first.',
+      };
     case 'connect':
-      return 'consent_required';
+      return {
+        error: 'consent_required',
+        message: 'The person must agree to the connection first.',
+      };
     case 'denied':
-      return 'access_denied';
-    case 'code':
-      return 'code';
+      return { error: 'access_denied', message: `This account may not use ${step.app.name}.` };
   }
+}
+
+interface Refusal {
+  error: Exclude<SilentSignInResult, 'code'>;
+  message: string;
+}
+
+function silentResult(step: Step): SilentSignInResult {
+  return step.kind === 'code' ? 'code' : refusalOf(step).error;
 }
 
 function errorRedirect(
