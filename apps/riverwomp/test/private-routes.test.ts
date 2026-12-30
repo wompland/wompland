@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { log } from '@wompland/telemetry';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { Store } from '../src/db/store.ts';
 import { createPush } from '../src/push/index.ts';
@@ -91,6 +92,9 @@ function requestFor(route: string, asked: Asked): [path: string, init: RequestIn
   return [path, { method, ...body(asked) }];
 }
 
+/** What the Node server hands each request. This one asks for no upgrade, so `/_ws/` refuses it. */
+const SERVER_ENV = { incoming: { headers: {} } };
+
 /** Everything a stranger gets, with what they asked for taken out. */
 async function answerTo(
   headers: Record<string, string>,
@@ -99,10 +103,11 @@ async function answerTo(
 ): Promise<string> {
   const { store, riverId } = seedPrivateRiver();
   const [path, init] = requestFor(route, { ...asked, id: asked.id || riverId });
-  const response = await appOver(store).request(path, {
-    ...init,
-    headers: { ...(init.headers as Record<string, string>), ...headers },
-  });
+  const response = await appOver(store).request(
+    path,
+    { ...init, headers: { ...(init.headers as Record<string, string>), ...headers } },
+    SERVER_ENV,
+  );
   const text = JSON.stringify([response.status, [...response.headers], await response.text()]);
   store.close();
   return [asked.url, q(asked.url), asked.id || riverId, `/${asked.slug}/`].reduce(
@@ -116,6 +121,10 @@ const steady = (answer: string) =>
   answer
     .replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, '<id>')
     .replace(/\["etag",[^\]]*\]/, '');
+
+/** Hears of every route that crashes. Two crashes give the same answer, which would prove nothing. */
+const crashes = vi.spyOn(log, 'error');
+afterEach(() => crashes.mockClear());
 
 // Pages say how long ago a list was checked, and the times are compared.
 beforeAll(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date() }));
@@ -132,5 +141,6 @@ describe.each(Object.entries(STRANGERS))('to %s', (_who, headers) => {
       expect(answer).not.toContain(CANARY);
       expect(answer).not.toContain('secret.example');
     }
+    expect(crashes).not.toHaveBeenCalled();
   });
 });
