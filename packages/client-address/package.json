@@ -1,0 +1,22 @@
+{
+  "name": "@wompland/client-address",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Finds the address a request came from, also behind a reverse proxy.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}

@@ -39,6 +39,8 @@ In practice:
 
 ## Packages
 
+- `@wompland/client-address`: finds the address a request came from, also behind a
+  reverse proxy.
 - `@wompland/domain`: the types and interfaces womps use to communicate with
   each other. It contains types only, with no runtime code and no dependencies.
   Anything may depend on it, and it depends on nothing.
