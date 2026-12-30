@@ -8,6 +8,8 @@ export interface DiscoveredFeeds {
   /** The site's feed, `none` when its page names none, or undefined when it must be looked up. */
   find(site: Url): Subscription | 'none' | undefined;
   save(site: Url, answer: Subscription | 'none'): void;
+  /** Whether the feed was reported broken, and has not been read since. */
+  isReportedBroken(feedUrl: Url): boolean;
 }
 
 /** The only way a transformer reaches the outside world. */

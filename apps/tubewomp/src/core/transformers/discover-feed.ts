@@ -50,7 +50,7 @@ async function discover(site: Url, context: RunContext): Promise<Subscription | 
   return answer;
 }
 
-/** The feed a page names in its head, unless that is gone. */
+/** The feed a page names in its head, unless that is gone, or cannot be read and is known to be broken. */
 async function linkedFeed(page: FetchedPage, context: RunContext): Promise<FoundFeed | undefined> {
   const { link, pageTitle } = findPageFeed({ url: page.url, html: page.body });
   if (link === undefined) return undefined;
@@ -58,6 +58,7 @@ async function linkedFeed(page: FetchedPage, context: RunContext): Promise<Found
   const feed = await readFeed(link.feedUrl, context);
   if (feed === 'gone') return undefined;
   if (feed !== 'unreadable') return { subscription: { ...feed, siteUrl }, isRead: true };
+  if (context.discoveredFeeds?.isReportedBroken(link.feedUrl)) return undefined;
   const title = link.title ?? (pageTitle || new URL(siteUrl).hostname);
   return { subscription: { title, feedUrl: link.feedUrl, siteUrl }, isRead: false };
 }

@@ -47,8 +47,11 @@ Do this once, before the first deploy.
 
 ## Other womps
 
-TubeWomp needs only AuthWomp, and uses no other womp. RiverWomp can offer people the
-OPML lists they publish in TubeWomp.
+TubeWomp needs only AuthWomp. RiverWomp can offer people the OPML lists they publish in
+TubeWomp.
+
+`RIVERWOMP_URL` in `.env` is optional. With it, TubeWomp asks RiverWomp each day which feeds in
+published lists are broken, and looks for those sites' feeds again.
 
 ## With another sign-in server
 

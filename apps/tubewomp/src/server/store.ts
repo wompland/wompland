@@ -92,6 +92,7 @@ const SCHEMA = `
     subscription TEXT NOT NULL,
     expires_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS broken_feeds (feed_url TEXT PRIMARY KEY);
 `;
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -337,6 +338,14 @@ export class Store {
       .map((row) => publishedRowSchema.parse(row));
   }
 
+  /** Every published body of one content type, whoever owns it. */
+  listPublishedBodies(contentType: string): string[] {
+    return this.#db
+      .prepare('SELECT body FROM published WHERE content_type = ?')
+      .all(contentType)
+      .map((row) => z.string().parse(row['body']));
+  }
+
   /** Finds the cached page and marks it used, so `deleteStale` keeps it. */
   reuseCachedResponse(url: string): CachedResponse | undefined {
     const row = this.#db
@@ -377,6 +386,7 @@ export class Store {
       : (discoveredFeedRowSchema.parse(row).subscription ?? 'none');
   }
 
+  /** Remembers what was found at a site. A feed found was read, so it is not broken any more. */
   saveDiscoveredFeed(site: Url, answer: Subscription | 'none', now: Date): void {
     const { min, max } = answer === 'none' ? NO_FEED_DAYS : FEED_FOUND_DAYS;
     const lifetime = (min + Math.random() * (max - min)) * DAY_MS;
@@ -391,6 +401,31 @@ export class Store {
         JSON.stringify(answer === 'none' ? null : answer),
         new Date(now.getTime() + lifetime).toISOString(),
       );
+    if (answer !== 'none') {
+      this.#db.prepare('DELETE FROM broken_feeds WHERE feed_url = ?').run(answer.feedUrl);
+    }
+  }
+
+  /**
+   * Forgets which sites these feeds were found at, so they are looked up again. The report
+   * is kept, because RiverWomp says nothing more of a feed once it has left every list.
+   */
+  reportBrokenFeeds(feedUrls: Url[]): void {
+    const reported = JSON.stringify(feedUrls);
+    this.#db
+      .prepare('INSERT OR IGNORE INTO broken_feeds (feed_url) SELECT value FROM json_each(?)')
+      .run(reported);
+    this.#db
+      .prepare(
+        `DELETE FROM discovered_feeds
+         WHERE json_extract(subscription, '$.feedUrl') IN (SELECT value FROM json_each(?))`,
+      )
+      .run(reported);
+  }
+
+  isReportedBroken(feedUrl: Url): boolean {
+    const row = this.#db.prepare('SELECT 1 FROM broken_feeds WHERE feed_url = ?').get(feedUrl);
+    return row !== undefined;
   }
 
   /** Deletes cached pages no pipe has asked for lately, and discovered feeds too old to use. */

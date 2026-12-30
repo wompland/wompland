@@ -167,6 +167,7 @@ describe('discover-feed memory', () => {
     const discoveredFeeds = {
       find: (url: string) => answers.get(url),
       save: (url: string, answer: unknown) => void answers.set(url, answer),
+      isReportedBroken: () => false,
     } as DiscoveredFeeds;
     const visit = async (pages: Parameters<typeof stubContext>[0]) => {
       const context = stubContext(pages);
@@ -194,11 +195,25 @@ describe('discover-feed memory', () => {
     assert.deepEqual(await visit({}), { result, requests: 0 });
   });
 
+  it('passes over a feed reported broken, but only while it cannot read it', async () => {
+    const discoveredFeeds: DiscoveredFeeds = {
+      find: () => undefined,
+      save: () => undefined,
+      isReportedBroken: (feedUrl) => feedUrl === 'https://alice.example/feed.xml',
+    };
+    const visit = (pages: Parameters<typeof stubContext>[0]) =>
+      discoverFeedTransformer.run(input, {}, { ...stubContext(pages), discoveredFeeds });
+    await assert.rejects(visit(alice), /No RSS or Atom feed found/);
+    const { out } = await visit({ ...alice, ...feed });
+    assert.equal((out?.data as { title: string }).title, 'Alice Writes');
+  });
+
   it('does not remember a search that was stopped', async () => {
     const saved: unknown[] = [];
     const discoveredFeeds = {
       find: () => undefined,
       save: (_url: string, answer: unknown) => void saved.push(answer),
+      isReportedBroken: () => false,
     } as DiscoveredFeeds;
     const stop = new AbortController();
     const { fetch: serve } = stubContext({ [site]: '<title>Alice</title>' });
