@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/wompland/wompland/compare/branding-v0.5.0...branding-v0.6.0) (2026-12-30)
+
+
+### Features
+
+* **branding:** add PinWomp ([e42373d](https://github.com/wompland/wompland/commit/e42373d95af3bdfdc4a85d180f3af3e35de059ac))
+* **branding:** add PinWomp ([cd28b39](https://github.com/wompland/wompland/commit/cd28b39efb45e7164ded11b1bb1da7d2b2d027e5))
+
 ## [0.5.0](https://github.com/wompland/wompland/compare/branding-v0.4.0...branding-v0.5.0) (2026-12-24)
 
 
