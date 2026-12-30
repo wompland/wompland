@@ -416,9 +416,10 @@ pipe's issues, and applies the edge rule itself.
 
 SQLite through `node:sqlite`: tables `pipes` (blocks, edges and triggers as
 JSON, and the owner), `runs` (with the pipe fingerprint and block definitions), `published` (pipe, slug, content
-type, body, run, updated time), `usernames`, and `http_cache`. The store creates missing
-tables and adds missing columns when it opens a database, and parses runs
-stored before fingerprints existed by computing them from their outputs.
+type, body, run, updated time), `usernames`, `discovered_feeds`, and `http_cache`.
+`migrations.ts` holds the numbered migrations, which `@wompland/sqlite` runs. A database from
+before they had numbers first gets its missing columns from `unnumbered-database.ts`. The store
+parses runs stored before fingerprints existed by computing them from their outputs.
 Pipes stored before owners existed belong to `local`.
 
 ## HTTP caching
