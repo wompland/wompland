@@ -477,6 +477,10 @@ page. A change answers with an error instead, so an unsaved pipe is not lost.
   unexpected errors are logged too. `log` takes out email addresses and URL
   query strings.
 
+On SIGTERM, TubeWomp gives open requests 3 seconds and pending telemetry 5, then
+closes its database and exits, before Docker would kill it. A run cut short that
+way is marked as failed at the next start.
+
 ## Deploy
 
 A `Dockerfile` builds a release tag into an image that runs `node
