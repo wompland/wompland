@@ -1,6 +1,6 @@
 {
   "name": "@wompland/shutdown",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Stops a womp when Docker asks, without cutting off its requests.",

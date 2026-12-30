@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.2](https://github.com/wompland/wompland/compare/opmlwomp-v1.9.1...opmlwomp-v1.9.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **opmlwomp:** answer open requests before stopping ([515b011](https://github.com/wompland/wompland/commit/515b0119d5299323c37153413e605bba302e8a12))
+
 ## [1.9.1](https://github.com/wompland/wompland/compare/opmlwomp-v1.9.0...opmlwomp-v1.9.1) (2026-12-27)
 
 

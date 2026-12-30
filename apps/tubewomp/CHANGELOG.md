@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.16.0](https://github.com/wompland/wompland/compare/tubewomp-v1.15.1...tubewomp-v1.16.0) (2026-12-30)
+
+
+### Features
+
+* **tubewomp:** look again for feeds that RiverWomp finds broken ([a976ead](https://github.com/wompland/wompland/commit/a976eadba3c586587961d9a12682001de95e8e4f))
+
+
+### Bug Fixes
+
+* **tubewomp:** find feeds that the listed page does not name ([eac6075](https://github.com/wompland/wompland/commit/eac60759d9c691b42c1cec0e31e634aeea34d48b))
+* **tubewomp:** find feeds that the listed page does not name ([ae529da](https://github.com/wompland/wompland/commit/ae529daea8a4d386f84b2a7969da0e85bf1b00e4))
+* **tubewomp:** follow feeds that moved, and pass over ones that are gone ([827c91a](https://github.com/wompland/wompland/commit/827c91adf00f2870e065266b3b2ab300921764ec))
+
 ## [1.15.1](https://github.com/wompland/wompland/compare/tubewomp-v1.15.0...tubewomp-v1.15.1) (2026-12-30)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/wompland/wompland/compare/readerwomp-v1.5.1...readerwomp-v1.5.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **readerwomp:** answer open requests before stopping ([499c3a4](https://github.com/wompland/wompland/commit/499c3a4fb7d05a478a87e1ddf0c6946687a08151))
+
 ## [1.5.1](https://github.com/wompland/wompland/compare/readerwomp-v1.5.0...readerwomp-v1.5.1) (2026-12-26)
 
 
