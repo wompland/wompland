@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.1](https://github.com/wompland/wompland/compare/sitewomp-v1.12.0...sitewomp-v1.12.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **sitewomp:** answer open requests before stopping ([9ee4002](https://github.com/wompland/wompland/commit/9ee4002358143ed1083b27816fd1c3de53ecf906))
+
 ## [1.12.0](https://github.com/wompland/wompland/compare/sitewomp-v1.11.0...sitewomp-v1.12.0) (2026-12-29)
 
 

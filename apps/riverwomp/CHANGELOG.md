@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.2](https://github.com/wompland/wompland/compare/riverwomp-v1.15.1...riverwomp-v1.15.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **riverwomp:** answer open requests before stopping ([fd600e0](https://github.com/wompland/wompland/commit/fd600e07eeed9873231969f1cb5752ce0bc1608c))
+
 ## [1.15.1](https://github.com/wompland/wompland/compare/riverwomp-v1.15.0...riverwomp-v1.15.1) (2026-12-27)
 
 
