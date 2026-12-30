@@ -104,6 +104,14 @@ export class RunningApp {
     return this.#output;
   }
 
+  /** Asks the app to stop, as `docker compose down` does, and answers with its exit code. */
+  async shutDown(): Promise<number | null> {
+    const exit = once(this.#process, 'exit');
+    this.#process.kill('SIGTERM');
+    await exit;
+    return this.#process.exitCode;
+  }
+
   async stop(): Promise<void> {
     if (this.#hasExited) return;
     const exit = once(this.#process, 'exit');
