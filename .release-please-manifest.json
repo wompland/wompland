@@ -9,6 +9,7 @@
   "packages/oidc-client": "0.15.0",
   "packages/outbound": "1.0.0",
   "packages/rsscloud": "1.0.0",
+  "packages/sqlite": "0.0.0",
   "packages/telemetry": "0.3.2",
   "sites/branding": "0.6.0"
 }

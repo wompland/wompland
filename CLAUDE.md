@@ -49,6 +49,8 @@ In practice:
   networks and bodies that are too long.
 - `@wompland/rsscloud`: tells an rssCloud server when a document a womp publishes
   has changed.
+- `@wompland/sqlite`: a thin query layer over `node:sqlite` that runs a womp's
+  migrations.
 - `@wompland/telemetry`: starts OpenTelemetry for a womp and traces its Hono
   requests.
 

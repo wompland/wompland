@@ -1,0 +1,18 @@
+{
+  "name": "@wompland/sqlite",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A thin query layer over node:sqlite that runs a womp's migrations.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}

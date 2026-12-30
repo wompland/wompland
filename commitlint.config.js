@@ -17,6 +17,7 @@
  * - `oidc-client` packages/oidc-client
  * - `outbound`    packages/outbound
  * - `rsscloud`    packages/rsscloud
+ * - `sqlite`      packages/sqlite
  * - `telemetry`   packages/telemetry
  * - `branding`    sites/branding
  * - `deps`        dependency updates
@@ -43,6 +44,7 @@ export default {
         'oidc-client',
         'outbound',
         'rsscloud',
+        'sqlite',
         'telemetry',
         'branding',
         'deps',
