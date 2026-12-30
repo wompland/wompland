@@ -38,14 +38,21 @@ beforeEach(() => {
 
 afterEach(() => store.close());
 
+/** Posts JSON as the admin does. */
+function postJson(path: string, body?: unknown): Promise<Response> {
+  const headers = { 'content-type': 'application/json' };
+  const init = { method: 'POST', headers, body: body === undefined ? null : JSON.stringify(body) };
+  return Promise.resolve(app.request(path, init));
+}
+
 async function createPipe(draft: PipeDraft): Promise<{ id: string }> {
-  const response = await app.request('/api/pipes', { method: 'POST', body: JSON.stringify(draft) });
+  const response = await postJson('/api/pipes', draft);
   assert.equal(response.status, 201);
   return (await response.json()) as { id: string };
 }
 
 async function runPipe(id: string): Promise<Run> {
-  const started = await app.request(`/api/pipes/${id}/runs`, { method: 'POST' });
+  const started = await postJson(`/api/pipes/${id}/runs`);
   assert.equal(started.status, 202);
   while ((await (await app.request(`/api/pipes/${id}/run-progress`)).json()) !== null) {
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -74,12 +81,9 @@ describe('the TubeWomp server', () => {
   it('says which blocks a run could start from, and starts one there', async () => {
     const draft = blogrollPipe();
     const pipe = await createPipe(draft);
-    const starts = async (): Promise<unknown> => {
-      const init = { method: 'POST', body: JSON.stringify(draft) };
-      return (await app.request(`/api/pipes/${pipe.id}/starts`, init)).json();
-    };
-    const runFrom = (block: string) =>
-      app.request(`/api/pipes/${pipe.id}/runs?from=${block}`, { method: 'POST' });
+    const starts = async (): Promise<unknown> =>
+      (await postJson(`/api/pipes/${pipe.id}/starts`, draft)).json();
+    const runFrom = (block: string) => postJson(`/api/pipes/${pipe.id}/runs?from=${block}`);
     assert.deepEqual(await starts(), ['src']);
     assert.equal((await runFrom('opml')).status, 409);
     assert.equal((await runFrom('nothing')).status, 404);
@@ -202,18 +206,12 @@ describe('the TubeWomp server', () => {
 
   it('refuses a slug another pipe already publishes', async () => {
     await createPipe(blogrollPipe());
-    const response = await app.request('/api/pipes', {
-      method: 'POST',
-      body: JSON.stringify(blogrollPipe()),
-    });
+    const response = await postJson('/api/pipes', blogrollPipe());
     assert.equal(response.status, 409);
   });
 
   it('rejects a body that is not a pipe', async () => {
-    const response = await app.request('/api/pipes', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'x' }),
-    });
+    const response = await postJson('/api/pipes', { name: 'x' });
     assert.equal(response.status, 400);
   });
 
@@ -316,6 +314,104 @@ describe('the homepage', () => {
       userAgent: USER_AGENT,
     });
     assert.match(await (await open.request('/')).text(), /<div id="root">/);
+  });
+});
+
+describe('requests from elsewhere', () => {
+  const signedIn = () =>
+    createApp({
+      store,
+      runner: new Runner({ store, fetch: context.fetch }),
+      signIn: headerSignIn,
+      userAgent: USER_AGENT,
+    });
+  /** What a page on another site can send without the browser asking TubeWomp first. */
+  const postText = (origin: string) =>
+    signedIn().request('/api/pipes', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain', 'x-person': 'user-ada', origin },
+      body: JSON.stringify(blogrollPipe()),
+    });
+
+  it('cannot change pipes from another origin, also one beside TubeWomp', async () => {
+    for (const origin of ['https://evil.example', 'https://other.tube.example', 'null']) {
+      assert.equal((await postText(origin)).status, 403, origin);
+    }
+    assert.deepEqual(store.listAllPipes(), []);
+  });
+
+  it('can change pipes from the public address, which a proxy hides from the server', async () => {
+    assert.equal((await postText(headerSignIn.appUrl)).status, 201);
+  });
+
+  it('are refused when too long, with an error the admin can show', async () => {
+    const response = await postJson('/api/pipes', { name: 'x'.repeat(4 * 1024 * 1024) });
+    assert.equal(response.status, 413);
+    assert.deepEqual(await response.json(), { error: 'A pipe can be up to 4 MB.' });
+  });
+});
+
+describe('security headers', () => {
+  const withSignIn = () =>
+    createApp({
+      store,
+      runner: new Runner({ store, fetch: context.fetch }),
+      signIn: headerSignIn,
+      adminDir: join(import.meta.dirname, '../admin'),
+      userAgent: USER_AGENT,
+    });
+  const policyOf = (response: Response) => response.headers.get('content-security-policy') ?? '';
+
+  it('forbid framing, sniffing and foreign scripts on the admin and the homepage', async () => {
+    const admin = await withSignIn().request('/', { headers: { 'x-person': 'user-ada' } });
+    const homepage = await withSignIn().request('/');
+    for (const response of [admin, homepage]) {
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(response.headers.get('x-frame-options'), 'DENY');
+      assert.match(policyOf(response), /script-src 'self'(;|$)/);
+      assert.match(policyOf(response), /frame-ancestors 'none'/);
+    }
+  });
+
+  it('allow the style of the homepage by a nonce that is new each time', async () => {
+    const nonces = await Promise.all(
+      [1, 2].map(async () => {
+        const response = await withSignIn().request('/');
+        const nonce = /<style nonce="([^"]+)">/.exec(await response.text())?.[1] ?? '';
+        assert.ok(policyOf(response).includes(`style-src 'self' 'nonce-${nonce}'`));
+        return nonce;
+      }),
+    );
+    assert.notEqual(nonces[0], nonces[1]);
+  });
+
+  it('keep the scripts of a published page away from the admin', async () => {
+    const pipe = await createPipe(
+      chain(
+        source('s', 'https://blogroll.example/'),
+        transform('f', 'fetch'),
+        publish('p', 'page'),
+      ),
+    );
+    await runPipe(pipe.id);
+    const response = await app.request('/p/local/page');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(policyOf(response), /^sandbox /);
+    assert.doesNotMatch(policyOf(response), /allow-same-origin/);
+  });
+
+  it('leave the icon loadable by other womps', async () => {
+    const icons = createApp({
+      store,
+      runner: new Runner({ store, fetch: context.fetch }),
+      adminDir: join(import.meta.dirname, '../admin/public'),
+      userAgent: USER_AGENT,
+    });
+    const response = await icons.request('/favicon.svg');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cross-origin-resource-policy'), null);
   });
 });
 

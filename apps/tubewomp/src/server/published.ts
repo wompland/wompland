@@ -17,6 +17,13 @@ const MAX_WAIT_MS = 5 * 60_000;
 const REDIRECT_MAX_AGE_SECONDS = 24 * 60 * 60;
 
 /**
+ * A published page may hold scripts from any site a pipe read. They run, but as if from an
+ * origin of their own, so they cannot use the admin as the person who looks at the page.
+ */
+const PUBLISHED_POLICY =
+  'sandbox allow-scripts allow-forms allow-downloads allow-popups allow-popups-to-escape-sandbox';
+
+/**
  * Serves published bodies at /p/:owner/:slug and answers conditional requests. It is
  * also the request trigger dispatcher: a stale body is rerun before it is
  * served. `:owner` is a username. The owner's id and earlier usernames redirect
@@ -28,6 +35,8 @@ export function publishedRoutes({
   rssCloud,
 }: Pick<AppOptions, 'store' | 'runner' | 'rssCloud'>): Hono {
   return new Hono().get('/:owner/:slug', async (c) => {
+    c.header('content-security-policy', PUBLISHED_POLICY);
+    c.header('x-content-type-options', 'nosniff');
     const { owner: name, slug } = c.req.param();
     const owner = store.ownerNamed(name);
     const pipe = store.findPipeBySlug(owner, slug);

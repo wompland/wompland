@@ -440,6 +440,14 @@ not know see the homepage, and crawlers always get it with a 200. Published
 URLs, `/health`, `/favicon.svg` and `/shared/*` come before sign-in in
 `createApp`, so they are never redirected.
 
+`/api/*` refuses changes that a page of another origin sends, with Hono's
+`csrf` middleware, and no request body can be over 4 MB. The admin and the
+homepage have a Content Security Policy that lets them run only TubeWomp's own
+scripts, and no other site can frame them. Published pages are on the same
+origin and may hold scripts from any site a pipe read, so they are served in a
+sandbox: their scripts run without the origin, and cannot reach `/api/*` as the
+person who looks at the page.
+
 Other womps can ask for a person's published OPML lists at
 `GET /shared/opml-lists`, as RiverWomp does to offer them as rivers. The asking
 womp sends a token that AuthWomp made for TubeWomp, with the scope
