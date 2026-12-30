@@ -1,6 +1,7 @@
 import type { OidcClient } from '@wompland/oidc-client';
 import type { MiddlewareHandler } from 'hono';
 import { html } from 'hono/html';
+import type { SecureHeadersVariables } from 'hono/secure-headers';
 
 /**
  * Answers `/` for anyone who is not signed in with a page that says what TubeWomp
@@ -10,10 +11,10 @@ import { html } from 'hono/html';
 export function homepage(
   signIn: Pick<OidcClient, 'signedIn'>,
   userAgent: string,
-): MiddlewareHandler {
+): MiddlewareHandler<{ Variables: SecureHeadersVariables }> {
   return async (c, next) => {
     if (await signIn.signedIn(c)) return next();
-    return c.html(homePage(userAgent));
+    return c.html(homePage(userAgent, c.get('secureHeadersNonce')));
   };
 }
 
@@ -66,7 +67,7 @@ const STYLE = `
   pre { background: var(--panel); padding: 1rem; overflow-x: auto; }
 `;
 
-function homePage(userAgent: string) {
+function homePage(userAgent: string, styleNonce: string | undefined) {
   return html`<!doctype html>
     <html lang="en">
       <head>
@@ -74,7 +75,7 @@ function homePage(userAgent: string) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>TubeWomp</title>
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <style>
+        <style nonce="${styleNonce}">
           ${STYLE}
         </style>
       </head>

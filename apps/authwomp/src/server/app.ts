@@ -2,6 +2,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { log, requestSpans } from '@wompland/telemetry';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
@@ -21,6 +22,9 @@ import { oidcRoutes } from './oidc.ts';
 import type { OAuthProvider } from './providers/provider.ts';
 import { Sessions } from './session.ts';
 import type { Store } from './store/store.ts';
+
+/** Far more than any form or request to AuthWomp needs. Anyone may send one without signing in. */
+const MAX_BODY_BYTES = 1024 * 1024;
 
 export interface AppDeps {
   /** Public base URL with no trailing slash. */
@@ -68,6 +72,7 @@ export function createApp(deps: AppDeps): Hono {
       },
     }),
   );
+  app.use(bodyLimit({ maxSize: MAX_BODY_BYTES }));
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
     if (error instanceof z.ZodError) {

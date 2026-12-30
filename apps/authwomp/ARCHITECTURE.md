@@ -663,6 +663,7 @@ every template's list.
 - The session cookie holds a random id; the store keeps its hash, the user
   and an expiry (30 days). It is `HttpOnly`, `SameSite=Lax`, and `Secure`
   when the issuer is HTTPS.
+- A request body can be up to 1 MB. AuthWomp answers a longer one with 413.
 - Forms are protected by Hono's `csrf` middleware (Origin check).
 - Hono's `secureHeaders` sets `X-Frame-Options: DENY`, `nosniff`,
   `Referrer-Policy: same-origin` and a Content Security Policy: scripts,
@@ -757,7 +758,8 @@ No attribute names a person. Logs stay in the container's output.
 `createApp` takes the counters as `AuthMetrics`, so tests read them from an
 in-memory meter. main.ts starts the SDK before it creates the app, because a
 meter taken before the SDK starts never records. On SIGTERM, AuthWomp
-finishes open requests and sends pending telemetry before it exits.
+gives open requests 3 seconds and pending telemetry 5, then closes its database
+and exits, before Docker would kill it.
 
 ## Deploy
 

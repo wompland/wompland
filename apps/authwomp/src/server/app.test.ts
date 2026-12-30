@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import manifest from '../../package.json' with { type: 'json' };
-import { createTestApp, signIn } from './testing.ts';
+import { createTestApp, ISSUER, signIn } from './testing.ts';
 
 describe('security headers', () => {
   it('forbids framing, sniffing and cross-site referrers on every page', async () => {
@@ -30,6 +30,26 @@ describe('security headers', () => {
     assert.match(csp, /font-src 'self' data:(;|$)/);
     // Profile pictures come from GitHub and Gravatar.
     assert.match(csp, /img-src 'self' https: data:(;|$)/);
+  });
+});
+
+describe('request bodies', () => {
+  const post = async (path: string, bytes: number) => {
+    const { app } = await createTestApp();
+    const body = new URLSearchParams({ email: 'a'.repeat(bytes) });
+    return app.request(path, { method: 'POST', headers: { origin: ISSUER }, body });
+  };
+
+  it('refuses one that is too long, whoever sends it', async () => {
+    for (const path of ['/login/email', '/token', '/end-session', '/admin/groups']) {
+      const response = await post(path, 1024 * 1024);
+      assert.equal(response.status, 413, path);
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff', path);
+    }
+  });
+
+  it('reads one that is only long', async () => {
+    assert.equal((await post('/token', 1000 * 1000)).status, 400);
   });
 });
 
