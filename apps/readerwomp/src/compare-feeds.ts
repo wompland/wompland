@@ -7,13 +7,13 @@
  * It ends with 0 when nothing is missing or extra, 1 when something is, and 2 when it could not
  * compare anything.
  */
+import { Database } from '@wompland/sqlite';
 import { outboundFetchFor } from '@wompland/outbound';
 
 import { compareFeed } from './comparison/compare.ts';
 import { readOriginalFeed, UnreadableFeedError } from './comparison/original-feed.ts';
 import { hasDifferences, reportOf, type FeedResult } from './comparison/report.ts';
 import { databasePath } from './config.ts';
-import { Database } from './db/database.ts';
 import { heldFeed } from './db/held-posts.ts';
 import { PostRepository } from './db/posts.ts';
 import { SetupRepository } from './db/setups.ts';

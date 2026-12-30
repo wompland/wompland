@@ -1,7 +1,8 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import type { AppPassword, PasswordHashes } from '../app-passwords.ts';
 import type { PersonId } from '../person.ts';
 import { HOUR_MS } from '../time.ts';
-import type { Database, Row } from './database.ts';
 
 /** The passwords of people's apps. Revoking one deletes it, which ends its token too. */
 export class AppPasswordRepository {

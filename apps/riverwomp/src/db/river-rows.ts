@@ -1,5 +1,6 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import type { Enclosure, IsoDate } from '../types.ts';
-import type { Database, Row } from './database.ts';
 
 /** Characters of an item's title and description that `<river-river>` is sent. */
 export const RIVER_PREVIEW_LENGTH = 1_000;

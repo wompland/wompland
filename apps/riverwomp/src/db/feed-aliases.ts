@@ -1,4 +1,4 @@
-import type { Database } from './database.ts';
+import type { Database } from '@wompland/sqlite';
 
 /** Tables whose rows belong to one feed, by `feed_url`. */
 const FEED_CHILDREN = ['list_feeds', 'items', 'swept_items', 'feed_aliases'] as const;

@@ -1,7 +1,8 @@
+import type { Database } from '@wompland/sqlite';
+
 import type { PersonId } from '../person.ts';
 import type { OfferedPost } from '../rivers.ts';
 import { DAY_MS } from '../time.ts';
-import type { Database } from './database.ts';
 import { LEFT_FEED_DAYS, type StoredFeed } from './feeds.ts';
 
 /** A read post is kept at least this long after it came, and after it was read. */

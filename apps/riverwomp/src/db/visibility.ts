@@ -1,5 +1,6 @@
+import type { Database } from '@wompland/sqlite';
+
 import type { OwnerId } from '../owner.ts';
-import type { Database } from './database.ts';
 import { openCopy, type ListCopy, type PrivateListRepository } from './private-lists.ts';
 import type { River } from './rivers.ts';
 

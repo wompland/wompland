@@ -1,3 +1,4 @@
+import { Database } from '@wompland/sqlite';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -18,8 +19,8 @@ import { Collections } from '../src/content/collections.ts';
 import { ContentFiles } from '../src/content/content-files.ts';
 import { MediaLibrary } from '../src/content/media.ts';
 import { Schedule } from '../src/content/schedule.ts';
-import { Database } from '../src/db/database.ts';
 import { Domains } from '../src/db/domains.ts';
+import { MIGRATIONS } from '../src/db/schema.ts';
 import { Sites } from '../src/db/sites.ts';
 import { Webhooks } from '../src/db/webhooks.ts';
 import { WebmentionNews } from '../src/db/webmention-news.ts';
@@ -204,7 +205,7 @@ export class Lab {
       this.sites.nextToCommit = () => undefined;
     }
     whileStopped();
-    const db = new Database(join(root, 'data', 'sitewomp.db'));
+    const db = new Database(join(root, 'data', 'sitewomp.db'), { migrations: MIGRATIONS });
     this.sites = new Sites(db);
     const domains = new Domains(db);
     const webhooks = new Webhooks(db);

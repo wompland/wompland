@@ -1,3 +1,4 @@
+import type { Database, Row } from '@wompland/sqlite';
 import type { FolderChoice, Url } from '@wompland/domain';
 
 import { ConflictError, NotFoundError } from '../errors.ts';
@@ -5,7 +6,6 @@ import type { ListDraft } from '../list-draft.ts';
 import type { OpmlFolder, OpmlInclude, OpmlList } from '../opml/opml-list.ts';
 import { ownerId, type OwnerId } from '../owner.ts';
 import type { Feed } from '../subscription.ts';
-import type { Database, Row } from './database.ts';
 
 /** One person's OPML list, published under a slug of their own. */
 export interface List extends ListDraft {

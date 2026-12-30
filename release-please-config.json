@@ -31,6 +31,10 @@
       "component": "sitewomp",
       "changelog-path": "CHANGELOG.md"
     },
+    "packages/client-address": {
+      "component": "client-address",
+      "changelog-path": "CHANGELOG.md"
+    },
     "packages/domain": {
       "component": "domain",
       "changelog-path": "CHANGELOG.md"
@@ -45,6 +49,10 @@
     },
     "packages/rsscloud": {
       "component": "rsscloud",
+      "changelog-path": "CHANGELOG.md"
+    },
+    "packages/sqlite": {
+      "component": "sqlite",
       "changelog-path": "CHANGELOG.md"
     },
     "packages/telemetry": {

@@ -1,6 +1,8 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import { storedError } from '../parse/limits.ts';
 import type { IsoDate, Subscription } from '../types.ts';
-import { nullableString, type Database, type Row } from './database.ts';
+import { nullableString } from './database.ts';
 
 export class SubscriptionRepository {
   private readonly db: Database;

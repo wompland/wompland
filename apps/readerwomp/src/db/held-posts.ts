@@ -1,6 +1,5 @@
+import type { Database } from '@wompland/sqlite';
 import type { Url } from '@wompland/domain';
-
-import type { Database } from './database.ts';
 
 /** A post as it is compared with its original feed. */
 export interface HeldPost {

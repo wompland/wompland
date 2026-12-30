@@ -1,6 +1,8 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import { decodedFeedUrl } from '../parse/decoded-url.ts';
 import type { Problem } from '../types.ts';
-import { nullableString, type Database, type Row } from './database.ts';
+import { nullableString } from './database.ts';
 
 /** Checks in a row that must fail before River calls an address broken. */
 export const FAILURES_TO_REPORT = 5;

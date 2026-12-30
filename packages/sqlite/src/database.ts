@@ -1,20 +1,35 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
-import { MIGRATIONS } from './schema.ts';
-
 export type Row = Record<string, SQLInputValue>;
 
-/** A thin query layer over node:sqlite that every repository shares. */
+/** Changes the text of a column. */
+export type TextFunction = (text: string) => string;
+
+export type DatabaseOptions =
+  | {
+      /** Each runs once, in order. */
+      migrations: readonly string[];
+      /** What migrations can call on a column, by name. A value that is not text stays as it is. */
+      textFunctions?: Record<string, TextFunction>;
+    }
+  /** Takes the file as it is, also while a womp writes to it. */
+  | { readOnly: true };
+
+/** A thin query layer over node:sqlite that every repository of a womp shares. */
 export class Database {
   private readonly db: DatabaseSync;
+  private readonly readOnly: boolean;
 
-  constructor(path: string) {
-    this.db = new DatabaseSync(path);
+  constructor(path: string, options: DatabaseOptions) {
+    this.readOnly = 'readOnly' in options;
+    this.db = new DatabaseSync(path, { readOnly: this.readOnly });
     this.db.exec('PRAGMA busy_timeout = 5000');
+    if ('readOnly' in options) return;
     this.db.exec('PRAGMA journal_mode = WAL');
     this.db.exec('PRAGMA synchronous = NORMAL');
     this.db.exec('PRAGMA foreign_keys = ON');
-    this.migrate();
+    this.defineTextFunctions(options.textFunctions ?? {});
+    this.migrate(options.migrations);
   }
 
   all(sql: string, ...params: SQLInputValue[]): Row[] {
@@ -28,6 +43,11 @@ export class Database {
   /** Returns the number of rows changed. */
   run(sql: string, ...params: SQLInputValue[]): number {
     return Number(this.db.prepare(sql).run(...params).changes);
+  }
+
+  /** How many rows have changed since the database was opened. */
+  totalChanges(): number {
+    return Number(this.get('SELECT total_changes() AS n')?.n);
   }
 
   /** Inside another transaction, `work` joins it. */
@@ -46,20 +66,28 @@ export class Database {
 
   close(): void {
     try {
-      this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      if (!this.readOnly) this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
     } finally {
       this.db.close();
     }
   }
 
-  private migrate(): void {
+  private defineTextFunctions(functions: Record<string, TextFunction>): void {
+    for (const [name, change] of Object.entries(functions)) {
+      this.db.function(name, { deterministic: true }, (value) =>
+        typeof value === 'string' ? change(value) : value,
+      );
+    }
+  }
+
+  private migrate(migrations: readonly string[]): void {
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)',
     );
     const applied = new Set(
       this.all('SELECT version FROM schema_migrations').map((r) => r.version),
     );
-    MIGRATIONS.forEach((sql, index) => {
+    migrations.forEach((sql, index) => {
       const version = index + 1;
       if (!applied.has(version)) this.applyMigration(version, sql);
     });

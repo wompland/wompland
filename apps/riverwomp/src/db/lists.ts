@@ -1,5 +1,7 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import type { IsoDate, ListFolder, ListMember, OpmlEntry } from '../types.ts';
-import { nullableString, type Database, type Row } from './database.ts';
+import { nullableString } from './database.ts';
 import type { FeedAliasRepository } from './feed-aliases.ts';
 import type { PrivateListRepository } from './private-lists.ts';
 import { storedError } from '../parse/limits.ts';

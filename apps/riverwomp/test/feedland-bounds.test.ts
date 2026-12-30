@@ -1,10 +1,10 @@
+import { Database } from '@wompland/sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { Database } from '../src/db/database.ts';
 import { FEEDLAND_CONTENT_BYTES } from '../src/db/feedland-items.ts';
 import { MIGRATIONS } from '../src/db/schema.ts';
 import { openStore } from '../src/db/store.ts';

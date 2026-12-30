@@ -1,9 +1,11 @@
+import type { Database } from '@wompland/sqlite';
+
 import { LIST_NO_LONGER_SHARED, LIST_NOT_FOUND } from '../list-reading.ts';
 import type { OwnerId } from '../owner.ts';
 import { RENDER_VERSION } from '../render/item-body.ts';
 import type { IsoDate, ListMember } from '../types.ts';
 import { ChangeRepository } from './changes.ts';
-import { Database } from './database.ts';
+import { openDatabase } from './database.ts';
 import { FeedAliasRepository } from './feed-aliases.ts';
 import { FeedRepository } from './feeds.ts';
 import { IconRepository } from './icons.ts';
@@ -75,7 +77,7 @@ export class Store {
   private readonly db: Database;
 
   constructor(path: string) {
-    this.db = new Database(path);
+    this.db = openDatabase(path);
     this.privateLists = new PrivateListRepository(this.db);
     this.rivers = new RiverRepository(this.db, this.privateLists);
     this.usernames = new UsernameRepository(this.db);

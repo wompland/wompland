@@ -1,5 +1,6 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import type { BuildFailure, PersonId, ReleaseId, Site, SiteName } from '../site.ts';
-import type { Database, Row } from './database.ts';
 
 const NEEDS_COMMIT = `built_at = saved_at AND failed_at IS NULL AND uncommitted_by <> '[]'
   AND (sync_problem IS NULL OR sync_problem_at < saved_at)`;

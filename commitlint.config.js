@@ -13,10 +13,12 @@
  * - `opmlwomp`    apps/opmlwomp
  * - `readerwomp`  apps/readerwomp
  * - `sitewomp`    apps/sitewomp
+ * - `client-address` packages/client-address
  * - `domain`      packages/domain
  * - `oidc-client` packages/oidc-client
  * - `outbound`    packages/outbound
  * - `rsscloud`    packages/rsscloud
+ * - `sqlite`      packages/sqlite
  * - `telemetry`   packages/telemetry
  * - `branding`    sites/branding
  * - `deps`        dependency updates
@@ -39,10 +41,12 @@ export default {
         'opmlwomp',
         'readerwomp',
         'sitewomp',
+        'client-address',
         'domain',
         'oidc-client',
         'outbound',
         'rsscloud',
+        'sqlite',
         'telemetry',
         'branding',
         'deps',

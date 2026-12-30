@@ -39,6 +39,8 @@ In practice:
 
 ## Packages
 
+- `@wompland/client-address`: finds the address a request came from, also behind a
+  reverse proxy.
 - `@wompland/domain`: the types and interfaces womps use to communicate with
   each other. It contains types only, with no runtime code and no dependencies.
   Anything may depend on it, and it depends on nothing.
@@ -49,6 +51,8 @@ In practice:
   networks and bodies that are too long.
 - `@wompland/rsscloud`: tells an rssCloud server when a document a womp publishes
   has changed.
+- `@wompland/sqlite`: a thin query layer over `node:sqlite` that runs a womp's
+  migrations.
 - `@wompland/telemetry`: starts OpenTelemetry for a womp and traces its Hono
   requests.
 

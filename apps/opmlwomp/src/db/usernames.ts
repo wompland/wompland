@@ -1,5 +1,6 @@
+import type { Database } from '@wompland/sqlite';
+
 import { ownerId, type OwnerId } from '../owner.ts';
-import type { Database } from './database.ts';
 
 /**
  * The usernames people have held. AuthWomp owns them and lets people change them, so

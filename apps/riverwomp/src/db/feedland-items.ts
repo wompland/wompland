@@ -1,9 +1,9 @@
+import type { Database, Row } from '@wompland/sqlite';
 import type { SQLInputValue } from 'node:sqlite';
 
 import { htmlSafeText } from '../parse/html.ts';
 import type { ItemRecord } from '../types.ts';
 import { toItemRecord } from './item-record.ts';
-import type { Database, Row } from './database.ts';
 import type { RiverWindow } from './river-rows.ts';
 
 /**

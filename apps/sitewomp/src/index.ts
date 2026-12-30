@@ -1,3 +1,4 @@
+import { Database } from '@wompland/sqlite';
 import { existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { serve } from '@hono/node-server';
@@ -10,8 +11,8 @@ import { Collections } from './content/collections.ts';
 import { ContentFiles } from './content/content-files.ts';
 import { MediaLibrary } from './content/media.ts';
 import { Schedule } from './content/schedule.ts';
-import { Database } from './db/database.ts';
 import { Domains } from './db/domains.ts';
+import { MIGRATIONS } from './db/schema.ts';
 import { Sites } from './db/sites.ts';
 import { Webhooks } from './db/webhooks.ts';
 import { WebmentionNews } from './db/webmention-news.ts';
@@ -50,7 +51,7 @@ async function main(): Promise<void> {
     ? startTelemetry(new URL('../package.json', import.meta.url))
     : undefined;
   mkdirSync(config.dataDir, { recursive: true });
-  const db = new Database(config.dbPath);
+  const db = new Database(config.dbPath, { migrations: MIGRATIONS });
   const sites = new Sites(db);
   const domains = new Domains(db);
   const webhooks = new Webhooks(db);

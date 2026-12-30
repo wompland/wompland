@@ -1,5 +1,6 @@
+import type { Database } from '@wompland/sqlite';
+
 import { ownerId, type OwnerId } from '../owner.ts';
-import type { Database } from './database.ts';
 
 /**
  * What RiverWomp has read of a list. The copy for everyone is stored under the list's address.

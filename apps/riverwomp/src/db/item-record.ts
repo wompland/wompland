@@ -1,3 +1,4 @@
+import type { Row } from '@wompland/sqlite';
 import { createHash } from 'node:crypto';
 import type { PostEnclosure, SyncedPost, Url } from '@wompland/domain';
 
@@ -8,7 +9,7 @@ import { storedOutline } from '../parse/outline.ts';
 import { sanitizeHtml } from '../parse/sanitize.ts';
 import type { BodySource } from '../render/item-body.ts';
 import type { Enclosure, ItemRecord, ParsedItem } from '../types.ts';
-import { nullableString, type Row } from './database.ts';
+import { nullableString } from './database.ts';
 
 export function contentHash(item: ParsedItem): string {
   const { title, description, markdowntext, outline } = item;

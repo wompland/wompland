@@ -220,6 +220,9 @@ importers:
       '@simplewebauthn/server':
         specifier: ^14.2.0
         version: 14.2.0
+      '@wompland/client-address':
+        specifier: workspace:*
+        version: link:../../packages/client-address
       '@wompland/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -299,6 +302,9 @@ importers:
       '@wompland/rsscloud':
         specifier: workspace:*
         version: link:../../packages/rsscloud
+      '@wompland/sqlite':
+        specifier: workspace:*
+        version: link:../../packages/sqlite
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
@@ -348,6 +354,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.11(hono@5.0.1)
+      '@wompland/client-address':
+        specifier: workspace:*
+        version: link:../../packages/client-address
       '@wompland/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -357,6 +366,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/sqlite':
+        specifier: workspace:*
+        version: link:../../packages/sqlite
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
@@ -418,6 +430,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/sqlite':
+        specifier: workspace:*
+        version: link:../../packages/sqlite
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
@@ -497,6 +512,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/sqlite':
+        specifier: workspace:*
+        version: link:../../packages/sqlite
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
@@ -704,6 +722,22 @@ importers:
         specifier: ^8.4.2
         version: 8.4.2(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)
 
+  packages/client-address:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^2.1.11
+        version: 2.1.11(hono@5.0.1)
+      hono:
+        specifier: ^5.0.1
+        version: 5.0.1
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/domain:
     devDependencies:
       '@types/node':
@@ -759,6 +793,15 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/sqlite:
     devDependencies:
       '@types/node':
         specifier: ^26.6.6

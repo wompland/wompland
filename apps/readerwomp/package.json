@@ -12,9 +12,11 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@wompland/client-address": "workspace:*",
     "@wompland/domain": "workspace:*",
     "@wompland/oidc-client": "workspace:*",
     "@wompland/outbound": "workspace:*",
+    "@wompland/sqlite": "workspace:*",
     "@wompland/telemetry": "workspace:*",
     "fast-xml-parser": "^5.12.1",
     "hono": "^5.0.1",

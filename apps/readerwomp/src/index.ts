@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
+import { clientAddressResolver } from '@wompland/client-address';
 import { log, startTelemetry } from '@wompland/telemetry';
 
 import { AppAccess } from './app-access.ts';
@@ -9,7 +10,6 @@ import { Store } from './db/store.ts';
 import { FeedIcons } from './feed-icons.ts';
 import { Following } from './following.ts';
 import { createApp } from './http/app.ts';
-import { clientAddress } from './http/client-address.ts';
 import { createSignIn } from './http/sign-in.ts';
 import { syncForAWhile } from './http/sync-for-a-while.ts';
 import { ListEditing } from './list-editing.ts';
@@ -60,7 +60,7 @@ function main(): void {
       clock,
     }),
     editing: new ListEditing({ store, opmlLists, syncs }),
-    addressOf: clientAddress(config.trustProxy),
+    addressOf: clientAddressResolver(config.trustProxy),
     clock,
     assetsDir: existsSync(ASSETS_DIR) ? ASSETS_DIR : undefined,
   });

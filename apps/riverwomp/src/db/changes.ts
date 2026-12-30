@@ -1,5 +1,6 @@
+import type { Database } from '@wompland/sqlite';
+
 import type { IsoDate } from '../types.ts';
-import type { Database } from './database.ts';
 
 /**
  * How far someone has read the posts of a list, and the removals of posts. Both are numbers of

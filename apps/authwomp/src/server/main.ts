@@ -2,12 +2,12 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { metrics } from '@opentelemetry/api';
+import { clientAddressResolver } from '@wompland/client-address';
 import { outboundFetchFor } from '@wompland/outbound';
 import { log, startTelemetry } from '@wompland/telemetry';
 import { AgentDocuments } from './agent-documents.ts';
 import { createApp } from './app.ts';
 import { ClientDocuments } from './client-documents.ts';
-import { clientIpResolver } from './client-ip.ts';
 import type { Config, MailConfig } from './config.ts';
 import { loadConfig } from './config.ts';
 import { everyDay } from './every-day.ts';
@@ -41,7 +41,7 @@ const app = createApp({
   clientDocuments,
   agentDocuments,
   now: Date.now,
-  clientIp: clientIpResolver(config.trustProxy),
+  clientIp: clientAddressResolver(config.trustProxy),
   providers: providersOf(config),
   mailer: config.mail === undefined ? undefined : mailerOf(config.mail),
   metrics: new AuthMetrics(metrics.getMeter('authwomp')),

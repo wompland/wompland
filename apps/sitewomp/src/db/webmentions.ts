@@ -1,6 +1,7 @@
+import type { Database, Row } from '@wompland/sqlite';
+
 import type { SiteName } from '../site.ts';
 import type { Webmention, WebmentionKind } from '../webmentions/webmention.ts';
-import type { Database, Row } from './database.ts';
 
 /** A webmention that was sent. Nobody has looked yet whether it is true. */
 export interface WebmentionCheck {

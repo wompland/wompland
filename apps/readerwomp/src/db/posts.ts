@@ -1,3 +1,4 @@
+import type { Database, Row } from '@wompland/sqlite';
 import type { PostEnclosure, RiverFeedFolder, Url } from '@wompland/domain';
 import type { SQLInputValue } from 'node:sqlite';
 
@@ -12,7 +13,6 @@ import type {
   PostSelection,
   PostState,
 } from '../posts.ts';
-import type { Database, Row } from './database.ts';
 
 /** A condition in SQL on `posts`, with its parameters. */
 interface Condition {

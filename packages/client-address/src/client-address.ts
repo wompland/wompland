@@ -7,7 +7,7 @@ import type { Context } from 'hono';
  * entry: the one the proxy added. Earlier entries are whatever the client
  * sent, so they are never trusted.
  */
-export function clientIpResolver(trustProxy: boolean): (c: Context) => string {
+export function clientAddressResolver(trustProxy: boolean): (c: Context) => string {
   return (c) => {
     const forwarded = trustProxy
       ? c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim()
