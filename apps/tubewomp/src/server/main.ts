@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { serve } from '@hono/node-server';
 import { rssCloudFor } from '@wompland/rsscloud';
+import { onShutdown } from '@wompland/shutdown';
 import { log, startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
@@ -17,10 +17,6 @@ import { Store } from './store.ts';
 
 const SCHEDULER_TICK_MS = 30_000;
 const CLEANUP_INTERVAL_MS = 24 * 60 * 60_000;
-
-/** Together below the 10 seconds after which Docker kills the container, so the store closes first. */
-const REQUESTS_DEADLINE_MS = 3_000;
-const TELEMETRY_DEADLINE_MS = 5_000;
 
 const config = loadConfig();
 const stopTelemetry = config.telemetry
@@ -65,19 +61,4 @@ async function cleanUp(): Promise<void> {
   );
 }
 
-// Docker stops the container with SIGTERM.
-for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-  process.once(signal, () => void shutDown());
-}
-
-/** Finishes open requests and sends pending telemetry first, but waits for neither forever. */
-async function shutDown(): Promise<void> {
-  stopScheduler();
-  const requestsDone = new Promise((resolve) => server.close(resolve));
-  await Promise.race([requestsDone, delay(REQUESTS_DEADLINE_MS)]);
-  // What telemetry could not send is lost, but must not keep the store open.
-  const telemetrySent = Promise.resolve(stopTelemetry?.()).catch(() => undefined);
-  await Promise.race([telemetrySent, delay(TELEMETRY_DEADLINE_MS)]);
-  store.close();
-  process.exit(0);
-}
+onShutdown({ server, stopWork: stopScheduler, stopTelemetry, store });
