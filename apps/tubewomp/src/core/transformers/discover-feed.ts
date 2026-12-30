@@ -2,7 +2,7 @@ import type { Subscription, Url } from '@wompland/domain';
 import { z } from 'zod';
 import { feedTitle } from '../formats/feeds.ts';
 import { findPageFeed } from './feed-link.ts';
-import { fetchPage } from './http.ts';
+import { fetchPage, GoneError, permanentAddress } from './http.ts';
 import type { FetchedPage } from './http.ts';
 import { inputOf } from './transformer.ts';
 import type { RunContext, Transformer } from './transformer.ts';
@@ -13,7 +13,7 @@ const CONVENTIONAL_PATHS = ['/rss.xml', '/feed', '/index.xml', '/feed.xml'];
 export const discoverFeedTransformer: Transformer<Record<string, never>> = {
   label: 'Discover feed',
   description:
-    "Fetches a web page and finds its RSS or Atom feed from <link rel=\"alternate\"> in the page head. If the page names none, looks on the site's front page, then at /rss.xml, /feed, /index.xml and /feed.xml. Returns a subscription titled with the feed's own title. If the feed cannot be read, the title falls back to the link's title, then the page title. Remembers a feed for 5 to 9 days, and a site without one for 1 to 3. Run all looks again.",
+    "Fetches a web page and finds its RSS or Atom feed from <link rel=\"alternate\"> in the page head. If the page names none, looks on the site's front page, then at /rss.xml, /feed, /index.xml and /feed.xml. Returns a subscription titled with the feed's own title. A feed that moved for good gets its new address, and one that is gone is passed over. If the feed cannot be read, the title falls back to the link's title, then the page title. Remembers a feed for 5 to 9 days, and a site without one for 1 to 3. Run all looks again.",
   configSchema: z.object({}).strict(),
   defaultConfig: {},
   ports: () => ({
@@ -29,58 +29,70 @@ export const discoverFeedTransformer: Transformer<Record<string, never>> = {
   },
 };
 
+interface FoundFeed {
+  subscription: Subscription;
+  /** Whether the feed was read. One that was not has a stand-in for its title. */
+  isRead: boolean;
+}
+
 /**
  * Remembers only settled answers: a page that could not be fetched is tried
  * again next time, and so is a feed whose own title could not be read.
  */
 async function discover(site: Url, context: RunContext): Promise<Subscription | 'none'> {
   const page = await fetchUncached(site, context);
-  const linked = linkedFeed(page) ?? (await frontPageFeed(page.url, context));
-  if (linked === undefined) {
-    const answer = (await conventionalFeed(page.url, context)) ?? 'none';
-    context.discoveredFeeds?.save(site, answer);
-    return answer;
-  }
-  const title = await titleOfFeed(linked.feedUrl, context);
-  if (title === undefined) return linked;
-  const subscription: Subscription = { ...linked, title };
-  context.discoveredFeeds?.save(site, subscription);
-  return subscription;
+  const found =
+    (await linkedFeed(page, context)) ??
+    (await frontPageFeed(page.url, context)) ??
+    (await conventionalFeed(page.url, context));
+  const answer = found?.subscription ?? 'none';
+  if (found === undefined || found.isRead) context.discoveredFeeds?.save(site, answer);
+  return answer;
 }
 
-/** The feed a page names in its head, titled without reading the feed. */
-function linkedFeed(page: FetchedPage): Subscription | undefined {
+/** The feed a page names in its head, unless that is gone. */
+async function linkedFeed(page: FetchedPage, context: RunContext): Promise<FoundFeed | undefined> {
   const { link, pageTitle } = findPageFeed({ url: page.url, html: page.body });
   if (link === undefined) return undefined;
-  const title = link.title ?? (pageTitle || new URL(page.url).hostname);
-  return { title, feedUrl: link.feedUrl, siteUrl: page.url };
+  const siteUrl = page.url;
+  const feed = await readFeed(link.feedUrl, context);
+  if (feed === 'gone') return undefined;
+  if (feed !== 'unreadable') return { subscription: { ...feed, siteUrl }, isRead: true };
+  const title = link.title ?? (pageTitle || new URL(siteUrl).hostname);
+  return { subscription: { title, feedUrl: link.feedUrl, siteUrl }, isRead: false };
 }
 
-async function frontPageFeed(pageUrl: Url, context: RunContext): Promise<Subscription | undefined> {
+async function frontPageFeed(pageUrl: Url, context: RunContext): Promise<FoundFeed | undefined> {
   const frontUrl = frontPageOf(pageUrl);
   if (frontUrl === pageUrl) return undefined;
   const frontPage = await unlessStopped(fetchUncached(frontUrl, context), context);
-  return frontPage && linkedFeed(frontPage);
+  return frontPage && linkedFeed(frontPage, context);
 }
 
 /** Tries one address at a time, to go easy on the site. */
-async function conventionalFeed(
-  pageUrl: Url,
-  context: RunContext,
-): Promise<Subscription | undefined> {
+async function conventionalFeed(pageUrl: Url, context: RunContext): Promise<FoundFeed | undefined> {
   const siteUrl = frontPageOf(pageUrl);
   for (const path of CONVENTIONAL_PATHS) {
-    const feedUrl = new URL(path, siteUrl).href as Url;
-    const title = await titleOfFeed(feedUrl, context);
-    if (title !== undefined) return { title, feedUrl, siteUrl };
+    const feed = await readFeed(new URL(path, siteUrl).href as Url, context);
+    if (typeof feed === 'object') return { subscription: { ...feed, siteUrl }, isRead: true };
   }
   return undefined;
 }
 
-/** Gives undefined when there is no readable feed at the address. */
-function titleOfFeed(feedUrl: Url, context: RunContext): Promise<string | undefined> {
-  const title = fetchUncached(feedUrl, context).then((feed) => feedTitle(feed.body));
-  return unlessStopped(title, context);
+/** The feed's own title, and its address, which is the new one when the feed moved for good. */
+async function readFeed(
+  url: Url,
+  context: RunContext,
+): Promise<Pick<Subscription, 'title' | 'feedUrl'> | 'gone' | 'unreadable'> {
+  try {
+    const feed = await fetchUncached(url, context);
+    const title = feedTitle(feed.body);
+    const movedTo = await unlessStopped(permanentAddress(url, feed.url, context), context);
+    return { title, feedUrl: movedTo ?? url };
+  } catch (error) {
+    context.signal.throwIfAborted();
+    return error instanceof GoneError ? 'gone' : 'unreadable';
+  }
 }
 
 /** Gives undefined for a lookup that failed, but throws when the run was stopped, which settles nothing. */

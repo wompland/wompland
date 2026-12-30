@@ -16,7 +16,7 @@ export interface PoliteFetchOptions {
  * Wraps fetch so TubeWomp crawls like a polite robot: it names itself in
  * `user-agent`, obeys each site's robots.txt and waits out its Crawl-delay.
  * It follows redirects itself so a redirect to another site meets that
- * site's robots.txt too. It sends only GET requests.
+ * site's robots.txt too, unless the request asks for `redirect: 'manual'`. It sends only GET requests.
  */
 export function politeFetch({ userAgent, fetch }: PoliteFetchOptions): typeof globalThis.fetch {
   const send = identified(userAgent, fetch);
@@ -45,7 +45,7 @@ export function politeFetch({ userAgent, fetch }: PoliteFetchOptions): typeof gl
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
       const response = await sendHop(url, request);
       const location = redirectLocation(response);
-      if (location === undefined) return response;
+      if (location === undefined || request.redirect === 'manual') return response;
       await response.body?.cancel();
       url = crawlableUrl(new URL(location, url).href);
     }

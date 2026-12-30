@@ -171,6 +171,10 @@ front page. Many sites have a feed that no page names, so it then tries
 feed. In a sample of 400 sites from nownownow.com, 167 named no feed on the page
 listed, and this found one for 58 of them.
 
+A feed behind permanent redirects (301 or 308) gets the address they lead to, as
+in RiverWomp. A temporary redirect changes nothing. A linked feed that answers
+410 Gone counts as no link, so the search goes on.
+
 `discover-feed` remembers its answers in the `discovered_feeds` table: a feed for
 5 to 9 days, and a site without one for 1 to 3. The time is random for each
 site, so a list looked up in one run does not expire all at once. A page or feed it could not read
