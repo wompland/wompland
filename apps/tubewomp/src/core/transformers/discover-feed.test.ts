@@ -60,12 +60,39 @@ describe('discover-feed transformer', () => {
     assert.equal(subscription.feedUrl, 'https://www.alice.example/feed.xml');
   });
 
-  it('throws when the page names no feed', async () => {
+  it('looks on the front page when the page names no feed', async () => {
+    const pages = {
+      ...alice,
+      'https://alice.example/now': '<title>Now</title>',
+      'https://alice.example/feed.xml': fixture('alice-feed.xml'),
+    };
+    assert.deepEqual(await discover('https://alice.example/now', pages), {
+      title: 'Alice Writes',
+      feedUrl: 'https://alice.example/feed.xml',
+      siteUrl: 'https://alice.example/',
+    });
+  });
+
+  it('tries the usual feed addresses when no page names a feed', async () => {
+    const pages = {
+      'https://alice.example/now': '<title>Now</title>',
+      'https://alice.example/': '<title>Alice</title>',
+      'https://alice.example/rss.xml': '<html><title>Not a feed</title></html>',
+      'https://alice.example/index.xml': fixture('alice-feed.xml'),
+    };
+    assert.deepEqual(await discover('https://alice.example/now', pages), {
+      title: 'Alice Writes',
+      feedUrl: 'https://alice.example/index.xml',
+      siteUrl: 'https://alice.example/',
+    });
+  });
+
+  it('throws when the site has no feed', async () => {
     await assert.rejects(
       discover('https://carol.example/', {
         'https://carol.example/': fixture('site-without-feed.html'),
       }),
-      /No RSS or Atom feed link found at https:\/\/carol.example\//,
+      /No RSS or Atom feed found for https:\/\/carol.example\//,
     );
   });
 });
@@ -100,11 +127,28 @@ describe('discover-feed memory', () => {
     assert.deepEqual(await visit({}), { result: first.result, requests: 0 });
   });
 
-  it('remembers that a page names no feed', async () => {
+  it('remembers that a site has no feed', async () => {
     const visit = memory();
     const { result } = await visit({ [site]: '<title>Alice</title>' });
-    assert.match(result as string, /No RSS or Atom feed link/);
+    assert.match(result as string, /No RSS or Atom feed found/);
     assert.deepEqual(await visit({}), { result, requests: 0 });
+  });
+
+  it('does not remember a search that was stopped', async () => {
+    const saved: unknown[] = [];
+    const discoveredFeeds = {
+      find: () => undefined,
+      save: (_url: string, answer: unknown) => void saved.push(answer),
+    } as DiscoveredFeeds;
+    const stop = new AbortController();
+    const { fetch: serve } = stubContext({ [site]: '<title>Alice</title>' });
+    const fetch: typeof serve = (url) => {
+      if (url !== site) stop.abort();
+      return stop.signal.aborted ? Promise.reject(stop.signal.reason as Error) : serve(url);
+    };
+    const context = { fetch, signal: stop.signal, discoveredFeeds };
+    await assert.rejects(discoverFeedTransformer.run(input, {}, context), { name: 'AbortError' });
+    assert.deepEqual(saved, []);
   });
 
   it('tries again after a page or a feed that could not be read', async () => {
