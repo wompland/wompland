@@ -47,7 +47,7 @@ describe('runPipe', () => {
     const feeds = results.feeds;
     assert.equal(feeds?.status, 'succeeded');
     assert.deepEqual(feeds.warnings, [
-      'Item 3 dropped: No RSS or Atom feed link found at https://blogroll.example/people/carol/',
+      'Item 3 dropped: No RSS or Atom feed found for https://blogroll.example/people/carol/',
     ]);
   });
 

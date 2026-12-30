@@ -156,17 +156,23 @@ interface Step {
 
 First transformers:
 
-| Transformer     | In → Out                 | Config                                |
-| --------------- | ------------------------ | ------------------------------------- |
-| `fetch`         | url → html or text       | format to read the page as            |
-| `links`         | html → url list          | optional CSS scope                    |
-| `xpath-links`   | html or xml → url list   | XPath expression, input format        |
-| `column-links`  | text → url list          | separator, header, column, filters    |
-| `discover-feed` | url → subscription       | none (reads `<link rel="alternate">`) |
-| `opml`          | subscription list → opml | list title                            |
+| Transformer     | In → Out                 | Config                             |
+| --------------- | ------------------------ | ---------------------------------- |
+| `fetch`         | url → html or text       | format to read the page as         |
+| `links`         | html → url list          | optional CSS scope                 |
+| `xpath-links`   | html or xml → url list   | XPath expression, input format     |
+| `column-links`  | text → url list          | separator, header, column, filters |
+| `discover-feed` | url → subscription       | none                               |
+| `opml`          | subscription list → opml | list title                         |
+
+`discover-feed` reads `<link rel="alternate">` on the page, then on the site's
+front page. Many sites have a feed that no page names, so it then tries
+`/rss.xml`, `/feed`, `/index.xml` and `/feed.xml`, and takes the first that is a
+feed. In a sample of 400 sites from nownownow.com, 167 named no feed on the page
+listed, and this found one for 58 of them.
 
 `discover-feed` remembers its answers in the `discovered_feeds` table: a feed for
-5 to 9 days, and a page that names none for 1 to 3. The time is random for each
+5 to 9 days, and a site without one for 1 to 3. The time is random for each
 site, so a list looked up in one run does not expire all at once. A page or feed it could not read
 is tried again in the next run, so a long list fills in over several runs. A
 `run-all` run looks everything up again. It finds the link with htmlparser2,
