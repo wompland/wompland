@@ -1,6 +1,7 @@
+import type { Database } from '@wompland/sqlite';
+
 import type { SiteName } from '../site.ts';
 import { versionOf, type Webmention } from '../webmentions/webmention.ts';
-import type { Database } from './database.ts';
 import { toWebmention } from './webmentions.ts';
 
 /** How long the owner of a site hears nothing more after an email. */

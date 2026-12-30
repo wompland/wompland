@@ -1,6 +1,7 @@
+import type { Database } from '@wompland/sqlite';
+
 import type { Domain } from '../domain.ts';
 import type { SiteName } from '../site.ts';
-import type { Database } from './database.ts';
 
 export interface SiteDomain {
   domain: Domain;

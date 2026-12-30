@@ -512,6 +512,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/sqlite':
+        specifier: workspace:*
+        version: link:../../packages/sqlite
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry

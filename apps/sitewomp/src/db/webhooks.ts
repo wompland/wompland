@@ -1,5 +1,6 @@
+import type { Database } from '@wompland/sqlite';
+
 import type { SiteName } from '../site.ts';
-import type { Database } from './database.ts';
 
 export interface Webhook {
   /** What GitHub signs each delivery with. It is not in `Site`, so that nothing else can show it. */
