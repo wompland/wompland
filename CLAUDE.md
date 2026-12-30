@@ -70,6 +70,19 @@ links into `packages/`. Copy `apps/authwomp/Dockerfile`.
 2. Add its scope to `commitlint.config.js`.
 3. Add it to `release-please-config.json` and `.release-please-manifest.json`.
 
+## Routes
+
+- Each subject has a route file of its own, with one function that returns its routes, such as
+  `manageFolderRoutes` in `manage-folders.ts`.
+- A parent, such as `manage.ts`, mounts them. It also holds what they share: the sign-in and
+  origin checks, the body limit and the error pages.
+- The function takes one argument, `deps`.
+- It only wires addresses to handlers. Code that gathers what a page shows, or reads a form,
+  goes outside it.
+
+Copy `manage.ts` and `manage-*.ts` in `apps/opmlwomp/src/http`, or `admin.ts` and `admin-*.ts`
+in `apps/authwomp/src/server`.
+
 ## Worktrees
 
 Several sessions work on this repository at once. Make every change in a worktree of your own
