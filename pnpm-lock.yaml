@@ -229,6 +229,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/shutdown':
+        specifier: workspace:*
+        version: link:../../packages/shutdown
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
@@ -302,6 +305,9 @@ importers:
       '@wompland/rsscloud':
         specifier: workspace:*
         version: link:../../packages/rsscloud
+      '@wompland/shutdown':
+        specifier: workspace:*
+        version: link:../../packages/shutdown
       '@wompland/sqlite':
         specifier: workspace:*
         version: link:../../packages/sqlite
@@ -366,6 +372,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/shutdown':
+        specifier: workspace:*
+        version: link:../../packages/shutdown
       '@wompland/sqlite':
         specifier: workspace:*
         version: link:../../packages/sqlite
@@ -430,6 +439,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/shutdown':
+        specifier: workspace:*
+        version: link:../../packages/shutdown
       '@wompland/sqlite':
         specifier: workspace:*
         version: link:../../packages/sqlite
@@ -512,6 +524,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/shutdown':
+        specifier: workspace:*
+        version: link:../../packages/shutdown
       '@wompland/sqlite':
         specifier: workspace:*
         version: link:../../packages/sqlite
@@ -639,6 +654,9 @@ importers:
       '@wompland/rsscloud':
         specifier: workspace:*
         version: link:../../packages/rsscloud
+      '@wompland/shutdown':
+        specifier: workspace:*
+        version: link:../../packages/shutdown
       '@wompland/sqlite':
         specifier: workspace:*
         version: link:../../packages/sqlite
@@ -796,6 +814,19 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/shutdown:
+    dependencies:
+      '@wompland/telemetry':
+        specifier: workspace:*
+        version: link:../telemetry
     devDependencies:
       '@types/node':
         specifier: ^26.6.6

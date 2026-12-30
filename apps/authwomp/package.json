@@ -17,6 +17,7 @@
     "@wompland/client-address": "workspace:*",
     "@wompland/domain": "workspace:*",
     "@wompland/outbound": "workspace:*",
+    "@wompland/shutdown": "workspace:*",
     "@wompland/telemetry": "workspace:*",
     "hono": "^5.0.1",
     "jose": "^6.3.1",

@@ -18,6 +18,7 @@
  * - `oidc-client` packages/oidc-client
  * - `outbound`    packages/outbound
  * - `rsscloud`    packages/rsscloud
+ * - `shutdown`    packages/shutdown
  * - `sqlite`      packages/sqlite
  * - `telemetry`   packages/telemetry
  * - `branding`    sites/branding
@@ -46,6 +47,7 @@ export default {
         'oidc-client',
         'outbound',
         'rsscloud',
+        'shutdown',
         'sqlite',
         'telemetry',
         'branding',

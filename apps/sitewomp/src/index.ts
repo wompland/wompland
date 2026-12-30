@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { serve } from '@hono/node-server';
 import { outboundFetchFor } from '@wompland/outbound';
+import { onShutdown } from '@wompland/shutdown';
 import { log, startTelemetry } from '@wompland/telemetry';
 
 import { remoteBuilder } from './builder/builder.ts';
@@ -35,9 +36,6 @@ import { CommentFiles } from './webmentions/comment-files.ts';
 import { Moderation } from './webmentions/moderation.ts';
 import { OwnerMail } from './webmentions/owner-mail.ts';
 import { WebmentionReceiver } from './webmentions/receiver.ts';
-
-/** Below compose's `stop_grace_period`, so the database closes before SIGKILL. */
-const TELEMETRY_DEADLINE_MS = 5_000;
 
 /** How late a post can be that has a date, or another look at a webmention. */
 const SCHEDULE_EVERY_MS = 60_000;
@@ -147,30 +145,12 @@ async function main(): Promise<void> {
     },
     () => log.info(listeningMessage(config)),
   );
-  onShutdown(async () => {
-    // The database stays open, because a build or a push can still need it. It survives an exit.
-    server.close();
-    if (stopTelemetry) await Promise.race([stopTelemetry(), delay(TELEMETRY_DEADLINE_MS)]);
-  });
+  // The database stays open, because a build or a push can still need it. It survives an exit.
+  onShutdown({ server, stopTelemetry });
 }
 
 function listeningMessage({ port, dataDir, sitesUrl, signIn }: Config): string {
   return `SiteWomp listening on http://localhost:${port} (data ${dataDir}), with sites under ${sitesUrl}, signing in with ${signIn.issuer}`;
 }
-
-function onShutdown(cleanup: () => Promise<void>): void {
-  let stopping = false;
-  const stop = async (signal: string) => {
-    if (stopping) return;
-    stopping = true;
-    log.info(`${signal}: shutting down`);
-    await cleanup();
-    process.exit(0);
-  };
-  process.on('SIGTERM', () => void stop('SIGTERM'));
-  process.on('SIGINT', () => void stop('SIGINT'));
-}
-
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 await main();

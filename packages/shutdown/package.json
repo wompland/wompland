@@ -1,0 +1,21 @@
+{
+  "name": "@wompland/shutdown",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Stops a womp when Docker asks, without cutting off its requests.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@wompland/telemetry": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}

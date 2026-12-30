@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { serve } from '@hono/node-server';
+import { onShutdown } from '@wompland/shutdown';
 import { log, startTelemetry, untraced } from '@wompland/telemetry';
 
 import { loadConfig, type Config } from './config.ts';
@@ -12,9 +14,11 @@ import { Clock } from './poll/clock.ts';
 import { Poller } from './poll/poller.ts';
 import { createPush } from './push/index.ts';
 
-/** Together below compose's `stop_grace_period`, so the WAL checkpoint in `store.close()` beats SIGKILL. */
+/**
+ * Together with the 5 seconds that telemetry gets, below compose's `stop_grace_period`, so the WAL
+ * checkpoint in `store.close()` beats SIGKILL.
+ */
 const FETCHES_DEADLINE_MS = 10_000;
-const TELEMETRY_DEADLINE_MS = 5_000;
 
 /** Where `pnpm build` puts the style sheet, the app menu script and the brand files. */
 const ASSETS_DIR = resolve(import.meta.dirname, '../dist');
@@ -63,11 +67,15 @@ function main(): void {
   poller.syncLists();
   poller.start();
   icons.start();
-  onShutdown(async () => {
-    server.close();
-    await Promise.race([Promise.all([poller.stop(), icons.stop()]), delay(FETCHES_DEADLINE_MS)]);
-    store.close();
-    if (stopTelemetry) await Promise.race([stopTelemetry(), delay(TELEMETRY_DEADLINE_MS)]);
+  onShutdown({
+    server,
+    stopWork: () => {
+      // A browser's live connection never ends by itself.
+      for (const connection of http.websocket.server.clients) connection.terminate();
+      return Promise.race([Promise.all([poller.stop(), icons.stop()]), delay(FETCHES_DEADLINE_MS)]);
+    },
+    stopTelemetry,
+    store,
   });
 }
 
@@ -94,20 +102,5 @@ function listeningMessage(config: Config): string {
   const push = config.publicUrl ? `push as ${config.publicUrl}` : 'push off (no public APP_URL)';
   return `RiverWomp listening on http://localhost:${config.port} (database ${config.dbPath}), ${signIn} and ${push}`;
 }
-
-function onShutdown(cleanup: () => Promise<void>): void {
-  let stopping = false;
-  const stop = async (signal: string) => {
-    if (stopping) return;
-    stopping = true;
-    log.info(`${signal}: shutting down`);
-    await cleanup();
-    process.exit(0);
-  };
-  process.on('SIGTERM', () => void stop('SIGTERM'));
-  process.on('SIGINT', () => void stop('SIGINT'));
-}
-
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 main();
