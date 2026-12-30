@@ -639,6 +639,9 @@ importers:
       '@wompland/rsscloud':
         specifier: workspace:*
         version: link:../../packages/rsscloud
+      '@wompland/sqlite':
+        specifier: workspace:*
+        version: link:../../packages/sqlite
       '@wompland/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
