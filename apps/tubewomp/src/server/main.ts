@@ -6,6 +6,7 @@ import { rssCloudFor } from '@wompland/rsscloud';
 import { log, startTelemetry } from '@wompland/telemetry';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
+import { checkPublishedFeeds } from './feed-check.ts';
 import { cachingFetch } from './http-cache.ts';
 import { politeFetch } from './polite-fetch.ts';
 import { publicFetch } from './public-fetch.ts';
@@ -30,8 +31,8 @@ const adminDir = resolve(import.meta.dirname, '../../dist/admin');
 mkdirSync(dirname(config.databasePath), { recursive: true });
 const store = new Store(config.databasePath);
 store.failInterruptedRuns();
-store.deleteStale(new Date());
-setInterval(() => store.deleteStale(new Date()), CLEANUP_INTERVAL_MS).unref();
+void cleanUp();
+setInterval(() => void cleanUp(), CLEANUP_INTERVAL_MS).unref();
 const rssCloud = rssCloudFor(config.signIn?.appUrl, config.userAgent);
 const runner = new Runner({
   store,
@@ -54,6 +55,15 @@ const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
     `TubeWomp listening on http://localhost:${info.port} (database ${config.databasePath}), ${signIn}${stopTelemetry === undefined ? '' : ', sending telemetry'}`,
   );
 });
+
+async function cleanUp(): Promise<void> {
+  store.deleteStale(new Date());
+  if (config.riverWompOrigin === undefined) return;
+  const riverWomp = { origin: config.riverWompOrigin, userAgent: config.userAgent };
+  await checkPublishedFeeds(store, riverWomp).catch((error: unknown) =>
+    log.error('Could not ask RiverWomp which feeds are broken', error),
+  );
+}
 
 // Docker stops the container with SIGTERM.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {

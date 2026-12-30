@@ -14,12 +14,20 @@ export interface Config {
   telemetry: boolean;
   /** Sent with every page and robots.txt request. */
   userAgent: string;
+  /** From RIVERWOMP_URL. When set, RiverWomp is asked each day which published feeds are broken. */
+  riverWompOrigin: string | undefined;
 }
 
 const environmentSchema = z.object({
   PORT: z.coerce.number().int().positive().default(8787),
   TUBEWOMP_DB: z.string().default('data/tubewomp.db'),
   TUBEWOMP_OPEN: z.enum(['0', '1']).default('0'),
+  RIVERWOMP_URL: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined)
+    .pipe(z.url({ protocol: /^https?$/ }).optional())
+    .transform((url) => url && new URL(url).origin),
   OTEL_EXPORTER_OTLP_ENDPOINT: z
     .string()
     .optional()
@@ -43,5 +51,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     signIn,
     telemetry: vars.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined,
     userAgent: `TubeWomp/${manifest.version} (+https://tube.wompland.com)`,
+    riverWompOrigin: vars.RIVERWOMP_URL,
   };
 }

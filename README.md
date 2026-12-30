@@ -47,7 +47,8 @@ use; `pnpm --filter tubewomp dev` sets it. To sign in with AuthWomp, set `OIDC_I
 to AuthWomp's address and `APP_URL` to TubeWomp's own, start it, and then add it by that
 address in AuthWomp's `/admin` and approve it. `packages/oidc-client/README.md` describes
 the other settings. Published URLs under `/p/` stay
-public. `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` turn on
+public. Set `RIVERWOMP_URL` to RiverWomp's origin, and TubeWomp asks it each day which feeds in
+published lists are broken, and looks for those sites' feeds again. `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` turn on
 traces and metrics, as for AuthWomp.
 
 ## RiverWomp

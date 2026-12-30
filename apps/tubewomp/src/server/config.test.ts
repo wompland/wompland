@@ -22,4 +22,12 @@ describe('loadConfig', () => {
   it('starts with sign-in when its settings are present', () => {
     assert.equal(loadConfig(signIn).signIn?.clientId, 'tubewomp');
   });
+
+  it("takes RiverWomp's origin from RIVERWOMP_URL, which may be left empty", () => {
+    const originFrom = (url: string) =>
+      loadConfig({ ...signIn, RIVERWOMP_URL: url }).riverWompOrigin;
+    assert.equal(originFrom('https://river.example/'), 'https://river.example');
+    assert.equal(originFrom(''), undefined);
+    assert.throws(() => originFrom('river.example'), /RIVERWOMP_URL/);
+  });
 });

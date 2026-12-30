@@ -183,6 +183,17 @@ is tried again in the next run, so a long list fills in over several runs. A
 which reads tags in order, because building a jsdom document for each of
 thousands of pages takes most of a run's CPU. The other transformers need a DOM.
 
+**Broken feeds.** With `RIVERWOMP_URL` set, `server/feed-check.ts` asks RiverWomp at
+startup and once a day which feeds in published OPML lists are broken, through the
+`POST /api/problems` that OpmlWomp uses. It asks only about published lists, since
+those are public already. For a feed that is failing or gone, it forgets where the
+feed was found, so the next time a pipe looks the site up, the search starts over. It
+also records the feed in `broken_feeds`. `discover-feed` passes over a recorded feed
+that it cannot read either, and the record goes once it reads the feed. The record has
+to outlast the report: RiverWomp knows only feeds that a public river's list names, so
+a feed that left the list would otherwise come back. When RiverWomp does not
+answer, that is logged and nothing changes until the next day.
+
 `column-links` reads a tab- or comma-separated table (`core/table.ts`) and
 lists the URLs in one column. A row is kept when it passes every filter, each a
 column, a comparison (`is`, `is not`, `contains`, `at least`, `at most`) and a

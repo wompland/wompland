@@ -159,6 +159,7 @@ export class Runner {
       find: (site) =>
         cause === 'run-all' ? undefined : store.findDiscoveredFeed(site, new Date()),
       save: (site, answer) => store.saveDiscoveredFeed(site, answer, new Date()),
+      isReportedBroken: (feedUrl) => store.isReportedBroken(feedUrl),
     };
   }
 
