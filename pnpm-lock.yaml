@@ -372,6 +372,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/shutdown':
+        specifier: workspace:*
+        version: link:../../packages/shutdown
       '@wompland/sqlite':
         specifier: workspace:*
         version: link:../../packages/sqlite
