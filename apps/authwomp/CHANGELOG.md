@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.19.0](https://github.com/wompland/wompland/compare/authwomp-v1.18.1...authwomp-v1.19.0) (2027-01-01)
+
+
+### Features
+
+* **pinwomp:** add a womp that keeps a person's bookmarks ([#280](https://github.com/wompland/wompland/issues/280)) ([20500f0](https://github.com/wompland/wompland/commit/20500f024cd35b56461a75e39d01e1e049542d83))
+
 ## [1.18.1](https://github.com/wompland/wompland/compare/authwomp-v1.18.0...authwomp-v1.18.1) (2026-12-30)
 
 

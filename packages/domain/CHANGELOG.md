@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.0](https://github.com/wompland/wompland/compare/domain-v1.9.0...domain-v1.10.0) (2027-01-01)
+
+
+### Features
+
+* **pinwomp:** add a womp that keeps a person's bookmarks ([#280](https://github.com/wompland/wompland/issues/280)) ([20500f0](https://github.com/wompland/wompland/commit/20500f024cd35b56461a75e39d01e1e049542d83))
+
 ## [1.9.0](https://github.com/wompland/wompland/compare/domain-v1.8.0...domain-v1.9.0) (2026-12-29)
 
 
