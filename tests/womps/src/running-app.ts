@@ -7,12 +7,13 @@ import { text } from 'node:stream/consumers';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export type AppName =
-  'authwomp' | 'opmlwomp' | 'readerwomp' | 'riverwomp' | 'sitewomp' | 'tubewomp';
+  'authwomp' | 'opmlwomp' | 'pinwomp' | 'readerwomp' | 'riverwomp' | 'sitewomp' | 'tubewomp';
 
 const APPS = resolve(import.meta.dirname, '../../../apps');
 const ENTRY: Record<AppName, string> = {
   authwomp: 'src/main.ts',
   opmlwomp: 'src/index.ts',
+  pinwomp: 'src/index.ts',
   readerwomp: 'src/index.ts',
   riverwomp: 'src/index.ts',
   sitewomp: 'src/index.ts',

@@ -10,6 +10,7 @@ export type WompName = Exclude<AppName, 'authwomp'>;
 
 const LABEL: Record<WompName, string> = {
   opmlwomp: 'OpmlWomp',
+  pinwomp: 'PinWomp',
   readerwomp: 'ReaderWomp',
   riverwomp: 'RiverWomp',
   sitewomp: 'SiteWomp',
