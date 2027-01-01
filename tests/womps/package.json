@@ -15,6 +15,7 @@
     "jose": "^6.3.1",
     "oidc-provider": "^9.16.2",
     "opmlwomp": "workspace:*",
+    "pinwomp": "workspace:*",
     "readerwomp": "workspace:*",
     "riverwomp": "workspace:*",
     "sitewomp": "workspace:*",

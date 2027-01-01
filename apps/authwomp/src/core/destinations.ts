@@ -76,6 +76,16 @@ const MEANINGS: Record<PersonScope, ScopeMeaning & { kind: 'person' }> &
     kind: 'person',
     allows: 'Change and delete the files of your sites, and put that live',
   },
+  'pinwomp.pins.read': {
+    destination: 'pinwomp',
+    kind: 'person',
+    allows: 'See your pins and tags, except private pins',
+  },
+  'pinwomp.pins.write': {
+    destination: 'pinwomp',
+    kind: 'person',
+    allows: 'Add, change and delete your pins and tags, except private pins',
+  },
   'riverwomp.lists.notify': {
     destination: 'riverwomp',
     kind: 'app',
@@ -94,6 +104,7 @@ export const DESTINATION_LABELS: Record<DestinationName, string> = {
   riverwomp: 'RiverWomp',
   readerwomp: 'ReaderWomp',
   sitewomp: 'SiteWomp',
+  pinwomp: 'PinWomp',
 };
 
 export function labelOf(destination: TokenDestination): string {

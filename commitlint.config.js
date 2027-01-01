@@ -13,6 +13,7 @@
  * - `opmlwomp`    apps/opmlwomp
  * - `readerwomp`  apps/readerwomp
  * - `sitewomp`    apps/sitewomp
+ * - `pinwomp`     apps/pinwomp
  * - `client-address` packages/client-address
  * - `domain`      packages/domain
  * - `oidc-client` packages/oidc-client
@@ -42,6 +43,7 @@ export default {
         'opmlwomp',
         'readerwomp',
         'sitewomp',
+        'pinwomp',
         'client-address',
         'domain',
         'oidc-client',

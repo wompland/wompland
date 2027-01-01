@@ -4,7 +4,7 @@ import type { Page } from './browser.ts';
 import { Browser } from './browser.ts';
 import { Operator } from './operator.ts';
 
-const OTHER_WOMPS = /(Opml|Tube|River|Reader)Womp/g;
+const OTHER_WOMPS = /(Opml|Tube|River|Reader|Pin)Womp/g;
 
 let ada: Operator;
 
@@ -52,6 +52,21 @@ describe('a womp with AuthWomp and no other womp', () => {
     assertShown(list, /Blogs/);
     assertNamesOnly('OpmlWomp', list);
     assert.deepEqual(await wompsInMenu(address), ['OpmlWomp']);
+  });
+
+  it('PinWomp saves a pin, and tells agents where to sign in', async () => {
+    const { address } = await ada.add('pinwomp');
+    assertNamesOnly('PinWomp', await ada.browser.open(address));
+    const pin = { url: 'https://example.com/', title: 'Example', tags: 'web' };
+    const pins = await ada.browser.submit(`${address}/pins`, pin);
+    assertShown(pins, /Example/);
+    assertNamesOnly('PinWomp', pins);
+    assertShown(await ada.browser.open(`${address}/tools`), new RegExp(`${address}/mcp`));
+    const refusal = await fetch(`${address}/mcp`, { method: 'POST' });
+    assert.equal(refusal.status, 401);
+    const metadata = `${address}/.well-known/oauth-protected-resource/mcp`;
+    assert.match(refusal.headers.get('www-authenticate') ?? '', new RegExp(metadata));
+    assert.deepEqual(await wompsInMenu(address), ['PinWomp']);
   });
 
   it('TubeWomp signs in and lists pipes', async () => {

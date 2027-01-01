@@ -20,6 +20,7 @@ apps/riverwomp/src/client/daisyui-theme.css
 apps/opmlwomp/src/client/daisyui-theme.css
 apps/readerwomp/src/client/daisyui-theme.css
 apps/sitewomp/src/client/daisyui-theme.css
+apps/pinwomp/src/client/daisyui-theme.css
 
 # Moved in from its own repo; not formatted yet.
 sites/branding/

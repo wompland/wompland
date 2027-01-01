@@ -1,0 +1,206 @@
+import { html } from 'hono/html';
+
+import type { PinPage } from '../db/pins.ts';
+import {
+  pinQueryParams,
+  pinQueryString,
+  SHOWS,
+  SORTS,
+  VIEWS,
+  type PinQuery,
+  type Show,
+  type Sort,
+  type View,
+} from '../pin-query.ts';
+import type { Pin, Shelf } from '../pin.ts';
+import { countPins } from './counts.ts';
+import { pageLayout, type Html } from './layout.ts';
+
+export interface PinListProps {
+  shelf: Shelf;
+  query: PinQuery;
+  found: PinPage;
+  /** Tags that the search could have meant. */
+  matchingTags: string[];
+}
+
+/** The address of the same list but for `change`, from its first page on. */
+type Changed = (change: Partial<PinQuery>) => string;
+
+const HEADINGS: Record<Shelf, string> = { pins: 'Your pins', private: 'Private pins' };
+const SHOW_NAMES: Record<Show, string> = { all: 'All', unread: 'To read', read: 'Read' };
+const SORT_NAMES: Record<Sort, string> = {
+  newest: 'Newest',
+  oldest: 'Oldest',
+  'a-z': 'A–Z',
+  'z-a': 'Z–A',
+};
+const VIEW_NAMES: Record<View, string> = { expanded: 'Expanded', compact: 'Compact' };
+
+export function pinListPage({ shelf, query, found, matchingTags }: PinListProps): Html {
+  const changed: Changed = (change) =>
+    `/${shelf}${pinQueryString({ ...query, page: 1, ...change })}`;
+  return pageLayout(
+    { title: HEADINGS[shelf], section: shelf },
+    html`<div class="mb-6 flex flex-wrap items-baseline justify-between gap-4">
+        <h1 class="text-h2 md:text-h1 font-bold tracking-tight">${HEADINGS[shelf]}</h1>
+        <p class="text-small text-(--muted)">${countPins(found.total)}</p>
+      </div>
+      ${searchForm(shelf, query)} ${activeFilters(query, changed)}
+      ${matchingTagsRow(matchingTags, changed)}
+      <div class="text-small mb-6 flex flex-wrap gap-x-8 gap-y-2">
+        ${choices('Show', SHOWS, SHOW_NAMES, query.show, (show) => changed({ show }))}
+        ${choices('Sort', SORTS, SORT_NAMES, query.sort, (sort) => changed({ sort }))}
+        ${choices('View', VIEWS, VIEW_NAMES, query.view, (view) => changed({ view }))}
+      </div>
+      ${
+        found.pins.length === 0
+          ? emptyNote(shelf, query)
+          : html`<ul class="border-base-content border-t-2">
+              ${found.pins.map((pin) => pinItem(pin, shelf, query, changed))}
+            </ul>`
+      }
+      ${pagination(found, changed)}`,
+  );
+}
+
+function searchForm(shelf: Shelf, query: PinQuery): Html {
+  const kept = pinQueryParams({ ...query, search: undefined, page: 1 });
+  return html`<form class="mb-4 flex gap-2" method="get" action="/${shelf}" role="search">
+    ${kept.map(([name, value]) => html`<input type="hidden" name="${name}" value="${value}" />`)}
+    <input
+      class="input min-w-0 flex-1"
+      type="search"
+      name="search"
+      aria-label="Search your pins"
+      placeholder="Search"
+      value="${query.search ?? ''}"
+    />
+    <button class="btn btn-outline border-base-content" type="submit">Search</button>
+  </form>`;
+}
+
+function activeFilters({ search, tag, untagged }: PinQuery, changed: Changed): Html {
+  const filters = [
+    ...(search === undefined
+      ? []
+      : [{ text: `Search: ${search}`, without: changed({ search: undefined }) }]),
+    ...(tag === undefined ? [] : [{ text: `Tag: ${tag}`, without: changed({ tag: undefined }) }]),
+    ...(untagged ? [{ text: 'Untagged', without: changed({ untagged: false }) }] : []),
+  ];
+  if (filters.length === 0) return html``;
+  return html`<ul class="text-small mb-4 flex flex-wrap gap-2">
+    ${filters.map(
+      ({ text, without }) =>
+        html`<li class="border-base-content bg-base-200 flex items-center gap-3 border-2 px-3 py-1">
+          <span>${text}</span>
+          <a class="link" href="${without}" aria-label="Remove ${text}">Remove</a>
+        </li>`,
+    )}
+  </ul>`;
+}
+
+function matchingTagsRow(tags: string[], changed: Changed): Html {
+  if (tags.length === 0) return html``;
+  return html`<p class="text-small mb-4 flex flex-wrap gap-x-4 gap-y-1">
+    <span class="font-semibold">Matching tags:</span>
+    ${tags.map((tag) => tagLink(tag, changed))}
+  </p>`;
+}
+
+/** The pins with a tag, whatever was searched for. */
+const tagLink = (tag: string, changed: Changed): Html =>
+  html`<a class="link link-primary" href="${changed({ tag, search: undefined, untagged: false })}"
+    >${tag}</a
+  >`;
+
+function choices<Choice extends string>(
+  label: string,
+  all: readonly Choice[],
+  names: Record<Choice, string>,
+  current: Choice | undefined,
+  addressOf: (choice: Choice) => string,
+): Html {
+  return html`<div class="flex gap-3">
+    <span class="font-semibold" id="choose-${label}">${label}</span>
+    <ul class="flex gap-3" aria-labelledby="choose-${label}">
+      ${all.map(
+        (choice) =>
+          html`<li>
+            <a
+              class="link link-hover aria-[current]:font-bold aria-[current]:underline"
+              href="${addressOf(choice)}"
+              ${choice === current ? html`aria-current="true"` : ''}
+              >${names[choice]}</a
+            >
+          </li>`,
+      )}
+    </ul>
+  </div>`;
+}
+
+function emptyNote(shelf: Shelf, { search, tag, untagged, show }: PinQuery): Html {
+  if (search !== undefined || tag !== undefined || untagged || show !== 'all') {
+    return html`<p>
+      No pins here match. <a class="link link-primary" href="/${shelf}">Show all pins</a>
+    </p>`;
+  }
+  if (shelf === 'private') {
+    return html`<p>
+      Nothing here yet. A pin that you make private shows only on this page, and not among your
+      other pins, in exports or to agents.
+    </p>`;
+  }
+  return html`<p>
+    Nothing here yet. <a class="link link-primary" href="/pins/new">Add a pin</a>, or
+    <a class="link link-primary" href="/tools">bring yours from Pinboard</a>.
+  </p>`;
+}
+
+function pinItem(pin: Pin, shelf: Shelf, query: PinQuery, changed: Changed): Html {
+  const address = `/${shelf}/${pin.id}`;
+  const back = pinQueryString(query);
+  const isExpanded = query.view === 'expanded';
+  return html`<li class="border-base-content flex flex-col gap-1 border-b-2 py-4">
+    <h2 class="font-bold">
+      <a class="link link-hover" href="${pin.url}" rel="noreferrer">${pin.title}</a>
+    </h2>
+    ${isExpanded ? html`<p class="text-label font-mono text-(--muted)">${pin.url}</p>` : ''}
+    ${
+      isExpanded && pin.description !== ''
+        ? html`<p class="text-small whitespace-pre-line">${pin.description}</p>`
+        : ''
+    }
+    <div class="text-small flex flex-wrap items-center gap-x-4 gap-y-1">
+      ${pin.tags.map((tag) => tagLink(tag, changed))}
+      <time class="text-(--muted)" datetime="${pin.createdAt}">${dateOf(pin)}</time>
+      <a class="link" href="${address}/edit${back}" aria-label="Edit ${pin.title}">Edit</a>
+      <a class="link" href="${address}/delete${back}" aria-label="Delete ${pin.title}">Delete</a>
+      ${
+        pin.readLater
+          ? html`<form method="post" action="${address}/read${back}">
+              <button class="link font-semibold" type="submit">Mark as read</button>
+            </form>`
+          : ''
+      }
+    </div>
+  </li>`;
+}
+
+const DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+const dateOf = ({ createdAt }: Pin) => DATE.format(new Date(createdAt));
+
+function pagination({ page, pageCount }: PinPage, changed: Changed): Html {
+  if (pageCount === 1) return html``;
+  const step = (to: number, name: string) =>
+    to < 1 || to > pageCount
+      ? html`<span></span>`
+      : html`<a class="btn btn-sm btn-outline border-base-content" href="${changed({ page: to })}"
+          >${name}</a
+        >`;
+  return html`<nav class="mt-6 flex items-center justify-between gap-4" aria-label="Pages">
+    ${step(page - 1, 'Previous')}
+    <span class="text-small">Page ${page} of ${pageCount}</span>
+    ${step(page + 1, 'Next')}
+  </nav>`;
+}

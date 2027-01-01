@@ -1,0 +1,22 @@
+# Dockge stack for /opt/stacks/pinwomp/compose.yaml on web01.
+# scripts/deploy-app rewrites the image line to the release it deploys.
+# The telemetry network reaches OpenObserve (docker network create telemetry).
+services:
+  pinwomp:
+    image: ghcr.io/wompland/pinwomp:0.1.0
+    restart: unless-stopped
+    init: true
+    # On shutdown PinWomp gives telemetry 5 seconds.
+    stop_grace_period: 10s
+    mem_limit: 256m
+    ports:
+      - '127.0.0.1:8796:8796'
+    env_file: .env
+    volumes:
+      - ./data:/data
+    networks:
+      - default
+      - telemetry
+networks:
+  telemetry:
+    external: true

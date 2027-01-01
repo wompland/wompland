@@ -220,6 +220,8 @@ therefore never hold a scope that is meant for a person.
 | `tubewomp.titles.read`       | person | See the names and addresses of the OPML lists you publish         | RiverWomp    | #126             |
 | `sitewomp.sites.read`        | person | See your sites and read their files                               | Agents only  |                  |
 | `sitewomp.sites.write`       | person | Change and delete the files of your sites, and put that live      | Agents only  |                  |
+| `pinwomp.pins.read`          | person | See your pins and tags, except private pins                       | Agents only  |                  |
+| `pinwomp.pins.write`         | person | Add, change and delete your pins and tags, except private pins    | Agents only  |                  |
 
 - **`titles.read` is separate from `lists.read`.** RiverWomp's form needs only names
   and addresses. With `lists.read`, RiverWomp could read every private list of anyone

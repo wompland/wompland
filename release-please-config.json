@@ -31,6 +31,10 @@
       "component": "sitewomp",
       "changelog-path": "CHANGELOG.md"
     },
+    "apps/pinwomp": {
+      "component": "pinwomp",
+      "changelog-path": "CHANGELOG.md"
+    },
     "packages/client-address": {
       "component": "client-address",
       "changelog-path": "CHANGELOG.md"

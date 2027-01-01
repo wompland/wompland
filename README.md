@@ -5,7 +5,7 @@ Wompland is a library of TypeScript building blocks, and the apps ("womps") buil
 ## Layout
 
 - `packages/`: building blocks, one focused package each, named `@wompland/<name>`.
-- `apps/`: womps such as `tubewomp`, `riverwomp`, `opmlwomp`, `readerwomp`, `sitewomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
+- `apps/`: womps such as `tubewomp`, `riverwomp`, `opmlwomp`, `readerwomp`, `sitewomp`, `pinwomp` and `authwomp`. A womp depends only on the packages it uses, through `workspace:*`.
 - `docs/`: designs that several womps share, such as [how they authorize calls to each other](docs/authorization.md) [how they register with AuthWomp](docs/app-registration.md), and [how agents such as Claude sign in to them](docs/agents.md).
 
 ## Requirements
@@ -35,6 +35,9 @@ pnpm --filter readerwomp build # build the styles and script into apps/readerwom
 pnpm --filter readerwomp start # server, serving the built assets
 pnpm --filter sitewomp dev     # server on :8794 and its builder on :8795, with the settings in apps/sitewomp/.env
 pnpm --filter sitewomp build   # build the styles and script into apps/sitewomp/dist
+pnpm --filter pinwomp dev      # server on :8796, open to anyone, rebuilding its styles and scripts
+pnpm --filter pinwomp build    # build the styles and scripts into apps/pinwomp/dist
+pnpm --filter pinwomp start    # server, serving the built assets
 pnpm --filter authwomp dev     # server on :8788, rebuilding its styles and passkey script
 pnpm --filter authwomp build   # build the styles and passkey script into apps/authwomp/dist
 pnpm --filter authwomp start   # server, serving the built assets
@@ -127,6 +130,17 @@ APP_URL=http://localhost:8794
 SITES_URL=http://sites.localhost:8794
 BUILDER_URL=http://localhost:8795
 ```
+
+## PinWomp
+
+PinWomp is a bookmark manager. Each person signs in, saves pages with a bookmarklet or a form, tags
+them, marks them to read later and searches them. It imports and exports the JSON of Pinboard, and
+agents such as Claude can use it. `apps/pinwomp/ARCHITECTURE.md` describes the design.
+
+It refuses to start without sign-in settings unless `PINWOMP_OPEN=1` is set, which gives everyone the
+same pins, for local use. Sign-in uses the same `OIDC_ISSUER` and `APP_URL` variables as TubeWomp.
+Add it to AuthWomp on its own. It also reads `PORT` (default 8796), `PINWOMP_DB` (default
+`data/pinwomp.db`), and the `OTEL_*` variables, as AuthWomp does.
 
 ## AuthWomp
 

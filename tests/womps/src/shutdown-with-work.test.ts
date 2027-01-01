@@ -97,7 +97,7 @@ async function whileSigningIn(
 }
 
 describe('when Docker stops it during a sign-in', { concurrency: true }, () => {
-  for (const name of ['opmlwomp', 'readerwomp', 'riverwomp', 'sitewomp'] as const) {
+  for (const name of ['opmlwomp', 'pinwomp', 'readerwomp', 'riverwomp', 'sitewomp'] as const) {
     it(`${name} answers first`, () =>
       whileSigningIn(name, {}, async ({ app, authWomp, status }) => {
         const stopped = app.shutDown();

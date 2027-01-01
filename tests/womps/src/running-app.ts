@@ -1,18 +1,20 @@
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import type { Server } from 'node:net';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export type AppName =
-  'authwomp' | 'opmlwomp' | 'readerwomp' | 'riverwomp' | 'sitewomp' | 'tubewomp';
+  'authwomp' | 'opmlwomp' | 'pinwomp' | 'readerwomp' | 'riverwomp' | 'sitewomp' | 'tubewomp';
 
 const APPS = resolve(import.meta.dirname, '../../../apps');
 const ENTRY: Record<AppName, string> = {
   authwomp: 'src/main.ts',
   opmlwomp: 'src/index.ts',
+  pinwomp: 'src/index.ts',
   readerwomp: 'src/index.ts',
   riverwomp: 'src/index.ts',
   sitewomp: 'src/index.ts',
@@ -21,28 +23,47 @@ const ENTRY: Record<AppName, string> = {
 const START_TIMEOUT_MS = 30_000;
 const POLL_MS = 50;
 
+const FIRST_PORT = 10_000;
+const PORTS_PER_BLOCK = 100;
+const BLOCKS = 200;
+
 /**
- * Each test file runs in a process of its own and has 100 ports to itself. They are below those
- * that a system gives out by itself, which another process could get before the app starts.
+ * Each test file runs in a process of its own and has a block of ports to itself. They are below
+ * those that a system gives out by itself, which another process could get before the app starts.
  */
-let nextPort = 10_000 + (process.pid % 200) * 100;
+let nextPort = (await claimBlock(process.pid % BLOCKS)) + 1;
 
 /** An address on this machine that nothing listens at. An app needs its own before it starts. */
 export async function freeAddress(): Promise<string> {
   const port = nextPort++;
-  return (await isFree(port)) ? `http://localhost:${port}` : freeAddress();
+  const server = await listenAt(port);
+  if (server === undefined) return freeAddress();
+  server.close();
+  await once(server, 'close');
+  return `http://localhost:${port}`;
 }
 
-async function isFree(port: number): Promise<boolean> {
+/**
+ * Listens at the first port of a block until this process ends, which keeps other test files out of
+ * the block. Takes the next one when another file has it. Returns that first port.
+ */
+async function claimBlock(block: number): Promise<number> {
+  const port = FIRST_PORT + block * PORTS_PER_BLOCK;
+  const claim = await listenAt(port);
+  if (claim === undefined) return claimBlock((block + 1) % BLOCKS);
+  claim.unref();
+  return port;
+}
+
+/** Undefined when something else listens there. */
+async function listenAt(port: number): Promise<Server | undefined> {
   const server = createServer().listen(port);
   try {
     await once(server, 'listening');
+    return server;
   } catch {
-    return false;
+    return undefined;
   }
-  server.close();
-  await once(server, 'close');
-  return true;
 }
 
 export interface ScriptResult {
