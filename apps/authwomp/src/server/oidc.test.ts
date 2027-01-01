@@ -45,6 +45,8 @@ describe('discovery', () => {
       'readerwomp.list-uses.read',
       'sitewomp.sites.read',
       'sitewomp.sites.write',
+      'pinwomp.pins.read',
+      'pinwomp.pins.write',
       'riverwomp.lists.notify',
       'authwomp.people.email',
     ]);
