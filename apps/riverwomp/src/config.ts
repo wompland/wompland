@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import type { PersonScope } from '@wompland/domain';
-import { loadOidcConfig, type OidcSettings } from '@wompland/oidc-client';
+import type { OidcSettings } from '@wompland/oidc-client';
+import { portIn, signInUnlessOpen } from '@wompland/settings';
 
 import manifest from '../package.json' with { type: 'json' };
 import { DAY, HOUR, MINUTE } from './time.ts';
@@ -60,10 +61,10 @@ export interface Config {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const opmlWompUrl = baseUrl(env, 'OPMLWOMP_URL');
   return {
-    port: int(env, 'PORT', 8789),
+    port: portIn(env, 8789),
     host: env.HOST ?? '0.0.0.0',
     dbPath: resolve(env.RIVERWOMP_DB || 'data/riverwomp.db'),
-    signIn: loadSignIn(env),
+    signIn: signInUnlessOpen(env, { variable: 'RIVERWOMP_OPEN', lets: 'manage the rivers' }),
     listWomps: [
       ...listWomp('OpmlWomp', 'opmlwomp.titles.read', opmlWompUrl),
       ...listWomp('TubeWomp', 'tubewomp.titles.read', baseUrl(env, 'TUBEWOMP_URL')),
@@ -102,17 +103,6 @@ function positive(env: NodeJS.ProcessEnv, key: string, fallback: number): number
   const n = int(env, key, fallback);
   if (n < 1) throw new Error(`${key} must be at least 1, got "${env[key]}"`);
   return n;
-}
-
-/** APP_URL has a use without sign-in too, so on its own it does not ask for sign-in. */
-function loadSignIn(env: NodeJS.ProcessEnv): OidcSettings | undefined {
-  if (Object.entries(env).some(([key, value]) => key.startsWith('OIDC_') && value)) {
-    return loadOidcConfig(env);
-  }
-  if (env.RIVERWOMP_OPEN === '1') return undefined;
-  throw new Error(
-    'Set the OIDC_* sign-in variables, or RIVERWOMP_OPEN=1 to let anyone manage the rivers, for local use.',
-  );
 }
 
 /** An http(s) URL with no trailing slash, or undefined when the variable is unset. */
