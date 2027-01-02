@@ -118,7 +118,7 @@ function layout({ title, head, account, timeZone, skipLink }: LayoutParts, body:
         <header
           class="border-base-content flex flex-wrap items-center gap-x-8 border-b-2 px-4 py-2"
         >
-          <a href="/" class="p-2">
+          <a href="/" class="-ml-2 p-2 sm:ml-0">
             <img class="logo-light h-8 w-auto" src="/horizontal.svg" alt="ReaderWomp" />
             <img class="logo-dark h-8 w-auto" src="/horizontal-reverse.svg" alt="ReaderWomp" />
           </a>

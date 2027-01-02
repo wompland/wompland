@@ -15,7 +15,7 @@ export function homePage(): Html {
       </p>
       <p class="flex flex-wrap items-center gap-6">
         <a class="btn btn-primary" href="/auth/login?return_to=%2F">Sign in</a>
-        <a class="link" href="https://wompland.com">wompland.com</a>
+        <a class="link link-primary" href="https://wompland.com">wompland.com</a>
       </p>`,
   );
 }
