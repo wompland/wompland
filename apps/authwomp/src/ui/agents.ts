@@ -9,7 +9,7 @@ import { accessFieldset } from './admin.ts';
 import { adminPathOf } from './client-path.ts';
 import { grantItem, grantPage } from './connections.ts';
 import type { Html } from './layout.ts';
-import { layout } from './layout.ts';
+import { TO_ADMIN, layout, pageHeading, pageSection } from './layout.ts';
 
 /** An agent that someone connected. */
 export function agentPage(props: {
@@ -20,46 +20,45 @@ export function agentPage(props: {
 }): Html {
   const { agent, failure } = props;
   return layout(
-    { title: agent.name, user: props.user },
-    html`<a class="link text-small" href="/admin">Back to admin</a>
+    { title: agent.name, user: props.user, section: 'admin' },
+    html`${pageHeading(agent.name, TO_ADMIN)}
       ${
         failure === undefined
           ? ''
           : html`<div class="alert alert-warning" role="alert">
-              Its document cannot be used now, so what it said before still counts. ${failure}
+              <div>
+                Its document cannot be used now, so what it said before still counts. ${failure}
+              </div>
             </div>`
       }
-      <section class="card bg-base-100 border-base-300 border-2">
-        <form class="card-body gap-4" method="post" action="${adminPathOf(agent)}">
-          <h1 class="text-h2 font-bold">${agent.name}</h1>
-          <p class="text-small">
-            Agent · Client ID <code class="font-mono break-all">${agent.id}</code>
-          </p>
-          <div>
-            <h2 class="caps-label">Sends people back to</h2>
-            <ul class="font-mono text-small break-all">
-              ${agent.redirectUris.map((uri) => html`<li>${uri}</li>`)}
-            </ul>
-          </div>
-          ${accessFieldset(agent.access, props.groups)}
-          <div class="card-actions">
-            <button class="btn btn-primary" type="submit">Save</button>
-          </div>
-        </form>
-      </section>
-      <section class="card bg-base-100 border-base-300 border-2">
-        <form class="card-body gap-4" method="post" action="${adminPathOf(agent)}/delete">
-          <h2 class="text-h3 font-bold">Removal</h2>
-          <p class="text-small text-base-content/70">
+      <form class="flex flex-col gap-4" method="post" action="${adminPathOf(agent)}">
+        <p class="text-small">
+          Agent · Client ID <code class="font-mono break-all">${agent.id}</code>
+        </p>
+        <div>
+          <h2 class="caps-label">Sends people back to</h2>
+          <ul class="font-mono text-small break-all">
+            ${agent.redirectUris.map((uri) => html`<li>${uri}</li>`)}
+          </ul>
+        </div>
+        ${accessFieldset(agent.access, props.groups)}
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-primary" type="submit">Save</button>
+        </div>
+      </form>
+      ${pageSection(
+        { title: 'Removal' },
+        html`<form class="flex flex-col gap-4" method="post" action="${adminPathOf(agent)}/delete">
+          <p class="text-small text-(--muted)">
             This also disconnects it for everyone. It comes back when someone connects it again. To
             keep it out, choose <strong>Only these groups</strong> above, with no group. Admins can
             still use it.
           </p>
-          <div class="card-actions">
+          <div class="flex flex-wrap gap-2">
             <button class="btn btn-sm btn-error" type="submit">Delete this agent</button>
           </div>
-        </form>
-      </section>`,
+        </form>`,
+      )}`,
   );
 }
 
@@ -82,8 +81,10 @@ export function connectAgentPage(props: {
     wompScopes: props.wompScopes,
     note: isOnThisComputer(redirectUri)
       ? html`<div class="alert alert-warning" role="alert">
-          This goes back to a program on this computer (${new URL(redirectUri).host}). Any program
-          here can say that it is ${agent.name}. Connect only if you just asked it to.
+          <div>
+            This goes back to a program on this computer (${new URL(redirectUri).host}). Any program
+            here can say that it is ${agent.name}. Connect only if you just asked it to.
+          </div>
         </div>`
       : html`<p>You go back to <strong>${new URL(redirectUri).host}</strong> after this.</p>`,
     action: props.action,
@@ -98,15 +99,14 @@ export interface ConnectedAgent {
   womp: Client | undefined;
 }
 
-export function agentsCard(agents: ConnectedAgent[]): Html {
+export function agentsSection(agents: ConnectedAgent[]): Html {
   if (agents.length === 0) return html``;
-  return html`<section class="card bg-base-100 border-base-300 border-2" id="agents">
-    <div class="card-body gap-4">
-      <h2 class="text-h3 font-bold">Connected agents</h2>
-      <p class="text-base-content/70">
+  return pageSection(
+    { title: 'Connected agents', id: 'agents' },
+    html`<p class="text-(--muted)">
         These can work in your womps. One that you do not use for 90 days is disconnected.
       </p>
-      <ul class="divide-base-300 divide-y-2">
+      <ul class="divide-base-content -my-3 divide-y-2">
         ${agents.map(({ grant, agent, womp }) =>
           grantItem({
             name: `${agent.name} (${siteOf(agent)}) in ${womp?.name ?? grant.resource}`,
@@ -114,7 +114,6 @@ export function agentsCard(agents: ConnectedAgent[]): Html {
             action: `/account/agents/${grant.id}/disconnect`,
           }),
         )}
-      </ul>
-    </div>
-  </section>`;
+      </ul>`,
+  );
 }

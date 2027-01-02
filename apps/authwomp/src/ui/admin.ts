@@ -18,11 +18,11 @@ import type { EmailTemplate } from '../core/email-template.ts';
 import type { GroupId, UserId } from '../core/ids.ts';
 import type { ScheduledKey, SigningKeyStatus } from '../core/signing-key.ts';
 import { adminPathOf } from './client-path.ts';
-import { templatesCard } from './email-templates.ts';
-import { groupCheckboxes, groupsCard } from './groups.ts';
-import { keysCard } from './keys.ts';
+import { templatesSection } from './email-templates.ts';
+import { groupCheckboxes, groupsSection } from './groups.ts';
+import { keysSection } from './keys.ts';
 import type { Html } from './layout.ts';
-import { layout, minute } from './layout.ts';
+import { TO_ADMIN, layout, minute, pageHeading, pageSection } from './layout.ts';
 
 export function adminPage(props: {
   user: User;
@@ -43,11 +43,10 @@ export function adminPage(props: {
     return props.groups.filter(({ id }) => memberOf.includes(id)).map(({ name }) => name);
   };
   return layout(
-    { title: 'Admin', user: props.user },
-    html`<h1 class="text-h1 font-extrabold">Admin</h1>
-      ${reviewNotice(props.documents)} ${clientsCard(props)}
-      ${templatesCard(props.templates, props.mailOn)} ${groupsCard(props.groups)}
-      ${usersCard(props, groupNames)} ${keysCard(props.keys)}`,
+    { title: 'Admin', user: props.user, section: 'admin' },
+    html`${pageHeading('Admin')} ${reviewNotice(props.documents)} ${clientsSection(props)}
+    ${templatesSection(props.templates, props.mailOn)} ${groupsSection(props.groups)}
+    ${usersSection(props, groupNames)} ${keysSection(props.keys)}`,
   );
 }
 
@@ -74,7 +73,7 @@ function isWaiting({ review }: DocumentState): boolean {
   return review !== undefined && needsAdmin(review);
 }
 
-function clientsCard({
+function clientsSection({
   clients,
   documents,
   groups,
@@ -83,36 +82,34 @@ function clientsCard({
   documents: DocumentState[];
   groups: Group[];
 }): Html {
-  return html`<section class="card bg-base-100 border-base-300 border-2">
-    <div class="card-body gap-4">
-      <div class="flex items-center justify-between gap-4">
-        <h2 class="text-h3 font-bold">Apps</h2>
-        <a class="btn btn-sm btn-primary" href="/admin/clients/new">Add an app</a>
-      </div>
-      ${
-        clients.length === 0
-          ? html`<p class="text-base-content/70">No apps can sign people in yet.</p>`
-          : html`<ul class="divide-base-300 divide-y-2">
-              ${clients.map(
-                (client) =>
-                  html`<li class="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <span class="flex flex-col">
-                      <a class="link font-semibold" href="${adminPathOf(client)}">${client.name}</a>
-                      <code class="text-label text-base-content/70 font-mono break-all"
-                        >${client.id}</code
-                      >
-                      ${isAgent(client) ? html`<span class="badge badge-outline mt-1">Agent</span>` : ''}
-                      ${documentStatus(documents.find((state) => state.client.id === client.id))}
-                    </span>
-                    <span class="text-small text-base-content/70"
-                      >${accessSummary(client.access, groups)}</span
+  return pageSection(
+    {
+      title: 'Apps',
+      aside: html`<a class="btn btn-sm btn-primary" href="/admin/clients/new">Add an app</a>`,
+    },
+    html`${
+      clients.length === 0
+        ? html`<p class="text-(--muted)">No apps can sign people in yet.</p>`
+        : html`<ul class="divide-base-content -my-3 divide-y-2">
+            ${clients.map(
+              (client) =>
+                html`<li class="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <span class="flex flex-col">
+                    <a class="link link-primary font-bold" href="${adminPathOf(client)}"
+                      >${client.name}</a
                     >
-                  </li>`,
-              )}
-            </ul>`
-      }
-    </div>
-  </section>`;
+                    <code class="text-label text-(--muted) font-mono break-all">${client.id}</code>
+                    ${isAgent(client) ? html`<span class="badge badge-outline mt-1">Agent</span>` : ''}
+                    ${documentStatus(documents.find((state) => state.client.id === client.id))}
+                  </span>
+                  <span class="text-small text-(--muted)"
+                    >${accessSummary(client.access, groups)}</span
+                  >
+                </li>`,
+            )}
+          </ul>`
+    }`,
+  );
 }
 
 function documentStatus(state: DocumentState | undefined): Html {
@@ -124,7 +121,7 @@ function documentStatus(state: DocumentState | undefined): Html {
   ${
     failure === undefined
       ? ''
-      : html`<span class="text-label text-base-content/70"
+      : html`<span class="text-label text-(--muted)"
           >Not read since ${minute(Date.parse(failure.since))}</span
         >`
   }`;
@@ -140,7 +137,7 @@ function clientKind(client: Client): string {
   return client.authentication.kind === 'public' ? 'Public' : 'Confidential';
 }
 
-function usersCard(
+function usersSection(
   props: { user: User; users: User[]; showBlocked: boolean },
   groupNames: (user: User) => string[],
 ): Html {
@@ -148,42 +145,42 @@ function usersCard(
   const blocked = props.users.filter((user) => user.blockedAt !== undefined);
   const active = props.users.filter((user) => user.blockedAt === undefined);
   const users = props.showBlocked ? blocked : active;
-  return html`<section class="card bg-base-100 border-base-300 border-2" id="people">
-    <div class="card-body gap-4">
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <h2 class="text-h3 font-bold">People</h2>
-        <div role="tablist" class="tabs tabs-border tabs-sm">
-          <a role="tab" class="tab ${props.showBlocked ? '' : 'tab-active'}" href="/admin#people"
-            >Active (${active.length})</a
-          >
-          <a
-            role="tab"
-            class="tab ${props.showBlocked ? 'tab-active' : ''}"
-            href="/admin?people=blocked#people"
-            >Blocked (${blocked.length})</a
-          >
-        </div>
-      </div>
-      ${users.length === 0 ? html`<p class="text-base-content/70">No one is blocked.</p>` : ''}
-      <ul class="divide-base-300 divide-y-2">
+  return pageSection(
+    {
+      title: 'People',
+      id: 'people',
+      aside: html`<div role="tablist" class="tabs tabs-border tabs-sm">
+        <a role="tab" class="tab ${props.showBlocked ? '' : 'tab-active'}" href="/admin#people"
+          >Active (${active.length})</a
+        >
+        <a
+          role="tab"
+          class="tab ${props.showBlocked ? 'tab-active' : ''}"
+          href="/admin?people=blocked#people"
+          >Blocked (${blocked.length})</a
+        >
+      </div>`,
+    },
+    html`${users.length === 0 ? html`<p class="text-(--muted)">No one is blocked.</p>` : ''}
+      <ul class="divide-base-content -my-3 divide-y-2">
         ${users.map(
           (user) =>
             html`<li class="flex flex-wrap items-center justify-between gap-2 py-3">
               <span class="flex flex-col">
                 <span
-                  ><a class="link font-semibold" href="/admin/users/${user.id}">${user.name}</a
-                  >${user.id === self.id ? html` <span class="text-base-content/60">(you)</span>` : ''}</span
+                  ><a class="link link-primary font-bold" href="/admin/users/${user.id}"
+                    >${user.name}</a
+                  >${user.id === self.id ? html` <span class="text-(--muted)">(you)</span>` : ''}</span
                 >
-                <span class="text-label text-base-content/70"
+                <span class="text-label text-(--muted)"
                   >${[...(user.username === undefined ? [] : [user.username]), `Joined ${user.createdAt.slice(0, 10)}`, ...groupNames(user)].join(' · ')}</span
                 >
               </span>
               ${adminToggle(self, user)}
             </li>`,
         )}
-      </ul>
-    </div>
-  </section>`;
+      </ul>`,
+  );
 }
 
 function adminToggle(self: User, user: User): Html {
@@ -191,11 +188,11 @@ function adminToggle(self: User, user: User): Html {
   return html`<form
     method="post"
     action="/admin/users/${user.id}/admin"
-    class="flex items-center gap-2"
+    class="ml-auto flex items-center gap-4"
   >
     ${user.isAdmin ? html`<span class="badge badge-primary">Admin</span>` : ''}
     <input type="hidden" name="admin" value="${user.isAdmin ? 'off' : 'on'}" />
-    <button class="btn btn-xs ${user.isAdmin ? 'btn-ghost' : 'btn-outline'}" type="submit">
+    <button class="link text-small py-1" type="submit">
       ${user.isAdmin ? 'Remove admin' : 'Make admin'}
     </button>
   </form>`;
@@ -231,66 +228,57 @@ export function clientFormPage(props: ClientFormProps): Html {
   const { client, values } = props;
   const title = client === undefined ? 'Register an app' : client.name;
   return layout(
-    { title, user: props.user },
-    html`<a class="link text-small" href="/admin">Back to admin</a>
-      <section class="card bg-base-100 border-base-300 border-2">
-        <form
-          class="card-body gap-4"
-          method="post"
-          action="${client === undefined ? '/admin/clients' : adminPathOf(client)}"
-        >
-          <h1 class="text-h2 font-bold">${title}</h1>
-          ${
-            client === undefined
-              ? ''
-              : html`<p class="text-small">
-                  Client ID <code class="font-mono">${client.id}</code> · ${clientKind(client)}
-                </p>`
-          }
-          ${
-            props.error === undefined
-              ? ''
-              : html`<div class="alert alert-error" role="alert">${props.error}</div>`
-          }
-          <label class="flex flex-col gap-1">
-            <span class="caps-label">Name</span>
-            <input
-              class="input input-bordered w-full"
-              name="name"
-              value="${values.name}"
-              maxlength="80"
-              required
-            />
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="caps-label">Redirect URIs</span>
-            <textarea
-              class="textarea textarea-bordered w-full font-mono text-small"
-              name="redirect_uris"
-              rows="4"
-              placeholder="https://app.wompland.com/auth/callback"
-              required
-            >
+    { title, user: props.user, section: 'admin' },
+    html`${pageHeading(title, TO_ADMIN)}
+      <form
+        class="flex flex-col gap-4"
+        method="post"
+        action="${client === undefined ? '/admin/clients' : adminPathOf(client)}"
+      >
+        ${
+          client === undefined
+            ? ''
+            : html`<p class="text-small">
+                Client ID <code class="font-mono">${client.id}</code> · ${clientKind(client)}
+              </p>`
+        }
+        ${
+          props.error === undefined
+            ? ''
+            : html`<div class="alert alert-error" role="alert"><div>${props.error}</div></div>`
+        }
+        <label class="flex flex-col gap-1">
+          <span class="caps-label">Name</span>
+          <input class="input w-full" name="name" value="${values.name}" maxlength="80" required />
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="caps-label">Redirect URIs</span>
+          <textarea
+            class="textarea w-full font-mono text-small"
+            name="redirect_uris"
+            rows="4"
+            placeholder="https://app.wompland.com/auth/callback"
+            required
+          >
 ${values.redirectUris}</textarea>
-            <span class="text-label text-base-content/70">
-              One per line. Each must use https, or http on localhost.
-            </span>
-          </label>
-          ${client === undefined ? kindFieldset(values.kind) : ''}
-          ${accessFieldset(values.access, props.groups)}
-          ${urlField('App URL', 'home_url', values.homeUrl, 'Where the app menu sends people. Leave it empty to keep the app out of the menu.')}
-          ${urlField('Logo URL', 'logo_url', values.logoUrl, 'A square image for the app menu. Without one, the menu shows the first letter of the name.')}
-          ${apiFields(values)}
-          ${client?.authentication.kind === 'public' ? '' : scopesFieldset(values, props.installed)}
-          ${partOfWompLandCheckbox(values)}
-          <div class="card-actions">
-            <button class="btn btn-primary" type="submit">
-              ${client === undefined ? 'Register' : 'Save'}
-            </button>
-          </div>
-        </form>
-      </section>
-      ${client === undefined ? '' : html`${addressCard(client)} ${dangerCard(client)}`}`,
+          <span class="text-label text-(--muted)">
+            One per line. Each must use https, or http on localhost.
+          </span>
+        </label>
+        ${client === undefined ? kindFieldset(values.kind) : ''}
+        ${accessFieldset(values.access, props.groups)}
+        ${urlField('App URL', 'home_url', values.homeUrl, 'Where the app menu sends people. Leave it empty to keep the app out of the menu.')}
+        ${urlField('Logo URL', 'logo_url', values.logoUrl, 'A square image for the app menu. Without one, the menu shows the first letter of the name.')}
+        ${apiFields(values)}
+        ${client?.authentication.kind === 'public' ? '' : scopesFieldset(values, props.installed)}
+        ${partOfWompLandCheckbox(values)}
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-primary" type="submit">
+            ${client === undefined ? 'Register' : 'Save'}
+          </button>
+        </div>
+      </form>
+      ${client === undefined ? '' : html`${addressSection(client)} ${dangerSection(client)}`}`,
   );
 }
 
@@ -346,7 +334,7 @@ export function accessFieldset(access: AppAccess, groups: Group[]): Html {
     <div class="flex flex-col gap-2 pl-7 group-has-[[value=everyone]:checked]:hidden">
       ${groupCheckboxes(groups, access.kind === 'groups' ? access.groupIds : [])}
     </div>
-    <span class="text-label text-base-content/70">
+    <span class="text-label text-(--muted)">
       Admins may use every app. With no group chosen, only they can.
     </span>
   </fieldset>`;
@@ -355,15 +343,15 @@ export function accessFieldset(access: AppAccess, groups: Group[]): Html {
 function urlField(label: string, name: string, value: string, help: string): Html {
   return html`<label class="flex flex-col gap-1">
     <span class="caps-label">${label}</span>
-    <input class="input input-bordered w-full" type="url" name="${name}" value="${value}" />
-    <span class="text-label text-base-content/70">${help}</span>
+    <input class="input w-full" type="url" name="${name}" value="${value}" />
+    <span class="text-label text-(--muted)">${help}</span>
   </label>`;
 }
 
 function apiFields(values: ClientFormValues): Html {
   return html`<label class="flex flex-col gap-1">
       <span class="caps-label">API for other womps</span>
-      <select class="select select-bordered w-full" name="api">
+      <select class="select w-full" name="api">
         <option value="">None</option>
         ${DESTINATION_NAMES.map(
           (name) =>
@@ -372,7 +360,7 @@ function apiFields(values: ClientFormValues): Html {
             </option>`,
         )}
       </select>
-      <span class="text-label text-base-content/70">
+      <span class="text-label text-(--muted)">
         Set this when other womps call this one with a token.
       </span>
     </label>
@@ -398,12 +386,12 @@ function scopesFieldset(
       />
       <span class="flex flex-col">
         <span>May keep a connection</span>
-        <span class="text-label text-base-content/70">
+        <span class="text-label text-(--muted)">
           It can then act for them while they are away, until they disconnect it.
         </span>
       </span>
     </label>
-    <span class="text-label text-base-content/70">Only a confidential app can have these.</span>
+    <span class="text-label text-(--muted)">Only a confidential app can have these.</span>
   </fieldset>`;
 }
 
@@ -419,7 +407,7 @@ export function partOfWompLandCheckbox({
     />
     <span class="flex flex-col">
       <span>Part of WompLand</span>
-      <span class="text-label text-base-content/70">
+      <span class="text-label text-(--muted)">
         Only for WompLand's own womps. People are not asked before it connects, and do not see it
         under Connected apps. It still gets only what you approve.
       </span>
@@ -439,7 +427,7 @@ function scopeCheckbox(scope: WompScope, isChecked: boolean): Html {
     />
     <span class="flex flex-col">
       <span>${allows}</span>
-      <span class="text-label text-base-content/70">
+      <span class="text-label text-(--muted)">
         <code class="font-mono">${scope}</code> ·
         ${kind === 'person' ? 'for a signed-in person' : 'as the app itself'}
       </span>
@@ -448,37 +436,35 @@ function scopeCheckbox(scope: WompScope, isChecked: boolean): Html {
 }
 
 /** Turns an app whose settings were typed into one that describes itself. */
-function addressCard(client: Client): Html {
+function addressSection(client: Client): Html {
   if (client.authentication.kind === 'public') return html``;
-  return html`<section class="card bg-base-100 border-base-300 border-2">
-    <form class="card-body gap-4" method="post" action="${adminPathOf(client)}/address">
-      <h2 class="text-h3 font-bold">Let the app describe itself</h2>
-      <p class="text-small text-base-content/70">
+  return pageSection(
+    { title: 'Let the app describe itself' },
+    html`<form class="flex flex-col gap-4" method="post" action="${adminPathOf(client)}/address">
+      <p class="text-small text-(--muted)">
         AuthWomp then reads these settings from the app, and you approve them. Nothing changes until
         you do.
       </p>
       ${addressInput('', true)}
-      <div class="card-actions">
+      <div class="flex flex-wrap gap-2">
         <button class="btn btn-sm btn-primary" type="submit">Use this address</button>
       </div>
-    </form>
-  </section>`;
+    </form>`,
+  );
 }
 
 export function addressInput(value: string, isRequired: boolean): Html {
   return html`<label class="flex flex-col gap-1">
     <span class="caps-label">Address</span>
     <input
-      class="input input-bordered w-full"
+      class="input w-full"
       type="url"
       name="address"
       value="${value}"
       placeholder="https://river.wompland.com"
       ${isRequired ? 'required' : ''}
     />
-    <span class="text-label text-base-content/70"
-      >Where the app runs, the same as its APP_URL.</span
-    >
+    <span class="text-label text-(--muted)">Where the app runs, the same as its APP_URL.</span>
   </label>`;
 }
 
@@ -497,13 +483,10 @@ const SECRET_WORDS: Record<Authentication['kind'], { help: string; button: strin
   },
 };
 
-export function dangerCard(client: Client): Html {
-  return html`<section class="card bg-base-100 border-base-300 border-2">
-    <div class="card-body gap-4">
-      <h2 class="text-h3 font-bold">Secret and removal</h2>
-      <p class="text-small text-base-content/70">
-        ${SECRET_WORDS[client.authentication.kind].help}
-      </p>
+export function dangerSection(client: Client): Html {
+  return pageSection(
+    { title: 'Secret and removal' },
+    html`<p class="text-small text-(--muted)">${SECRET_WORDS[client.authentication.kind].help}</p>
       <div class="flex flex-wrap gap-2">
         <form method="post" action="${adminPathOf(client)}/secret">
           <button class="btn btn-sm btn-outline" type="submit">
@@ -513,57 +496,52 @@ export function dangerCard(client: Client): Html {
         <form method="post" action="${adminPathOf(client)}/delete">
           <button class="btn btn-sm btn-error" type="submit">Delete this app</button>
         </form>
-      </div>
-    </div>
-  </section>`;
+      </div>`,
+  );
 }
 
 /** Shown once, right after a secret is made: AuthWomp keeps only its hash. */
 export function clientSecretPage(props: { user: User; client: Client; secret?: string }): Html {
   const isWaiting = props.client.redirectUris.length === 0;
   return layout(
-    { title: props.client.name, user: props.user },
-    html`<section class="card bg-base-100 border-base-300 border-2">
-      <div class="card-body gap-4">
-        <h1 class="text-h2 font-bold">${props.client.name} is ${isWaiting ? 'added' : 'ready'}</h1>
-        <dl class="flex flex-col gap-3">
-          <div>
-            <dt class="caps-label">Client ID</dt>
-            <dd><code class="font-mono break-all">${props.client.id}</code></dd>
-          </div>
-          ${
-            props.secret === undefined
-              ? html`<div>
-                  <dt class="caps-label">Client secret</dt>
-                  <dd>None. This public app signs in with PKCE alone.</dd>
-                </div>`
-              : html`<div>
-                  <dt class="caps-label">Client secret</dt>
-                  <dd><code class="font-mono break-all">${props.secret}</code></dd>
-                </div>`
-          }
-        </dl>
+    { title: props.client.name, user: props.user, section: 'admin' },
+    html`${pageHeading(`${props.client.name} is ${isWaiting ? 'added' : 'ready'}`)}
+      <dl class="flex flex-col gap-3">
+        <div>
+          <dt class="caps-label">Client ID</dt>
+          <dd><code class="font-mono break-all">${props.client.id}</code></dd>
+        </div>
         ${
           props.secret === undefined
-            ? ''
-            : html`<div class="alert alert-warning" role="status">
-                Copy the secret now. It will not be shown again.
+            ? html`<div>
+                <dt class="caps-label">Client secret</dt>
+                <dd>None. This public app signs in with PKCE alone.</dd>
+              </div>`
+            : html`<div>
+                <dt class="caps-label">Client secret</dt>
+                <dd><code class="font-mono break-all">${props.secret}</code></dd>
               </div>`
         }
-        ${
-          isWaiting
-            ? html`<p>
-                Put both in the app's settings and start it. Then open the app here, to approve what
-                it asks for. Until then nobody can sign in to it.
-              </p>`
-            : ''
-        }
-        <div class="card-actions">
-          <a class="btn btn-primary" href="${isWaiting ? adminPathOf(props.client) : '/admin'}"
-            >${isWaiting ? 'Open the app' : 'Done'}</a
-          >
-        </div>
-      </div>
-    </section>`,
+      </dl>
+      ${
+        props.secret === undefined
+          ? ''
+          : html`<div class="alert alert-warning" role="status">
+              <div>Copy the secret now. It will not be shown again.</div>
+            </div>`
+      }
+      ${
+        isWaiting
+          ? html`<p>
+              Put both in the app's settings and start it. Then open the app here, to approve what
+              it asks for. Until then nobody can sign in to it.
+            </p>`
+          : ''
+      }
+      <div class="flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="${isWaiting ? adminPathOf(props.client) : '/admin'}"
+          >${isWaiting ? 'Open the app' : 'Done'}</a
+        >
+      </div>`,
   );
 }

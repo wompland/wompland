@@ -3,7 +3,7 @@ import type { User } from '../core/account.ts';
 import type { ProfileStep } from '../core/profile.ts';
 import { DISPLAY_NAME_MAX } from '../core/profile.ts';
 import type { Html } from './layout.ts';
-import { layout } from './layout.ts';
+import { layout, pageHeading, pageSection } from './layout.ts';
 import { usernameField } from './username-field.ts';
 
 /** How asking for an email link went, for the page it sends the person back to. */
@@ -28,12 +28,11 @@ export function welcomePage(props: WelcomePageProps): Html {
       user: props.user,
       script: steps.includes('username') ? 'username-check' : undefined,
     },
-    html`<section>
-        <h1 class="text-h1 font-extrabold">Finish your account</h1>
-        <p class="text-base-content/70">${introOf(steps)}</p>
-      </section>
-      ${steps.includes('username') ? usernameCard(props) : ''}
-      ${steps.includes('email') ? emailCard(props) : ''}`,
+    html`${pageHeading('Finish your account')}
+      <p class="text-(--muted)">${introOf(steps)}</p>
+
+      ${steps.includes('username') ? usernameSection(props) : ''}
+      ${steps.includes('email') ? emailSection(props) : ''}`,
   );
 }
 
@@ -50,15 +49,20 @@ function continuationField(continuation: string): Html {
   return html`<input type="hidden" name="return_to" value="${continuation}" />`;
 }
 
-function usernameCard({ values, errors, continuation }: WelcomePageProps): Html {
-  return html`<section class="card bg-base-100 border-base-300 border-2">
-    <form class="card-body gap-4" method="post" action="/account/welcome" data-username-form>
-      <h2 class="text-h3 font-bold">Your name and username</h2>
+function usernameSection({ values, errors, continuation }: WelcomePageProps): Html {
+  return pageSection(
+    { title: 'Your name and username' },
+    html`<form
+      class="flex flex-col gap-4"
+      method="post"
+      action="/account/welcome"
+      data-username-form
+    >
       ${continuationField(continuation)}
-      <label class="floating-label">
-        <span>Name</span>
+      <label class="flex flex-col gap-1">
+        <span class="caps-label">Name</span>
         <input
-          class="input input-bordered input-sm w-full"
+          class="input w-full"
           type="text"
           name="name"
           value="${values.name}"
@@ -72,37 +76,36 @@ function usernameCard({ values, errors, continuation }: WelcomePageProps): Html 
           ? ''
           : html`<p class="text-error text-small" role="alert">${errors.name}</p>`
       }
-      <p class="text-base-content/70">
+      <p class="text-(--muted)">
         Your username is yours alone and the same on every Womp. It is public: what you publish has
         it in the URL.
       </p>
       ${usernameField({ value: values.username, error: errors?.username })}
-      <div class="card-actions">
+      <div class="flex flex-wrap gap-2">
         <button class="btn btn-primary" type="submit">Continue</button>
       </div>
-    </form>
-  </section>`;
+    </form>`,
+  );
 }
 
-function emailCard({ values, errors, continuation, emailLink }: WelcomePageProps): Html {
-  return html`<section class="card bg-base-100 border-base-300 border-2">
-    <form class="card-body gap-4" method="post" action="/account/welcome/email">
-      <h2 class="text-h3 font-bold">Your email address</h2>
+function emailSection({ values, errors, continuation, emailLink }: WelcomePageProps): Html {
+  return pageSection(
+    { title: 'Your email address' },
+    html`<form class="flex flex-col gap-4" method="post" action="/account/welcome/email">
       ${emailLinkNotice(emailLink)}
-      <p class="text-base-content/70">
+      <p class="text-(--muted)">
         We send a link to the address. Open it in this browser to confirm it, and you continue from
         there.
       </p>
       ${continuationField(continuation)}
       <div class="flex flex-wrap items-end gap-2">
-        <label class="floating-label grow">
-          <span>Email address</span>
+        <label class="flex grow flex-col gap-1">
+          <span class="caps-label">Email address</span>
           <input
-            class="input input-bordered input-sm w-full"
+            class="input input-sm w-full"
             type="email"
             name="email"
             value="${values.email}"
-            placeholder="Email address"
             autocomplete="email"
             required
           />
@@ -116,15 +119,15 @@ function emailCard({ values, errors, continuation, emailLink }: WelcomePageProps
           ? ''
           : html`<p class="text-error text-small" role="alert">${errors.email}</p>`
       }
-    </form>
-  </section>`;
+    </form>`,
+  );
 }
 
 function emailLinkNotice(state: EmailLinkState | undefined): Html | string {
   if (state === undefined) return '';
   if (state === 'failed') {
     return html`<div class="alert alert-warning" role="status">
-      We could not send the email. Please try again in a moment.
+      <div>We could not send the email. Please try again in a moment.</div>
     </div>`;
   }
   return html`<div class="alert alert-success" role="status">

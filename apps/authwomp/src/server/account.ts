@@ -7,11 +7,12 @@ import type { UserId } from '../core/ids.ts';
 import { canRemoveSignIn, PROVIDER_IDS } from '../core/account.ts';
 import { checkName, emailOf, PROFILE_PROBLEMS, verifiedEmailsOf } from '../core/profile.ts';
 import { accountPage } from '../ui/account.ts';
+import { appTiles } from '../ui/app-tiles.ts';
 import type { ConnectedAgent } from '../ui/agents.ts';
 import type { ConnectedApp } from '../ui/connections.ts';
 import { usernamePage } from '../ui/username.ts';
 import type { AppDeps } from './app.ts';
-import { appsFor } from './apps.ts';
+import { appsFor, menuFor } from './apps.ts';
 import { signInFailed } from './complete-sign-in.ts';
 import { sendEmailLink } from './email-login.ts';
 import { parseEmail, stringField } from './form.ts';
@@ -65,6 +66,13 @@ export function accountRoutes(
         notice: findNotice(c.req.query('notice')),
       }),
     );
+  });
+
+  /** The items of the app menu in the header, for app-menu.ts. */
+  routes.get('/apps', (c) => {
+    const { user } = c.var.session;
+    c.header('Cache-Control', 'no-store');
+    return c.html(appTiles(menuFor(deps, user, user.picture)));
   });
 
   routes.post('/name', async (c) => {

@@ -16,6 +16,16 @@ export function appsFor(store: Store, user: User): MenuApp[] {
   });
 }
 
+/** What every app menu shows: the person's account, with `picture` if given, then the apps they may use. */
+export function menuFor({ issuer, store }: AppDeps, user: User, picture?: string): MenuApp[] {
+  const account = {
+    name: 'Account',
+    url: `${issuer}/account`,
+    logo: picture ?? `${issuer}/mark.svg`,
+  };
+  return [account, ...appsFor(store, user)];
+}
+
 export function userMayUse(deps: AppDeps, user: User, client: Client): boolean {
   return mayUse(user, deps.store.groups.idsOf(user.id), client.access);
 }

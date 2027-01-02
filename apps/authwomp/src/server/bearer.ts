@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import type { User } from '../core/account.ts';
 import type { Client } from '../core/client.ts';
 import type { AppDeps } from './app.ts';
-import { appsFor, userMayUse } from './apps.ts';
+import { menuFor, userMayUse } from './apps.ts';
 import { claimsOf } from './claims.ts';
 import type { TokenGrant } from './store/grants.ts';
 
@@ -23,16 +23,7 @@ export function appMenu(c: Context, deps: AppDeps): Response {
   const { user, grant } = bearer;
   const picture = grant.scopes.includes('profile') ? user.picture : undefined;
   c.header('Cache-Control', 'no-store');
-  return c.json({
-    apps: [
-      {
-        name: 'Account',
-        url: `${deps.issuer}/account`,
-        logo: picture ?? `${deps.issuer}/mark.svg`,
-      },
-      ...appsFor(deps.store, user),
-    ],
-  });
+  return c.json({ apps: menuFor(deps, user, picture) });
 }
 
 /** Who an access token stands for: the person, and the app it was issued to. */

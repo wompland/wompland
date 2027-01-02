@@ -16,14 +16,13 @@ export interface UsernameFieldProps {
  */
 export function usernameField({ value, error, describedBy }: UsernameFieldProps): Html {
   const describedByIds = ['username-message', ...(describedBy === undefined ? [] : [describedBy])];
-  return html`<label class="floating-label">
-      <span>Username</span>
+  return html`<label class="flex flex-col gap-1">
+      <span class="caps-label">Username</span>
       <input
-        class="input input-bordered input-sm w-full"
+        class="input w-full"
         type="text"
         name="username"
         value="${value}"
-        placeholder="Username"
         minlength="${USERNAME_MIN}"
         maxlength="${USERNAME_MAX}"
         autocapitalize="none"

@@ -251,10 +251,10 @@ describe('the people list', () => {
     await post(`/admin/users/${bob.id}/block`);
     const active = await page('/admin');
     assert.match(active, /Carol/);
-    assert.doesNotMatch(active, /href="\/admin\/users\/[^"]+">Bob</);
+    assert.doesNotMatch(active, /href="\/admin\/users\/[^"]+"\s*>Bob</);
     assert.match(active, /Blocked \(1\)/);
     const blocked = await page('/admin?people=blocked');
-    assert.match(blocked, /href="\/admin\/users\/[^"]+">Bob</);
+    assert.match(blocked, /href="\/admin\/users\/[^"]+"\s*>Bob</);
     assert.doesNotMatch(blocked, /Carol/);
   });
 });
