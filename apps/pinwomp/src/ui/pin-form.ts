@@ -63,7 +63,7 @@ function formPage(props: PinFormProps, target: FormTarget): Html {
         ${tagField({
           name: 'tags',
           label: 'Tags',
-          hint: 'Put commas between them. A tag can have spaces.',
+          hint: 'Optional. Put commas between them. A tag can have spaces.',
           value: values.tags,
           error: errors.tags,
         })}
@@ -87,7 +87,7 @@ function urlField({ url }: PinFormValues, errors: PinErrors, existing: Pin | und
       error: errors.url,
       control: (attributes) =>
         html`<input
-          class="input aria-invalid:border-error w-full font-mono"
+          class="input border-base-content aria-invalid:border-error w-full"
           type="url"
           value="${url}"
           maxlength="${PIN_LIMITS.url}"
@@ -96,6 +96,17 @@ function urlField({ url }: PinFormValues, errors: PinErrors, existing: Pin | und
           ${attributes}
         />`,
     })}
+    <div class="flex flex-wrap items-center gap-4">
+      <button
+        class="btn btn-sm btn-outline text-small border-base-content"
+        type="button"
+        data-read-page
+        hidden
+      >
+        Get title and description from the page
+      </button>
+      <p class="text-small" role="status" data-read-status></p>
+    </div>
     <p class="text-small" role="status" data-known-pin>
       ${
         existing === undefined
@@ -108,36 +119,22 @@ function urlField({ url }: PinFormValues, errors: PinErrors, existing: Pin | und
   </div>`;
 }
 
-function titleField({ title }: PinFormValues, errors: PinErrors): Html {
-  return html`<div class="flex flex-col gap-2">
-    ${formField({
-      name: 'title',
-      label: 'Title',
-      hint: `At most ${PIN_LIMITS.title} characters.`,
-      error: errors.title,
-      control: (attributes) =>
-        html`<input
-          class="input aria-invalid:border-error w-full"
-          value="${title}"
-          maxlength="${PIN_LIMITS.title}"
-          autocomplete="off"
-          required
-          ${attributes}
-        />`,
-    })}
-    <div class="flex flex-wrap items-center gap-4">
-      <button
-        class="btn btn-sm btn-outline border-base-content"
-        type="button"
-        data-read-page
-        hidden
-      >
-        Get title and description from the page
-      </button>
-      <p class="text-small" role="status" data-read-status></p>
-    </div>
-  </div>`;
-}
+const titleField = ({ title }: PinFormValues, errors: PinErrors): Html =>
+  formField({
+    name: 'title',
+    label: 'Title',
+    hint: `At most ${PIN_LIMITS.title} characters.`,
+    error: errors.title,
+    control: (attributes) =>
+      html`<input
+        class="input border-base-content aria-invalid:border-error w-full"
+        value="${title}"
+        maxlength="${PIN_LIMITS.title}"
+        autocomplete="off"
+        required
+        ${attributes}
+      />`,
+  });
 
 const descriptionField = ({ description }: PinFormValues, errors: PinErrors): Html =>
   formField({
@@ -147,7 +144,7 @@ const descriptionField = ({ description }: PinFormValues, errors: PinErrors): Ht
     error: errors.description,
     control: (attributes) =>
       html`<textarea
-        class="textarea aria-invalid:border-error w-full"
+        class="textarea border-base-content aria-invalid:border-error w-full"
         rows="4"
         maxlength="${PIN_LIMITS.description}"
         ${attributes}
@@ -156,8 +153,13 @@ ${description}</textarea>`,
   });
 
 const checkbox = (name: string, label: string, isChecked: boolean): Html =>
-  html`<label class="flex items-center gap-3">
-    <input class="checkbox" type="checkbox" name="${name}" ${isChecked ? 'checked' : ''} />
+  html`<label class="flex items-start gap-3">
+    <input
+      class="checkbox border-base-content mt-0.5"
+      type="checkbox"
+      name="${name}"
+      ${isChecked ? 'checked' : ''}
+    />
     ${label}
   </label>`;
 
@@ -167,7 +169,8 @@ export function deletePinPage(pin: Pin, listQuery: string): Html {
     { title: 'Delete pin', section: shelf },
     html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">Delete this pin?</h1>
       <p class="font-bold">${pin.title}</p>
-      <p class="text-small mb-6 font-mono">${pin.url}</p>
+      <p class="text-small mb-4 text-(--muted)">${pin.url}</p>
+      <p class="mb-6">You cannot undo this.</p>
       <form class="flex gap-2" method="post" action="/${shelf}/${pin.id}/delete${listQuery}">
         <button class="btn btn-error" type="submit">Delete pin</button>
         <a class="btn btn-ghost" href="/${shelf}${listQuery}">Cancel</a>

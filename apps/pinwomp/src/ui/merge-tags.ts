@@ -1,5 +1,6 @@
 import { html } from 'hono/html';
 
+import type { TagProblem } from '../errors.ts';
 import { PIN_LIMITS } from '../pin.ts';
 import { formField } from './form-field.ts';
 import { assetUrl, pageLayout, type Html } from './layout.ts';
@@ -9,10 +10,12 @@ export interface MergeTagsForm {
   /** With commas in between. */
   sources: string;
   target: string;
-  problem?: string;
+  problem?: TagProblem;
 }
 
 export function mergeTagsPage({ sources, target, problem }: MergeTagsForm, tags: string[]): Html {
+  const errorIn = (field: TagProblem['about']) =>
+    problem?.about === field ? problem.message : undefined;
   return pageLayout(
     {
       title: 'Merge or rename tags',
@@ -30,15 +33,16 @@ export function mergeTagsPage({ sources, target, problem }: MergeTagsForm, tags:
           label: 'Tags to replace',
           hint: 'Put commas between them.',
           value: sources,
-          error: problem,
+          error: errorIn('sources'),
         })}
         ${formField({
           name: 'target',
           label: 'Replace with',
           hint: 'A tag you have, or a new name.',
+          error: errorIn('target'),
           control: (attributes) =>
             html`<input
-              class="input w-full"
+              class="input border-base-content aria-invalid:border-error w-full"
               value="${target}"
               maxlength="${PIN_LIMITS.tag}"
               list="${KNOWN_TAGS}"

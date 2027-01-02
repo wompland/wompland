@@ -44,15 +44,18 @@ export class TagRepository {
   merge(scope: PinScope, sources: string[], target: string): void {
     const from = cleanTags(sources);
     const [into, ...others] = cleanTags([target]);
-    if (from.length === 0) throw new TagProblem('Name at least one tag to merge.');
+    if (from.length === 0) throw new TagProblem('sources', 'Name at least one tag to merge.');
     if (into === undefined || others.length > 0) {
-      throw new TagProblem('Name the tag to merge into.');
+      throw new TagProblem('target', 'Name the tag to merge into.');
     }
     if (into.length > PIN_LIMITS.tag || into.includes(',')) {
-      throw new TagProblem(`A tag can have at most ${PIN_LIMITS.tag} characters, and no commas.`);
+      throw new TagProblem(
+        'target',
+        `A tag can have at most ${PIN_LIMITS.tag} characters, and no commas.`,
+      );
     }
     if (from.includes(into)) {
-      throw new TagProblem(`The tag “${into}” cannot be merged into itself.`);
+      throw new TagProblem('target', `The tag “${into}” cannot be merged into itself.`);
     }
     this.requireTags(scope, from);
     this.db.transaction(() => {
@@ -78,7 +81,10 @@ export class TagRepository {
     const known = new Set(this.counts(scope).map(({ tag }) => tag));
     const unknown = tags.filter((tag) => !known.has(tag));
     if (unknown.length > 0) {
-      throw new TagProblem(`No pin has the tag ${unknown.map((tag) => `“${tag}”`).join(' or ')}.`);
+      throw new TagProblem(
+        'sources',
+        `No pin has the tag ${unknown.map((tag) => `“${tag}”`).join(' or ')}.`,
+      );
     }
   }
 

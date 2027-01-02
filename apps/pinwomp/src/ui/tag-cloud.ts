@@ -2,6 +2,7 @@ import { html } from 'hono/html';
 
 import type { TagCount } from '../db/tags.ts';
 import { pinQueryString, type PinQuery } from '../pin-query.ts';
+import { choiceButtons } from './choice-buttons.ts';
 import { countPins } from './counts.ts';
 import { pageLayout, type Html } from './layout.ts';
 
@@ -12,7 +13,7 @@ export interface TagCloudProps {
   unreadOnly: boolean;
 }
 
-const SIZES = ['text-small', 'text-body', 'text-h3', 'text-h2', 'text-h1'];
+const SIZES = ['text-small', 'text-body', 'text-h3', 'text-h2'];
 
 export function tagCloudPage({ counts, untagged, unreadOnly }: TagCloudProps): Html {
   const pinsWith = (filter: Partial<PinQuery>) =>
@@ -28,36 +29,35 @@ export function tagCloudPage({ counts, untagged, unreadOnly }: TagCloudProps): H
     { title: 'Tags', section: 'tags' },
     html`<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-h2 md:text-h1 font-bold tracking-tight">Tags</h1>
-        <a class="btn btn-sm btn-outline border-base-content" href="/tags/merge"
+        <a class="btn btn-sm btn-outline text-small border-base-content" href="/tags/merge"
           >Merge or rename tags</a
         >
       </div>
-      <ul class="text-small mb-6 flex flex-wrap gap-x-6 gap-y-2">
-        ${choice('/tags', 'All pins', !unreadOnly)}
-        ${choice('/tags?show=unread', 'Pins to read', unreadOnly)}
+      <div class="text-small mb-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+        ${choiceButtons('Count', [
+          { name: 'All pins', address: '/tags', isCurrent: !unreadOnly },
+          { name: 'Pins to read', address: '/tags?show=unread', isCurrent: unreadOnly },
+        ])}
         ${
           untagged === 0
             ? ''
-            : html`<li>
-                <a class="link link-primary" href="${pinsWith({ untagged: true })}"
-                  >${countPins(untagged)} without tags</a
-                >
-              </li>`
+            : html`<a class="link link-primary" href="${pinsWith({ untagged: true })}"
+                >${countPins(untagged)} without tags</a
+              >`
         }
-      </ul>
+      </div>
       ${
         counts.length === 0
-          ? html`<p>No tags here yet. You give tags to a pin when you add or edit it.</p>`
+          ? emptyNote(unreadOnly)
           : html`<ul class="flex flex-wrap items-baseline gap-x-5 gap-y-3">
               ${counts.map(
                 ({ tag, pins }) =>
                   html`<li>
-                    <a class="link link-hover ${sizeOf(pins)}" href="${pinsWith({ tag })}"
+                    <a class="link link-primary ${sizeOf(pins)}" href="${pinsWith({ tag })}"
                       >${tag}</a
                     >
-                    <span class="text-label text-(--muted)" aria-label="${countPins(pins)}"
-                      >${pins}</span
-                    >
+                    <span class="text-label text-(--muted)" aria-hidden="true">${pins}</span>
+                    <span class="sr-only">${countPins(pins)}</span>
                   </li>`,
               )}
             </ul>`
@@ -65,15 +65,10 @@ export function tagCloudPage({ counts, untagged, unreadOnly }: TagCloudProps): H
   );
 }
 
-const choice = (address: string, name: string, isCurrent: boolean): Html =>
-  html`<li>
-    <a
-      class="link link-hover aria-[current]:font-bold aria-[current]:underline"
-      href="${address}"
-      ${isCurrent ? html`aria-current="true"` : ''}
-      >${name}</a
-    >
-  </li>`;
+const emptyNote = (unreadOnly: boolean): Html =>
+  unreadOnly
+    ? html`<p>None of your pins to read has a tag.</p>`
+    : html`<p>No tags here yet. You give tags to a pin when you add or edit it.</p>`;
 
 /**
  * Gives a count its text size by its rank among the different counts. By the count itself, one tag

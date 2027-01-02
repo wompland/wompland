@@ -69,7 +69,7 @@ function navigation(current: Section | undefined): Html {
     <ul class="text-small flex flex-wrap gap-x-6">
       ${links}
     </ul>
-    <a class="btn btn-sm btn-primary" href="/${shelf}/new">Add pin</a>
+    <a class="btn btn-sm btn-primary text-small" href="/${shelf}/new">Add pin</a>
   </nav>`;
 }
 
@@ -106,7 +106,9 @@ function appMenu(): Html {
       <div class="text-small flex items-center justify-between gap-4 px-4 py-3">
         <span class="min-w-0 break-words" data-app-menu="name"></span>
         <form method="post" action="/auth/logout">
-          <button type="submit" class="btn btn-sm btn-outline border-base-content">Sign out</button>
+          <button type="submit" class="btn btn-sm btn-outline text-small border-base-content">
+            Sign out
+          </button>
         </form>
       </div>
     </nav>`;

@@ -18,4 +18,12 @@ export class AlreadyPinnedError extends Error {
 }
 
 /** Tags cannot be changed as asked. The message says why, in words for the person. */
-export class TagProblem extends Error {}
+export class TagProblem extends Error {
+  /** Which of the tags in the request it is about. */
+  readonly about: 'sources' | 'target';
+
+  constructor(about: 'sources' | 'target', message: string) {
+    super(message);
+    this.about = about;
+  }
+}

@@ -27,7 +27,7 @@ export const tagField = ({ value, ...field }: TagFieldProps): Html =>
     control: (attributes) =>
       html`<div class="relative">
         <input
-          class="input aria-invalid:border-error w-full"
+          class="input border-base-content aria-invalid:border-error w-full"
           value="${value}"
           autocapitalize="none"
           autocomplete="off"

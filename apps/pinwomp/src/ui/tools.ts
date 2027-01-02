@@ -3,6 +3,7 @@ import { html } from 'hono/html';
 import type { ImportOutcome } from '../pinboard.ts';
 import { PIN_LIMITS } from '../pin.ts';
 import { countPins } from './counts.ts';
+import { formField } from './form-field.ts';
 import { pageLayout, type Html } from './layout.ts';
 
 export interface ToolsProps {
@@ -18,7 +19,7 @@ export function toolsPage({ origin, takesAgents, problem }: ToolsProps): Html {
   return pageLayout(
     { title: 'Tools', section: 'tools' },
     html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Tools</h1>
-      <div class="flex flex-col gap-10">
+      <div class="flex flex-col gap-8">
         ${bookmarkletSection(origin)} ${takesAgents ? agentSection(origin) : ''}
         ${importSection(problem)} ${exportSection()}
       </div>`,
@@ -26,7 +27,7 @@ export function toolsPage({ origin, takesAgents, problem }: ToolsProps): Html {
 }
 
 const section = (title: string, body: Html): Html =>
-  html`<section class="flex flex-col items-start gap-4">
+  html`<section class="border-base-content flex flex-col items-start gap-4 border-t-2 pt-6">
     <h2 class="text-h3 font-bold">${title}</h2>
     ${body}
   </section>`;
@@ -64,7 +65,9 @@ const agentSection = (origin: string): Html =>
         Add this address as a custom connector in Claude, or in another agent that speaks MCP. It
         can then find, save and tag pins for you. It never sees your private pins.
       </p>
-      <code class="bg-base-200 px-3 py-2 font-mono">${origin}/mcp</code>`,
+      <code class="border-base-content bg-base-200 text-small border-2 px-3 py-2 font-mono"
+        >${origin}/mcp</code
+      >`,
   );
 
 const importSection = (problem: string | undefined): Html =>
@@ -80,22 +83,20 @@ const importSection = (problem: string | undefined): Html =>
         action="/tools/import"
         enctype="multipart/form-data"
       >
-        ${
-          problem === undefined
-            ? ''
-            : html`<p class="text-small text-error font-semibold" id="file-error" role="alert">
-                ${problem}
-              </p>`
-        }
-        <input
-          class="file-input max-w-full"
-          type="file"
-          name="file"
-          accept=".json,application/json"
-          aria-label="The JSON file"
-          ${problem === undefined ? '' : html`aria-describedby="file-error" aria-invalid="true"`}
-          required
-        />
+        ${formField({
+          name: 'file',
+          label: 'JSON file',
+          hint: 'Up to 10 MB.',
+          error: problem,
+          control: (attributes) =>
+            html`<input
+              class="file-input border-base-content aria-invalid:border-error max-w-full"
+              type="file"
+              accept=".json,application/json"
+              required
+              ${attributes}
+            />`,
+        })}
         <button class="btn btn-outline border-base-content" type="submit">Import</button>
       </form>`,
   );
