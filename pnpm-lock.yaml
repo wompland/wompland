@@ -248,12 +248,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@fontsource/archivo':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/jetbrains-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@opentelemetry/sdk-metrics':
         specifier: ^3.1.2
         version: 3.1.2(@opentelemetry/api@1.10.0)
@@ -272,15 +266,15 @@ importers:
       '@types/nodemailer':
         specifier: ^8.0.2
         version: 8.0.2
+      '@wompland/styles':
+        specifier: workspace:*
+        version: link:../../packages/styles
       concurrently:
         specifier: ^10.1.0
         version: 10.1.0
       daisyui:
         specifier: ^5.8.3
         version: 5.8.3
-      tailwindcss:
-        specifier: ^4.3.5
-        version: 4.3.5
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -327,27 +321,21 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@fontsource/archivo':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/jetbrains-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
+      '@wompland/styles':
+        specifier: workspace:*
+        version: link:../../packages/styles
       concurrently:
         specifier: ^10.1.0
         version: 10.1.0
       daisyui:
         specifier: ^5.8.3
         version: 5.8.3
-      tailwindcss:
-        specifier: ^4.3.5
-        version: 4.3.5
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -391,12 +379,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@fontsource/archivo':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/jetbrains-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@modelcontextprotocol/client':
         specifier: ^2.6.0
         version: 2.6.0
@@ -406,15 +388,15 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
+      '@wompland/styles':
+        specifier: workspace:*
+        version: link:../../packages/styles
       concurrently:
         specifier: ^10.1.0
         version: 10.1.0
       daisyui:
         specifier: ^5.8.3
         version: 5.8.3
-      tailwindcss:
-        specifier: ^4.3.5
-        version: 4.3.5
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -461,12 +443,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@fontsource/archivo':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/jetbrains-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -476,15 +452,15 @@ importers:
       '@types/sanitize-html':
         specifier: ^2.16.2
         version: 2.16.2
+      '@wompland/styles':
+        specifier: workspace:*
+        version: link:../../packages/styles
       concurrently:
         specifier: ^10.1.0
         version: 10.1.0
       daisyui:
         specifier: ^5.8.3
         version: 5.8.3
-      tailwindcss:
-        specifier: ^4.3.5
-        version: 4.3.5
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -534,12 +510,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@fontsource/archivo':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/jetbrains-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -552,6 +522,9 @@ importers:
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.2
+      '@wompland/styles':
+        specifier: workspace:*
+        version: link:../../packages/styles
       concurrently:
         specifier: ^10.1.0
         version: 10.1.0
@@ -564,9 +537,6 @@ importers:
       parse5:
         specifier: ^8.1.1
         version: 8.1.1
-      tailwindcss:
-        specifier: ^4.3.5
-        version: 4.3.5
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -628,12 +598,6 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.5
         version: 6.44.5
-      '@fontsource/archivo':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/jetbrains-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
@@ -652,6 +616,9 @@ importers:
       '@wompland/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@wompland/styles':
+        specifier: workspace:*
+        version: link:../../packages/styles
       concurrently:
         specifier: ^10.1.0
         version: 10.1.0
@@ -688,9 +655,6 @@ importers:
       prosemirror-view:
         specifier: ^1.45.0
         version: 1.45.0
-      tailwindcss:
-        specifier: ^4.3.5
-        version: 4.3.5
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -764,12 +728,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@fontsource/archivo':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/jetbrains-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@opentelemetry/sdk-metrics':
         specifier: ^3.1.2
         version: 3.1.2(@opentelemetry/api@1.10.0)
@@ -794,15 +752,15 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.3.1
         version: 6.3.1(vite@8.4.2(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@wompland/styles':
+        specifier: workspace:*
+        version: link:../../packages/styles
       concurrently:
         specifier: ^10.1.0
         version: 10.1.0
       daisyui:
         specifier: ^5.8.3
         version: 5.8.3
-      tailwindcss:
-        specifier: ^4.3.5
-        version: 4.3.5
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -910,6 +868,21 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+
+  packages/styles:
+    dependencies:
+      '@fontsource/archivo':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/jetbrains-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      daisyui:
+        specifier: ^5.8.3
+        version: 5.8.3
+      tailwindcss:
+        specifier: ^4.3.5
+        version: 4.3.5
 
   packages/telemetry:
     dependencies:

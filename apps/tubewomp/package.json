@@ -11,8 +11,6 @@
     "typecheck": "tsc -p . && tsc -p src/admin"
   },
   "devDependencies": {
-    "@fontsource/archivo": "^5.3.1",
-    "@fontsource/jetbrains-mono": "^5.3.1",
     "@opentelemetry/sdk-metrics": "^3.1.2",
     "@opentelemetry/sdk-trace": "^3.1.2",
     "@tailwindcss/vite": "^4.3.5",
@@ -21,9 +19,9 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@wompland/styles": "workspace:*",
     "concurrently": "^10.1.0",
     "daisyui": "^5.8.3",
-    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
   },

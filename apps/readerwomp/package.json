@@ -25,14 +25,12 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@fontsource/archivo": "^5.3.1",
-    "@fontsource/jetbrains-mono": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/sanitize-html": "^2.16.2",
+    "@wompland/styles": "workspace:*",
     "concurrently": "^10.1.0",
     "daisyui": "^5.8.3",
-    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
   }

@@ -31,14 +31,13 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
-    "@fontsource/archivo": "^5.3.1",
-    "@fontsource/jetbrains-mono": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
     "@modelcontextprotocol/client": "^2.6.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^26.6.6",
     "@wompland/domain": "workspace:*",
+    "@wompland/styles": "workspace:*",
     "concurrently": "^10.1.0",
     "daisyui": "^5.8.3",
     "markdown-it": "^15.2.1",
@@ -51,7 +50,6 @@
     "prosemirror-schema-list": "^1.6.1",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.45.0",
-    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
   }
