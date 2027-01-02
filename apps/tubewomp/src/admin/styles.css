@@ -1,51 +1,6 @@
-@import 'tailwindcss';
-@plugin "daisyui" {
-  themes: false;
-}
+@import '@wompland/styles/womp.css';
 @import './daisyui-theme.css';
-@import '@fontsource/archivo/400.css';
-@import '@fontsource/archivo/600.css';
-@import '@fontsource/archivo/700.css';
-@import '@fontsource/archivo/800.css';
-@import '@fontsource/jetbrains-mono/400.css';
 @import '@xyflow/react/dist/style.css';
-
-@theme {
-  --font-sans: 'Archivo', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --text-label: 0.8125rem;
-  --text-label--line-height: 1.3;
-  --text-small: 0.9375rem;
-  --text-small--line-height: 1.5;
-  --text-body: 1.125rem;
-  --text-body--line-height: 1.6;
-  --text-h3: 1.375rem;
-  --text-h3--line-height: 1.1;
-  --text-h2: 1.75rem;
-  --text-h2--line-height: 1.1;
-  --text-h1: 2.5rem;
-  --text-h1--line-height: 1.1;
-  --text-display: 4rem;
-  --text-display--line-height: 0.98;
-}
-
-.logo-dark {
-  display: none;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme$='-light']) .logo-light {
-    display: none;
-  }
-  :root:not([data-theme$='-light']) .logo-dark {
-    display: inline;
-  }
-}
-[data-theme$='-dark'] .logo-light {
-  display: none;
-}
-[data-theme$='-dark'] .logo-dark {
-  display: inline;
-}
 
 /* React Flow draws on the theme's ground, with square 2px handles. */
 .react-flow {
@@ -68,13 +23,6 @@
 .react-flow .react-flow__handle.connectingto.valid {
   background: var(--color-success);
 }
-.caps-label {
-  font-size: var(--text-label);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
 /* A table too wide for a phone shows each row as a stack of labeled cells there. */
 @media (width < 48rem) {
   .stacked-on-phone,
