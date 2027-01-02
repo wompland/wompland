@@ -9,6 +9,7 @@
 @import '@fontsource/archivo/800.css';
 @import '@fontsource/jetbrains-mono/400.css';
 @import '@xyflow/react/dist/style.css';
+@source '../server/home.ts';
 
 @theme {
   --font-sans: 'Archivo', ui-sans-serif, system-ui, sans-serif;

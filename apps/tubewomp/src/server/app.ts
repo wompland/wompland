@@ -5,7 +5,7 @@ import { requestSpans } from '@wompland/telemetry';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
-import { NONCE, secureHeaders } from 'hono/secure-headers';
+import { secureHeaders } from 'hono/secure-headers';
 import type { ApiEnv } from './api.ts';
 import { apiRoutes } from './api.ts';
 import { errorResponse } from './errors.ts';
@@ -63,9 +63,11 @@ export function createApp(options: AppOptions): Hono<OidcEnv & ApiEnv> {
   // After the sign-in pages, whose inline styles it would block.
   app.use(pageHeaders);
   if (signIn !== undefined) {
-    app.get('/', homepage(signIn, options.userAgent));
-    app.use('*', signIn.requireUser);
+    app.get('/', homepage(signIn, options.userAgent), signIn.requireUser);
   }
+  // The built files are the same for everyone, and the homepage uses some of them.
+  if (admin !== undefined) app.use('*', admin);
+  if (signIn !== undefined) app.use('*', signIn.requireUser);
   // Behind a proxy the server does not see its own public address.
   app.use('/api/*', csrf(signIn && { origin: new URL(signIn.appUrl).origin }));
   app.use('/api/*', async (c, next) => {
@@ -73,7 +75,6 @@ export function createApp(options: AppOptions): Hono<OidcEnv & ApiEnv> {
     await next();
   });
   app.route('/api', apiRoutes(options.store, options.runner));
-  if (admin !== undefined) app.use('*', admin);
   return app;
 }
 
@@ -87,8 +88,7 @@ const pageHeaders = secureHeaders({
   contentSecurityPolicy: {
     defaultSrc: ["'self'"],
     scriptSrc: ["'self'"],
-    // The homepage has its style inline.
-    styleSrc: ["'self'", NONCE],
+    styleSrc: ["'self'"],
     // Vite inlines small fonts and icons as data: URLs; the app menu shows the logos of other womps.
     fontSrc: ["'self'", 'data:'],
     imgSrc: ["'self'", 'https:', 'data:'],

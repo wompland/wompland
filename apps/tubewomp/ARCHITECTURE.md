@@ -460,7 +460,8 @@ makes one round trip to AuthWomp with `prompt=none`, and another on a page load
 more than 10 seconds later while nobody is signed in. Visitors AuthWomp does
 not know see the homepage, and crawlers always get it with a 200. Published
 URLs, `/health`, `/favicon.svg` and `/shared/*` come before sign-in in
-`createApp`, so they are never redirected.
+`createApp`, so they are never redirected. The built files of the admin are
+public too, because the homepage uses its style sheet, fonts and logo.
 
 `/api/*` refuses changes that a page of another origin sends, with Hono's
 `csrf` middleware, and no request body can be over 4 MB. The admin and the
