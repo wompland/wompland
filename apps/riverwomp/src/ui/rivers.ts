@@ -58,7 +58,7 @@ function whoCanSee(publicName: string, rivers: OwnRiver[]): Html {
   const path = personPath(publicName);
   const which = rivers.some((river) => river.isPrivate) ? 'those that are not private' : 'these';
   return html`Anyone can see ${which} at your public page,
-    <a class="link" href="${path}">${path}</a>`;
+    <a class="link link-primary" href="${path}">${path}</a>`;
 }
 
 function riverEntry(river: OwnRiver, now: Date): Html {
@@ -74,10 +74,10 @@ function riverEntry(river: OwnRiver, now: Date): Html {
       <p class="text-small text-(--muted)">${listStatus(river, now)}</p>
       ${readingProblem(river.reading)}
     </div>
-    <div class="flex flex-wrap gap-2">
+    <div class="ml-auto flex flex-wrap gap-x-5">
       ${actionLink('Blogroll', `${river.path}blogroll`, river.title)}
       ${actionLink('Edit', `/rivers/${river.id}/edit`, river.title)}
-      ${actionLink('Delete', `/rivers/${river.id}/delete`, river.title, 'btn-error')}
+      ${actionLink('Delete', `/rivers/${river.id}/delete`, river.title)}
     </div>
   </li>`;
 }
@@ -103,9 +103,9 @@ function listStatus({ feedCount, whenChecked }: OwnRiver, now: Date): Html {
 }
 
 /** `riverTitle` tells apart the links of each river for people who hear them. */
-function actionLink(label: string, href: string, riverTitle: string, style = ''): Html {
+function actionLink(label: string, href: string, riverTitle: string): Html {
   return html`<a
-    class="btn btn-sm btn-outline ${style || 'border-base-content'}"
+    class="link text-small py-1"
     href="${href}"
     aria-label="${label}: ${riverTitle}"
     >${label}</a
@@ -116,7 +116,7 @@ function actionLink(label: string, href: string, riverTitle: string, style = '')
 export function deleteRiverPage(river: OwnRiver): Html {
   return pageLayout(
     { title: 'Delete river' },
-    html`<h1 class="text-h2 mb-4 font-bold tracking-tight">Delete ${river.title}?</h1>
+    html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">Delete ${river.title}?</h1>
       <p class="mb-6">
         Its pages and files at <span class="font-mono">${river.path}</span> stop working. Nothing
         happens to the OPML list itself.
@@ -133,7 +133,7 @@ export function deleteRiverPage(river: OwnRiver): Html {
 export function messagePage(title: string, message: string): Html {
   return pageLayout(
     { title },
-    html`<h1 class="text-h2 mb-4 font-bold tracking-tight">${title}</h1>
+    html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">${title}</h1>
       <p class="mb-6">${message}</p>
       <a class="btn btn-primary" href="/">Your rivers</a>`,
   );

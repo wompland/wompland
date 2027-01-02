@@ -86,7 +86,7 @@ function riverForm(
       },
       (attributes) =>
         html`<input
-          class="input aria-invalid:border-error w-full font-mono"
+          class="input w-full font-mono"
           type="url"
           value="${values.url}"
           autocomplete="off"
@@ -102,7 +102,7 @@ function riverForm(
       },
       (attributes) =>
         html`<input
-          class="input aria-invalid:border-error w-full font-mono"
+          class="input w-full font-mono"
           value="${values.slug}"
           autocapitalize="none"
           autocomplete="off"
@@ -112,8 +112,7 @@ function riverForm(
     )}
     ${field(
       { name: 'title', label: 'Title', hint: 'Leave it empty to use the list’s own title.' },
-      (attributes) =>
-        html`<input class="input aria-invalid:border-error w-full" value="${values.title}" ${attributes} />`,
+      (attributes) => html`<input class="input w-full" value="${values.title}" ${attributes} />`,
     )}
     ${field(
       {
@@ -122,7 +121,7 @@ function riverForm(
         hint: 'Leave it empty to use the list’s own description, if it has one.',
       },
       (attributes) =>
-        html`<textarea class="textarea aria-invalid:border-error w-full" rows="3" ${attributes}>
+        html`<textarea class="textarea w-full" rows="3" ${attributes}>
 ${values.description}</textarea
         >`,
     )}
