@@ -47,6 +47,21 @@ beforeEach(() => {
   ({ app } = setup({ store, signIn }));
 });
 
+/** AuthWomp sends the browser back because nobody is signed in. */
+async function comeBackSignedOut(leaving: Response): Promise<Response> {
+  const state = new URL(leaving.headers.get('location') ?? '').searchParams.get('state') ?? '';
+  return app.request(`/auth/callback?error=login_required&state=${state}`, {
+    headers: { ...NAVIGATION, cookie: cookiesOf(leaving) },
+  });
+}
+
+function cookiesOf(response: Response): string {
+  return response.headers
+    .getSetCookie()
+    .map((set) => set.split(';')[0])
+    .join('; ');
+}
+
 describe('silent sign-in', () => {
   it('sends a browser opening the homepage to AuthWomp without showing anything', async () => {
     const res = await app.request('/', { headers: NAVIGATION });
@@ -99,30 +114,26 @@ describe('silent sign-in', () => {
     const page = '/r/local/example/?folder=R%26D';
     const leaving = await app.request(page, { headers: NAVIGATION });
     expect(leaving.status).toBe(302);
-    const state = new URL(leaving.headers.get('location') ?? '').searchParams.get('state') ?? '';
-    const cookie = leaving.headers
-      .getSetCookie()
-      .map((set) => set.split(';')[0])
-      .join('; ');
-    const back = await app.request(`/auth/callback?error=login_required&state=${state}`, {
-      headers: { ...NAVIGATION, cookie },
-    });
+    const back = await comeBackSignedOut(leaving);
     expect(back.headers.get('location')).toBe(page);
     const unknown = await app.request('/r/local/example/?folder=Nope', { headers: NAVIGATION });
     expect(unknown.status).toBe(404);
   });
 
-  it('shows a river page to a browser that already tried', async () => {
-    const first = await app.request('/r/local/example/', { headers: NAVIGATION });
-    const cookie = first.headers
-      .getSetCookie()
-      .map((set) => set.split(';')[0])
-      .find((pair) => pair?.startsWith('riverwomp_stay_signed_out='));
-    expect(cookie).toBeDefined();
-    const again = await app.request('/r/local/example/', {
-      headers: { ...NAVIGATION, cookie: cookie ?? '' },
-    });
-    expect(again.status).toBe(200);
+  it('shows a river page to a browser that comes back with nobody signed in', async () => {
+    const page = '/r/local/example/';
+    const leaving = await app.request(page, { headers: NAVIGATION });
+    const back = await comeBackSignedOut(leaving);
+    const shown = await app.request(page, { headers: { ...NAVIGATION, cookie: cookiesOf(back) } });
+    expect(shown.status).toBe(200);
+  });
+
+  it('shows such a browser that a river is not there', async () => {
+    const page = '/r/local/nope/';
+    const leaving = await app.request(page, { headers: NAVIGATION });
+    const back = await comeBackSignedOut(leaving);
+    const shown = await app.request(page, { headers: { ...NAVIGATION, cookie: cookiesOf(back) } });
+    expect(shown.status).toBe(404);
   });
 
   it.each([

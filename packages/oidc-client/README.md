@@ -107,11 +107,13 @@ app.route('/', signIn.routes); // tries silent sign-in for what is left
 The rules:
 
 - Only a browser loading a page is redirected: a `GET` with
-  `Sec-Fetch-Mode: navigate` and `Sec-Fetch-Dest: document`, and no
-  `Sec-Purpose` (a prefetch). Crawlers, link unfurlers, health checks and
-  `curl` send no such headers, so they always get the page with a 200.
-  Requests from scripts, images and style sheets have another
+  `Sec-Fetch-Mode: navigate` and `Sec-Fetch-Dest: document`. Crawlers, link
+  unfurlers, health checks and `curl` send no such headers, so they always get
+  the page with a 200. Requests from scripts, images and style sheets have another
   `Sec-Fetch-Dest`.
+- A browser that preloads a page (`Sec-Purpose`) with no session gets a 503, which
+  makes it load the page when the person opens it. Otherwise it would show them the
+  page signed out, as it was before anyone asked AuthWomp.
 - `routes` tries it as middleware for every route registered after it, except
   `/auth/*`. Routes registered before `routes`, such as published pages, feeds
   and APIs, never see it, unless they put `signIn.silentSignIn` in front:
@@ -123,11 +125,13 @@ The rules:
   The middleware follows the same rules and does nothing when the womp was
   made without `silentSignIn: true`.
 
-- Before going, the womp sets the `<prefix>_stay_signed_out` cookie for five
-  minutes, which stops another attempt while AuthWomp does not answer. A browser
+- When AuthWomp answers that nobody is signed in, that counts for the one page load
+  that the person goes back to. The next one asks again, so someone who signs in at
+  AuthWomp is signed in at the womp too.
+- When AuthWomp leaves the browser without an answer three times within a minute of each
+  other, the page loads signed out. So the womp still works when AuthWomp does not, and a
+  second click does no harm. The `<prefix>_stay_signed_out` cookie counts. A browser
   that drops cookies comes back to a "Sign-in expired" page instead of looping.
-- When AuthWomp answers that nobody is signed in, the cookie lasts 10 more seconds.
-  So someone who signs in at AuthWomp is signed in at the womp too, soon after.
 - Signing out ends AuthWomp's session, so the womp does not sign the person
   straight back in. When AuthWomp cannot be reached to do that, the womp sets the
   same cookie until the browser closes. Any sign-in clears it.

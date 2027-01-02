@@ -353,7 +353,9 @@ change a repository, also an agent, could otherwise claim the domain of another 
 ## The admin
 
 The admin is at https://site.wompland.com, with sign-in through `@wompland/oidc-client`. A
-site belongs to an AuthWomp account id, and another person's site answers 404.
+site belongs to an AuthWomp account id, and another person's site answers 404. Someone already signed
+in to AuthWomp is signed in when they open SiteWomp: a page load without a session asks AuthWomp each
+time, and anyone it does not know sees the homepage.
 
 - **All sites:** the address, the last build, how long it took, and whether something
   needs attention.

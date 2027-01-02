@@ -5,6 +5,12 @@ address, a title, a description, tags and whether the person still wants to read
 PinWomp does what [PinSquirrel](https://github.com/andrewshell/pinsquirrel) did, on the
 packages that the other womps use.
 
+## Signing in
+
+Someone already signed in to AuthWomp is signed in when they open PinWomp, through the silent
+sign-in of `@wompland/oidc-client`. A page load without a session asks AuthWomp each time, and
+anyone it does not know sees the homepage.
+
 ## Pins and tags
 
 `src/pin.ts` says what can be a pin, in one function. The form, an import and an agent all
