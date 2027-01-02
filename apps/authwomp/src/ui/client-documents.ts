@@ -9,10 +9,10 @@ import type { StoredDocument } from '../core/client-document.ts';
 import { DOCUMENT_PATH } from '../core/client-document.ts';
 import { DESTINATION_LABELS, labelOf, meaningOf } from '../core/destinations.ts';
 import type { WompScope } from '@wompland/domain';
-import { accessFieldset, addressInput, dangerCard, partOfWompLandCheckbox } from './admin.ts';
+import { accessFieldset, addressInput, dangerSection, partOfWompLandCheckbox } from './admin.ts';
 import { adminPathOf } from './client-path.ts';
 import type { Html } from './layout.ts';
-import { layout, minute } from './layout.ts';
+import { TO_ADMIN, layout, minute, pageHeading, pageSection } from './layout.ts';
 
 export interface AddAppValues {
   name: string;
@@ -29,39 +29,31 @@ export function addAppPage(props: {
 }): Html {
   const { values } = props;
   return layout(
-    { title: 'Add an app', user: props.user },
-    html`<a class="link text-small" href="/admin">Back to admin</a>
-      <section class="card bg-base-100 border-base-300 border-2">
-        <form class="card-body gap-4" method="post" action="/admin/clients/by-address">
-          <h1 class="text-h2 font-bold">Add an app</h1>
-          ${
-            props.error === undefined
-              ? ''
-              : html`<div class="alert alert-error" role="alert">${props.error}</div>`
-          }
-          <label class="flex flex-col gap-1">
-            <span class="caps-label">Name</span>
-            <input
-              class="input input-bordered w-full"
-              name="name"
-              value="${values.name}"
-              maxlength="80"
-              required
-            />
-          </label>
-          ${addressInput(values.address, true)} ${accessFieldset(values.access, props.groups)}
-          <p class="text-small text-base-content/70">
-            Start the app first. When it has its own key, it needs no client ID or secret from here.
-          </p>
-          <div class="card-actions">
-            <button class="btn btn-primary" type="submit">Add</button>
-          </div>
-          <p class="text-small text-base-content/70">
-            For an app that does not describe itself, such as a static page,
-            <a class="link" href="/admin/clients/new/form">type its settings yourself</a>.
-          </p>
-        </form>
-      </section>`,
+    { title: 'Add an app', user: props.user, section: 'admin' },
+    html`${pageHeading('Add an app', TO_ADMIN)}
+      <form class="flex flex-col gap-4" method="post" action="/admin/clients/by-address">
+        ${
+          props.error === undefined
+            ? ''
+            : html`<div class="alert alert-error" role="alert"><div>${props.error}</div></div>`
+        }
+        <label class="flex flex-col gap-1">
+          <span class="caps-label">Name</span>
+          <input class="input w-full" name="name" value="${values.name}" maxlength="80" required />
+        </label>
+        ${addressInput(values.address, true)} ${accessFieldset(values.access, props.groups)}
+        <p class="text-small text-(--muted)">
+          Start the app first. When it has its own key, it needs no client ID or secret from here.
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-primary" type="submit">Add</button>
+        </div>
+        <p class="text-small text-(--muted)">
+          For an app that does not describe itself, such as a static page,
+          <a class="link link-primary" href="/admin/clients/new/form">type its settings yourself</a
+          >.
+        </p>
+      </form>`,
   );
 }
 
@@ -79,22 +71,17 @@ export interface AppPageProps {
 export function appPage(props: AppPageProps): Html {
   const { client, document, review } = props;
   return layout(
-    { title: client.name, user: props.user },
-    html`<a class="link text-small" href="/admin">Back to admin</a>
-      <div class="flex flex-col gap-1">
-        <h1 class="text-h2 font-bold break-words">${client.name}</h1>
-        <p class="text-small">
-          Client ID <code class="font-mono wrap-anywhere">${client.id}</code>
-        </p>
-      </div>
+    { title: client.name, user: props.user, section: 'admin' },
+    html`${pageHeading(client.name, TO_ADMIN)}
+      <p class="text-small">Client ID <code class="font-mono wrap-anywhere">${client.id}</code></p>
       ${
         props.notice === undefined
           ? ''
-          : html`<div class="alert alert-warning" role="alert">${props.notice}</div>`
+          : html`<div class="alert alert-warning" role="alert"><div>${props.notice}</div></div>`
       }
-      ${failureAlert(client, document)} ${review === undefined ? '' : reviewCard(client, review)}
-      ${approvedCard(client)} ${accessCard(client, props.groups)} ${addressCard(document)}
-      ${dangerCard(client)}`,
+      ${failureAlert(client, document)} ${review === undefined ? '' : reviewSection(client, review)}
+      ${approvedSection(client)} ${accessSection(client, props.groups)} ${addressSection(document)}
+      ${dangerSection(client)}`,
   );
 }
 
@@ -119,80 +106,76 @@ function failureAlert(client: Client, { address, failure }: StoredDocument): Htm
   </div>`;
 }
 
-function reviewCard(client: Client, review: Review): Html {
+function reviewSection(client: Client, review: Review): Html {
   const { changes, unlisted, missingWomps, unknown } = review;
-  return html`<section class="card bg-base-100 border-base-300 border-2" id="review">
-    <div class="card-body gap-4">
-      ${needsAdmin(review) ? '' : html`<h2 class="text-h3 font-bold">Nothing to review</h2>`}
-      ${changes.length === 0 ? '' : approveForm(client, changes)}
-      ${unlisted.length === 0 ? '' : unlistedSection(client, unlisted)}
-      ${missingWomps.map(
-        (womp) =>
-          html`<p class="text-small">
-            ${DESTINATION_LABELS[womp]} is not set up here, so what ${client.name} asks of it cannot
-            be approved yet.
-          </p>`,
-      )}
-      ${
-        unknown.length === 0
-          ? ''
-          : html`<p class="text-small">
-              This version of AuthWomp does not know
-              ${unknown.map(
-                (name, index) =>
-                  html`${index === 0 ? '' : ', '}<code class="font-mono wrap-anywhere"
-                      >${name}</code
-                    >`,
-              )},
-              so it cannot be approved. A newer version may know it.
-            </p>`
-      }
-    </div>
-  </section>`;
+  return html`<div class="flex flex-col gap-6" id="review">
+    ${needsAdmin(review) ? '' : pageSection({ title: 'Nothing to review' }, html``)}
+    ${changes.length === 0 ? '' : approveForm(client, changes)}
+    ${unlisted.length === 0 ? '' : unlistedSection(client, unlisted)}
+    ${missingWomps.map(
+      (womp) =>
+        html`<p class="text-small">
+          ${DESTINATION_LABELS[womp]} is not set up here, so what ${client.name} asks of it cannot
+          be approved yet.
+        </p>`,
+    )}
+    ${
+      unknown.length === 0
+        ? ''
+        : html`<p class="text-small">
+            This version of AuthWomp does not know
+            ${unknown.map(
+              (name, index) =>
+                html`${index === 0 ? '' : ', '}<code class="font-mono wrap-anywhere"
+                    >${name}</code
+                  >`,
+            )},
+            so it cannot be approved. A newer version may know it.
+          </p>`
+    }
+  </div>`;
 }
 
 function approveForm(client: Client, changes: Change[]): Html {
-  return html`<form
-    class="flex flex-col gap-4"
-    method="post"
-    action="${adminPathOf(client)}/approve"
-  >
-    <h2 class="text-h3 font-bold">${client.name} asks for this</h2>
-    <ul class="divide-base-300 divide-y-2">
-      ${changes.map((change) => html`<li class="flex flex-col gap-1 py-3">${changeWords(change)}</li>`)}
-    </ul>
-    <input type="hidden" name="changes" value="${JSON.stringify(changes)}" />
-    <div class="card-actions">
-      <button class="btn btn-primary" type="submit">Approve</button>
-    </div>
-  </form>`;
+  return pageSection(
+    { title: `${client.name} asks for this` },
+    html`<form class="flex flex-col gap-4" method="post" action="${adminPathOf(client)}/approve">
+      <ul class="divide-base-content -my-3 divide-y-2">
+        ${changes.map((change) => html`<li class="flex flex-col gap-1 py-3">${changeWords(change)}</li>`)}
+      </ul>
+      <input type="hidden" name="changes" value="${JSON.stringify(changes)}" />
+      <div class="flex flex-wrap gap-2">
+        <button class="btn btn-primary" type="submit">Approve</button>
+      </div>
+    </form>`,
+  );
 }
 
 function unlistedSection(client: Client, unlisted: Unlisted[]): Html {
-  return html`<div class="flex flex-col gap-2">
-    <h2 class="text-h3 font-bold">${client.name} no longer asks for this</h2>
-    <p class="text-small text-base-content/70">
-      It is still approved and goes on working. Leave it when the app only went back to an older
-      version. Take it away when it is gone for good.
-    </p>
-    <ul class="divide-base-300 divide-y-2">
-      ${unlisted.map(
-        (item) =>
-          html`<li class="flex flex-col items-start gap-2 py-3">
-            ${approvedWords(item)}
-            ${
-              isLast(client, item)
-                ? html`<strong class="text-small">Without it nobody can sign in.</strong>`
-                : ''
-            }
-            <form method="post" action="${adminPathOf(client)}/take-away">
-              <input type="hidden" name="item" value="${JSON.stringify(item)}" />
-              <button class="btn btn-sm btn-outline" type="submit">Take away</button>
-            </form>
-          </li>`,
-      )}
-    </ul>
-  </div>`;
+  return pageSection(
+    { title: `${client.name} no longer asks for this` },
+    html`<p class="text-small text-(--muted)">
+        It is still approved and goes on working. Leave it when the app only went back to an older
+        version. Take it away when it is gone for good.
+      </p>
+      <ul class="divide-base-content -my-3 divide-y-2">
+        ${unlisted.map(
+          (item) =>
+            html`<li class="flex flex-col items-start gap-2 py-3">
+              ${approvedWords(item)}
+              ${
+                isLast(client, item)
+                  ? html`<strong class="text-small">Without it nobody can sign in.</strong>`
+                  : ''
+              }
+              <form class="self-end" method="post" action="${adminPathOf(client)}/take-away">
+                <input type="hidden" name="item" value="${JSON.stringify(item)}" />
+                <button class="link text-small py-1" type="submit">Take away</button>
+              </form>
+            </li>`,
+        )}
+      </ul>`,
+  );
 }
 
 /** Whether nobody can sign in once `item` is gone. */
@@ -246,7 +229,7 @@ const CONNECTION_WORDS =
   'Keep a connection: act for people while they are away, until they disconnect it';
 
 function now(approved: string | Html): Html {
-  return html`<span class="text-label text-base-content/70 break-words">Now: ${approved}</span>`;
+  return html`<span class="text-label text-(--muted) break-words">Now: ${approved}</span>`;
 }
 
 function address(url: string): Html {
@@ -271,14 +254,14 @@ function scopeWords(scope: WompScope): Html {
 }
 
 function scopeName(scope: WompScope): Html {
-  return html`<span class="text-label text-base-content/70"
+  return html`<span class="text-label text-(--muted)"
     ><code class="font-mono wrap-anywhere">${scope}</code> ·
     ${meaningOf(scope).kind === 'person' ? 'for a signed-in person' : 'as the app itself'}</span
   >`;
 }
 
 /** What AuthWomp works with now. */
-function approvedCard(client: Client): Html {
+function approvedSection(client: Client): Html {
   const { redirectUris, homeUrl, logoUrl, api, mayAskFor, mayConnect, authentication } = client;
   const approved = redirectUris.map(redirectWords);
   if (homeUrl !== undefined) approved.push(html`In the app menu, at ${address(homeUrl)}`);
@@ -287,46 +270,50 @@ function approvedCard(client: Client): Html {
   approved.push(...mayAskFor.map((scope) => html`${scopeWords(scope)} ${scopeName(scope)}`));
   if (mayConnect) approved.push(html`${CONNECTION_WORDS}`);
   if (authentication.kind === 'keys') approved.push(...authentication.keys.map(keyWords));
-  return html`<section class="card bg-base-100 border-base-300 border-2">
-    <div class="card-body gap-4">
-      <h2 class="text-h3 font-bold">Approved</h2>
-      ${
+  return pageSection(
+    { title: 'Approved' },
+    html`${
         redirectUris.length === 0
           ? html`<p>No address to go back to yet, so nobody can sign in to it.</p>`
           : ''
       }
-      <ul class="divide-base-300 divide-y-2">
+      <ul class="divide-base-content -my-3 divide-y-2">
         ${approved.map(approvedItem)}
-      </ul>
-    </div>
-  </section>`;
+      </ul>`,
+  );
 }
 
 function approvedItem(words: Html): Html {
   return html`<li class="flex flex-col gap-1 py-3"><span>${words}</span></li>`;
 }
 
-function accessCard(client: Client, groups: Group[]): Html {
-  return html`<section class="card bg-base-100 border-base-300 border-2">
-    <form class="card-body gap-4" method="post" action="${adminPathOf(client)}/access">
+function accessSection(client: Client, groups: Group[]): Html {
+  return pageSection(
+    { title: 'Access' },
+    html`<form class="flex flex-col gap-4" method="post" action="${adminPathOf(client)}/access">
       ${accessFieldset(client.access, groups)} ${partOfWompLandCheckbox(client)}
-      <div class="card-actions">
+      <div class="flex flex-wrap gap-2">
         <button class="btn btn-sm btn-primary" type="submit">Save</button>
       </div>
-    </form>
-  </section>`;
+    </form>`,
+  );
 }
 
-function addressCard({ clientId, address: at }: StoredDocument): Html {
-  return html`<section class="card bg-base-100 border-base-300 border-2">
-    <form class="card-body gap-4" method="post" action="${adminPathOf({ id: clientId })}/address">
+function addressSection({ clientId, address: at }: StoredDocument): Html {
+  return pageSection(
+    { title: 'App address' },
+    html`<form
+      class="flex flex-col gap-4"
+      method="post"
+      action="${adminPathOf({ id: clientId })}/address"
+    >
       ${addressInput(at, false)}
-      <p class="text-small text-base-content/70">
+      <p class="text-small text-(--muted)">
         Nothing that was approved changes with the address. Clear it to type the settings yourself.
       </p>
-      <div class="card-actions">
+      <div class="flex flex-wrap gap-2">
         <button class="btn btn-sm btn-outline" type="submit">Change the address</button>
       </div>
-    </form>
-  </section>`;
+    </form>`,
+  );
 }

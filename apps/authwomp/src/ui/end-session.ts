@@ -1,6 +1,6 @@
 import { html } from 'hono/html';
 import type { User } from '../core/account.ts';
-import { layout } from './layout.ts';
+import { layout, pageHeading } from './layout.ts';
 
 export interface EndSessionRequest {
   clientId?: string | undefined;
@@ -13,19 +13,15 @@ export function confirmSignOutPage(props: { user: User; request: EndSessionReque
   const { request } = props;
   return layout(
     { title: 'Sign out', user: props.user },
-    html`<section class="card bg-base-100 border-base-300 border-2">
-      <div class="card-body gap-4">
-        <h1 class="text-h2 font-bold">Sign out of WompLand?</h1>
-        <p>You will be signed out of every app that uses your WompLand account on this browser.</p>
-        <form class="card-actions" method="post" action="/end-session">
-          ${hidden('client_id', request.clientId)}
-          ${hidden('post_logout_redirect_uri', request.postLogoutRedirectUri)}
-          ${hidden('state', request.state)}
-          <button class="btn btn-primary" type="submit">Sign out</button>
-          <a class="btn btn-ghost" href="/account">Stay signed in</a>
-        </form>
-      </div>
-    </section>`,
+    html`${pageHeading('Sign out of WompLand?')}
+      <p>You will be signed out of every app that uses your WompLand account on this browser.</p>
+      <form class="flex flex-wrap gap-2" method="post" action="/end-session">
+        ${hidden('client_id', request.clientId)}
+        ${hidden('post_logout_redirect_uri', request.postLogoutRedirectUri)}
+        ${hidden('state', request.state)}
+        <button class="btn btn-primary" type="submit">Sign out</button>
+        <a class="btn btn-ghost" href="/account">Stay signed in</a>
+      </form>`,
   );
 }
 

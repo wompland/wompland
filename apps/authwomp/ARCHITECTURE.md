@@ -101,7 +101,8 @@ src/
     welcome.ts            /account/welcome: asks for it, then continues
     profile.ts            core/profile.ts with the store: missingSteps(),
                           usernameCheck(), saveUsername(), savePrimaryEmail()
-    account.ts            /account: profile, linked sign-ins, passkeys
+    account.ts            /account: profile, linked sign-ins, passkeys;
+                          /account/apps: the app menu's items
     notices.ts            the messages /account shows after a change
     admin.ts              /admin, for admins only; its parts are
                           admin-agents.ts, admin-clients.ts,
@@ -112,8 +113,8 @@ src/
     mail/                 mailer.ts, smtp.ts, brevo.ts, console.ts
   ui/                     hono/html pages and the Layout
   client/                 browser code built by Vite: styles.css (Tailwind,
-                          DaisyUI, the AuthWomp theme), passkeys.ts and
-                          username-check.ts
+                          DaisyUI, the AuthWomp theme), app-menu.ts,
+                          passkeys.ts and username-check.ts
   public/                 brand files copied from sites/branding
 ```
 
@@ -483,7 +484,7 @@ An agent is an outside app, such as Claude, that a person connects to a womp's M
   `sub`. An app that redirects from old usernames keeps that history itself.
 - **Display name**: `name` is set from the first sign-in (the service's name,
   then its username, then the part of a verified email before the @) and the
-  person can change it on `/account`, in the Profile card with the username
+  person can change it on `/account`, in the Profile section with the username
   (read-only there, changed on `/account/username`, which warns that old
   URLs may break) and the primary email (a choice once there are two
   verified addresses, saved by `POST /account/primary-email`, which refuses

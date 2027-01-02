@@ -5,7 +5,7 @@ import type { Connection, PermissionGroup } from '../core/connection.ts';
 import { permissionsOf } from '../core/connection.ts';
 import type { WompScope } from '@wompland/domain';
 import type { Html } from './layout.ts';
-import { layout } from './layout.ts';
+import { layout, pageHeading, pageSection } from './layout.ts';
 
 /** A connection with the app it is for. */
 export interface ConnectedApp {
@@ -46,35 +46,32 @@ export function grantPage(props: {
 }): Html {
   const { user, title, wompScopes } = props;
   return layout(
-    { title, user },
-    html`<section class="card bg-base-100 border-base-300 border-2">
-      <form class="card-body gap-4" method="post" action="${props.action}">
-        <h1 class="text-h2 font-bold">${title}?</h1>
+    { title },
+    html`${pageHeading(`${title}?`)}
+      <form class="flex flex-col gap-4" method="post" action="${props.action}">
         <p>${props.intro}</p>
         ${permissionList(permissionsOf(wompScopes))} ${props.note}
-        <p class="text-small text-base-content/70">
+        <p class="text-small text-(--muted)">
           You can disconnect it at any time on your account page.
         </p>
         <input type="hidden" name="user" value="${user.id}" />
         <input type="hidden" name="scopes" value="${wompScopes.join(' ')}" />
-        <div class="card-actions">
+        <div class="flex flex-wrap gap-2">
           <button class="btn btn-primary" type="submit" name="decision" value="connect">
             Connect
           </button>
           <button class="btn btn-ghost" type="submit" name="decision" value="cancel">Cancel</button>
         </div>
-      </form>
-    </section>`,
+      </form>`,
   );
 }
 
-export function connectionsCard(apps: ConnectedApp[]): Html {
+export function connectionsSection(apps: ConnectedApp[]): Html {
   if (apps.length === 0) return html``;
-  return html`<section class="card bg-base-100 border-base-300 border-2" id="connections">
-    <div class="card-body gap-4">
-      <h2 class="text-h3 font-bold">Connected apps</h2>
-      <p class="text-base-content/70">These can act for you while you are not using them.</p>
-      <ul class="divide-base-300 divide-y-2">
+  return pageSection(
+    { title: 'Connected apps', id: 'connections' },
+    html`<p class="text-(--muted)">These can act for you while you are not using them.</p>
+      <ul class="divide-base-content -my-3 divide-y-2">
         ${apps.map(({ client, connection }) =>
           grantItem({
             name: client.name,
@@ -82,9 +79,8 @@ export function connectionsCard(apps: ConnectedApp[]): Html {
             action: `/account/connections/${encodeURIComponent(client.id)}/disconnect`,
           }),
         )}
-      </ul>
-    </div>
-  </section>`;
+      </ul>`,
+  );
 }
 
 type Usage = Pick<Connection, 'connectedAt' | 'lastUsedAt'>;
@@ -100,16 +96,12 @@ export function grantItem(props: {
     <div class="flex items-center justify-between gap-2">
       <span class="font-semibold">${name}</span>
       <form method="post" action="${props.action}">
-        <button
-          class="btn btn-sm btn-ghost text-error"
-          type="submit"
-          aria-label="Disconnect ${name}"
-        >
+        <button class="link text-small py-1" type="submit" aria-label="Disconnect ${name}">
           Disconnect
         </button>
       </form>
     </div>
-    <p class="text-small text-base-content/70">${usage(grant)}</p>
+    <p class="text-small text-(--muted)">${usage(grant)}</p>
     ${permissionList(permissionsOf(grant.wompScopes))}
   </li>`;
 }
