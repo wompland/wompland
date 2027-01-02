@@ -32,6 +32,7 @@
     "@opentelemetry/api": "^1.10.0",
     "@wompland/domain": "workspace:*",
     "@wompland/oidc-client": "workspace:*",
+    "@wompland/outbound": "workspace:*",
     "@wompland/rsscloud": "workspace:*",
     "@wompland/shutdown": "workspace:*",
     "@wompland/sqlite": "workspace:*",
@@ -44,7 +45,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "robots-parser": "^3.1.2",
-    "undici": "^8.14.1",
     "xpath": "^0.1.0",
     "zod": "^4.6.7"
   }

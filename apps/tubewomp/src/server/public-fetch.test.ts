@@ -3,37 +3,12 @@ import { createServer } from 'node:http';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, it } from 'node:test';
+import { createOutboundFetch, ResponseTooLarge } from '@wompland/outbound';
 import { cachingFetch } from './http-cache.ts';
-import { isPublicAddress, publicFetch } from './public-fetch.ts';
+import { publicFetch } from './public-fetch.ts';
 import { Store } from './store.ts';
 
-describe('isPublicAddress', () => {
-  for (const address of ['8.8.8.8', '172.32.0.1', '100.128.0.1', '2606:4700:4700::1111']) {
-    it(`accepts ${address}`, () => assert.equal(isPublicAddress(address), true));
-  }
-  for (const address of [
-    '0.0.0.0',
-    '10.1.2.3',
-    '100.64.0.1',
-    '127.0.0.1',
-    '169.254.169.254',
-    '172.18.0.2',
-    '192.168.1.1',
-    '224.0.0.1',
-    '255.255.255.255',
-    '::',
-    '::1',
-    '::ffff:127.0.0.1',
-    '::ffff:8.8.8.8',
-    '64:ff9b::7f00:1',
-    '2002:7f00:1::',
-    'fd00::1',
-    'fe80::1',
-    'fe80::1%eth0',
-  ]) {
-    it(`refuses ${address}`, () => assert.equal(isPublicAddress(address), false));
-  }
-});
+const MAX_PAGE_BYTES = 8 * 1024 * 1024;
 
 describe('publicFetch', () => {
   let server: Server;
@@ -44,7 +19,9 @@ describe('publicFetch', () => {
     server = createServer((request, response) => {
       requests++;
       const target = new URL(request.url!, 'http://site.example').searchParams.get('to');
-      if (target === null) response.end('hello');
+      if (request.url === '/long') response.end(Buffer.alloc(MAX_PAGE_BYTES + 1, 'x'));
+      else if (request.url === '/longest') response.end(Buffer.alloc(MAX_PAGE_BYTES, 'x'));
+      else if (target === null) response.end('hello');
       else response.writeHead(302, { location: target }).end();
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -54,7 +31,8 @@ describe('publicFetch', () => {
   after(() => server.close());
 
   const refused = (host: string) => (error: Error) => {
-    assert.equal((error.cause as Error).message, `${host} is not on the public internet`);
+    const { message } = error.cause as Error;
+    assert.ok(message.startsWith(`Refused to connect to ${host}`), message);
     return true;
   };
 
@@ -72,8 +50,10 @@ describe('publicFetch', () => {
     });
   }
 
-  // Stands in for a public site: the test server's own address is allowed and nothing else is.
-  const onlyTestServer = () => publicFetch((address) => address === '127.0.0.1');
+  // Stands in for a public site: this machine is allowed and nothing else is.
+  const THIS_MACHINE = ['127.0.0.1', '::1'];
+  const onlyTestServer = () =>
+    publicFetch(createOutboundFetch((address) => !THIS_MACHINE.includes(address)));
 
   it('reads an allowed site, by address or by name', async () => {
     const fetch = onlyTestServer();
@@ -88,6 +68,19 @@ describe('publicFetch', () => {
       refused('169.254.169.254'),
     );
     assert.equal(requests, 1);
+  });
+
+  it('says where the page was found', async () => {
+    const response = await onlyTestServer()(`http://127.0.0.1:${port}/?to=/new`);
+    assert.equal(response.url, `http://127.0.0.1:${port}/new`);
+  });
+
+  it('reads a page of 8 MB, and fails past that', async () => {
+    const fetch = onlyTestServer();
+    const longest = await fetch(`http://127.0.0.1:${port}/longest`);
+    assert.equal((await longest.text()).length, MAX_PAGE_BYTES);
+    const tooLong = await fetch(`http://127.0.0.1:${port}/long`);
+    await assert.rejects(tooLong.text(), ResponseTooLarge);
   });
 
   it('still guards when the page cache wraps it', async () => {
