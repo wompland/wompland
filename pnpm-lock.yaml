@@ -682,6 +682,9 @@ importers:
       '@wompland/oidc-client':
         specifier: workspace:*
         version: link:../../packages/oidc-client
+      '@wompland/outbound':
+        specifier: workspace:*
+        version: link:../../packages/outbound
       '@wompland/rsscloud':
         specifier: workspace:*
         version: link:../../packages/rsscloud
@@ -718,9 +721,6 @@ importers:
       robots-parser:
         specifier: ^3.1.2
         version: 3.1.2
-      undici:
-        specifier: ^8.14.1
-        version: 8.14.1
       xpath:
         specifier: ^0.1.0
         version: 0.1.0

@@ -376,11 +376,13 @@ rename. Without an `APP_URL` that the internet can reach, lists name
 no server and nothing is pinged.
 
 **Public addresses only.** A pipe fetches whatever URL its owner types, so
-`server/public-fetch.ts` refuses private, loopback, link-local and other
-special addresses. Otherwise a pipe could read the server's metadata service
-or the containers beside it. It checks the address of every connection, so a
-redirect or a name that resolves to a private address is refused too. This
-also holds in open mode, where a pipe cannot read a site on `localhost`.
+`server/public-fetch.ts` fetches with `@wompland/outbound`, which refuses
+private, loopback, link-local and other special addresses. Otherwise a pipe
+could read the server's metadata service or the containers beside it. It checks
+the address of every connection, so a redirect or a name that resolves to a
+private address is refused too. This also holds in open mode, where a pipe
+cannot read a site on `localhost`. Reading a page fails once it passes 8 MB, so
+no page can fill the server's memory.
 
 **Polite crawling.** `server/polite-fetch.ts` wraps the fetch the runner uses.
 Every request sends `TubeWomp/<version> (+https://tube.wompland.com)` and
