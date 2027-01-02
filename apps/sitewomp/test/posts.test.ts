@@ -299,6 +299,20 @@ describe('a post', () => {
     assert.match(lab.read(`content/posts/${name}.md`), /Oops/);
   });
 
+  it('leaves the trash for good after a question, also with a mistake in it', async () => {
+    const name = '2026-07-04-broken';
+    const path = `content/_trash/posts/${name}.md`;
+    lab.write({ [path]: '---\ntitle: [\n---\nOops\n' });
+    const address = `${POSTS}/trash/${name}/delete`;
+    const question = await pageAt(address);
+    assert.match(question, /Delete this entry\?[\s\S]*2026-07-04-broken/);
+    assert.match(lab.read(path), /Oops/);
+    await lab.submit(address, { version: hiddenOn(question).version });
+    await lab.settled();
+    assert.throws(() => lab.read(path), /ENOENT/);
+    assert.equal((await lab.open(address)).status, 404);
+  });
+
   it('is published when its date comes', async () => {
     const date = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
     await add({ kind: 'note', body: 'Tomorrow', 'field-date': date });
