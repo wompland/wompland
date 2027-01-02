@@ -51,6 +51,7 @@ In practice:
   networks and bodies that are too long.
 - `@wompland/rsscloud`: tells an rssCloud server when a document a womp publishes
   has changed.
+- `@wompland/settings`: reads the settings that every womp has from the environment.
 - `@wompland/shutdown`: stops a womp when Docker asks, without cutting off its requests.
 - `@wompland/sqlite`: a thin query layer over `node:sqlite` that runs a womp's
   migrations.

@@ -847,6 +847,19 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/settings:
+    dependencies:
+      '@wompland/oidc-client':
+        specifier: workspace:*
+        version: link:../oidc-client
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/shutdown:
     dependencies:
       '@wompland/telemetry':

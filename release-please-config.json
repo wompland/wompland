@@ -55,6 +55,10 @@
       "component": "rsscloud",
       "changelog-path": "CHANGELOG.md"
     },
+    "packages/settings": {
+      "component": "settings",
+      "changelog-path": "CHANGELOG.md"
+    },
     "packages/shutdown": {
       "component": "shutdown",
       "changelog-path": "CHANGELOG.md"

@@ -1,0 +1,21 @@
+{
+  "name": "@wompland/settings",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads the settings that every womp has from the environment.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@wompland/oidc-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  }
+}
