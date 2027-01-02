@@ -299,6 +299,9 @@ importers:
       '@wompland/rsscloud':
         specifier: workspace:*
         version: link:../../packages/rsscloud
+      '@wompland/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
       '@wompland/shutdown':
         specifier: workspace:*
         version: link:../../packages/shutdown

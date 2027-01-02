@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import type { PersonScope, Url } from '@wompland/domain';
-import { loadOidcConfig, type OidcSettings } from '@wompland/oidc-client';
+import type { OidcSettings } from '@wompland/oidc-client';
+import { originIn, portIn, signInUnlessOpen } from '@wompland/settings';
 
 import manifest from '../package.json' with { type: 'json' };
 import type { ListUsingWomp } from './list-uses.ts';
@@ -29,16 +30,16 @@ export interface Config {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
-    port: port(env.PORT || '8791'),
+    port: portIn(env, 8791),
     host: env.HOST ?? '0.0.0.0',
     dbPath: resolve(env.OPMLWOMP_DB || 'data/opmlwomp.db'),
-    signIn: loadSignIn(env),
-    publicOrigin: origin(env, 'APP_URL'),
-    riverWompOrigin: origin(env, 'RIVERWOMP_URL'),
+    signIn: signInUnlessOpen(env, { variable: 'OPMLWOMP_OPEN', lets: 'manage the lists' }),
+    publicOrigin: originIn(env, 'APP_URL'),
+    riverWompOrigin: originIn(env, 'RIVERWOMP_URL'),
     sharingWomps: sharingWomps(env),
     listUsingWomps: [
-      ...listUsingWomp('RiverWomp', 'riverwomp.list-uses.read', origin(env, 'RIVERWOMP_URL')),
-      ...listUsingWomp('ReaderWomp', 'readerwomp.list-uses.read', origin(env, 'READERWOMP_URL')),
+      ...listUsingWomp('RiverWomp', 'riverwomp.list-uses.read', originIn(env, 'RIVERWOMP_URL')),
+      ...listUsingWomp('ReaderWomp', 'readerwomp.list-uses.read', originIn(env, 'READERWOMP_URL')),
     ],
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
     userAgent: `OpmlWomp/${manifest.version} (+https://opml.wompland.com)`,
@@ -46,33 +47,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   };
 }
 
-function port(text: string): number {
-  const value = Number(text);
-  if (!Number.isInteger(value) || value < 0 || value > 65_535) {
-    throw new Error(`PORT must be a port number, got "${text}"`);
-  }
-  return value;
-}
-
-/** The origin of a URL, or undefined when the variable is unset. */
-function origin(
-  env: NodeJS.ProcessEnv,
-  key: 'APP_URL' | 'RIVERWOMP_URL' | 'READERWOMP_URL',
-): string | undefined {
-  const text = env[key];
-  if (!text) return undefined;
-  const url = URL.parse(text);
-  if (url === null || !/^https?:$/.test(url.protocol)) {
-    throw new Error(`${key} must be an http(s) URL, got "${text}"`);
-  }
-  return url.origin;
-}
-
 /** RiverWomp, when its client id is set, because that is how a list knows who asks for it. */
 function sharingWomps(env: NodeJS.ProcessEnv): SharingWomp[] {
   const clientId = env.RIVERWOMP_CLIENT_ID;
   if (!clientId) return [];
-  const url = origin(env, 'RIVERWOMP_URL');
+  const url = originIn(env, 'RIVERWOMP_URL');
   if (url === undefined) throw new Error('RIVERWOMP_CLIENT_ID needs RIVERWOMP_URL too');
   return [{ name: 'RiverWomp', url: url as Url, clientId }];
 }
@@ -80,14 +59,4 @@ function sharingWomps(env: NodeJS.ProcessEnv): SharingWomp[] {
 /** None when the womp's URL is not set. */
 function listUsingWomp(name: string, scope: PersonScope, url: string | undefined): ListUsingWomp[] {
   return url === undefined ? [] : [{ name, url: url as Url, scope }];
-}
-
-function loadSignIn(env: NodeJS.ProcessEnv): OidcSettings | undefined {
-  if (Object.entries(env).some(([key, value]) => key.startsWith('OIDC_') && value)) {
-    return loadOidcConfig(env);
-  }
-  if (env.OPMLWOMP_OPEN === '1') return undefined;
-  throw new Error(
-    'Set the OIDC_* sign-in variables, or OPMLWOMP_OPEN=1 to let anyone manage the lists, for local use.',
-  );
 }
