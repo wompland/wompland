@@ -11,6 +11,7 @@
   "packages/oidc-client": "0.15.0",
   "packages/outbound": "1.0.0",
   "packages/rsscloud": "1.0.0",
+  "packages/settings": "0.0.0",
   "packages/shutdown": "1.0.0",
   "packages/sqlite": "1.0.0",
   "packages/styles": "1.0.0",
