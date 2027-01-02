@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { loadOidcConfig, type OidcSettings } from '@wompland/oidc-client';
+import { originIn, portIn } from '@wompland/settings';
 
 export interface Config {
   port: number;
@@ -24,7 +25,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error('Set OIDC_ISSUER to the address of AuthWomp, and APP_URL to this one’s own.');
   }
   return {
-    port: port(env.PORT || '8793'),
+    port: portIn(env, 8793),
     host: env.HOST ?? '0.0.0.0',
     dbPath: databasePath(env),
     trustProxy: env.READERWOMP_TRUST_PROXY === '1',
@@ -38,20 +39,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 export const databasePath = (env: NodeJS.ProcessEnv): string =>
   resolve(env.READERWOMP_DB || 'data/readerwomp.db');
 
-function port(text: string): number {
-  const value = Number(text);
-  if (!Number.isInteger(value) || value < 0 || value > 65_535) {
-    throw new Error(`PORT must be a port number, got "${text}"`);
-  }
-  return value;
-}
-
 function wompOrigin(env: NodeJS.ProcessEnv, key: 'OPMLWOMP_URL' | 'RIVERWOMP_URL'): string {
-  const text = env[key];
-  if (!text) throw new Error(`Set ${key}. ReaderWomp needs both OpmlWomp and RiverWomp.`);
-  const url = URL.parse(text);
-  if (url === null || !/^https?:$/.test(url.protocol)) {
-    throw new Error(`${key} must be an http(s) URL, got "${text}"`);
+  const origin = originIn(env, key);
+  if (origin === undefined) {
+    throw new Error(`Set ${key}. ReaderWomp needs both OpmlWomp and RiverWomp.`);
   }
-  return url.origin;
+  return origin;
 }
