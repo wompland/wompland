@@ -8,6 +8,7 @@ import { deletePinPage, editPinPage, newPinPage, type PinFormProps } from '../ui
 import { pinListPage } from '../ui/pin-list.ts';
 import type { AppDeps } from './app.ts';
 import { scopeIn, shelfIn, type ManageContext, type ManageEnv } from './manage-request.ts';
+import { leaveNotice, takeNotice } from './notice.ts';
 
 type PinForm = Omit<PinFormProps, 'shelf' | 'knownTags'>;
 
@@ -29,7 +30,8 @@ export function managePinRoutes({ store }: AppDeps): Hono<ManageEnv> {
     const found = pins.page(scope, asked);
     const query = { ...asked, page: found.page };
     const matchingTags = tags.matching(scope, query.search ?? '');
-    return c.html(pinListPage({ shelf: scope.shelf, query, found, matchingTags }));
+    const notice = takeNotice(c);
+    return c.html(pinListPage({ shelf: scope.shelf, query, found, matchingTags, notice }));
   });
 
   routes.get('/new', (c) => {
@@ -63,12 +65,14 @@ export function managePinRoutes({ store }: AppDeps): Hono<ManageEnv> {
   routes.post('/:id/read', (c) => {
     const pin = pinIn(c);
     pins.update(scopeIn(c), pin.id, { ...pin, readLater: false });
+    leaveNotice(c, 'read');
     return c.redirect(listAddress(c), 303);
   });
 
   routes.get('/:id/delete', (c) => c.html(deletePinPage(pinIn(c), listQuery(c))));
   routes.post('/:id/delete', (c) => {
     pins.delete(scopeIn(c), pinIn(c).id);
+    leaveNotice(c, 'deleted');
     return c.redirect(listAddress(c), 303);
   });
   return routes;
@@ -87,6 +91,7 @@ async function submitPin(c: ManageContext, { save, again }: Submission): Promise
   if (checked.kind === 'invalid') return c.html(again({ values, errors: checked.errors }), 400);
   try {
     const shelf = shelfOf(save(checked.draft));
+    leaveNotice(c, 'saved');
     return c.redirect(shelf === shelfIn(c) ? listAddress(c) : `/${shelf}`, 303);
   } catch (error) {
     if (!(error instanceof AlreadyPinnedError)) throw error;

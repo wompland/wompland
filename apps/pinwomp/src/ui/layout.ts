@@ -37,17 +37,27 @@ const SECTIONS: Record<Section, string> = {
 export interface PageProps extends LayoutProps {
   /** Where the page belongs. */
   section?: Section;
+  /** What the person just did. It is also in the title, which screen readers say first. */
+  notice?: string | undefined;
 }
 
 /** Every other page, whose header leads to each part and holds the app menu. */
-export function pageLayout({ title, head, section }: PageProps, body: Html): Html {
+export function pageLayout({ title, head, section, notice }: PageProps, body: Html): Html {
   const script = html`<script type="module" src="${assetUrl('app-menu.js')}"></script>`;
   return layout(
-    { title, head: html`${head ?? ''}${script}` },
+    {
+      title: notice === undefined ? title : `${notice} ${title}`,
+      head: html`${head ?? ''}${script}`,
+    },
     html`${navigation(section)}${appMenu()}`,
-    body,
+    html`${notice === undefined ? '' : noticeLine(notice)}${body}`,
   );
 }
+
+const noticeLine = (notice: string): Html =>
+  html`<p class="border-base-content bg-base-200 text-small mb-6 border-2 px-4 py-2" role="status">
+    ${notice}
+  </p>`;
 
 function navigation(current: Section | undefined): Html {
   const links = Object.entries(SECTIONS).map(
