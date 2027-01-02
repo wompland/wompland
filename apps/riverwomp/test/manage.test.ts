@@ -1,10 +1,11 @@
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Store } from '../src/db/store.ts';
 import { LOCAL_OWNER, ownerId } from '../src/owner.ts';
 import { openConfig } from './support/config.ts';
 import { LIST, ago, seed, setup } from './support/http-app.ts';
-import { browserOf, headerSignIn } from './support/sign-in.ts';
+import { browserOf } from './support/sign-in.ts';
 
 const ADAS = 'https://ada.example/list.opml';
 

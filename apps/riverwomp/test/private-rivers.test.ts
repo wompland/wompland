@@ -1,3 +1,4 @@
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Store } from '../src/db/store.ts';
@@ -14,7 +15,7 @@ import {
   setPrivate,
   SHARED_FEED,
 } from './support/private-river.ts';
-import { browserOf, headerSignIn } from './support/sign-in.ts';
+import { browserOf } from './support/sign-in.ts';
 
 let store: Store;
 let riverId: string;

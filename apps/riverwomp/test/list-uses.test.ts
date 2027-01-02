@@ -1,3 +1,4 @@
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import type { ListUse } from '@wompland/domain';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -6,7 +7,6 @@ import { ownerId } from '../src/owner.ts';
 import { openConfig } from './support/config.ts';
 import { setup } from './support/http-app.ts';
 import { draft } from './support/private-river.ts';
-import { headerSignIn } from './support/sign-in.ts';
 
 const LIST = 'https://opml.example/l/ada/blogs.opml';
 const ada = ownerId('id-ada');

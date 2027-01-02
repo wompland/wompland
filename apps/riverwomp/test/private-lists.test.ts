@@ -1,3 +1,4 @@
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import type { RiverSummary } from '@wompland/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -11,7 +12,7 @@ import { openConfig } from './support/config.ts';
 import { q, setup } from './support/http-app.ts';
 import { OpmlWompServer, Site, TokenIssuer, type HostedList } from './support/opmlwomp-server.ts';
 import { ada, bob, draft } from './support/private-river.ts';
-import { browserOf, headerSignIn } from './support/sign-in.ts';
+import { browserOf } from './support/sign-in.ts';
 
 const PATH = '/l/ada/blogs.opml';
 const MINUTE = 60_000;
@@ -469,7 +470,7 @@ describe('without a token', () => {
 });
 
 describe('a notice that a list changed', () => {
-  const notify = (url: unknown, authorization = 'Bearer riverwomp.lists.notify') =>
+  const notify = (url: unknown, authorization = 'Bearer riverwomp.lists.notify from opmlwomp') =>
     app.request('/api/list-changes', {
       method: 'POST',
       headers: { authorization },
