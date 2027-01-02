@@ -775,9 +775,10 @@ describe('silent sign-in', () => {
     });
     silent = new Hono<OidcEnv>()
       .get('/published/:name', (c) => c.text('public'))
-      .get('/shared/:name', client.silentSignIn, async (c) =>
-        c.text((await client.signedIn(c)) ? 'shared, signed in' : 'shared'),
-      )
+      .get('/shared/:name', client.silentSignIn, async (c, next) => {
+        if (c.req.param('name') === 'nobody') return next();
+        return c.text((await client.signedIn(c)) ? 'shared, signed in' : 'shared');
+      })
       .route('/', client.routes)
       .get('/', async (c) => c.text((await client.signedIn(c)) ? 'home' : 'landing'))
       .use('*', client.requireUser)
@@ -847,26 +848,36 @@ describe('silent sign-in', () => {
     assert.equal(await (await browse('/')).text(), 'landing');
   });
 
-  it('asks again 10 seconds after the answer, so that signing in at the provider carries over', async () => {
+  it('asks again at the next page load, so that signing in at the provider carries over', async () => {
     await answerAs(await browse('/'), { error: 'login_required' });
-    pass(9);
-    assert.equal((await browse('/')).status, 200);
-    pass(1);
+    assert.equal(await (await browse('/')).text(), 'landing');
     await answerAs(await browse('/'), { code: 'the-code' });
     assert.equal(await (await browse('/')).text(), 'home');
   });
 
-  it('waits five minutes for a provider that does not answer', async () => {
+  it('asks again when a second click comes before the answer', async () => {
     await browse('/');
-    pass(5 * MINUTE - 1);
-    assert.equal((await browse('/')).status, 200);
-    pass(1);
+    await answerAs(await browse('/'), { code: 'the-code' });
+    assert.equal(await (await browse('/')).text(), 'home');
+  });
+
+  it('shows the page after three attempts without an answer, and asks again a minute later', async () => {
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      assert.equal((await browse('/')).status, 302);
+    }
+    assert.equal(await (await browse('/')).text(), 'landing');
+    pass(MINUTE);
     assert.equal((await browse('/')).status, 302);
+  });
+
+  it('asks once for a page load that passes two routes that want to know', async () => {
+    await answerAs(await browse('/shared/nobody'), { error: 'login_required' });
+    assert.equal((await browse('/shared/nobody')).status, 401);
   });
 
   it('never loops when the way to the provider and back is slow', async () => {
     const response = await browse('/');
-    pass(MINUTE);
+    pass(5 * MINUTE);
     await answerAs(response, { error: 'login_required' });
     assert.equal((await browse('/')).status, 200);
   });
@@ -880,7 +891,6 @@ describe('silent sign-in', () => {
 
   it('finishes sign-ins started in two tabs at once', async () => {
     const first = await browse('/one');
-    jar.delete('app_stay_signed_out');
     const second = await browse('/two');
     assert.equal(
       (await answerAs(second, { error: 'login_required' })).headers.get('location'),
@@ -897,9 +907,17 @@ describe('silent sign-in', () => {
     }
   });
 
-  it('leaves prefetches alone', async () => {
-    const response = await browse('/', { headers: { 'sec-purpose': 'prefetch' } });
-    assert.equal(response.status, 200);
+  it('refuses to preload a page signed out, so that the browser loads it when it is opened', async () => {
+    const response = await browse('/', { headers: { 'sec-purpose': 'prefetch;prerender' } });
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal((await browse('/')).status, 302);
+  });
+
+  it('preloads a page for someone signed in', async () => {
+    await answerAs(await browse('/'), { code: 'the-code' });
+    const response = await browse('/', { headers: { 'sec-purpose': 'prefetch;prerender' } });
+    assert.equal(await response.text(), 'home');
   });
 
   it('leaves anything but GET alone', async () => {

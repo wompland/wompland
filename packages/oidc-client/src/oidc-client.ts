@@ -26,16 +26,10 @@ import { Sealer } from './sealed.ts';
 import { SessionFile } from './session-file.ts';
 import type { Session, SignedInUser } from './session.ts';
 import { sessionSchema } from './session.ts';
+import { SilentAttempts } from './silent-attempts.ts';
 
 const SESSION_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 const SIGN_IN_LIFETIME_SECONDS = 10 * 60;
-/** How long the womp waits for the provider to answer a silent sign-in before it tries another. */
-const SILENT_ANSWER_SECONDS = 5 * 60;
-/**
- * How long the answer "not signed in" counts. Long enough to load the page that the person goes
- * back to, and so short that signing in at AuthWomp carries over to the womps.
- */
-const SILENT_RETRY_SECONDS = 10;
 /** How long the womp waits before it tries again to connect silently for the same person. */
 const SILENT_CONNECT_RETRY_SECONDS = 60;
 /** What OpenID Connect Core 3.1.2.6 has a provider answer when only a page of its own could help. */
@@ -138,8 +132,7 @@ export class OidcClient {
   readonly #sealer: Sealer;
   readonly #sessionCookie: string;
   readonly #signInCookie: string;
-  /** While set, the womp makes no silent sign-in, so people stay signed out. */
-  readonly #staySignedOutCookie: string;
+  readonly #silentAttempts: SilentAttempts;
   /** Holds whom the womp just tried to connect silently for, so that a failure is not tried for ever. */
   readonly #connectTriedCookie: string;
   readonly #signsInSilently: boolean;
@@ -166,11 +159,15 @@ export class OidcClient {
     this.#sealer = new Sealer(options.config.sessionSecret, this.#now);
     this.#sessionCookie = `${options.cookiePrefix}_session`;
     this.#signInCookie = `${options.cookiePrefix}_sign_in`;
-    this.#staySignedOutCookie = `${options.cookiePrefix}_stay_signed_out`;
     this.#connectTriedCookie = `${options.cookiePrefix}_connect_tried`;
     this.#signsInSilently = options.silentSignIn ?? false;
     this.#keepConnection = options.keepConnection;
     this.#secure = options.config.appUrl.startsWith('https:');
+    this.#silentAttempts = new SilentAttempts(
+      `${options.cookiePrefix}_stay_signed_out`,
+      this.#cookieOptions('/'),
+      seconds,
+    );
     this.routes = this.#createRoutes();
   }
 
@@ -249,7 +246,7 @@ export class OidcClient {
     const { sub } = c.var.user;
     const hasTried =
       connectProblemOf(c) !== undefined || getCookie(c, this.#connectTriedCookie) === sub;
-    if (hasTried || !isNavigation(c) || !this.connectsWomps) return undefined;
+    if (hasTried || !isNavigation(c) || isPreload(c) || !this.connectsWomps) return undefined;
     setCookie(c, this.#connectTriedCookie, sub, {
       ...this.#cookieOptions('/'),
       maxAge: SILENT_CONNECT_RETRY_SECONDS,
@@ -312,14 +309,15 @@ export class OidcClient {
   }
 
   /**
-   * Sends a page load with no session to AuthWomp once, to come back signed in
-   * if AuthWomp knows the person. The stay-signed-out cookie, set before going,
-   * makes the page load normally when they come back without a code. Lets
-   * every request through when the womp was made without `silentSignIn`.
+   * Sends a page load with no session to AuthWomp, to come back signed in if
+   * AuthWomp knows the person. Refuses to preload the page, so that the browser
+   * asks for it again when the person opens it. Lets every request through when
+   * the womp was made without `silentSignIn`.
    */
   readonly silentSignIn: MiddlewareHandler = async (c, next) => {
     if (!this.#maySignInSilently(c) || (await this.#currentSession(c)) !== undefined) return next();
-    this.#staySignedOut(c, SILENT_ANSWER_SECONDS);
+    if (isPreload(c)) return c.body(null, 503, { 'Cache-Control': 'no-store' });
+    if (this.#silentAttempts.begin(c) === 'show page') return next();
     const url = new URL(c.req.url);
     return this.#sendToProvider(c, {
       returnTo: safeReturnTo(url.pathname + url.search),
@@ -328,20 +326,7 @@ export class OidcClient {
   };
 
   #maySignInSilently(c: Context): boolean {
-    return (
-      this.#signsInSilently &&
-      isPageLoad(c) &&
-      !c.req.path.startsWith('/auth/') &&
-      getCookie(c, this.#staySignedOutCookie) === undefined
-    );
-  }
-
-  /** Keeps the womp from signing the person in silently, for `seconds` or else until the browser closes. */
-  #staySignedOut(c: Context, seconds?: number): void {
-    setCookie(c, this.#staySignedOutCookie, '1', {
-      ...this.#cookieOptions('/'),
-      ...(seconds === undefined ? {} : { maxAge: seconds }),
-    });
+    return this.#signsInSilently && isPageLoad(c) && !c.req.path.startsWith('/auth/');
   }
 
   /** `person` is whose connection it has to be, so that AuthWomp makes none for anyone else. */
@@ -413,7 +398,7 @@ export class OidcClient {
       return c.html(signInFailedPage(message), 502);
     }
     await this.#startSession(c, tokens);
-    deleteCookie(c, this.#staySignedOutCookie, this.#cookieOptions('/'));
+    this.#silentAttempts.signedIn(c);
     if (await this.#needsConsent(attempt, tokens)) {
       return this.#sendToProvider(c, { returnTo: attempt.returnTo, consents: true });
     }
@@ -478,8 +463,8 @@ export class OidcClient {
   }
 
   /** Ends a silent sign-in that found nobody. The page loads as it is, instead of trying again. */
-  #goBackSignedOut(c: Context, { returnTo }: SignInAttempt): Response {
-    this.#staySignedOut(c, SILENT_RETRY_SECONDS);
+  #goBackSignedOut(c: Context, { returnTo, state }: SignInAttempt): Response {
+    this.#silentAttempts.foundNobody(c, state);
     return c.redirect(returnTo);
   }
 
@@ -550,7 +535,7 @@ export class OidcClient {
     if (session !== undefined) this.#rechecker.end(session);
     deleteCookie(c, this.#sessionCookie, this.#cookieOptions('/'));
     const endSessionUrl = await this.#endSessionUrl(session?.idToken);
-    if (endSessionUrl === undefined) this.#staySignedOut(c);
+    if (endSessionUrl === undefined) this.#silentAttempts.stop(c);
     return c.redirect(endSessionUrl ?? '/auth/signed-out');
   }
 
@@ -602,7 +587,7 @@ export class OidcClient {
 }
 
 /**
- * A person's browser loading a page, not a prefetch. Crawlers, link unfurlers and
+ * A person's browser loading a page, or preloading it. Crawlers, link unfurlers and
  * scripts send no `Sec-Fetch-*` headers, so they always get the page itself.
  */
 function isPageLoad(c: Context): boolean {
@@ -612,10 +597,13 @@ function isPageLoad(c: Context): boolean {
 /** A page load, or a form that a person sent. A script cannot follow a redirect to the provider. */
 function isNavigation(c: Context): boolean {
   return (
-    c.req.header('sec-fetch-mode') === 'navigate' &&
-    c.req.header('sec-fetch-dest') === 'document' &&
-    c.req.header('sec-purpose') === undefined
+    c.req.header('sec-fetch-mode') === 'navigate' && c.req.header('sec-fetch-dest') === 'document'
   );
+}
+
+/** A page that the browser loads before the person opens it, and may never show. */
+function isPreload(c: Context): boolean {
+  return c.req.header('sec-purpose') !== undefined;
 }
 
 function problemWithoutCode(error: string | undefined, silent: boolean): ConnectProblem {
