@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.0](https://github.com/wompland/wompland/compare/opmlwomp-v1.9.2...opmlwomp-v1.10.0) (2027-01-02)
+
+
+### Features
+
+* **opmlwomp:** show row actions as links and notices as alerts ([#291](https://github.com/wompland/wompland/issues/291)) ([a1dbeff](https://github.com/wompland/wompland/commit/a1dbeff11e826dfc8b0a1af8991da0488a892e5c))
+* **styles:** share one set of styles between all womps ([#288](https://github.com/wompland/wompland/issues/288)) ([1d8c40a](https://github.com/wompland/wompland/commit/1d8c40a769d9767e56a7eb65a6f8250c44e90c60))
+
 ## [1.9.2](https://github.com/wompland/wompland/compare/opmlwomp-v1.9.1...opmlwomp-v1.9.2) (2026-12-30)
 
 

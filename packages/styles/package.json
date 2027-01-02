@@ -1,6 +1,6 @@
 {
   "name": "@wompland/styles",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "The look that every womp shares: fonts, type scale and daisyUI's components in the WompLand style.",

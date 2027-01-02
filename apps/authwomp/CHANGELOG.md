@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.20.0](https://github.com/wompland/wompland/compare/authwomp-v1.19.0...authwomp-v1.20.0) (2027-01-02)
+
+
+### Features
+
+* **authwomp:** give the pages the look of the other womps ([#289](https://github.com/wompland/wompland/issues/289)) ([314e21c](https://github.com/wompland/wompland/commit/314e21c9b4347feb33155cb1f5e216494208116e))
+* **styles:** share one set of styles between all womps ([#288](https://github.com/wompland/wompland/issues/288)) ([1d8c40a](https://github.com/wompland/wompland/commit/1d8c40a769d9767e56a7eb65a6f8250c44e90c60))
+
 ## [1.19.0](https://github.com/wompland/wompland/compare/authwomp-v1.18.1...authwomp-v1.19.0) (2027-01-01)
 
 

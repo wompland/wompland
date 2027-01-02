@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.0](https://github.com/wompland/wompland/compare/pinwomp-v1.1.0...pinwomp-v1.2.0) (2027-01-02)
+
+
+### Features
+
+* **pinwomp:** box the note for site owners and show notices as alerts ([#293](https://github.com/wompland/wompland/issues/293)) ([6a72896](https://github.com/wompland/wompland/commit/6a7289614c247535d4cf50c5dcb9a73d6a7f6a57))
+* **pinwomp:** show pins to read with a bold title and a bullet ([#286](https://github.com/wompland/wompland/issues/286)) ([0744f64](https://github.com/wompland/wompland/commit/0744f64731fad1e36bb91c06739ceb568966f319))
+* **styles:** share one set of styles between all womps ([#288](https://github.com/wompland/wompland/issues/288)) ([1d8c40a](https://github.com/wompland/wompland/commit/1d8c40a769d9767e56a7eb65a6f8250c44e90c60))
+
 ## [1.1.0](https://github.com/wompland/wompland/compare/pinwomp-v1.0.0...pinwomp-v1.1.0) (2027-01-02)
 
 
