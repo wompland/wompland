@@ -87,7 +87,7 @@ function urlField({ url }: PinFormValues, errors: PinErrors, existing: Pin | und
       error: errors.url,
       control: (attributes) =>
         html`<input
-          class="input border-base-content aria-invalid:border-error w-full"
+          class="input w-full"
           type="url"
           value="${url}"
           maxlength="${PIN_LIMITS.url}"
@@ -98,7 +98,7 @@ function urlField({ url }: PinFormValues, errors: PinErrors, existing: Pin | und
     })}
     <div class="flex flex-wrap items-center gap-4">
       <button
-        class="btn btn-sm btn-outline text-small border-base-content"
+        class="btn btn-sm btn-outline border-base-content"
         type="button"
         data-read-page
         hidden
@@ -127,7 +127,7 @@ const titleField = ({ title }: PinFormValues, errors: PinErrors): Html =>
     error: errors.title,
     control: (attributes) =>
       html`<input
-        class="input border-base-content aria-invalid:border-error w-full"
+        class="input w-full"
         value="${title}"
         maxlength="${PIN_LIMITS.title}"
         autocomplete="off"
@@ -144,7 +144,7 @@ const descriptionField = ({ description }: PinFormValues, errors: PinErrors): Ht
     error: errors.description,
     control: (attributes) =>
       html`<textarea
-        class="textarea border-base-content aria-invalid:border-error w-full"
+        class="textarea w-full"
         rows="4"
         maxlength="${PIN_LIMITS.description}"
         ${attributes}

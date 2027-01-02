@@ -55,9 +55,7 @@ export function pageLayout({ title, head, section, notice }: PageProps, body: Ht
 }
 
 const noticeLine = (notice: string): Html =>
-  html`<p class="border-base-content bg-base-200 text-small mb-6 border-2 px-4 py-2" role="status">
-    ${notice}
-  </p>`;
+  html`<div class="alert mb-6" role="status"><div>${notice}</div></div>`;
 
 function navigation(current: Section | undefined): Html {
   const links = Object.entries(SECTIONS).map(
@@ -79,7 +77,7 @@ function navigation(current: Section | undefined): Html {
     <ul class="text-small flex flex-wrap gap-x-3 sm:gap-x-6">
       ${links}
     </ul>
-    <a class="btn btn-sm btn-primary text-small" href="/${shelf}/new">Add pin</a>
+    <a class="btn btn-sm btn-primary" href="/${shelf}/new">Add pin</a>
   </nav>`;
 }
 
@@ -116,9 +114,7 @@ function appMenu(): Html {
       <div class="text-small flex items-center justify-between gap-4 px-4 py-3">
         <span class="min-w-0 break-words" data-app-menu="name"></span>
         <form method="post" action="/auth/logout">
-          <button type="submit" class="btn btn-sm btn-outline text-small border-base-content">
-            Sign out
-          </button>
+          <button type="submit" class="btn btn-sm btn-outline border-base-content">Sign out</button>
         </form>
       </div>
     </nav>`;

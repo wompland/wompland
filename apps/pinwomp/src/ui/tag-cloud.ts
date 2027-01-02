@@ -31,7 +31,7 @@ export function tagCloudPage({ counts, untagged, unreadOnly, notice }: TagCloudP
     { title: 'Tags', section: 'tags', notice },
     html`<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-h2 md:text-h1 font-bold tracking-tight">Tags</h1>
-        <a class="btn btn-sm btn-outline text-small border-base-content" href="/tags/merge"
+        <a class="btn btn-sm btn-outline border-base-content" href="/tags/merge"
           >Merge or rename tags</a
         >
       </div>

@@ -92,7 +92,7 @@ const importSection = (problem: string | undefined): Html =>
           error: problem,
           control: (attributes) =>
             html`<input
-              class="file-input border-base-content aria-invalid:border-error max-w-full"
+              class="file-input max-w-full"
               type="file"
               accept=".json,application/json"
               required

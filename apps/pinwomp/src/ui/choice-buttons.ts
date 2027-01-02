@@ -15,7 +15,7 @@ export const choiceButtons = (label: string, choices: ChoiceButton[]): Html =>
       ({ name, address, isCurrent }) =>
         html`<li>
           <a
-            class="btn btn-sm btn-outline join-item text-small border-base-content aria-[current]:bg-neutral aria-[current]:text-neutral-content"
+            class="btn btn-sm btn-outline join-item border-base-content aria-[current]:bg-neutral aria-[current]:text-neutral-content"
             href="${address}"
             ${isCurrent ? html`aria-current="true"` : ''}
             >${name}</a
