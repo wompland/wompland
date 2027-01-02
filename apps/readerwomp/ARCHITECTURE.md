@@ -13,6 +13,9 @@ says who someone is and asks for nothing else. A **connection** lets ReaderWomp 
 OpmlWomp and RiverWomp, also while they are away. ReaderWomp gets it by itself, and the person
 sees nothing of it, because WompLand is one app with different parts. See [How womps authorize calls to each other](../../docs/authorization.md).
 
+Someone already signed in to AuthWomp is signed in when they open ReaderWomp. A page load without a
+session asks AuthWomp each time, and anyone it does not know sees the homepage.
+
 A page that finds no connection, one that lacks a scope, or one that has ended, sends the browser to
 AuthWomp and back with `connectSilently`. That is tried once a minute at most. When it does not help,
 the page says what is wrong and offers a link to try again. An AuthWomp where ReaderWomp is not
