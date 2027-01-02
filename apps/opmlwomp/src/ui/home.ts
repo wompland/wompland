@@ -16,7 +16,7 @@ export function homePage(userAgent: string): Html {
       </p>
       <p class="mb-12 flex flex-wrap items-center gap-6">
         <a class="btn btn-primary" href="/auth/login?return_to=%2F">Sign in</a>
-        <a class="link" href="https://wompland.com">wompland.com</a>
+        <a class="link link-primary" href="https://wompland.com">wompland.com</a>
       </p>
       <section class="border-base-content flex flex-col gap-4 border-2 p-6">
         <h2 class="text-h3 font-bold">Seeing OpmlWomp in your logs?</h2>
@@ -28,7 +28,9 @@ export function homePage(userAgent: string): Html {
         <p>It identifies itself as <code class="font-mono">${userAgent}</code>.</p>
         <p>
           Questions or problems:
-          <a class="link" href="https://andrewshell.org/contact/">andrewshell.org/contact</a>
+          <a class="link link-primary" href="https://andrewshell.org/contact/"
+            >andrewshell.org/contact</a
+          >
         </p>
       </section>`,
   );

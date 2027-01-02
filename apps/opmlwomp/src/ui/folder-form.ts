@@ -57,7 +57,7 @@ export function deleteFolderPage(list: List, { id, title, subscriptions }: Liste
       : `Its feeds stay in “${list.title}”, in no folder.`;
   return pageLayout(
     { title: 'Delete folder' },
-    html`<h1 class="text-h2 mb-4 font-bold tracking-tight">Delete ${title}?</h1>
+    html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">Delete ${title}?</h1>
       <p class="mb-6">${consequence}</p>
       <form class="flex gap-2" method="post" action="/lists/${list.id}/folders/${id}/delete">
         <button class="btn btn-error" type="submit">Delete folder</button>

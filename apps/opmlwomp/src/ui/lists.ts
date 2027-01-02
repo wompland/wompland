@@ -49,7 +49,7 @@ function summaryLine({ isPrivate, feedCount, includeCount }: ListSummary): strin
 export function deleteListPage(list: List, address: string): Html {
   return pageLayout(
     { title: 'Delete list' },
-    html`<h1 class="text-h2 mb-4 font-bold tracking-tight">Delete ${list.title}?</h1>
+    html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">Delete ${list.title}?</h1>
       <p class="mb-6">
         The list and its feeds are gone for good, and its address
         <span class="font-mono">${address}</span> stops working.
@@ -65,7 +65,7 @@ export function deleteListPage(list: List, address: string): Html {
 export function messagePage(title: string, message: string): Html {
   return pageLayout(
     { title },
-    html`<h1 class="text-h2 mb-4 font-bold tracking-tight">${title}</h1>
+    html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">${title}</h1>
       <p class="mb-6">${message}</p>
       <a class="btn btn-primary" href="/">Your lists</a>`,
   );
