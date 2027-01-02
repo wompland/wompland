@@ -4,15 +4,19 @@ import { Hono } from 'hono';
 import { pagePathOf, refuseTaken } from '../content/addresses.ts';
 import { trashOf } from '../content/collections.ts';
 import { collectionPath } from '../ui/admin.ts';
+import { deletePage } from '../ui/collection.ts';
+import { summaryOf } from '../ui/entry-summary.ts';
 import type { CollectionDeps } from './collection-routes.ts';
 import { lastText } from './entry-form.ts';
 import type { Asked } from './own-collection.ts';
+import { pageSender } from './own-site.ts';
 import { authorOf, problemIn } from './site-content.ts';
 import { takenBy } from './taken-by.ts';
 
 /** Moves entries to the trash and back, and deletes them. */
 export function collectionTrashRoutes(deps: CollectionDeps): Hono<OidcEnv> {
-  const { collections, pages, withTurn } = deps;
+  const { collections, pages, withCollection, withTurn, config } = deps;
+  const page = pageSender(config.signIn.issuer);
   /** Changes where an entry is, and shows the list again. */
   const act = (work: (asked: Asked, entry: string, version: string) => Promise<void>) =>
     withTurn(async (c, asked) => {
@@ -51,6 +55,19 @@ export function collectionTrashRoutes(deps: CollectionDeps): Hono<OidcEnv> {
         refuseTaken(path, await takenBy(collections, asked, ''));
       }
       await collections.move(place, collection, version, authorOf(site));
+    }),
+  );
+
+  routes.get(
+    '/trash/:entry/delete',
+    withCollection(async (c, { site, shown, name, collection }) => {
+      const trash = trashOf(collection);
+      if (trash === undefined) return c.notFound();
+      // Unlike opening it, the list also gives an entry whose text has a mistake in it.
+      const now = Temporal.Now.instant();
+      const entries = await collections.list(site, trash, (entry) => summaryOf(trash, entry, now));
+      const entry = entries.find((one) => one.name === c.req.param('entry'));
+      return entry === undefined ? c.notFound() : page(c, deletePage(shown, name, entry));
     }),
   );
 

@@ -131,14 +131,38 @@ function nothing({ filter, counts, collection }: ShownList): Html {
 }
 
 function trashActions(path: string, { name, version }: EntrySummary): Html {
-  const button = (action: string, label: string) =>
-    html`<form method="post" action="${path}/trash/${encodeURIComponent(name)}/${action}">
+  const address = `${path}/trash/${encodeURIComponent(name)}`;
+  return html`<div class="text-base-content flex gap-5">
+    <form method="post" action="${address}/restore">
       <input type="hidden" name="version" value="${version}" />
-      <button class="btn btn-xs btn-outline border-base-content" type="submit">${label}</button>
-    </form>`;
-  return html`<div class="flex gap-2">
-    ${button('restore', 'Restore')} ${button('delete', 'Delete')}
+      <button class="link text-small py-1" type="submit">Restore</button>
+    </form>
+    <a class="link text-small py-1" href="${address}/delete">Delete</a>
   </div>`;
+}
+
+/** Asks before an entry leaves the trash for good. */
+export function deletePage(
+  shown: ShownSite,
+  collection: string,
+  { name, title, version }: EntrySummary,
+): Html {
+  const path = collectionPath(shown.site.name, collection);
+  return siteLayout(
+    { shown, place: { collection }, title: 'Delete this entry?' },
+    html`${heading('Delete this entry?')}
+      <p class="mb-4 font-bold">${title}</p>
+      <p class="mb-6">You cannot undo this here. The repository keeps what was live.</p>
+      <form
+        class="flex gap-2"
+        method="post"
+        action="${path}/trash/${encodeURIComponent(name)}/delete"
+      >
+        <input type="hidden" name="version" value="${version}" />
+        <button class="btn btn-error" type="submit">Delete entry</button>
+        <a class="btn btn-ghost" href="${path}?view=trash">Cancel</a>
+      </form>`,
+  );
 }
 
 function pager(path: string, { filter, pages }: ShownList): Html | string {
@@ -161,12 +185,14 @@ function pager(path: string, { filter, pages }: ShownList): Html | string {
 export function unreadablePage(site: Site, problem: string): Html {
   return pageLayout(
     site.name,
-    html`<p class="mb-3"><a class="link" href="${sitePath(site.name)}">← ${site.name}</a></p>
+    html`<p class="mb-3">
+        <a class="link text-small" href="${sitePath(site.name)}">${site.name}</a>
+      </p>
       ${pageHeading(site.name)} ${notice(problem)}
       <p>
         See what the site says about its folders in the
-        <a class="link" href="${settingsPath(site.name)}/content">settings</a>, or look at its
-        <a class="link" href="${hostingPath(site.name)}">hosting</a>.
+        <a class="link link-primary" href="${settingsPath(site.name)}/content">settings</a>, or look
+        at its <a class="link link-primary" href="${hostingPath(site.name)}">hosting</a>.
       </p>`,
   );
 }
@@ -175,7 +201,9 @@ export function unreadablePage(site: Site, problem: string): Html {
 export function publishingPage(site: Site): Html {
   return pageLayout(
     site.name,
-    html`<p class="mb-3"><a class="link" href="${sitePath(site.name)}">← ${site.name}</a></p>
+    html`<p class="mb-3">
+        <a class="link text-small" href="${sitePath(site.name)}">${site.name}</a>
+      </p>
       ${pageHeading(site.name)} ${waiting('Putting the site live…')}`,
     { isWaiting: true },
   );

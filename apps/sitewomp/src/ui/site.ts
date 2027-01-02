@@ -82,7 +82,9 @@ function failedBuild({ at, log }: BuildFailure, isLive: boolean): Html {
   return notice(
     html`<p class="font-semibold">The build failed on ${moment(new Date(at))}.</p>
       ${isLive ? html`<p>Visitors still see what was live before.</p>` : ''}
-      <pre class="text-small bg-base-200 mt-3 max-h-96 overflow-auto p-3 whitespace-pre-wrap">
+      <pre
+        class="text-small bg-base-200 text-base-content mt-3 max-h-96 overflow-auto p-3 whitespace-pre-wrap"
+      >
 ${log}</pre>`,
   );
 }
@@ -97,7 +99,7 @@ function connecting({ site, publicKey }: SitePageProps): Html {
 ${publicKey}</pre>
       </li>
       <li>
-        <a class="link" href="https://github.com/${repository}/settings/keys/new"
+        <a class="link link-primary" href="https://github.com/${repository}/settings/keys/new"
           >Add it to ${repository} on GitHub</a
         >, with <b>Allow write access</b> ticked. SiteWomp pushes your changes with it.
       </li>
@@ -112,9 +114,9 @@ function starting(site: Site): Html {
       SiteWomp can reach the repository. It is empty, so there is nothing to publish yet.
     </p>
     <p class="mb-6">
-      Start with <a class="link" href="${MDWEB.repository}">${MDWEB.name}</a>, a finished blog with
-      pages, posts and a wiki. You can change all of it. Or push files of your own, and then get
-      them.
+      Start with <a class="link link-primary" href="${MDWEB.repository}">${MDWEB.name}</a>, a
+      finished blog with pages, posts and a wiki. You can change all of it. Or push files of your
+      own, and then get them.
     </p>
     <div class="flex flex-wrap gap-3">
       ${button(site, 'start', `Start with ${MDWEB.name}`, 'btn-primary')}
@@ -124,7 +126,7 @@ function starting(site: Site): Html {
 
 function overview(props: SitePageProps): Html {
   const { site, address, releases } = props;
-  return html`${site.liveRelease && html`<p class="mb-2"><a class="link" href="${address}">${address}</a></p>`}
+  return html`${site.liveRelease && html`<p class="mb-2"><a class="link link-primary" href="${address}">${address}</a></p>`}
     <p class="text-small mb-6 text-(--muted)">
       ${site.tookMs === undefined ? 'It is not live yet.' : `The last save took ${seconds(site.tookMs)} to go live.`}
     </p>
@@ -161,7 +163,7 @@ function releaseList(site: Site, releases: ReleaseId[]): Html {
 function rollBack({ name }: Site, release: ReleaseId): Html {
   return html`<form method="post" action="/sites/${name}/rollback">
     <input type="hidden" name="release" value="${release}" />
-    <button class="btn btn-sm btn-outline border-base-content" type="submit">
+    <button class="link text-small py-1" type="submit">
       Go back<span class="sr-only"> to ${moment(publishedAt(release))}</span>
     </button>
   </form>`;

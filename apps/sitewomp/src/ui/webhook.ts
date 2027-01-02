@@ -45,7 +45,7 @@ function existing(site: Site, { address, secret, heardAt }: ShownWebhook): Html 
       },
       html`<ol class="list-decimal space-y-4 pl-6">
         <li>
-          <a class="link" href="https://github.com/${repository}/settings/hooks/new"
+          <a class="link link-primary" href="https://github.com/${repository}/settings/hooks/new"
             >Open the new webhook of ${repository}</a
           >. GitHub can ask for your password.
         </li>

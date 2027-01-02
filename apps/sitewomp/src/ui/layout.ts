@@ -41,7 +41,7 @@ export function adminLayout(page: AdminPage, body: Html): Html {
   }`;
   const menuButton = html`<label
     for="site-menu"
-    class="btn btn-square btn-ghost btn-sm lg:hidden"
+    class="btn btn-square btn-ghost btn-sm -ml-2 sm:ml-0 lg:hidden"
     aria-label="Open the menu of the site"
     >${icon('menu')}</label
   >`;
@@ -134,7 +134,7 @@ function layout({ title, head, account, start }: LayoutParts, body: Html): Html 
           class="border-base-content flex flex-wrap items-center gap-x-2 border-b-2 px-4 py-2"
         >
           ${start ?? ''}
-          <a href="/" class="p-2">
+          <a href="/" class="-ml-2 p-2 sm:ml-0">
             <img class="logo-light h-8 w-auto" src="/horizontal.svg" alt="SiteWomp" />
             <img class="logo-dark h-8 w-auto" src="/horizontal-reverse.svg" alt="SiteWomp" />
           </a>

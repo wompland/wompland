@@ -92,7 +92,7 @@ export function siteSettingsPage(
       'site',
       html`<p class="max-w-prose">
         These are the settings of an 11ty-mdweb site. If this is one, name its file under
-        <a class="link" href="${path}/content">Content and build</a>, such as
+        <a class="link link-primary" href="${path}/content">Content and build</a>, such as
         <code class="font-mono">content/_data/site.json</code>.
       </p>`,
     );
@@ -129,7 +129,7 @@ function settingInput(setting: Setting, value: unknown): Html {
   const { path, type, label, hint, options = [], isOnByItself = false } = setting;
   const name = `set-${path}`;
   const note =
-    hint === undefined ? '' : html`<span class="text-small text-(--muted)">${hint}</span>`;
+    hint === undefined ? '' : html`<span class="text-label text-(--muted)">${hint}</span>`;
   if (!isEditable(setting, value)) {
     return html`<div class="flex flex-col gap-1">
       <span class="caps-label">${label}</span>
@@ -216,7 +216,7 @@ function rowList(label: string, rows: Html[], rowStyle = 'items-center'): Html {
         (row) =>
           html`<li class="flex flex-wrap gap-2 ${rowStyle}" data-row>
             ${row}
-            <button class="btn btn-ghost btn-sm" type="button" data-remove-row hidden>
+            <button class="link text-small py-1 ml-auto" type="button" data-remove-row hidden>
               Remove
             </button>
           </li>`,
@@ -271,7 +271,7 @@ function collectionTable(path: string, { collections }: SiteConfig): Html {
   const rows = Object.entries(collections).map(
     ([name, collection]) =>
       html`<li class="border-base-300 flex flex-wrap items-center gap-x-4 border-b-2 py-3">
-        <a class="link font-bold" href="${path}/collections/${name}"
+        <a class="link link-primary font-bold" href="${path}/collections/${name}"
           >${collectionLabel(name, collection)}</a
         >
         <span class="text-small text-(--muted)"
@@ -303,7 +303,7 @@ function configForm(path: string, config: SiteConfig, version: string): Html {
     html`<label class="flex flex-col gap-1">
       <span class="caps-label">${label}</span>
       <input class="input w-full font-mono" name="${name}" value="${value}" spellcheck="false" />
-      <span class="text-small text-(--muted)">${hint}</span>
+      <span class="text-label text-(--muted)">${hint}</span>
     </label>`;
   const { build, output, editor, media, settings = '' } = config;
   return html`<form method="post" action="${path}" class="max-w-3xl" data-guarded>
@@ -317,7 +317,7 @@ function configForm(path: string, config: SiteConfig, version: string): Html {
             ['visual', 'Visual, as readers see it'],
             ['markdown', 'Markdown, as it is written'],
           ])}
-          <span class="text-small text-(--muted)"
+          <span class="text-label text-(--muted)"
             >You can switch while you write. Both save Markdown.</span
           >
         </label>
@@ -376,7 +376,7 @@ export function collectionSettingsPage(
   return settingsLayout(
     props,
     'content',
-    html`<p class="mb-3"><a class="link" href="${path}">← Content and build</a></p>
+    html`<p class="mb-3"><a class="link text-small" href="${path}">Content and build</a></p>
       <h2 class="text-h2 mb-6 font-bold tracking-tight">
         ${saved === undefined ? 'New collection' : typed.label || labelOf(saved)}
       </h2>
@@ -409,7 +409,7 @@ export function collectionSettingsPage(
           <label class="flex flex-col gap-1">
             <span class="caps-label">Name</span>
             <input class="input w-full" name="label" value="${typed.label}" placeholder="Recipes" />
-            <span class="text-small text-(--muted)">In the menu at the side.</span>
+            <span class="text-label text-(--muted)">In the menu at the side.</span>
           </label>
           <label class="flex flex-col gap-1">
             <span class="caps-label">Folder</span>
@@ -421,7 +421,7 @@ export function collectionSettingsPage(
               spellcheck="false"
               required
             />
-            <span class="text-small text-(--muted)">SiteWomp makes it with the first entry.</span>
+            <span class="text-label text-(--muted)">SiteWomp makes it with the first entry.</span>
           </label>
         </div>
         <div class="mb-8">

@@ -102,7 +102,7 @@ export function entryRow(entry: EntrySummary, path: string, timeZone: string, en
   return html`<li class="border-base-300 flex items-start gap-4 border-b-2 py-3">
     ${kind && html`<span class="mt-1 text-(--muted)">${icon(kind.id)}</span>`}
     <div class="min-w-0 flex-1">
-      <a class="block font-semibold underline-offset-4 hover:underline" href="${path}">${title}</a>
+      <a class="link link-primary font-bold" href="${path}">${title}</a>
       ${details.length === 0 ? '' : html`<p class="text-small text-(--muted)">${details.join(' · ')}</p>`}
       ${problem && html`<p class="text-small text-error">${problem}</p>`}
     </div>

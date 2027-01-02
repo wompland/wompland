@@ -1,7 +1,7 @@
 import { html } from 'hono/html';
 
 import type { Site } from '../site.ts';
-import { pageHeading } from './heading.ts';
+import { heading } from './admin.ts';
 import { pageLayout, type Html } from './layout.ts';
 import { seconds } from './moments.ts';
 import { waiting } from './waiting.ts';
@@ -15,21 +15,20 @@ export interface ShownSite {
 
 export function sitesPage(sites: ShownSite[]): Html {
   const isWaiting = sites.some(({ isBusy }) => isBusy);
-  const list = html`<ul class="border-base-content mb-8 border-t-2">
+  const list = html`<ul class="border-base-content border-t-2">
     ${sites.map(siteRow)}
   </ul>`;
   return pageLayout(
     'Your sites',
-    html`${pageHeading('Your sites')}
-      ${sites.length === 0 ? html`<p class="mb-8">You have no sites yet.</p>` : list}
-      <a class="btn btn-primary" href="/new">Add a site</a>`,
+    html`${heading('Your sites', html`<a class="btn btn-primary" href="/new">Add a site</a>`)}
+    ${sites.length === 0 ? html`<p>You have no sites yet.</p>` : list}`,
     { isWaiting },
   );
 }
 
 function siteRow({ site, address, isBusy }: ShownSite): Html {
   return html`<li class="border-base-content border-b-2 py-4">
-    <a class="link text-h3 font-bold" href="/sites/${site.name}">${site.name}</a>
+    <a class="link link-primary text-h3 font-bold" href="/sites/${site.name}">${site.name}</a>
     <div class="text-small mt-1 text-(--muted)">
       ${isBusy ? waiting('Working…') : stateOf(site)}
     </div>
