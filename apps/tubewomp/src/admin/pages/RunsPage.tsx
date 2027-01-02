@@ -69,7 +69,7 @@ export function RunsPage({ pipeId }: { pipeId: string }) {
 
 function RunTable({ runs }: { runs: Run[] }) {
   return (
-    <table className="table stacked-on-phone border-2 border-base-content">
+    <table className="table stacked-on-phone border-2 border-base-content [&_td]:align-top">
       <thead>
         <tr className="caps-label">
           <th>Started</th>
@@ -81,7 +81,7 @@ function RunTable({ runs }: { runs: Run[] }) {
       </thead>
       <tbody>
         {runs.map((run) => (
-          <tr key={run.id} className="align-top">
+          <tr key={run.id}>
             <td className="text-small" data-label="Started">
               {formatTime(run.startedAt)}
             </td>
@@ -95,25 +95,34 @@ function RunTable({ runs }: { runs: Run[] }) {
               {duration(run.startedAt, run.finishedAt)}
             </td>
             <td className="text-small" data-label="Blocks">
-              {run.error && <p className="text-error">{run.error}</p>}
-              <ul>
-                {Object.entries(run.blocks).map(([blockId, result]) => (
-                  <li key={blockId} className="flex items-center gap-2">
-                    <code className="font-mono">{blockId}</code>{' '}
-                    <StatusBadge status={result.status} />
-                    {result.status === 'failed' && (
-                      <span className="text-error">{result.error}</span>
-                    )}
-                    {'warnings' in result && result.warnings && (
-                      <span className="text-warning">{result.warnings.length} items dropped</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              {run.error && <p className="mb-2 text-error wrap-anywhere">{run.error}</p>}
+              <BlockResults blocks={run.blocks} />
             </td>
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** Each block's name and status in two columns, with what went wrong on a line of its own. */
+function BlockResults({ blocks }: { blocks: Run['blocks'] }) {
+  return (
+    <ul className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+      {Object.entries(blocks).map(([blockId, result]) => (
+        <li key={blockId} className="col-span-full grid grid-cols-subgrid items-start">
+          <code className="font-mono wrap-anywhere">{blockId}</code>
+          <span>
+            <StatusBadge status={result.status} />
+          </span>
+          {result.status === 'failed' && (
+            <p className="col-span-full text-error wrap-anywhere">{result.error}</p>
+          )}
+          {'warnings' in result && result.warnings && (
+            <p className="col-span-full text-warning">{result.warnings.length} items dropped</p>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
