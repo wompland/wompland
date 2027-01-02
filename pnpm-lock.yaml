@@ -831,6 +831,25 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/pages:
+    dependencies:
+      '@wompland/oidc-client':
+        specifier: workspace:*
+        version: link:../oidc-client
+      hono:
+        specifier: ^5.0.1
+        version: 5.0.1
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/rsscloud:
     dependencies:
       '@wompland/telemetry':

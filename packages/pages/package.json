@@ -1,0 +1,25 @@
+{
+  "name": "@wompland/pages",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The page every womp renders its content into: head, header, app menu and security headers.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./app-menu": "./src/client/app-menu.ts",
+    "./pages.css": "./pages.css"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p . && tsc -p src/client"
+  },
+  "dependencies": {
+    "@wompland/oidc-client": "workspace:*",
+    "hono": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2"
+  }
+}

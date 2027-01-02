@@ -18,6 +18,7 @@
  * - `domain`      packages/domain
  * - `oidc-client` packages/oidc-client
  * - `outbound`    packages/outbound
+ * - `pages`       packages/pages
  * - `rsscloud`    packages/rsscloud
  * - `shutdown`    packages/shutdown
  * - `sqlite`      packages/sqlite
@@ -49,6 +50,7 @@ export default {
         'domain',
         'oidc-client',
         'outbound',
+        'pages',
         'rsscloud',
         'shutdown',
         'sqlite',
