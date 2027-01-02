@@ -27,7 +27,9 @@ export function toolsPage({ origin, takesAgents, problem }: ToolsProps): Html {
 }
 
 const section = (title: string, body: Html): Html =>
-  html`<section class="border-base-content flex flex-col items-start gap-4 border-t-2 pt-6">
+  html`<section
+    class="border-base-content flex flex-col items-start gap-4 border-t-2 pt-6 [&>p]:max-w-prose"
+  >
     <h2 class="text-h3 font-bold">${title}</h2>
     ${body}
   </section>`;

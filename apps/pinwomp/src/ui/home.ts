@@ -6,10 +6,10 @@ import { homeLayout, type Html } from './layout.ts';
 export function homePage(userAgent: string): Html {
   return homeLayout(
     { title: 'Keep the pages you want to find again' },
-    html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">
+    html`<h1 class="text-h2 text-balance md:text-h1 mb-4 font-bold tracking-tight">
         PinWomp keeps the pages you want to find again
       </h1>
-      <p class="mb-8">
+      <p class="mb-8 max-w-prose">
         Save a page from your browser with one click. Tag it, mark it to read later, and search for
         it when you need it. Your pins are only for you. You can bring yours from Pinboard, and take
         them with you again.
@@ -18,8 +18,10 @@ export function homePage(userAgent: string): Html {
         <a class="btn btn-primary" href="/auth/login?return_to=%2F">Sign in</a>
         <a class="link" href="https://wompland.com">wompland.com</a>
       </p>
-      <section class="border-base-content flex flex-col gap-4 border-2 p-6">
-        <h2 class="text-h3 font-bold">Seeing PinWomp in your logs?</h2>
+      <section
+        class="border-base-content text-small flex flex-col gap-3 border-t-2 pt-6 [&>p]:max-w-prose"
+      >
+        <h2 class="text-body font-bold">Seeing PinWomp in your logs?</h2>
         <p>
           Someone is saving a page of yours. PinWomp reads that page for its title and description.
           It does this when they save it, and does not poll.

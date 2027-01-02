@@ -28,7 +28,7 @@ describe('saving a pin', () => {
     assert.match(page, /With &lt;salt&gt;/);
     assert.match(page, /href="\/pins\?tag=sea\+side"/);
     assert.equal(page.match(/href="\/pins\?tag=food"/g)?.length, 1);
-    assert.match(page, /Mark as read/);
+    assert.match(page, /aria-label="Mark as read: Fish &amp; chips"/);
   });
 
   it('refuses what is no pin, and keeps what was typed', async () => {
@@ -166,6 +166,12 @@ describe('the list', () => {
     assert.deepEqual(await ada.titles('/pins?untagged=1'), ['c', 'A']);
     assert.deepEqual(await ada.titles('/pins?show=unread'), ['c']);
     assert.deepEqual(await ada.titles('/pins?sort=nonsense&page=-1'), ['c', 'A', 'b']);
+  });
+
+  it('offers to sort only when it shows pins', async () => {
+    await ada.save('a');
+    assert.match(await ada.read('/pins'), /Sort and view/);
+    assert.doesNotMatch(await ada.read('/pins?search=nothing'), /Sort and view/);
   });
 
   it('has pages of 25, and shows the last one for a page past it', async () => {

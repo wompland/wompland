@@ -63,10 +63,10 @@ function navigation(current: Section | undefined): Html {
   );
   const shelf = current === 'private' ? 'private' : 'pins';
   return html`<nav
-    class="order-last flex basis-full flex-wrap items-center gap-x-6 gap-y-2 sm:order-none sm:basis-auto"
+    class="order-last flex basis-full flex-wrap items-center gap-x-3 gap-y-2 sm:order-none sm:gap-x-6 sm:basis-auto"
     aria-label="PinWomp"
   >
-    <ul class="text-small flex flex-wrap gap-x-6">
+    <ul class="text-small flex flex-wrap gap-x-3 sm:gap-x-6">
       ${links}
     </ul>
     <a class="btn btn-sm btn-primary text-small" href="/${shelf}/new">Add pin</a>
@@ -132,7 +132,7 @@ function layout({ title, head }: LayoutProps, account: Html, body: Html): Html {
         <header
           class="border-base-content flex flex-wrap items-center gap-x-8 border-b-2 px-4 py-2"
         >
-          <a href="/" class="p-2">
+          <a href="/" class="-ml-2 p-2 sm:ml-0">
             <img class="logo-light h-8 w-auto" src="/horizontal.svg" alt="PinWomp" />
             <img class="logo-dark h-8 w-auto" src="/horizontal-reverse.svg" alt="PinWomp" />
           </a>
