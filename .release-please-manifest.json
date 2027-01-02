@@ -5,7 +5,7 @@
   "apps/opmlwomp": "1.9.2",
   "apps/readerwomp": "1.5.2",
   "apps/sitewomp": "1.12.1",
-  "apps/pinwomp": "1.0.0",
+  "apps/pinwomp": "1.1.0",
   "packages/client-address": "1.0.0",
   "packages/domain": "1.10.0",
   "packages/oidc-client": "0.15.0",
