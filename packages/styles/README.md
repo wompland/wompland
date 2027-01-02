@@ -16,7 +16,7 @@ Pages use daisyUI's class names, and the styles here change how those look:
 
 - `input`, `select`, `textarea` and `file-input` have a `base-content` border, and an `error` one with
   `aria-invalid="true"`. Their text is large enough that a phone does not zoom in on the focus.
-- An unchecked `checkbox`, `radio` and `toggle` has the same dark border.
+- `checkbox` and `radio` have the same dark border.
 - `btn` and `badge` have no text below 13px.
 - `alert` is a box with a thick left edge in the color of `alert-warning`, `alert-error`,
   `alert-success` or `alert-info`. Wrap its content in one element.

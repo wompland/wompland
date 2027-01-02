@@ -49,9 +49,9 @@
   :where(.input, .select, .textarea, .file-input) {
     --input-color: var(--color-base-content);
   }
-  /* A checked one shows its own color. */
-  :where(.checkbox, .radio, .toggle):where(:not(:checked)) {
-    --input-color: var(--color-base-content);
+  /* Their `--input-color` also fills a checked one, so only the border changes. */
+  :where(.checkbox, .radio) {
+    border-color: var(--input-color, var(--color-base-content));
   }
   :where(.input, .select, .textarea, .file-input):where([aria-invalid='true']) {
     --input-color: var(--color-error);
