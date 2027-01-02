@@ -168,6 +168,14 @@ describe('the list', () => {
     assert.deepEqual(await ada.titles('/pins?sort=nonsense&page=-1'), ['c', 'A', 'b']);
   });
 
+  it('marks the pins to read', async () => {
+    await ada.save('a', { readLater: 'on' });
+    await ada.save('b');
+    const page = await ada.read('/pins');
+    assert.match(page, /To read:<\/span>\s*<a[^>]*>a</);
+    assert.equal(page.match(/To read:/g)?.length, 1);
+  });
+
   it('offers to sort only when it shows pins', async () => {
     await ada.save('a');
     assert.match(await ada.read('/pins'), /Sort and view/);

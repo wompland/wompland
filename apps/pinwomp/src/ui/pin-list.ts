@@ -201,12 +201,10 @@ function pinItem(pin: Pin, shelf: Shelf, query: PinQuery, changed: Changed): Htm
   return html`<li
     class="border-base-content flex flex-col gap-1 border-b-2 ${isExpanded ? 'py-4' : 'text-small py-2'}"
   >
-    <div class="flex items-start justify-between gap-4">
-      <h2 class="font-bold">
-        <a class="link link-primary" href="${pin.url}" rel="noreferrer">${pin.title}</a>
-      </h2>
-      ${pin.readLater ? html`<span class="badge border-base-content shrink-0 ${isExpanded ? 'mt-1' : ''}">To read</span>` : ''}
-    </div>
+    <h2 class="${pin.readLater ? 'font-bold' : ''}">
+      ${pin.readLater ? html`<span aria-hidden="true">•</span> <span class="sr-only">To read:</span>` : ''}
+      <a class="link link-primary" href="${pin.url}" rel="noreferrer">${pin.title}</a>
+    </h2>
     ${isExpanded ? html`<p class="text-label truncate text-(--muted)">${pin.url}</p>` : ''}
     ${
       isExpanded && pin.description !== ''
