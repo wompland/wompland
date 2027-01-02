@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.17.0](https://github.com/wompland/wompland/compare/tubewomp-v1.16.0...tubewomp-v1.17.0) (2027-01-02)
+
+
+### Features
+
+* **styles:** share one set of styles between all womps ([#288](https://github.com/wompland/wompland/issues/288)) ([1d8c40a](https://github.com/wompland/wompland/commit/1d8c40a769d9767e56a7eb65a6f8250c44e90c60))
+* **tubewomp:** give the pages the look of the other womps ([#290](https://github.com/wompland/wompland/issues/290)) ([d210d0f](https://github.com/wompland/wompland/commit/d210d0f042b3cdc04ddb13fb08c8fc60552c7d4e))
+
 ## [1.16.0](https://github.com/wompland/wompland/compare/tubewomp-v1.15.1...tubewomp-v1.16.0) (2026-12-30)
 
 

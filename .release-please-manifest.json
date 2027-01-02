@@ -1,11 +1,11 @@
 {
-  "apps/authwomp": "1.19.0",
-  "apps/tubewomp": "1.16.0",
-  "apps/riverwomp": "1.15.2",
-  "apps/opmlwomp": "1.9.2",
-  "apps/readerwomp": "1.5.2",
-  "apps/sitewomp": "1.12.1",
-  "apps/pinwomp": "1.1.0",
+  "apps/authwomp": "1.20.0",
+  "apps/tubewomp": "1.17.0",
+  "apps/riverwomp": "1.16.0",
+  "apps/opmlwomp": "1.10.0",
+  "apps/readerwomp": "1.6.0",
+  "apps/sitewomp": "1.13.0",
+  "apps/pinwomp": "1.2.0",
   "packages/client-address": "1.0.0",
   "packages/domain": "1.10.0",
   "packages/oidc-client": "0.15.0",
@@ -13,7 +13,7 @@
   "packages/rsscloud": "1.0.0",
   "packages/shutdown": "1.0.0",
   "packages/sqlite": "1.0.0",
-  "packages/styles": "0.0.0",
+  "packages/styles": "1.0.0",
   "packages/telemetry": "0.3.2",
   "sites/branding": "0.6.0"
 }

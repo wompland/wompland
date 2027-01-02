@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.0](https://github.com/wompland/wompland/compare/readerwomp-v1.5.2...readerwomp-v1.6.0) (2027-01-02)
+
+
+### Features
+
+* **readerwomp:** use the links and notices of the other womps ([#294](https://github.com/wompland/wompland/issues/294)) ([017f7c5](https://github.com/wompland/wompland/commit/017f7c5d6e0e8230f93b272c50413b135fe1a4b6))
+* **styles:** share one set of styles between all womps ([#288](https://github.com/wompland/wompland/issues/288)) ([1d8c40a](https://github.com/wompland/wompland/commit/1d8c40a769d9767e56a7eb65a6f8250c44e90c60))
+
 ## [1.5.2](https://github.com/wompland/wompland/compare/readerwomp-v1.5.1...readerwomp-v1.5.2) (2026-12-30)
 
 

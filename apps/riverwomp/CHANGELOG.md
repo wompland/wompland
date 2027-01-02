@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.16.0](https://github.com/wompland/wompland/compare/riverwomp-v1.15.2...riverwomp-v1.16.0) (2027-01-02)
+
+
+### Features
+
+* **riverwomp:** show row actions as links and give titles one size ([#292](https://github.com/wompland/wompland/issues/292)) ([b865f44](https://github.com/wompland/wompland/commit/b865f4488554173d3cf560a7bbd6d404a06049be))
+* **styles:** share one set of styles between all womps ([#288](https://github.com/wompland/wompland/issues/288)) ([1d8c40a](https://github.com/wompland/wompland/commit/1d8c40a769d9767e56a7eb65a6f8250c44e90c60))
+
 ## [1.15.2](https://github.com/wompland/wompland/compare/riverwomp-v1.15.1...riverwomp-v1.15.2) (2026-12-30)
 
 

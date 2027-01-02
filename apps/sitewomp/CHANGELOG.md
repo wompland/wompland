@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.13.0](https://github.com/wompland/wompland/compare/sitewomp-v1.12.1...sitewomp-v1.13.0) (2027-01-02)
+
+
+### Features
+
+* **sitewomp:** use the links, notices and titles of the other womps ([#295](https://github.com/wompland/wompland/issues/295)) ([0fd5a92](https://github.com/wompland/wompland/commit/0fd5a92721b0d28f43b12eab770264384a00f12a))
+* **styles:** share one set of styles between all womps ([#288](https://github.com/wompland/wompland/issues/288)) ([1d8c40a](https://github.com/wompland/wompland/commit/1d8c40a769d9767e56a7eb65a6f8250c44e90c60))
+
 ## [1.12.1](https://github.com/wompland/wompland/compare/sitewomp-v1.12.0...sitewomp-v1.12.1) (2026-12-30)
 
 
