@@ -54,6 +54,8 @@ In practice:
 - `@wompland/shutdown`: stops a womp when Docker asks, without cutting off its requests.
 - `@wompland/sqlite`: a thin query layer over `node:sqlite` that runs a womp's
   migrations.
+- `@wompland/styles`: the look that every womp shares. A womp's style sheet imports it, and pages use
+  daisyUI's class names. Change how a component looks here, never in one womp.
 - `@wompland/telemetry`: starts OpenTelemetry for a womp and traces its Hono
   requests.
 

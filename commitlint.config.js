@@ -21,6 +21,7 @@
  * - `rsscloud`    packages/rsscloud
  * - `shutdown`    packages/shutdown
  * - `sqlite`      packages/sqlite
+ * - `styles`      packages/styles
  * - `telemetry`   packages/telemetry
  * - `branding`    sites/branding
  * - `deps`        dependency updates
@@ -51,6 +52,7 @@ export default {
         'rsscloud',
         'shutdown',
         'sqlite',
+        'styles',
         'telemetry',
         'branding',
         'deps',

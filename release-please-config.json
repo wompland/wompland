@@ -63,6 +63,10 @@
       "component": "sqlite",
       "changelog-path": "CHANGELOG.md"
     },
+    "packages/styles": {
+      "component": "styles",
+      "changelog-path": "CHANGELOG.md"
+    },
     "packages/telemetry": {
       "component": "telemetry",
       "changelog-path": "CHANGELOG.md"

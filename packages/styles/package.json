@@ -1,0 +1,16 @@
+{
+  "name": "@wompland/styles",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The look that every womp shares: fonts, type scale and daisyUI's components in the WompLand style.",
+  "exports": {
+    "./womp.css": "./womp.css"
+  },
+  "dependencies": {
+    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "daisyui": "^5.8.3",
+    "tailwindcss": "^4.3.5"
+  }
+}

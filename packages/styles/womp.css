@@ -1,0 +1,119 @@
+@import 'tailwindcss';
+@plugin "daisyui" {
+  themes: false;
+}
+@import '@fontsource/archivo/400.css';
+@import '@fontsource/archivo/600.css';
+@import '@fontsource/archivo/700.css';
+@import '@fontsource/archivo/800.css';
+@import '@fontsource/jetbrains-mono/400.css';
+
+@theme {
+  --font-sans: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.3;
+  --text-small: 0.9375rem;
+  --text-small--line-height: 1.5;
+  --text-body: 1.125rem;
+  --text-body--line-height: 1.6;
+  --text-h3: 1.375rem;
+  --text-h3--line-height: 1.1;
+  --text-h2: 1.75rem;
+  --text-h2--line-height: 1.1;
+  --text-h1: 2.5rem;
+  --text-h1--line-height: 1.1;
+  --text-display: 4rem;
+  --text-display--line-height: 0.98;
+}
+
+/* daisyUI's grain is a data: image, which the pages' Content Security Policy refuses. The theme uses none. */
+:root {
+  --fx-noise: none;
+}
+
+@layer base {
+  :is(h1, h2, h3) {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
+/*
+ * daisyUI puts its components in layers inside `utilities`, so these rules win over
+ * them. `:where` adds no specificity, so a utility on the element wins over these.
+ */
+@layer utilities {
+  :where(.input, .select, .textarea, .file-input) {
+    --input-color: var(--color-base-content);
+  }
+  :where(.input, .select, .textarea, .file-input):where([aria-invalid='true']) {
+    --input-color: var(--color-error);
+  }
+
+  /* Below 16px, phones zoom in on a field that gets the focus. */
+  :where(.input, .select, .textarea) {
+    font-size: var(--text-body);
+  }
+  @media (width >= 48rem) {
+    :where(.input-sm, .select-sm, .textarea-sm) {
+      font-size: var(--text-small);
+    }
+  }
+  :where(.file-input) {
+    font-size: var(--text-small);
+  }
+  :where(.input, .textarea)::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  :where(.btn) {
+    --fontsize: var(--text-small);
+  }
+  :where(.btn-xs) {
+    --fontsize: var(--text-label);
+  }
+  /* The button of a form that is on its way says so. daisyUI makes its text too faint to read. */
+  :where(.btn[aria-disabled='true']) {
+    color: var(--muted);
+  }
+  :where(.badge) {
+    font-size: var(--text-small);
+  }
+  :where(.badge-sm, .badge-xs) {
+    font-size: var(--text-label);
+  }
+
+  /* daisyUI sets these borders outside its layers, which takes a class to win over. */
+  .alert {
+    border-color: var(--alert-color, var(--color-base-content));
+    border-inline-start-width: 8px;
+  }
+  :where(.alert) {
+    background: var(--color-base-100);
+    color: var(--color-base-content);
+    font-size: var(--text-small);
+  }
+}
+
+.logo-dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  .logo-light {
+    display: none;
+  }
+  .logo-dark {
+    display: inline;
+  }
+}
+
+.caps-label {
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
