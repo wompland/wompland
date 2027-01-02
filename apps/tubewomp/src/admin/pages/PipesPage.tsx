@@ -39,7 +39,7 @@ export function PipesPage() {
           list.length === 0 ? (
             <p className="text-[var(--muted)]">No pipes yet. Make one with New pipe.</p>
           ) : (
-            <PipeTable pipes={list} onDelete={pipes.reload} />
+            <PipeTable pipes={list} />
           )
         }
       </PageState>
@@ -47,12 +47,7 @@ export function PipesPage() {
   );
 }
 
-function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: () => void }) {
-  async function deletePipe(pipe: PipeWithLastRun) {
-    if (!window.confirm(`Delete "${pipe.name}" and its runs?`)) return;
-    await api.deletePipe(pipe.id);
-    onDelete();
-  }
+function PipeTable({ pipes }: { pipes: PipeWithLastRun[] }) {
   return (
     <table className="table stacked-on-phone border-2 border-base-content">
       <thead>
@@ -104,13 +99,12 @@ function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: ()
                 >
                   Runs
                 </a>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline btn-error"
-                  onClick={() => void deletePipe(pipe)}
+                <a
+                  className="link py-1 text-small"
+                  href={href({ page: 'delete', pipeId: pipe.id })}
                 >
                   Delete
-                </button>
+                </a>
               </div>
             </td>
           </tr>

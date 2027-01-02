@@ -4,7 +4,7 @@ import { AppMenu } from './AppMenu.tsx';
 import type { Route } from '../router.ts';
 
 const SECTIONS = [
-  { label: 'Pipes', route: { page: 'pipes' }, pages: ['pipes', 'editor', 'runs'] },
+  { label: 'Pipes', route: { page: 'pipes' }, pages: ['pipes', 'editor', 'runs', 'delete'] },
   { label: 'Transformers', route: { page: 'transformers' }, pages: ['transformers'] },
 ] as const;
 
