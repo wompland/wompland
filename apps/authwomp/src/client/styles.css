@@ -1,3 +1,4 @@
 @import '@wompland/styles/womp.css';
+@import '@wompland/pages/pages.css';
 @import './daisyui-theme.css';
 @source '../ui';

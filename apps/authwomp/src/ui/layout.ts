@@ -1,16 +1,11 @@
+import { pageShell, type Html } from '@wompland/pages';
 import { html } from 'hono/html';
 import manifest from '../../package.json' with { type: 'json' };
 import type { User } from '../core/account.ts';
 
-export type Html = ReturnType<typeof html>;
+export type { Html } from '@wompland/pages';
 
-/**
- * A file vite builds into /assets, under a URL that changes with each release, so
- * browsers fetch the new one instead of keeping the copy from before a deploy.
- */
-function assetUrl(file: string): string {
-  return `/assets/${file}?v=${manifest.version}`;
-}
+const { page, script: scriptTag } = pageShell({ name: 'AuthWomp', version: manifest.version });
 
 /** The parts of AuthWomp that the header leads to. */
 export type Section = 'account' | 'admin';
@@ -26,39 +21,19 @@ export interface LayoutProps {
 }
 
 export function layout({ title, user, section, script }: LayoutProps, body: Html): Html {
-  return html`<!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>${title} · AuthWomp</title>
-        <link rel="icon" href="/favicon.ico" sizes="32x32" />
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        <link rel="manifest" href="/site.webmanifest" />
-        <link rel="stylesheet" href="${assetUrl('styles.css')}" />
-        ${user === undefined ? '' : scriptTag('app-menu')}
-        ${script === undefined ? '' : scriptTag(script)}
-      </head>
-      <body class="bg-base-100 text-body text-base-content min-h-screen">
-        <header
-          class="border-base-content flex flex-wrap items-center gap-x-8 border-b-2 px-4 py-2"
-        >
-          <a href="${user === undefined ? '/login' : '/account'}" class="-ml-2 p-2 sm:ml-0">
-            <img class="logo-light h-8 w-auto" src="/horizontal.svg" alt="AuthWomp" />
-            <img class="logo-dark h-8 w-auto" src="/horizontal-reverse.svg" alt="AuthWomp" />
-          </a>
-          ${user === undefined ? '' : html`${navigation(user, section)}${appMenu(user)}`}
-        </header>
-        <main class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 wrap-anywhere md:p-6">
-          ${body}
-        </main>
-      </body>
-    </html>`;
+  return page(
+    {
+      title,
+      head: html`${user === undefined ? '' : scriptTag('app-menu.js')}
+      ${script === undefined ? '' : scriptTag(`${script}.js`)}`,
+      header: user === undefined ? undefined : html`${navigation(user, section)}${appMenu(user)}`,
+      home: user === undefined ? '/login' : '/account',
+    },
+    html`<main class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 wrap-anywhere md:p-6">
+      ${body}
+    </main>`,
+  );
 }
-
-const scriptTag = (name: string): Html =>
-  html`<script type="module" src="${assetUrl(`${name}.js`)}"></script>`;
 
 function navigation(user: User, current: Section | undefined): Html {
   const link = (section: Section, name: string) =>
