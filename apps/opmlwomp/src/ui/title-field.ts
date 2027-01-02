@@ -1,7 +1,7 @@
+import { formField, type FormFieldProps } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import { MAX_TITLE_LENGTH } from '../subscription.ts';
-import { formField, type FormFieldProps } from './form-field.ts';
 import type { Html } from './layout.ts';
 
 /** A title as the person typed it, and what is wrong with it. */

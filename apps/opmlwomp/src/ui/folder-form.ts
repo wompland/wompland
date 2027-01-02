@@ -1,3 +1,4 @@
+import { pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { List, ListedFolder } from '../db/lists.ts';
@@ -29,7 +30,7 @@ export function editFolderPage(
 ): Html {
   return pageLayout(
     { title: 'Edit folder' },
-    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Edit folder</h1>
+    html`${pageHeading('Edit folder')}
       <form
         class="flex flex-col gap-5"
         method="post"

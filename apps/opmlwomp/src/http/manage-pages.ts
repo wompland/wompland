@@ -1,4 +1,5 @@
 import { log } from '@wompland/telemetry';
+import { pageCsp, setPageHeaders } from '@wompland/pages';
 import type { Context } from 'hono';
 
 import type { List, ListContents } from '../db/lists.ts';
@@ -11,7 +12,6 @@ import type { ShownListUse } from '../ui/list-uses.ts';
 import { ListProblems } from '../ui/problems.ts';
 import type { AppDeps } from './app.ts';
 import { serverOrigin } from './origin.ts';
-import { pageCsp, setPageHeaders } from './page-headers.ts';
 
 /** Answers with the pages where a person manages their lists. */
 export class ManagePages {
