@@ -10,6 +10,14 @@ export interface TagCount {
   pins: number;
 }
 
+/** A change of tags that can be made. */
+export interface TagMerge {
+  sources: string[];
+  target: string;
+  /** How many pins it changes. */
+  pins: number;
+}
+
 /** The tags on people's pins. They are there as long as a pin has them. */
 export class TagRepository {
   private readonly db: Database;
@@ -42,6 +50,20 @@ export class TagRepository {
    * that no pin has yet makes this a new name for the sources.
    */
   merge(scope: PinScope, sources: string[], target: string): void {
+    const merge = this.planMerge(scope, sources, target);
+    this.db.transaction(() => {
+      const { sql, params } = tagged(scope, merge.sources);
+      this.db.run(
+        `INSERT OR IGNORE INTO pin_tags (pin_id, tag) SELECT pin_id, ? FROM pin_tags WHERE ${sql}`,
+        merge.target,
+        ...params,
+      );
+      this.db.run(`DELETE FROM pin_tags WHERE ${sql}`, ...params);
+    });
+  }
+
+  /** What `merge` would do. Throws a `TagProblem` when it cannot be done. */
+  planMerge(scope: PinScope, sources: string[], target: string): TagMerge {
     const from = cleanTags(sources);
     const [into, ...others] = cleanTags([target]);
     if (from.length === 0) throw new TagProblem('sources', 'Name at least one tag to merge.');
@@ -58,15 +80,7 @@ export class TagRepository {
       throw new TagProblem('target', `The tag “${into}” cannot be merged into itself.`);
     }
     this.requireTags(scope, from);
-    this.db.transaction(() => {
-      const { sql, params } = tagged(scope, from);
-      this.db.run(
-        `INSERT OR IGNORE INTO pin_tags (pin_id, tag) SELECT pin_id, ? FROM pin_tags WHERE ${sql}`,
-        into,
-        ...params,
-      );
-      this.db.run(`DELETE FROM pin_tags WHERE ${sql}`, ...params);
-    });
+    return { sources: from, target: into, pins: this.countPinsWith(scope, from) };
   }
 
   /** Takes a tag off every pin in scope. */
@@ -75,6 +89,15 @@ export class TagRepository {
     this.requireTags(scope, tags);
     const { sql, params } = tagged(scope, tags);
     this.db.run(`DELETE FROM pin_tags WHERE ${sql}`, ...params);
+  }
+
+  private countPinsWith(scope: PinScope, tags: string[]): number {
+    const { sql, params } = tagged(scope, tags);
+    const row = this.db.get(
+      `SELECT count(DISTINCT pin_id) AS n FROM pin_tags WHERE ${sql}`,
+      ...params,
+    );
+    return Number(row?.n);
   }
 
   private requireTags(scope: PinScope, tags: string[]): void {

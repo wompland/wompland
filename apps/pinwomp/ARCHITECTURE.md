@@ -11,6 +11,9 @@ packages that the other womps use.
 go through it. A person has at most one pin of an address. Only http and https addresses are
 taken, because the list links to them and a `javascript:` address would run there.
 
+Deleting a pin and merging tags cannot be undone, so each first has a page that says what will
+change. After a change, a short-lived cookie has the next list say what was done (`src/http/notice.ts`).
+
 A tag is a name on pins, in lower case. It has no row of its own, so a tag that no pin has
 does not exist, and nothing has to clean up. Renaming a tag is merging it into a new one.
 

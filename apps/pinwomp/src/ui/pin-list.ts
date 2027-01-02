@@ -23,6 +23,8 @@ export interface PinListProps {
   found: PinPage;
   /** Tags that the search could have meant. */
   matchingTags: string[];
+  /** What the person just did. */
+  notice: string | undefined;
 }
 
 /** The address of the same list but for `change`, from its first page on. */
@@ -38,11 +40,11 @@ const SORT_NAMES: Record<Sort, string> = {
 };
 const VIEW_NAMES: Record<View, string> = { expanded: 'Expanded', compact: 'Compact' };
 
-export function pinListPage({ shelf, query, found, matchingTags }: PinListProps): Html {
+export function pinListPage({ shelf, query, found, matchingTags, notice }: PinListProps): Html {
   const changed: Changed = (change) =>
     `/${shelf}${pinQueryString({ ...query, page: 1, ...change })}`;
   return pageLayout(
-    { title: HEADINGS[shelf], section: shelf },
+    { title: HEADINGS[shelf], section: shelf, notice },
     html`<div class="mb-6 flex flex-wrap items-baseline justify-between gap-4">
         <h1 class="text-h2 md:text-h1 font-bold tracking-tight">${HEADINGS[shelf]}</h1>
         <p class="text-small text-(--muted)">${countPins(found.total)}</p>

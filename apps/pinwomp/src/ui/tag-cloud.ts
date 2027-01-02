@@ -11,11 +11,13 @@ export interface TagCloudProps {
   /** How many pins have no tag. */
   untagged: number;
   unreadOnly: boolean;
+  /** What the person just did. */
+  notice: string | undefined;
 }
 
 const SIZES = ['text-small', 'text-body', 'text-h3', 'text-h2'];
 
-export function tagCloudPage({ counts, untagged, unreadOnly }: TagCloudProps): Html {
+export function tagCloudPage({ counts, untagged, unreadOnly, notice }: TagCloudProps): Html {
   const pinsWith = (filter: Partial<PinQuery>) =>
     `/pins${pinQueryString({
       show: unreadOnly ? 'unread' : 'all',
@@ -26,7 +28,7 @@ export function tagCloudPage({ counts, untagged, unreadOnly }: TagCloudProps): H
     })}`;
   const sizeOf = sizes(counts);
   return pageLayout(
-    { title: 'Tags', section: 'tags' },
+    { title: 'Tags', section: 'tags', notice },
     html`<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-h2 md:text-h1 font-bold tracking-tight">Tags</h1>
         <a class="btn btn-sm btn-outline text-small border-base-content" href="/tags/merge"
