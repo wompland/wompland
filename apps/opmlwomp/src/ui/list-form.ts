@@ -44,7 +44,7 @@ function listForm(
       error: errors.title,
       control: (attributes) =>
         html`<input
-          class="input aria-invalid:border-error w-full"
+          class="input w-full"
           value="${values.title}"
           maxlength="${LIST_FIELD_LIMITS.title}"
           autocomplete="off"
@@ -59,7 +59,7 @@ function listForm(
       error: errors.slug,
       control: (attributes) =>
         html`<input
-          class="input aria-invalid:border-error w-full font-mono"
+          class="input w-full font-mono"
           value="${values.slug}"
           maxlength="${LIST_FIELD_LIMITS.slug}"
           autocapitalize="none"

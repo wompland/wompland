@@ -35,21 +35,21 @@ export function attentionNote(feeds: ListedFeed[], includes: ListedInclude[]): H
     ...feeds.map((feed) => ({ anchor: feedAnchor(feed), title: feed.title })),
     ...includes.map((include) => ({ anchor: includeAnchor(include), title: include.title })),
   ];
-  return html`<section
-    class="border-error bg-base-200 mb-6 border-2 px-4 py-3"
-    aria-labelledby="attention"
-  >
-    <h2 class="font-bold" id="attention">
-      ${attentionCount(feeds.length, includes.length)} ${broken === 1 ? 'needs' : 'need'} attention
-    </h2>
-    <ul class="text-small mt-1 flex flex-wrap gap-x-4 gap-y-1">
-      ${links.map(
-        ({ anchor, title }) =>
-          html`<li class="min-w-0">
-            <a class="link wrap-anywhere" href="#${anchor}">${title}</a>
-          </li>`,
-      )}
-    </ul>
+  return html`<section class="alert alert-error mb-6" aria-labelledby="attention">
+    <div>
+      <h2 class="font-bold" id="attention">
+        ${attentionCount(feeds.length, includes.length)} ${broken === 1 ? 'needs' : 'need'}
+        attention
+      </h2>
+      <ul class="text-small mt-1 flex flex-wrap gap-x-4 gap-y-1">
+        ${links.map(
+          ({ anchor, title }) =>
+            html`<li class="min-w-0">
+              <a class="link wrap-anywhere" href="#${anchor}">${title}</a>
+            </li>`,
+        )}
+      </ul>
+    </div>
   </section>`;
 }
 
@@ -73,15 +73,11 @@ export function problemLines(problems: Problem[], listed: ReadonlySet<Url>): Htm
 }
 
 function brokenLine(text: string): Html {
-  return html`<p
-    class="border-error text-error text-small mt-1 border-l-4 pl-2 font-semibold wrap-anywhere"
-  >
-    ${text}
-  </p>`;
+  return html`<p class="text-error text-small mt-1 font-semibold wrap-anywhere">${text}</p>`;
 }
 
 function movedLine(movedTo: Url, alreadyListed: boolean): Html {
-  return html`<p class="border-warning text-small mt-1 border-l-4 pl-2 wrap-anywhere">
+  return html`<p class="text-warning text-small mt-1 wrap-anywhere">
     <span class="font-semibold">Moved to</span>
     <a class="link font-mono text-label" href="${movedTo}">${movedTo}</a>${
       alreadyListed ? ', which this list already has. You can remove this one.' : ''
@@ -100,7 +96,7 @@ export function updateAddressForm(
   if (move === undefined || listed.has(move.movedTo)) return html``;
   return html`<form method="post" action="${path}/address">
     <input type="hidden" name="address" value="${move.movedTo}" />
-    <button class="btn btn-sm btn-primary" type="submit" aria-label="Update address: ${title}">
+    <button class="link text-small py-1" type="submit" aria-label="Update address: ${title}">
       Update address
     </button>
   </form>`;

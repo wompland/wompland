@@ -21,7 +21,7 @@ export function titleField({ value, ...field }: TitleFieldProps): Html {
     name: 'title',
     control: (attributes) =>
       html`<input
-        class="input aria-invalid:border-error w-full"
+        class="input w-full"
         value="${value}"
         maxlength="${MAX_TITLE_LENGTH}"
         autocomplete="off"

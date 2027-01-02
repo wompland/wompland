@@ -523,7 +523,7 @@ describe('broken feeds', () => {
       since: null,
     });
     const { text } = await ann.get(path);
-    assert.match(text, /1 feed and 1 included list\s+need attention/);
+    assert.match(text, /1 feed and 1 included list\s+need\s+attention/);
     assert.match(rowOf(text, 'b &amp; co'), /Page not found, failing for 6 days/);
     assert.match(rowOf(text, 'V &amp; co'), /Removed for good by its site/);
     assert.equal(rowOf(text, 'a &amp; co'), '');

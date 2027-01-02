@@ -76,7 +76,9 @@ export function listPage(shown: ShownList, state: ListPageState): Html {
           <a class="btn btn-sm btn-outline border-base-content" href="/lists/${list.id}/edit"
             >Edit</a
           >
-          <a class="btn btn-sm btn-outline btn-error" href="/lists/${list.id}/delete">Delete</a>
+          <a class="btn btn-sm btn-outline border-base-content" href="/lists/${list.id}/delete"
+            >Delete</a
+          >
         </div>
       </div>
       ${publishedAddress(address)} ${listUses(shown.uses)} ${visibilitySection(shown)}
@@ -118,9 +120,7 @@ function publishedAddress(address: string): Html {
 
 function outcomeNotice(outcome: AddOutcome | undefined): Html {
   if (outcome === undefined) return html``;
-  return html`<p class="border-base-content bg-base-200 mb-6 border-2 px-4 py-3" role="status">
-    ${outcomeMessage(outcome)}
-  </p>`;
+  return html`<div class="alert mb-6" role="status"><div>${outcomeMessage(outcome)}</div></div>`;
 }
 
 function outcomeMessage({ added, filed, included, changed }: AddOutcome): string {
@@ -155,7 +155,7 @@ function addForm(
       control: (attributes) =>
         html`<div class="flex flex-wrap gap-2">
           <input
-            class="input aria-invalid:border-error min-w-0 flex-1 basis-64 font-mono"
+            class="input min-w-0 flex-1 basis-64 font-mono"
             type="text"
             inputmode="url"
             value="${typed}"
@@ -240,17 +240,11 @@ function folderSection(list: List, folder: ListedFolder, row: (feed: ListedFeed)
         <h3 class="text-h3 font-bold" id="folder-${id}">${title}</h3>
         <p class="text-small text-(--muted)">${countFeeds(subscriptions.length)}</p>
       </div>
-      <div class="flex gap-2">
-        <a
-          class="btn btn-sm btn-outline border-base-content"
-          href="${path}/edit"
-          aria-label="Edit folder: ${title}"
+      <div class="ml-auto flex gap-x-5">
+        <a class="link text-small py-1" href="${path}/edit" aria-label="Edit folder: ${title}"
           >Edit</a
         >
-        <a
-          class="btn btn-sm btn-outline btn-error"
-          href="${path}/delete"
-          aria-label="Delete folder: ${title}"
+        <a class="link text-small py-1" href="${path}/delete" aria-label="Delete folder: ${title}"
           >Delete</a
         >
       </div>
@@ -317,7 +311,7 @@ interface Entry {
   title: string;
   siteUrl?: string | undefined;
   address: string;
-  /** What the edit button says. */
+  /** What the edit link says. */
   edit: string;
   /** What is wrong with it. */
   notes: Html[];
@@ -331,28 +325,19 @@ function entry({ anchor, path, title, siteUrl, address, edit, notes, fix }: Entr
     id="${anchor}"
   >
     <div class="min-w-0 flex-1 basis-64">
-      <p class="font-semibold">
-        ${siteUrl === undefined ? title : html`<a class="link" href="${siteUrl}">${title}</a>`}
+      <p class="font-bold">
+        ${siteUrl === undefined ? title : html`<a class="link link-primary" href="${siteUrl}">${title}</a>`}
       </p>
       <p class="text-label font-mono">
-        <a class="text-(--muted) hover:underline" href="${address}">${address}</a>
+        <a class="link" href="${address}">${address}</a>
       </p>
       ${notes}
     </div>
-    <div class="flex flex-wrap gap-2">
+    <div class="ml-auto flex flex-wrap gap-x-5">
       ${fix}
-      <a
-        class="btn btn-sm btn-outline border-base-content"
-        href="${path}/edit"
-        aria-label="${edit}: ${title}"
-        >${edit}</a
-      >
+      <a class="link text-small py-1" href="${path}/edit" aria-label="${edit}: ${title}">${edit}</a>
       <form method="post" action="${path}/remove">
-        <button
-          class="btn btn-sm btn-outline btn-error"
-          type="submit"
-          aria-label="Remove: ${title}"
-        >
+        <button class="link text-small py-1" type="submit" aria-label="Remove: ${title}">
           Remove
         </button>
       </form>

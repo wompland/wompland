@@ -57,12 +57,13 @@ function wompRow(list: List, { name, url }: SharingWomp, isReader: boolean): Htm
         >${isReader ? 'can read this list' : 'cannot read this list'}</span
       >
     </p>
-    <form method="post" action="/lists/${list.id}/${isReader ? 'stop-sharing' : 'share'}">
+    <form
+      class="ml-auto"
+      method="post"
+      action="/lists/${list.id}/${isReader ? 'stop-sharing' : 'share'}"
+    >
       <input type="hidden" name="womp" value="${url}" />
-      <button
-        class="btn btn-sm btn-outline ${isReader ? 'btn-error' : 'border-base-content'}"
-        type="submit"
-      >
+      <button class="link text-small py-1" type="submit">
         ${isReader ? `Stop ${name}` : `Let ${name} read it`}
       </button>
     </form>
@@ -87,11 +88,13 @@ export function makePrivatePage({ list, address, readers }: VisibilityChange): H
         you${names === '' ? '' : ` and ${names}, which you let read it`}. Feed readers that follow
         it there get no more changes.
       </p>
-      <p class="border-warning mb-4 border-l-4 pl-3">
-        <strong>Copies may already exist elsewhere.</strong> Feed readers, search engines and people
-        who read the list can keep what they have, and a river made from it can go on showing its
-        feeds. OpmlWomp cannot take those back.
-      </p>
+      <div class="alert alert-warning mb-4" role="status">
+        <div>
+          <strong>Copies may already exist elsewhere.</strong> Feed readers, search engines and
+          people who read the list can keep what they have, and a river made from it can go on
+          showing its feeds. OpmlWomp cannot take those back.
+        </div>
+      </div>
       <p class="mb-6">
         A public list of yours that includes this one goes on showing its title and address.
       </p>`,
@@ -117,7 +120,7 @@ function confirmPage(
 ): Html {
   return pageLayout(
     { title: submit },
-    html`<h1 class="text-h2 mb-4 font-bold tracking-tight">${title}</h1>
+    html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">${title}</h1>
       ${explanation}
       <form class="flex gap-2" method="post" action="/lists/${id}/${target}">
         <button class="btn btn-primary" type="submit">${submit}</button>
