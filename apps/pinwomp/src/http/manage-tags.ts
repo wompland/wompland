@@ -34,7 +34,7 @@ export function manageTagRoutes({ store: { pins, tags } }: AppDeps): Hono<Manage
       tags.merge({ owner: c.var.owner }, splitTags(form.sources), form.target);
     } catch (error) {
       if (!(error instanceof TagProblem)) throw error;
-      return c.html(mergePage(c, { ...form, problem: error.message }), 400);
+      return c.html(mergePage(c, { ...form, problem: error }), 400);
     }
     return c.redirect('/tags', 303);
   });

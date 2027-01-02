@@ -31,6 +31,11 @@ describe('the tag cloud', () => {
     assert.deepEqual(await cloud('/tags?show=unread'), { js: 1 });
     assert.match(await ada.read('/tags?show=unread'), /href="\/pins\?tag=js&amp;show=unread"/);
   });
+
+  it('says that no pin to read has a tag, when other pins have', async () => {
+    await ada.submit(`/pins/${await ada.idOf('two')}/read`);
+    assert.match(await ada.read('/tags?show=unread'), /None of your pins to read has a tag/);
+  });
 });
 
 describe('merging tags', () => {
@@ -56,11 +61,11 @@ describe('merging tags', () => {
 
   it('says what is wrong, and changes nothing', async () => {
     for (const [sources, target, problem] of [
-      ['', 'x', /at least one tag/],
-      ['js', ' ', /merge into/],
-      ['js', 'a,b', /no commas/],
-      ['js', 'JS', /into itself/],
-      ['js, nope', 'x', /No pin has the tag “nope”/],
+      ['', 'x', /id="sources-error">[^<]*at least one tag/],
+      ['js', ' ', /id="target-error">[^<]*merge into/],
+      ['js', 'a,b', /id="target-error">[^<]*no commas/],
+      ['js', 'JS', /id="target-error">[^<]*into itself/],
+      ['js, nope', 'x', /id="sources-error">[^<]*No pin has the tag “nope”/],
     ] as const) {
       const response = await ada.submit('/tags/merge', { sources, target });
       assert.equal(response.status, 400);

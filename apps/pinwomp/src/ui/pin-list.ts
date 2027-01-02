@@ -13,6 +13,7 @@ import {
   type View,
 } from '../pin-query.ts';
 import type { Pin, Shelf } from '../pin.ts';
+import { choiceButtons } from './choice-buttons.ts';
 import { countPins } from './counts.ts';
 import { pageLayout, type Html } from './layout.ts';
 
@@ -48,8 +49,15 @@ export function pinListPage({ shelf, query, found, matchingTags }: PinListProps)
       </div>
       ${searchForm(shelf, query)} ${activeFilters(query, changed)}
       ${matchingTagsRow(matchingTags, changed)}
-      <div class="text-small mb-6 flex flex-wrap gap-x-8 gap-y-2">
-        ${choices('Show', SHOWS, SHOW_NAMES, query.show, (show) => changed({ show }))}
+      <div class="text-small mb-6 flex flex-wrap items-center gap-x-8 gap-y-3">
+        ${choiceButtons(
+          'Show',
+          SHOWS.map((show) => ({
+            name: SHOW_NAMES[show],
+            address: changed({ show }),
+            isCurrent: show === query.show,
+          })),
+        )}
         ${choices('Sort', SORTS, SORT_NAMES, query.sort, (sort) => changed({ sort }))}
         ${choices('View', VIEWS, VIEW_NAMES, query.view, (view) => changed({ view }))}
       </div>
@@ -66,17 +74,17 @@ export function pinListPage({ shelf, query, found, matchingTags }: PinListProps)
 
 function searchForm(shelf: Shelf, query: PinQuery): Html {
   const kept = pinQueryParams({ ...query, search: undefined, page: 1 });
-  return html`<form class="mb-4 flex gap-2" method="get" action="/${shelf}" role="search">
-    ${kept.map(([name, value]) => html`<input type="hidden" name="${name}" value="${value}" />`)}
+  return html`<form class="join mb-4 flex" method="get" action="/${shelf}" role="search">
     <input
-      class="input min-w-0 flex-1"
+      class="input join-item border-base-content placeholder:text-(--muted) min-w-0 flex-1"
       type="search"
       name="search"
       aria-label="Search your pins"
       placeholder="Search"
       value="${query.search ?? ''}"
     />
-    <button class="btn btn-outline border-base-content" type="submit">Search</button>
+    <button class="btn btn-outline join-item border-base-content" type="submit">Search</button>
+    ${kept.map(([name, value]) => html`<input type="hidden" name="${name}" value="${value}" />`)}
   </form>`;
 }
 
@@ -92,9 +100,13 @@ function activeFilters({ search, tag, untagged }: PinQuery, changed: Changed): H
   return html`<ul class="text-small mb-4 flex flex-wrap gap-2">
     ${filters.map(
       ({ text, without }) =>
-        html`<li class="border-base-content bg-base-200 flex items-center gap-3 border-2 px-3 py-1">
-          <span>${text}</span>
-          <a class="link" href="${without}" aria-label="Remove ${text}">Remove</a>
+        html`<li>
+          <a
+            class="btn btn-sm text-small border-base-content bg-base-200 font-normal"
+            href="${without}"
+            aria-label="Remove ${text}"
+            >${text} <span aria-hidden="true">×</span></a
+          >
         </li>`,
     )}
   </ul>`;
@@ -122,7 +134,7 @@ function choices<Choice extends string>(
   addressOf: (choice: Choice) => string,
 ): Html {
   return html`<div class="flex gap-3">
-    <span class="font-semibold" id="choose-${label}">${label}</span>
+    <span class="text-(--muted)" id="choose-${label}">${label}</span>
     <ul class="flex gap-3" aria-labelledby="choose-${label}">
       ${all.map(
         (choice) =>
@@ -162,27 +174,34 @@ function pinItem(pin: Pin, shelf: Shelf, query: PinQuery, changed: Changed): Htm
   const back = pinQueryString(query);
   const isExpanded = query.view === 'expanded';
   return html`<li class="border-base-content flex flex-col gap-1 border-b-2 py-4">
-    <h2 class="font-bold">
-      <a class="link link-hover" href="${pin.url}" rel="noreferrer">${pin.title}</a>
-    </h2>
-    ${isExpanded ? html`<p class="text-label font-mono text-(--muted)">${pin.url}</p>` : ''}
+    <div class="flex items-start justify-between gap-4">
+      <h2 class="font-bold">
+        <a class="link link-hover" href="${pin.url}" rel="noreferrer">${pin.title}</a>
+      </h2>
+      ${pin.readLater ? html`<span class="badge border-base-content mt-1 shrink-0">To read</span>` : ''}
+    </div>
+    ${isExpanded ? html`<p class="text-label truncate text-(--muted)">${pin.url}</p>` : ''}
     ${
       isExpanded && pin.description !== ''
         ? html`<p class="text-small whitespace-pre-line">${pin.description}</p>`
         : ''
     }
-    <div class="text-small flex flex-wrap items-center gap-x-4 gap-y-1">
-      ${pin.tags.map((tag) => tagLink(tag, changed))}
-      <time class="text-(--muted)" datetime="${pin.createdAt}">${dateOf(pin)}</time>
-      <a class="link" href="${address}/edit${back}" aria-label="Edit ${pin.title}">Edit</a>
-      <a class="link" href="${address}/delete${back}" aria-label="Delete ${pin.title}">Delete</a>
-      ${
-        pin.readLater
-          ? html`<form method="post" action="${address}/read${back}">
-              <button class="link font-semibold" type="submit">Mark as read</button>
-            </form>`
-          : ''
-      }
+    <div class="text-small flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+      <div class="flex flex-wrap gap-x-4 gap-y-1">
+        <time class="text-(--muted)" datetime="${pin.createdAt}">${dateOf(pin)}</time>
+        ${pin.tags.map((tag) => tagLink(tag, changed))}
+      </div>
+      <div class="ml-auto flex gap-x-4">
+        ${
+          pin.readLater
+            ? html`<form method="post" action="${address}/read${back}">
+                <button class="link" type="submit">Mark as read</button>
+              </form>`
+            : ''
+        }
+        <a class="link" href="${address}/edit${back}" aria-label="Edit ${pin.title}">Edit</a>
+        <a class="link" href="${address}/delete${back}" aria-label="Delete ${pin.title}">Delete</a>
+      </div>
     </div>
   </li>`;
 }
@@ -195,7 +214,9 @@ function pagination({ page, pageCount }: PinPage, changed: Changed): Html {
   const step = (to: number, name: string) =>
     to < 1 || to > pageCount
       ? html`<span></span>`
-      : html`<a class="btn btn-sm btn-outline border-base-content" href="${changed({ page: to })}"
+      : html`<a
+          class="btn btn-sm btn-outline text-small border-base-content"
+          href="${changed({ page: to })}"
           >${name}</a
         >`;
   return html`<nav class="mt-6 flex items-center justify-between gap-4" aria-label="Pages">
