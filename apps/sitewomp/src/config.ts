@@ -1,5 +1,6 @@
 import { join, resolve } from 'node:path';
 import { loadOidcConfig, type OidcSettings } from '@wompland/oidc-client';
+import { originIn, portIn } from '@wompland/settings';
 
 export interface Config {
   port: number;
@@ -24,21 +25,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error('Set OIDC_ISSUER to the address of AuthWomp, and APP_URL to this one’s own.');
   }
   const dataDir = resolve(env.SITEWOMP_DATA || 'data');
-  const sitesUrl = originIn(env, 'SITES_URL');
+  const sitesUrl = requiredOrigin(env, 'SITES_URL');
   if (canSetCookiesFor(new URL(sitesUrl), new URL(signIn.appUrl))) {
     throw new Error(
       'SITES_URL must be another domain than APP_URL, away from where people sign in.',
     );
   }
   return {
-    port: port(env.PORT || '8794'),
+    port: portIn(env, 8794),
     host: env.HOST ?? '0.0.0.0',
     dataDir,
     workspaceDir: workspaceDir(env),
     dbPath: join(dataDir, 'sitewomp.db'),
     signIn,
     sitesUrl,
-    builderUrl: originIn(env, 'BUILDER_URL'),
+    builderUrl: requiredOrigin(env, 'BUILDER_URL'),
     allowPrivateNetworks: env.ALLOW_PRIVATE_NETWORKS === 'true',
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
   };
@@ -61,7 +62,7 @@ export interface BuilderConfig {
 
 export function loadBuilderConfig(env: NodeJS.ProcessEnv = process.env): BuilderConfig {
   return {
-    port: port(env.PORT || '8795'),
+    port: portIn(env, 8795),
     workspaceDir: workspaceDir(env),
     isAlone: env.BUILDER_ALONE === '1',
   };
@@ -69,18 +70,8 @@ export function loadBuilderConfig(env: NodeJS.ProcessEnv = process.env): Builder
 
 const workspaceDir = (env: NodeJS.ProcessEnv) => resolve(env.SITEWOMP_WORKSPACE || 'workspace');
 
-function port(text: string): number {
-  const value = Number(text);
-  if (!Number.isInteger(value) || value < 0 || value > 65_535) {
-    throw new Error(`PORT must be a port number, got "${text}"`);
-  }
-  return value;
-}
-
-function originIn(env: NodeJS.ProcessEnv, key: 'SITES_URL' | 'BUILDER_URL'): string {
-  const url = URL.parse(env[key] ?? '');
-  if (url === null || !/^https?:$/.test(url.protocol)) {
-    throw new Error(`${key} must be an http(s) URL, got "${env[key] ?? ''}"`);
-  }
-  return url.origin;
+function requiredOrigin(env: NodeJS.ProcessEnv, key: 'SITES_URL' | 'BUILDER_URL'): string {
+  const origin = originIn(env, key);
+  if (origin === undefined) throw new Error(`Set ${key} to an http(s) URL.`);
+  return origin;
 }
