@@ -9,32 +9,6 @@ import type {
   Url,
 } from '@wompland/domain';
 import { TokenRefusedError, type FetchWithToken, type Grant } from '@wompland/oidc-client';
-import { Hono } from 'hono';
-import type { OidcEnv } from '@wompland/oidc-client';
-
-import type { SignIn } from '../src/http/app.ts';
-
-/** Sign-in is tested in @wompland/oidc-client. Here the `x-person` header says who is asking, and a womp's
- * token is `Bearer <scope> for <account id>`. */
-export const headerSignIn: SignIn = {
-  routes: new Hono<OidcEnv>().get('/auth/login', (c) => c.text('Sign in')),
-  requireUser: async (c, next) => {
-    const sub = c.req.header('x-person');
-    if (!sub) return c.redirect('/auth/login');
-    c.set('user', { sub, confirmedAt: 0 });
-    await next();
-  },
-  requirePersonToken: (scope) => async (c, next) => {
-    const [token, sub] = (c.req.header('authorization') ?? '').split(' for ');
-    if (!token?.startsWith('Bearer ') || sub === undefined) return c.text('No', 401);
-    if (!token.split(' ').includes(scope)) return c.text('Not that', 403);
-    c.set('caller', { sub, clientId: 'opmlwomp' });
-    return next();
-  },
-  connectsWomps: true,
-  connectSilently: () => Promise.resolve(undefined),
-  signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
-};
 
 export interface StoredList {
   id: string;

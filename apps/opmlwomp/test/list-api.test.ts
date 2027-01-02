@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import type {
   OpmlListAddition,
   OpmlListContents,
@@ -17,7 +18,7 @@ import { DiscoveryError, type Discovery } from '../src/discover/discover.ts';
 import { createApp } from '../src/http/app.ts';
 import { readOpml } from '../src/opml/read-opml.ts';
 import { ownerId } from '../src/owner.ts';
-import { feed, headerSignIn, listAt } from './support.ts';
+import { feed, listAt } from './support.ts';
 
 const ORIGIN = 'http://localhost';
 const BOTH = 'opmlwomp.lists.read opmlwomp.lists.write';

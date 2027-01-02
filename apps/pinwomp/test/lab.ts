@@ -3,35 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { PersonScope } from '@wompland/domain';
-import type { OidcEnv } from '@wompland/oidc-client';
-import { Hono } from 'hono';
+import { headerSignIn } from '@wompland/oidc-client/testing';
 
 import { loadConfig } from '../src/config.ts';
 import { Store } from '../src/db/store.ts';
-import { createApp, type SignIn } from '../src/http/app.ts';
+import { createApp } from '../src/http/app.ts';
 import { UnreadablePageError, type ReadPageDetails } from '../src/page-details.ts';
 
 export const APP_URL = 'https://pin.example';
-
-/** Sign-in is tested in @wompland/oidc-client. Here the `x-person` header says who is asking. */
-const headerSignIn: SignIn = {
-  routes: new Hono<OidcEnv>().get('/auth/login', (c) => c.text('Sign in')),
-  requireUser: async (c, next) => {
-    const sub = c.req.header('x-person');
-    if (!sub) return c.redirect('/auth/login');
-    c.set('user', { sub, confirmedAt: 0 });
-    await next();
-  },
-  requireAgentToken: () => async (c, next) => {
-    const sub = c.req.header('x-person');
-    if (!sub) return c.text('Sign in', 401);
-    const scopes = (c.req.header('x-scopes') ?? '').split(' ') as PersonScope[];
-    c.set('caller', { sub, clientId: 'https://claude.example/client.json', scopes });
-    await next();
-  },
-  signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
-  connectsWomps: true,
-};
 
 /** PinWomp with a database of its own. */
 export class Lab {

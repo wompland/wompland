@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { MIGRATIONS } from '../src/db/schema.ts';
@@ -9,7 +10,6 @@ import { openStore, type Store } from '../src/db/store.ts';
 import { setup } from './support/http-app.ts';
 import { ada, draft } from './support/private-river.ts';
 import { RiverReader } from './support/river-reader.ts';
-import { headerSignIn } from './support/sign-in.ts';
 
 const LIST = 'https://lists.example/list.opml';
 const FEED = 'https://blog.example/feed.xml';

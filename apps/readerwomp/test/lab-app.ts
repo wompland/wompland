@@ -1,3 +1,4 @@
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import { AppAccess } from '../src/app-access.ts';
 import type { Store } from '../src/db/store.ts';
 import { FeedIcons } from '../src/feed-icons.ts';
@@ -9,7 +10,7 @@ import { Rivers } from '../src/rivers.ts';
 import type { Syncs } from '../src/syncs.ts';
 import type { Clock } from '../src/time.ts';
 import type { FakeRiverWomp } from './fake-river-womp.ts';
-import { headerSignIn, type FakeOpmlWomp } from './support.ts';
+import { type FakeOpmlWomp } from './support.ts';
 
 export const APP_URL = 'https://reader.example';
 export const RIVERWOMP_URL = 'https://river.example';

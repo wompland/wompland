@@ -1,3 +1,4 @@
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import type { NewRiver, RiverSummary } from '@wompland/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +7,6 @@ import { ownerId } from '../src/owner.ts';
 import { openConfig } from './support/config.ts';
 import { ago, setup } from './support/http-app.ts';
 import { draft, setPrivate } from './support/private-river.ts';
-import { headerSignIn } from './support/sign-in.ts';
 
 const LIST = 'https://lists.example/reading.opml';
 const READER = 'https://reader.example/auth/client.json';

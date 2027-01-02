@@ -1,3 +1,4 @@
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import { log } from '@wompland/telemetry';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +7,6 @@ import { createPush } from '../src/push/index.ts';
 import { openConfig } from './support/config.ts';
 import { q, setup } from './support/http-app.ts';
 import { CANARY, SECRET, seedPrivateRiver } from './support/private-river.ts';
-import { headerSignIn } from './support/sign-in.ts';
 
 /** Everything that is known to be private about Ada's river, and what stands for nothing. */
 interface Asked {

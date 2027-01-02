@@ -1,12 +1,13 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ownerId } from '../src/owner.ts';
 import { closeConnections } from './support/close-connections.ts';
 import { openConfig } from './support/config.ts';
 import { seed, setup } from './support/http-app.ts';
-import { browserOf, headerSignIn } from './support/sign-in.ts';
+import { browserOf } from './support/sign-in.ts';
 
 const BLOGROLL = {
   title: 'Blogs & <friends>',

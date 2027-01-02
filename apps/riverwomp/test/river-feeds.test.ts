@@ -1,3 +1,4 @@
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import { beforeEach, expect, it } from 'vitest';
 
 import { parseFeed } from '../src/parse/feed.ts';
@@ -8,7 +9,6 @@ import { openStore, type Store } from '../src/db/store.ts';
 import { ago, setup } from './support/http-app.ts';
 import { ada, bob, draft } from './support/private-river.ts';
 import { RiverReader } from './support/river-reader.ts';
-import { headerSignIn } from './support/sign-in.ts';
 
 const LIST = 'https://lists.example/list.opml';
 const INCLUDE = 'https://lists.example/friends.opml';

@@ -1,3 +1,4 @@
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Store } from '../src/db/store.ts';
@@ -5,7 +6,6 @@ import { LOCAL_OWNER, ownerId } from '../src/owner.ts';
 import type { RiverDraft } from '../src/river-draft.ts';
 import { openConfig } from './support/config.ts';
 import { LIST, OTHER, q, seed, setup } from './support/http-app.ts';
-import { headerSignIn } from './support/sign-in.ts';
 import manifest from '../package.json' with { type: 'json' };
 
 const FORWARDED = { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'river.example' };

@@ -8,8 +8,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { serve, type ServerType } from '@hono/node-server';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { PersonScope } from '@wompland/domain';
-import type { FetchWithToken, OidcEnv } from '@wompland/oidc-client';
-import { Hono } from 'hono';
+import type { FetchWithToken } from '@wompland/oidc-client';
+import { headerSignIn } from '@wompland/oidc-client/testing';
 
 import { builderApp } from '../src/builder/app.ts';
 import { buildSite } from '../src/builder/build-site.ts';
@@ -28,7 +28,7 @@ import { WebmentionInbox } from '../src/db/webmentions.ts';
 import { DeployKeys } from '../src/deploy-keys.ts';
 import { Folders } from '../src/folders.ts';
 import { SiteGit } from '../src/git.ts';
-import { createAdmin, type SignIn } from '../src/http/admin.ts';
+import { createAdmin } from '../src/http/admin.ts';
 import { byHost } from '../src/http/hosts.ts';
 import { webmentionEndpoint } from '../src/http/webmention-endpoint.ts';
 import { LiveSites } from '../src/live-sites.ts';
@@ -75,26 +75,6 @@ export const SITE_FILES = {
   }),
   'page.txt': 'one\ntwo\nthree\n',
   'extra/about/index.html': 'about',
-};
-
-/** Sign-in is tested in @wompland/oidc-client. Here the `x-person` header says who is asking. */
-const headerSignIn: SignIn = {
-  routes: new Hono<OidcEnv>().get('/auth/login', (c) => c.text('Sign in')),
-  requireUser: async (c, next) => {
-    const sub = c.req.header('x-person');
-    if (!sub) return c.redirect('/auth/login');
-    c.set('user', { sub, name: `${sub} Lovelace`, confirmedAt: 0 });
-    await next();
-  },
-  requireAgentToken: () => async (c, next) => {
-    const sub = c.req.header('x-person');
-    if (!sub) return c.text('Sign in', 401);
-    const scopes = (c.req.header('x-scopes') ?? '').split(' ') as PersonScope[];
-    c.set('caller', { sub, clientId: 'https://claude.example/client.json', scopes });
-    await next();
-  },
-  signedIn: (c) => Promise.resolve(Boolean(c.req.header('x-person'))),
-  connectsWomps: true,
 };
 
 export function git(folder: string, ...args: string[]): string {

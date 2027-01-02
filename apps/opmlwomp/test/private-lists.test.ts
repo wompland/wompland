@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, it } from 'node:test';
 
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import type {
   OpmlListContents,
   OpmlListRefusal,
@@ -17,7 +18,7 @@ import { loadConfig } from '../src/config.ts';
 import { Store } from '../src/db/store.ts';
 import { createApp } from '../src/http/app.ts';
 import { ownerId } from '../src/owner.ts';
-import { feed, headerSignIn } from './support.ts';
+import { feed } from './support.ts';
 
 const ORIGIN = 'http://localhost';
 const RIVER = 'https://river.example';
@@ -321,7 +322,7 @@ describe('private lists for other womps', () => {
   const call = async <T>(method: string, path: string, scope: string, body?: object) => {
     const response = await app.request(path, {
       method,
-      headers: { authorization: `Bearer ${scope} for 1` },
+      headers: { authorization: `Bearer ${scope} for 1 from riverwomp` },
       ...(body && { body: JSON.stringify(body) }),
     });
     return { status: response.status, body: (await response.json()) as T };

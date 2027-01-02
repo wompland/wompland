@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import type { SignIn } from '../src/http/app.ts';
 import { OpmlLists } from '../src/opml-lists.ts';
 import { CONNECTION_SCOPES } from '../src/permissions.ts';
 import { personId } from '../src/person.ts';
 import { AppLab } from './app-lab.ts';
-import { headerSignIn, listFeed } from './support.ts';
+import { listFeed } from './support.ts';
 
 let lab: AppLab;
 
