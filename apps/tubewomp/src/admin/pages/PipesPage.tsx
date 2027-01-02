@@ -26,9 +26,9 @@ export function PipesPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-5xl p-4 md:p-6">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-h1 font-bold tracking-tight">Pipes</h1>
+    <section className="mx-auto w-full max-w-3xl p-4 md:p-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-h2 font-bold tracking-tight md:text-h1">Pipes</h1>
         <button type="button" className="btn btn-primary" onClick={() => void createPipe()}>
           New pipe
         </button>
@@ -49,7 +49,7 @@ export function PipesPage() {
 
 function PipeTable({ pipes }: { pipes: PipeWithLastRun[] }) {
   return (
-    <table className="table stacked-on-phone border-2 border-base-content">
+    <table className="table stacked-on-phone border-2 border-base-content [&_td]:align-top">
       <thead>
         <tr className="caps-label">
           <th>Name</th>
@@ -63,7 +63,7 @@ function PipeTable({ pipes }: { pipes: PipeWithLastRun[] }) {
           <tr key={pipe.id}>
             <td>
               <a
-                className="link link-primary font-semibold"
+                className="link link-primary font-bold wrap-anywhere"
                 href={href({ page: 'editor', pipeId: pipe.id })}
               >
                 {pipe.name}
@@ -75,7 +75,7 @@ function PipeTable({ pipes }: { pipes: PipeWithLastRun[] }) {
                   ? [
                       <PublishedLink
                         key={block.id}
-                        className="link link-primary mr-2 font-mono max-lg:break-all"
+                        className="link mr-2 font-mono wrap-anywhere"
                         slug={block.slug}
                       />,
                     ]
@@ -84,7 +84,7 @@ function PipeTable({ pipes }: { pipes: PipeWithLastRun[] }) {
             </td>
             <td className="text-small" data-label="Last run">
               {pipe.lastRun ? (
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 md:flex-col md:items-start md:gap-1">
                   <StatusBadge status={pipe.lastRun.status} /> {formatTime(pipe.lastRun.startedAt)}
                 </span>
               ) : (
@@ -92,11 +92,8 @@ function PipeTable({ pipes }: { pipes: PipeWithLastRun[] }) {
               )}
             </td>
             <td>
-              <div className="flex gap-2 md:justify-end">
-                <a
-                  className="btn btn-sm btn-outline border-base-content"
-                  href={href({ page: 'runs', pipeId: pipe.id })}
-                >
+              <div className="flex justify-end gap-4 md:-my-1">
+                <a className="link py-1 text-small" href={href({ page: 'runs', pipeId: pipe.id })}>
                   Runs
                 </a>
                 <a

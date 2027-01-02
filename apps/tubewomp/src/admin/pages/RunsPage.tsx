@@ -25,12 +25,17 @@ export function RunsPage({ pipeId }: { pipeId: string }) {
   });
 
   return (
-    <section className="mx-auto w-full max-w-5xl p-4 md:p-6">
+    <section className="mx-auto w-full max-w-3xl p-4 md:p-6">
       <PageState load={page}>
         {({ pipe, runs }) => (
           <>
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-              <h1 className="text-h1 font-bold tracking-tight">Runs of {pipe.name}</h1>
+            <a className="link text-small" href={href({ page: 'pipes' })}>
+              Pipes
+            </a>
+            <div className="mt-2 mb-6 flex flex-wrap items-center justify-between gap-4">
+              <h1 className="text-h2 font-bold tracking-tight wrap-anywhere md:text-h1">
+                Runs of {pipe.name}
+              </h1>
               <div className="flex gap-2">
                 <a
                   className="btn btn-outline border-base-content"
