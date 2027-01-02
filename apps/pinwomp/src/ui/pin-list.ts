@@ -49,7 +49,7 @@ export function pinListPage({ shelf, query, found, matchingTags }: PinListProps)
       </div>
       ${searchForm(shelf, query)} ${activeFilters(query, changed)}
       ${matchingTagsRow(matchingTags, changed)}
-      <div class="text-small mb-6 flex flex-wrap items-center gap-x-8 gap-y-3">
+      <div class="text-small mb-6 flex flex-wrap items-center justify-between gap-3">
         ${choiceButtons(
           'Show',
           SHOWS.map((show) => ({
@@ -58,8 +58,7 @@ export function pinListPage({ shelf, query, found, matchingTags }: PinListProps)
             isCurrent: show === query.show,
           })),
         )}
-        ${choices('Sort', SORTS, SORT_NAMES, query.sort, (sort) => changed({ sort }))}
-        ${choices('View', VIEWS, VIEW_NAMES, query.view, (view) => changed({ view }))}
+        ${found.pins.length === 0 ? '' : sortAndViewMenu(query, changed)}
       </div>
       ${
         found.pins.length === 0
@@ -122,25 +121,49 @@ function matchingTagsRow(tags: string[], changed: Changed): Html {
 
 /** The pins with a tag, whatever was searched for. */
 const tagLink = (tag: string, changed: Changed): Html =>
-  html`<a class="link link-primary" href="${changed({ tag, search: undefined, untagged: false })}"
-    >${tag}</a
-  >`;
+  html`<a class="link" href="${changed({ tag, search: undefined, untagged: false })}">${tag}</a>`;
+
+/**
+ * A menu with the order of the list and how much of each pin it shows. The browser closes it on
+ * Escape or a click elsewhere.
+ */
+const sortAndViewMenu = ({ sort, view }: PinQuery, changed: Changed): Html =>
+  html`<button
+      type="button"
+      class="btn btn-sm btn-outline text-small border-base-content ml-auto font-normal [anchor-name:--sort-and-view]"
+      popovertarget="sort-and-view"
+    >
+      Sort and view
+      <svg viewBox="0 0 12 12" class="h-3 w-3 fill-none stroke-current stroke-2" aria-hidden="true">
+        <path d="M2 4l4 4 4-4" />
+      </svg>
+    </button>
+    <div
+      id="sort-and-view"
+      popover="auto"
+      class="dropdown dropdown-end border-base-content bg-base-100 text-base-content mt-1 border-2 p-4 [position-anchor:--sort-and-view]"
+    >
+      <div class="flex gap-10">
+        ${choices('Sort', SORTS, SORT_NAMES, sort, (to) => changed({ sort: to }))}
+        ${choices('View', VIEWS, VIEW_NAMES, view, (to) => changed({ view: to }))}
+      </div>
+    </div>`;
 
 function choices<Choice extends string>(
   label: string,
   all: readonly Choice[],
   names: Record<Choice, string>,
-  current: Choice | undefined,
+  current: Choice,
   addressOf: (choice: Choice) => string,
 ): Html {
-  return html`<div class="flex gap-3">
+  return html`<div>
     <span class="text-(--muted)" id="choose-${label}">${label}</span>
-    <ul class="flex gap-3" aria-labelledby="choose-${label}">
+    <ul class="mt-1" aria-labelledby="choose-${label}">
       ${all.map(
         (choice) =>
           html`<li>
             <a
-              class="link link-hover aria-[current]:font-bold aria-[current]:underline"
+              class="link link-hover block py-1 aria-[current]:font-bold aria-[current]:underline"
               href="${addressOf(choice)}"
               ${choice === current ? html`aria-current="true"` : ''}
               >${names[choice]}</a
@@ -173,12 +196,14 @@ function pinItem(pin: Pin, shelf: Shelf, query: PinQuery, changed: Changed): Htm
   const address = `/${shelf}/${pin.id}`;
   const back = pinQueryString(query);
   const isExpanded = query.view === 'expanded';
-  return html`<li class="border-base-content flex flex-col gap-1 border-b-2 py-4">
+  return html`<li
+    class="border-base-content flex flex-col gap-1 border-b-2 ${isExpanded ? 'py-4' : 'text-small py-2'}"
+  >
     <div class="flex items-start justify-between gap-4">
       <h2 class="font-bold">
-        <a class="link link-hover" href="${pin.url}" rel="noreferrer">${pin.title}</a>
+        <a class="link link-primary" href="${pin.url}" rel="noreferrer">${pin.title}</a>
       </h2>
-      ${pin.readLater ? html`<span class="badge border-base-content mt-1 shrink-0">To read</span>` : ''}
+      ${pin.readLater ? html`<span class="badge border-base-content shrink-0 ${isExpanded ? 'mt-1' : ''}">To read</span>` : ''}
     </div>
     ${isExpanded ? html`<p class="text-label truncate text-(--muted)">${pin.url}</p>` : ''}
     ${
@@ -186,21 +211,37 @@ function pinItem(pin: Pin, shelf: Shelf, query: PinQuery, changed: Changed): Htm
         ? html`<p class="text-small whitespace-pre-line">${pin.description}</p>`
         : ''
     }
-    <div class="text-small flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
-      <div class="flex flex-wrap gap-x-4 gap-y-1">
-        <time class="text-(--muted)" datetime="${pin.createdAt}">${dateOf(pin)}</time>
-        ${pin.tags.map((tag) => tagLink(tag, changed))}
-      </div>
-      <div class="ml-auto flex gap-x-4">
+    <div class="text-small flex flex-wrap items-start gap-x-4 gap-y-2 sm:flex-nowrap">
+      ${
+        pin.tags.length === 0
+          ? ''
+          : html`<div class="flex min-w-0 basis-full flex-wrap gap-x-4 gap-y-1 sm:basis-auto">
+              ${pin.tags.map((tag) => tagLink(tag, changed))}
+            </div>`
+      }
+      <time class="shrink-0 text-(--muted) sm:order-first" datetime="${pin.createdAt}"
+        >${dateOf(pin)}</time
+      >
+      <div class="ml-auto flex shrink-0 gap-x-5">
         ${
           pin.readLater
             ? html`<form method="post" action="${address}/read${back}">
-                <button class="link" type="submit">Mark as read</button>
+                <button
+                  class="link -my-2 py-2"
+                  type="submit"
+                  aria-label="Mark as read: ${pin.title}"
+                >
+                  Mark as read
+                </button>
               </form>`
             : ''
         }
-        <a class="link" href="${address}/edit${back}" aria-label="Edit ${pin.title}">Edit</a>
-        <a class="link" href="${address}/delete${back}" aria-label="Delete ${pin.title}">Delete</a>
+        <a class="link -my-2 py-2" href="${address}/edit${back}" aria-label="Edit ${pin.title}"
+          >Edit</a
+        >
+        <a class="link -my-2 py-2" href="${address}/delete${back}" aria-label="Delete ${pin.title}"
+          >Delete</a
+        >
       </div>
     </div>
   </li>`;

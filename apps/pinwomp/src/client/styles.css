@@ -46,6 +46,12 @@
   }
 }
 
+/* As large as the text around it. Below 16px, phones zoom in on a field that gets the focus. */
+.input,
+.textarea {
+  font-size: var(--text-body);
+}
+
 .caps-label {
   font-size: var(--text-label);
   font-weight: 600;
