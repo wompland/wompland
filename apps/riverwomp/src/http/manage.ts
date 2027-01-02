@@ -1,5 +1,6 @@
 import type { PublishedOpmlList } from '@wompland/domain';
 import { log } from '@wompland/telemetry';
+import { pageCsp } from '@wompland/pages';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
@@ -25,7 +26,7 @@ import {
 import type { Html } from '../ui/layout.ts';
 import { deleteRiverPage, messagePage, ownRiversPage, type OwnRiver } from '../ui/rivers.ts';
 import type { AppDeps } from './app.ts';
-import { pageCsp, setPageHeaders } from './csp.ts';
+import { setPageHeaders } from './csp.ts';
 import { makerName } from './maker-name.ts';
 import { serverOrigin } from './origin.ts';
 import { shownRiver } from './shown-river.ts';

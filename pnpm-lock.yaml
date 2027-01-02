@@ -494,6 +494,9 @@ importers:
       '@wompland/outbound':
         specifier: workspace:*
         version: link:../../packages/outbound
+      '@wompland/pages':
+        specifier: workspace:*
+        version: link:../../packages/pages
       '@wompland/shutdown':
         specifier: workspace:*
         version: link:../../packages/shutdown

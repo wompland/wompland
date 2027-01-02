@@ -1,3 +1,4 @@
+import { pageCsp, type Csp } from '@wompland/pages';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import { cors } from 'hono/cors';
@@ -17,7 +18,7 @@ import {
 } from '../ui/public.ts';
 import { feedListBody, riverBody, sendError, sendJson } from './api.ts';
 import type { AppDeps } from './app.ts';
-import { blogrollCsp, embedCsp, pageCsp, riverCsp, setPageHeaders } from './csp.ts';
+import { blogrollCsp, embedCsp, riverCsp, setPageHeaders } from './csp.ts';
 import { askedFolder, folderChoice, type FolderChoice } from './folder.ts';
 import { serverOrigin, type ServerOrigin } from './origin.ts';
 import { shownRiver } from './shown-river.ts';
@@ -50,7 +51,7 @@ interface PublicEnv {
 
 /** A page that shows one river through one of the embeds. */
 interface HostedPage {
-  csp: (origin: ServerOrigin, issuer: string | undefined) => string;
+  csp: (origin: ServerOrigin, issuer: string | undefined) => Csp;
   render: (hosted: HostedRiver) => Html;
 }
 

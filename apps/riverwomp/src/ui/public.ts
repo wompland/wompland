@@ -1,3 +1,4 @@
+import { pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { FolderChoice } from '../http/folder.ts';
@@ -15,7 +16,7 @@ export function personPage(name: string, rivers: ShownRiver[]): Html {
   const title = `Rivers by ${name}`;
   return pageLayout(
     { title },
-    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">${title}</h1>
+    html`${pageHeading(title)}
       <ul class="border-base-content divide-base-content divide-y-2 border-y-2">
         ${rivers.map(
           (river) =>
