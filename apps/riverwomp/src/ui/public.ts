@@ -15,7 +15,7 @@ export function personPage(name: string, rivers: ShownRiver[]): Html {
   const title = `Rivers by ${name}`;
   return pageLayout(
     { title },
-    html`<h1 class="text-h1 mb-6 font-bold tracking-tight">${title}</h1>
+    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">${title}</h1>
       <ul class="border-base-content divide-base-content divide-y-2 border-y-2">
         ${rivers.map(
           (river) =>
@@ -120,7 +120,7 @@ function privateEmbedPage(hosted: HostedRiver): Html {
 export function notFoundPage(): Html {
   return pageLayout(
     { title: 'Not found' },
-    html`<h1 class="text-h1 mb-4 font-bold tracking-tight">Not found</h1>
+    html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">Not found</h1>
       <p>There is no river here.</p>`,
   );
 }
@@ -129,7 +129,7 @@ export function notFoundPage(): Html {
 export function unknownFolderPage(river: ShownRiver, folder: string): Html {
   return pageLayout(
     { title: 'Folder not found' },
-    html`<h1 class="text-h1 mb-4 font-bold tracking-tight">Folder not found</h1>
+    html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">Folder not found</h1>
       <p>
         ${river.title} has no folder named “${folder}”.
         <a class="link link-primary" href="${river.path}">See the whole river</a>.
@@ -155,7 +155,7 @@ function hostedPage(
       <noscript>
         <p>
           This page needs JavaScript.
-          <a class="link" href="${river.opmlUrl}">The OPML list</a> has the same feeds.
+          <a class="link link-primary" href="${river.opmlUrl}">The OPML list</a> has the same feeds.
         </p>
       </noscript>`,
   );
