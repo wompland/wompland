@@ -1,6 +1,7 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { OidcClient, OidcEnv } from '@wompland/oidc-client';
 import { log, requestSpans } from '@wompland/telemetry';
+import { HOMEPAGE_CSP, setPageHeaders } from '@wompland/pages';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { etag } from 'hono/etag';
 import { HTTPException } from 'hono/http-exception';
@@ -13,7 +14,6 @@ import { homePage } from '../ui/home.ts';
 import type { ManageEnv } from './manage-request.ts';
 import { manageRoutes } from './manage.ts';
 import { answerAgent } from './mcp.ts';
-import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 
 /** The part of the sign-in client the app uses. */
 export type SignIn = Pick<

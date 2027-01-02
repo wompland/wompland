@@ -1,6 +1,6 @@
+import { formField } from '@wompland/pages';
 import { html } from 'hono/html';
 
-import { formField } from './form-field.ts';
 import type { Html } from './layout.ts';
 
 /** The id of the list of tags that a tag field suggests from. */

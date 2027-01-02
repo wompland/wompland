@@ -18,7 +18,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         styles: 'src/client/styles.css',
-        'app-menu': 'src/client/app-menu.ts',
+        'app-menu': '@wompland/pages/app-menu',
         'pin-form': 'src/client/pin-form.ts',
       },
       output: {

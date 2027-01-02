@@ -1,10 +1,10 @@
+import { formField } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { TagMerge } from '../db/tags.ts';
 import type { TagProblem } from '../errors.ts';
 import { PIN_LIMITS } from '../pin.ts';
 import { countPins } from './counts.ts';
-import { formField } from './form-field.ts';
 import { assetUrl, pageLayout, type Html } from './layout.ts';
 import { KNOWN_TAGS, knownTagsList, tagField } from './tag-field.ts';
 
