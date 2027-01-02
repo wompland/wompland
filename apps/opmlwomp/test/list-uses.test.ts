@@ -3,11 +3,11 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import { loadConfig } from '../src/config.ts';
 import { Store } from '../src/db/store.ts';
 import { DiscoveryError } from '../src/discover/discover.ts';
 import { createApp } from '../src/http/app.ts';
-import { headerSignIn } from './support.ts';
 
 /** Where the lists of these tests are published. */
 const ORIGIN = 'http://localhost';

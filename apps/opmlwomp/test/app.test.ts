@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, it } from 'node:test';
 
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import type { Url } from '@wompland/domain';
 
 import { loadConfig } from '../src/config.ts';
@@ -16,7 +17,7 @@ import { createApp } from '../src/http/app.ts';
 import { readOpml } from '../src/opml/read-opml.ts';
 import { ownerId } from '../src/owner.ts';
 import type { Problem } from '../src/problems.ts';
-import { feed, headerSignIn, listAt } from './support.ts';
+import { feed, listAt } from './support.ts';
 
 const ORIGIN = 'http://localhost';
 
