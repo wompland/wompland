@@ -1,3 +1,4 @@
+import { notice, pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import {
@@ -35,10 +36,8 @@ import { entryPath } from './collection.ts';
 import { disclosure } from './disclosure.ts';
 import { statusBadge, type EntryStatus } from './entry-summary.ts';
 import { fieldInput } from './field-input.ts';
-import { pageHeading } from './heading.ts';
 import { icon } from './icons.ts';
 import { pageLayout, type Html } from './layout.ts';
-import { notice } from './notice.ts';
 
 /** Why what the person typed was not saved. */
 export interface NotSaved {

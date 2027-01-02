@@ -1,3 +1,4 @@
+import { notice, pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import { POST_KINDS } from '../content/post-kinds.ts';
@@ -15,10 +16,8 @@ import {
   type ShownSite,
 } from './admin.ts';
 import { entryRow, type EntrySummary } from './entry-summary.ts';
-import { pageHeading } from './heading.ts';
 import { icon } from './icons.ts';
 import { pageLayout, type Html } from './layout.ts';
-import { notice } from './notice.ts';
 import { waiting } from './waiting.ts';
 
 export const entryPath = (site: SiteName, collection: string, entry: string) =>

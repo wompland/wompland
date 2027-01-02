@@ -1,47 +1,28 @@
+import * as pages from '@wompland/pages';
+import type { Csp } from '@wompland/pages';
 import type { Context } from 'hono';
 
-const BASE = [
-  "default-src 'none'",
-  "manifest-src 'self'",
-  "font-src 'self'",
-  "frame-ancestors 'none'",
-  "base-uri 'none'",
-  "require-trusted-types-for 'script'",
-];
-const NO_TRUSTED_TYPES = "trusted-types 'none'";
-
-/** The homepage runs no scripts and has no form. */
-export const HOMEPAGE_CSP = [
-  ...BASE,
-  "style-src 'self'",
-  NO_TRUSTED_TYPES,
-  "form-action 'none'",
-  "img-src 'self'",
-].join('; ');
+export const HOMEPAGE_CSP: Csp = { ...pages.HOMEPAGE_CSP, ...pages.NO_SCRIPTED_MARKUP };
 
 /**
- * What the other pages need: the app menu's script, which asks who is signed in and shows
- * each womp's logo from that womp; and the sign-out form, which goes on to AuthWomp at `issuer`.
- *
  * `nonce` is for a page with the editor. CodeMirror makes a style sheet of its own, and ProseMirror reads
  * what a person pastes in a document that runs nothing.
  */
-export function pageCsp(issuer: string, nonce?: string): string {
-  return [
-    ...BASE,
-    ...(nonce === undefined
-      ? ["style-src 'self'", NO_TRUSTED_TYPES]
-      : [`style-src 'self' 'nonce-${nonce}'`, 'trusted-types ProseMirrorClipboard']),
-    `form-action 'self' ${new URL(issuer).origin}`,
-    "script-src 'self'",
-    "connect-src 'self'",
-    "img-src 'self' https: blob:",
-  ].join('; ');
+export function pageCsp(issuer: string, nonce?: string): Csp {
+  return {
+    ...pages.pageCsp(issuer),
+    ...pages.NO_SCRIPTED_MARKUP,
+    'img-src': "'self' https: blob:",
+    ...(nonce === undefined ? {} : editorSources(nonce)),
+  };
 }
 
-export function setPageHeaders(c: Context, csp: string): void {
-  c.header('Content-Security-Policy', csp);
-  c.header('X-Content-Type-Options', 'nosniff');
+const editorSources = (nonce: string): Csp => ({
+  'style-src': `'self' 'nonce-${nonce}'`,
+  'trusted-types': 'ProseMirrorClipboard',
+});
+
+export function setPageHeaders(c: Context, csp: Csp): void {
+  pages.setPageHeaders(c, csp);
   c.header('Referrer-Policy', 'same-origin');
-  c.header('Cache-Control', 'private, no-cache');
 }

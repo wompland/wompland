@@ -1,3 +1,4 @@
+import { notice } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import { FIELD_TYPES, type FieldType } from '../content/fields.ts';
@@ -22,7 +23,6 @@ import {
 } from './admin.ts';
 import { disclosure } from './disclosure.ts';
 import type { Html } from './layout.ts';
-import { notice } from './notice.ts';
 
 const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   text: 'One line',
