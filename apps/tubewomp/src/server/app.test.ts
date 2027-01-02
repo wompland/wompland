@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import type { OidcEnv } from '@wompland/oidc-client';
 import { OidcClient } from '@wompland/oidc-client';
-import { Hono } from 'hono';
+import { headerSignIn } from '@wompland/oidc-client/testing';
 import { blogrollPipe, chain, publish, source, transform } from '../core/pipe-fixtures.ts';
 import type { PipeDraft } from '../core/pipe.ts';
 import type { Run } from '../core/run.ts';
 import { fixture, stubContext } from '../core/testing.ts';
-import type { SignIn } from './app.ts';
 import { createApp } from './app.ts';
 import { Runner } from './runner.ts';
 import { Store } from './store.ts';
@@ -262,26 +260,14 @@ describe('the TubeWomp server', () => {
   });
 });
 
-/** Sign-in is tested in @wompland/oidc-client. Here the `x-person` header says who is asking. */
-const headerSignIn: SignIn = {
-  routes: new Hono<OidcEnv>(),
-  requireUser: async (c, next) => {
-    const sub = c.req.header('x-person');
-    if (sub === undefined) return c.redirect('/auth/login');
-    c.set('user', { sub, confirmedAt: 0 });
-    await next();
-  },
-  signedIn: (c) => Promise.resolve(c.req.header('x-person') !== undefined),
-  appUrl: 'https://tube.example',
-  requirePersonToken: () => (c) => Promise.resolve(c.text('No', 401)),
-};
+const signIn = { ...headerSignIn, appUrl: 'https://tube.example' };
 
 describe('the homepage', () => {
   const withSignIn = () =>
     createApp({
       store,
       runner: new Runner({ store, fetch: context.fetch }),
-      signIn: headerSignIn,
+      signIn,
       adminDir: join(import.meta.dirname, '../admin'),
       userAgent: USER_AGENT,
     });
@@ -322,7 +308,7 @@ describe('requests from elsewhere', () => {
     createApp({
       store,
       runner: new Runner({ store, fetch: context.fetch }),
-      signIn: headerSignIn,
+      signIn,
       userAgent: USER_AGENT,
     });
   /** What a page on another site can send without the browser asking TubeWomp first. */
@@ -341,7 +327,7 @@ describe('requests from elsewhere', () => {
   });
 
   it('can change pipes from the public address, which a proxy hides from the server', async () => {
-    assert.equal((await postText(headerSignIn.appUrl)).status, 201);
+    assert.equal((await postText(signIn.appUrl)).status, 201);
   });
 
   it('are refused when too long, with an error the admin can show', async () => {
@@ -356,7 +342,7 @@ describe('security headers', () => {
     createApp({
       store,
       runner: new Runner({ store, fetch: context.fetch }),
-      signIn: headerSignIn,
+      signIn,
       adminDir: join(import.meta.dirname, '../admin'),
       userAgent: USER_AGENT,
     });
