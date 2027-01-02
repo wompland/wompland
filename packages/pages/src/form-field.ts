@@ -1,6 +1,6 @@
 import { html } from 'hono/html';
 
-import type { Html } from './layout.ts';
+import type { Html } from './html.ts';
 
 export interface FormFieldProps {
   name: string;

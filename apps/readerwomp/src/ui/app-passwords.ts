@@ -1,8 +1,8 @@
+import { pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { AppPassword } from '../app-passwords.ts';
 import type { Calendar } from './calendar.ts';
-import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
 
 export const MAX_NAME_LENGTH = 60;

@@ -1,8 +1,8 @@
+import { formField, pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { PinFormValues } from '../pin-form.ts';
 import { PIN_LIMITS, shelfOf, type Pin, type PinErrors, type Shelf } from '../pin.ts';
-import { formField } from './form-field.ts';
 import { assetUrl, pageLayout, type Html } from './layout.ts';
 import { knownTagsList, tagField } from './tag-field.ts';
 
@@ -51,7 +51,7 @@ function formPage(props: PinFormProps, target: FormTarget): Html {
       section: props.shelf,
       head: html`<script type="module" src="${assetUrl('pin-form.js')}"></script>`,
     },
-    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">${target.title}</h1>
+    html`${pageHeading(target.title)}
       <form
         class="flex flex-col gap-5"
         method="post"

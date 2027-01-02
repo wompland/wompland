@@ -1,7 +1,7 @@
+import { formField, pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import { LIST_FIELD_LIMITS, type ListForm, type ListFormErrors } from '../list-draft.ts';
-import { formField } from './form-field.ts';
 import { pageLayout, type Html } from './layout.ts';
 
 export interface ListFormProps {
@@ -12,8 +12,8 @@ export interface ListFormProps {
 export function newListPage(props: ListFormProps): Html {
   return pageLayout(
     { title: 'New list' },
-    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">New list</h1>
-      ${listForm(props, { action: '/lists', submit: 'Create list', cancel: '/' })}`,
+    html`${pageHeading('New list')}
+    ${listForm(props, { action: '/lists', submit: 'Create list', cancel: '/' })}`,
   );
 }
 
@@ -21,8 +21,7 @@ export function editListPage(props: ListFormProps, id: string): Html {
   const action = `/lists/${id}`;
   return pageLayout(
     { title: 'Edit list' },
-    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Edit list</h1>
-      ${listForm(props, { action, submit: 'Save', cancel: action })}`,
+    html`${pageHeading('Edit list')} ${listForm(props, { action, submit: 'Save', cancel: action })}`,
   );
 }
 

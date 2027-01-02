@@ -1,8 +1,9 @@
+import { HOMEPAGE_CSP } from '@wompland/pages';
 import type { MiddlewareHandler } from 'hono';
 
 import { homePage } from '../ui/home.ts';
 import type { SignIn } from './app.ts';
-import { PLAIN_CSP, setPageHeaders } from './csp.ts';
+import { setPageHeaders } from './csp.ts';
 
 /**
  * Answers `/` for anyone who is not signed in with a page that says what RiverWomp
@@ -12,7 +13,7 @@ import { PLAIN_CSP, setPageHeaders } from './csp.ts';
 export function homepage(signIn: Pick<SignIn, 'signedIn'>, userAgent: string): MiddlewareHandler {
   return async (c, next) => {
     if (await signIn.signedIn(c)) return next();
-    setPageHeaders(c, PLAIN_CSP);
+    setPageHeaders(c, HOMEPAGE_CSP);
     return c.html(homePage(userAgent));
   };
 }

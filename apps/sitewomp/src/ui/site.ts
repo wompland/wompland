@@ -1,3 +1,4 @@
+import { notice, pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { SiteDomain } from '../db/domains.ts';
@@ -7,10 +8,8 @@ import { githubNameOf, type BuildFailure, type ReleaseId, type Site } from '../s
 import { MDWEB } from '../starter.ts';
 import { addresses, type NewDomain } from './addresses.ts';
 import { heading, siteLayout, type ShownSite } from './admin.ts';
-import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
 import { moment, seconds } from './moments.ts';
-import { notice } from './notice.ts';
 import { waiting } from './waiting.ts';
 import { webhookSection, type ShownWebhook } from './webhook.ts';
 

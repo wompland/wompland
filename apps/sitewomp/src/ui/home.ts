@@ -1,6 +1,6 @@
+import { pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
-import { pageHeading } from './heading.ts';
 import { homeLayout, type Html } from './layout.ts';
 
 /** What SiteWomp is, for people who are not signed in. */

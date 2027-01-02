@@ -1,10 +1,10 @@
+import { pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { ListSummary } from '../opml-lists.ts';
 import type { SetupStep } from '../setup.ts';
 import type { ListState } from './settings.ts';
 import { countFeeds } from './counts.ts';
-import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
 
 /** Connecting is no step to a person, because it mostly needs nothing from them. */

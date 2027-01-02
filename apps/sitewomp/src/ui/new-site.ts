@@ -1,7 +1,7 @@
+import { pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import { field } from './field.ts';
-import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
 
 export type NewSiteErrors = Partial<Record<'name' | 'repository', string>>;

@@ -1,8 +1,9 @@
 import type { OidcEnv } from '@wompland/oidc-client';
+import { notice } from '@wompland/pages';
 import { Hono } from 'hono';
 
 import { isComplete, nextStep, type Connection } from '../setup.ts';
-import { listsProblemText, listUnreadNotice, notice } from '../ui/notices.ts';
+import { listsProblemText, listUnreadNotice } from '../ui/notices.ts';
 import { connectPage, connectProblemPage } from '../ui/setup.ts';
 import type { AppDeps } from './app.ts';
 import { connectionNotice } from './connection-notice.ts';

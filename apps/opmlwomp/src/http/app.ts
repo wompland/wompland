@@ -3,6 +3,7 @@ import type { Destination, OidcClient, OidcEnv, SignedInUser } from '@wompland/o
 import type { Url } from '@wompland/domain';
 import type { RssCloud } from '@wompland/rsscloud';
 import { log, requestSpans } from '@wompland/telemetry';
+import { HOMEPAGE_CSP, setPageHeaders } from '@wompland/pages';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { etag, RETAINED_304_HEADERS } from 'hono/etag';
 import { HTTPException } from 'hono/http-exception';
@@ -17,7 +18,6 @@ import { homePage } from '../ui/home.ts';
 import { listApiRoutes } from './list-api.ts';
 import type { ManageEnv } from './manage-request.ts';
 import { manageRoutes } from './manage.ts';
-import { HOMEPAGE_CSP, setPageHeaders } from './page-headers.ts';
 import { OWNER_HEADER, publishedRoutes } from './published.ts';
 import { sharedRoutes } from './shared.ts';
 

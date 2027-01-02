@@ -3,15 +3,20 @@ import type { MenuApp, SignedInUser } from '@wompland/oidc-client';
 /**
  * Fills the header's app menu with every womp the person may use and who is signed
  * in. The button shows once there is someone to name, even when the apps do not
- * load, because nothing else on the page signs out. With sign-in off, there is no button.
+ * load, because nothing else on the page signs out. Where the page has a link to sign
+ * in, someone the womp could sign in sees it, and it brings them back here. With
+ * sign-in off, there is neither.
  */
 async function fillAppMenu(): Promise<void> {
   const button = document.querySelector<HTMLElement>('[data-app-menu=button]');
   const name = document.querySelector<HTMLElement>('[data-app-menu=name]');
   const list = document.querySelector<HTMLElement>('[data-app-menu=apps]');
+  const signIn = document.querySelector<HTMLAnchorElement>('[data-app-menu=sign-in]');
   if (button === null || name === null || list === null) return;
   const apps = getJson<{ apps: MenuApp[] }>('/auth/apps');
-  const user = await getJson<SignedInUser>('/auth/me');
+  const me = await get('/auth/me');
+  if (me?.status === 401 && signIn !== null) showSignIn(signIn);
+  const user = await jsonOf<SignedInUser>(me);
   if (user === undefined) return;
   name.textContent = user.name ?? 'Signed in';
   button.hidden = false;
@@ -20,11 +25,28 @@ async function fillAppMenu(): Promise<void> {
   list.hidden = entries.length === 0;
 }
 
-/** The answer, or undefined when the request failed or was refused. */
+function showSignIn(link: HTMLAnchorElement): void {
+  const here = location.pathname + location.search;
+  link.href = `/auth/login?return_to=${encodeURIComponent(here)}`;
+  link.hidden = false;
+}
+
 async function getJson<T>(path: string): Promise<T | undefined> {
+  return jsonOf<T>(await get(path));
+}
+
+async function jsonOf<T>(response: Response | undefined): Promise<T | undefined> {
   try {
-    const response = await fetch(path);
-    return response.ok ? ((await response.json()) as T) : undefined;
+    return response?.ok ? ((await response.json()) as T) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The answer, or undefined when the request failed on the way. */
+async function get(path: string): Promise<Response | undefined> {
+  try {
+    return await fetch(path);
   } catch {
     return undefined;
   }

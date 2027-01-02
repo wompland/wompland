@@ -1,6 +1,6 @@
 import { html } from 'hono/html';
 
-import type { Html } from './layout.ts';
+import type { Html } from './html.ts';
 
 /** Something the person should know before the rest of the page. */
 export function notice(message: Html | string): Html {

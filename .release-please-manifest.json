@@ -10,6 +10,7 @@
   "packages/domain": "1.10.0",
   "packages/oidc-client": "0.15.0",
   "packages/outbound": "1.0.0",
+  "packages/pages": "0.0.0",
   "packages/rsscloud": "1.0.0",
   "packages/shutdown": "1.0.0",
   "packages/sqlite": "1.0.0",

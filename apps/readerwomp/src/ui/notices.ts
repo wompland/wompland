@@ -1,16 +1,10 @@
 import type { ConnectProblem } from '@wompland/oidc-client';
+import { notice } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { ListsProblem } from '../opml-lists.ts';
 import type { RiverProblem } from '../rivers.ts';
 import type { Html } from './layout.ts';
-
-/** Something the person should know before the rest of the page. */
-export function notice(message: Html | string): Html {
-  return html`<div class="alert alert-warning mb-6" role="status">
-    <div class="min-w-0">${message}</div>
-  </div>`;
-}
 
 /** What is not allowed yet, and who can change that. */
 export function notAllowedNotice(missing: string[], issuer: string): Html {

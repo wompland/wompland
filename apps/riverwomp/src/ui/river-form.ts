@@ -1,3 +1,4 @@
+import { formField, pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { RiverField, RiverForm, RiverFormErrors } from '../river-draft.ts';
@@ -17,7 +18,7 @@ export type ListOffer =
 export function newRiverPage(props: RiverFormProps, offers: ListOffer[]): Html {
   return pageLayout(
     { title: 'Add a river' },
-    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Add a river</h1>
+    html`${pageHeading('Add a river')}
       ${offers.map(offerSection)} ${riverForm(props, '/rivers', 'Add river')}`,
   );
 }
@@ -58,7 +59,7 @@ function offeredLists(lists: RiverForm[]): Html {
 export function editRiverPage(props: RiverFormProps, id: string): Html {
   return pageLayout(
     { title: 'Edit river' },
-    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Edit river</h1>
+    html`${pageHeading('Edit river')}
       ${riverForm(props, `/rivers/${id}`, 'Save')}`,
   );
 }
@@ -74,9 +75,8 @@ function riverForm(
   action: string,
   submit: string,
 ): Html {
-  const firstInvalid = Object.keys(errors)[0];
   const field = (text: FieldText, control: (attributes: Html) => Html) =>
-    formField(text, errors[text.name], text.name === firstInvalid, control);
+    formField({ ...text, error: errors[text.name], control });
   return html`<form class="flex flex-col gap-5" method="post" action="${action}">
     ${field(
       {
@@ -167,26 +167,4 @@ function visibilityChoice(isPrivate: boolean, hasPrivateList: boolean): Html {
       isPrivate,
     )}
   </fieldset>`;
-}
-
-/** A labeled control with its hint and error. `control` puts the attributes given on the control itself. */
-function formField(
-  { name, label, hint }: FieldText,
-  error: string | undefined,
-  focused: boolean,
-  control: (attributes: Html) => Html,
-): Html {
-  const describedBy = error === undefined ? `${name}-hint` : `${name}-error ${name}-hint`;
-  const attributes = html`id="${name}" name="${name}" aria-describedby="${describedBy}"
-  ${error === undefined ? '' : html`aria-invalid="true"`} ${focused ? html`autofocus` : ''}`;
-  return html`<div class="flex flex-col gap-1">
-    <label class="caps-label" for="${name}">${label}</label>
-    ${control(attributes)}
-    ${
-      error === undefined
-        ? ''
-        : html`<p class="text-small text-error font-semibold" id="${name}-error">${error}</p>`
-    }
-    <p class="text-label text-(--muted)" id="${name}-hint">${hint}</p>
-  </div>`;
 }

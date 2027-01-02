@@ -1,3 +1,4 @@
+import { notice } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import { instantIn } from '../content/fields.ts';
@@ -14,7 +15,6 @@ import { disclosure } from './disclosure.ts';
 import { shortDate } from './entry-summary.ts';
 import { icon, type IconName } from './icons.ts';
 import type { Html } from './layout.ts';
-import { notice } from './notice.ts';
 
 export const WEBMENTION_VIEWS = ['waiting', 'shown', 'rejected'] as const;
 export type WebmentionView = (typeof WEBMENTION_VIEWS)[number];

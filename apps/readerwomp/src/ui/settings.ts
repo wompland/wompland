@@ -1,10 +1,10 @@
+import { pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import { isHiddenFrom, listPageUrl, type ListsProblem, type ListSummary } from '../opml-lists.ts';
 import { isComplete, type Connection, type LinkedRiver } from '../setup.ts';
 import { apps, type AppsProps } from './app-passwords.ts';
 import { countFeeds } from './counts.ts';
-import { pageHeading } from './heading.ts';
 import { pageLayout, type Html } from './layout.ts';
 import { listProblem, syncStatus, type SyncStatusProps } from './sync-status.ts';
 

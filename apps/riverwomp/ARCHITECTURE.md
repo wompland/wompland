@@ -266,7 +266,7 @@ exist would give them away. Their JSON, the API, the assets and any other 404 ne
 
 Pages are the same for everyone who may see them, so caches and embeds can share them.
 Every page but the homepage has both the app menu and a "Sign in" link in its
-header, and `src/client/app-menu.ts` shows the one that fits, from
+header, and the script of `@wompland/pages` shows the one that fits, from
 `/auth/me`.
 
 ## Code

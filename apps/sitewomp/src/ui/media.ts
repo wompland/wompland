@@ -1,3 +1,4 @@
+import { notice, pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import { extname } from 'node:path';
@@ -9,7 +10,6 @@ import { disclosure } from './disclosure.ts';
 import { entryRow, type EntrySummary } from './entry-summary.ts';
 import { icon } from './icons.ts';
 import type { Html } from './layout.ts';
-import { notice } from './notice.ts';
 
 /** What the script shows in the list to choose from, and after an upload. */
 export interface ShownFile {
@@ -185,7 +185,7 @@ export function mediaFilePage(shown: ShownSite, props: MediaFilePageProps): Html
   return siteLayout(
     { shown, place: 'media', title: name },
     html`<p class="mb-3"><a class="link text-small" href="${path}">Media</a></p>
-      <h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">${name}</h1>
+      ${pageHeading(name)}
       <div class="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
         ${
           preview === undefined

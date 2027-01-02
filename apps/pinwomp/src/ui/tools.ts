@@ -1,9 +1,9 @@
+import { formField, pageHeading } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { ImportOutcome } from '../pinboard.ts';
 import { PIN_LIMITS } from '../pin.ts';
 import { countPins } from './counts.ts';
-import { formField } from './form-field.ts';
 import { pageLayout, type Html } from './layout.ts';
 
 export interface ToolsProps {
@@ -18,7 +18,7 @@ export interface ToolsProps {
 export function toolsPage({ origin, takesAgents, problem }: ToolsProps): Html {
   return pageLayout(
     { title: 'Tools', section: 'tools' },
-    html`<h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">Tools</h1>
+    html`${pageHeading('Tools')}
       <div class="flex flex-col gap-8">
         ${bookmarkletSection(origin)} ${takesAgents ? agentSection(origin) : ''}
         ${importSection(problem)} ${exportSection()}

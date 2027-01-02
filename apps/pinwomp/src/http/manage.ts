@@ -1,4 +1,5 @@
 import { log } from '@wompland/telemetry';
+import { pageCsp, setPageHeaders } from '@wompland/pages';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
@@ -13,7 +14,6 @@ import { SHELF_PATH, type ManageEnv } from './manage-request.ts';
 import { manageTagRoutes } from './manage-tags.ts';
 import { manageTransferRoutes } from './manage-transfer.ts';
 import { serverOrigin } from './origin.ts';
-import { pageCsp, setPageHeaders } from './page-headers.ts';
 
 /** Holds an export with tens of thousands of pins. */
 const MAX_BODY_BYTES = 10 * 1024 * 1024;

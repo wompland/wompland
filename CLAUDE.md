@@ -49,6 +49,8 @@ In practice:
   other with.
 - `@wompland/outbound`: fetches addresses that people supply, refusing private
   networks and bodies that are too long.
+- `@wompland/pages`: the parts that are the same on every womp's pages: the head, the header with
+  the app menu, and the security headers.
 - `@wompland/rsscloud`: tells an rssCloud server when a document a womp publishes
   has changed.
 - `@wompland/shutdown`: stops a womp when Docker asks, without cutting off its requests.
