@@ -1,6 +1,7 @@
 @import '@wompland/styles/womp.css';
 @import './daisyui-theme.css';
 @import '@xyflow/react/dist/style.css';
+@source '../server/home.ts';
 
 /* React Flow draws on the theme's ground, with square 2px handles. */
 .react-flow {

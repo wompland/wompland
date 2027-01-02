@@ -233,7 +233,7 @@ describe('the TubeWomp server', () => {
     assert.deepEqual((xpath?.configSchema as { required: string[] }).required, ['expression']);
   });
 
-  it('needs a signed-in user when sign-in is on, except on published URLs and the icon', async () => {
+  it('needs a signed-in user when sign-in is on, except on published URLs and built files', async () => {
     const signIn = new OidcClient({
       config: {
         issuer: 'https://auth.example',
@@ -258,7 +258,7 @@ describe('the TubeWomp server', () => {
     assert.equal((await locked.request('/health')).status, 200);
     assert.equal((await locked.request('/shared/opml-lists')).status, 401);
     assert.equal((await locked.request('/favicon.svg')).status, 200);
-    assert.equal((await locked.request('/horizontal.svg')).status, 401);
+    assert.equal((await locked.request('/horizontal.svg')).status, 200);
   });
 });
 
@@ -372,18 +372,6 @@ describe('security headers', () => {
       assert.match(policyOf(response), /script-src 'self'(;|$)/);
       assert.match(policyOf(response), /frame-ancestors 'none'/);
     }
-  });
-
-  it('allow the style of the homepage by a nonce that is new each time', async () => {
-    const nonces = await Promise.all(
-      [1, 2].map(async () => {
-        const response = await withSignIn().request('/');
-        const nonce = /<style nonce="([^"]+)">/.exec(await response.text())?.[1] ?? '';
-        assert.ok(policyOf(response).includes(`style-src 'self' 'nonce-${nonce}'`));
-        return nonce;
-      }),
-    );
-    assert.notEqual(nonces[0], nonces[1]);
   });
 
   it('keep the scripts of a published page away from the admin', async () => {

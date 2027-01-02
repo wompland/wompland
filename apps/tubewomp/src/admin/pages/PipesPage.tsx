@@ -26,9 +26,9 @@ export function PipesPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-5xl p-4 md:p-6">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-h1 font-bold tracking-tight">Pipes</h1>
+    <section className="mx-auto w-full max-w-3xl p-4 md:p-6">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-h2 font-bold tracking-tight md:text-h1">Pipes</h1>
         <button type="button" className="btn btn-primary" onClick={() => void createPipe()}>
           New pipe
         </button>
@@ -39,7 +39,7 @@ export function PipesPage() {
           list.length === 0 ? (
             <p className="text-[var(--muted)]">No pipes yet. Make one with New pipe.</p>
           ) : (
-            <PipeTable pipes={list} onDelete={pipes.reload} />
+            <PipeTable pipes={list} />
           )
         }
       </PageState>
@@ -47,14 +47,9 @@ export function PipesPage() {
   );
 }
 
-function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: () => void }) {
-  async function deletePipe(pipe: PipeWithLastRun) {
-    if (!window.confirm(`Delete "${pipe.name}" and its runs?`)) return;
-    await api.deletePipe(pipe.id);
-    onDelete();
-  }
+function PipeTable({ pipes }: { pipes: PipeWithLastRun[] }) {
   return (
-    <table className="table stacked-on-phone border-2 border-base-content">
+    <table className="table stacked-on-phone border-2 border-base-content [&_td]:align-top">
       <thead>
         <tr className="caps-label">
           <th>Name</th>
@@ -68,7 +63,7 @@ function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: ()
           <tr key={pipe.id}>
             <td>
               <a
-                className="link link-primary font-semibold"
+                className="link link-primary font-bold wrap-anywhere"
                 href={href({ page: 'editor', pipeId: pipe.id })}
               >
                 {pipe.name}
@@ -80,7 +75,7 @@ function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: ()
                   ? [
                       <PublishedLink
                         key={block.id}
-                        className="link link-primary mr-2 font-mono max-lg:break-all"
+                        className="link mr-2 font-mono wrap-anywhere"
                         slug={block.slug}
                       />,
                     ]
@@ -89,7 +84,7 @@ function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: ()
             </td>
             <td className="text-small" data-label="Last run">
               {pipe.lastRun ? (
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 md:flex-col md:items-start md:gap-1">
                   <StatusBadge status={pipe.lastRun.status} /> {formatTime(pipe.lastRun.startedAt)}
                 </span>
               ) : (
@@ -97,20 +92,16 @@ function PipeTable({ pipes, onDelete }: { pipes: PipeWithLastRun[]; onDelete: ()
               )}
             </td>
             <td>
-              <div className="flex gap-2 md:justify-end">
-                <a
-                  className="btn btn-sm btn-outline border-base-content"
-                  href={href({ page: 'runs', pipeId: pipe.id })}
-                >
+              <div className="flex justify-end gap-4 md:-my-1">
+                <a className="link py-1 text-small" href={href({ page: 'runs', pipeId: pipe.id })}>
                   Runs
                 </a>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline btn-error"
-                  onClick={() => void deletePipe(pipe)}
+                <a
+                  className="link py-1 text-small"
+                  href={href({ page: 'delete', pipeId: pipe.id })}
                 >
                   Delete
-                </button>
+                </a>
               </div>
             </td>
           </tr>

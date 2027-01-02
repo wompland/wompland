@@ -32,6 +32,7 @@ export function Canvas({ pipe, analysis }: { pipe: DraftState; analysis: PipeAna
 
   return (
     <ReactFlow
+      className="[&_.react-flow\_\_attribution]:text-label!"
       nodes={pipe.nodes}
       edges={shownEdges}
       nodeTypes={NODE_TYPES}
