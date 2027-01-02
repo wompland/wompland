@@ -44,7 +44,7 @@ export function mergeTagsPage({ sources, target, problem }: MergeTagsForm, tags:
           error: errorIn('target'),
           control: (attributes) =>
             html`<input
-              class="input border-base-content aria-invalid:border-error w-full"
+              class="input w-full"
               value="${target}"
               maxlength="${PIN_LIMITS.tag}"
               list="${KNOWN_TAGS}"

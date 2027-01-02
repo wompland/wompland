@@ -77,7 +77,7 @@ function searchForm(shelf: Shelf, query: PinQuery): Html {
   const kept = pinQueryParams({ ...query, search: undefined, page: 1 });
   return html`<form class="join mb-4 flex" method="get" action="/${shelf}" role="search">
     <input
-      class="input join-item border-base-content placeholder:text-(--muted) min-w-0 flex-1"
+      class="input join-item min-w-0 flex-1"
       type="search"
       name="search"
       aria-label="Search your pins"
@@ -103,7 +103,7 @@ function activeFilters({ search, tag, untagged }: PinQuery, changed: Changed): H
       ({ text, without }) =>
         html`<li>
           <a
-            class="btn btn-sm text-small border-base-content bg-base-200 font-normal"
+            class="btn btn-sm border-base-content bg-base-200 font-normal"
             href="${without}"
             aria-label="Remove ${text}"
             >${text} <span aria-hidden="true">×</span></a
@@ -132,7 +132,7 @@ const tagLink = (tag: string, changed: Changed): Html =>
 const sortAndViewMenu = ({ sort, view }: PinQuery, changed: Changed): Html =>
   html`<button
       type="button"
-      class="btn btn-sm btn-outline text-small border-base-content ml-auto font-normal [anchor-name:--sort-and-view]"
+      class="btn btn-sm btn-outline border-base-content ml-auto font-normal [anchor-name:--sort-and-view]"
       popovertarget="sort-and-view"
     >
       Sort and view
@@ -255,9 +255,7 @@ function pagination({ page, pageCount }: PinPage, changed: Changed): Html {
   const step = (to: number, name: string) =>
     to < 1 || to > pageCount
       ? html`<span></span>`
-      : html`<a
-          class="btn btn-sm btn-outline text-small border-base-content"
-          href="${changed({ page: to })}"
+      : html`<a class="btn btn-sm btn-outline border-base-content" href="${changed({ page: to })}"
           >${name}</a
         >`;
   return html`<nav class="mt-6 flex items-center justify-between gap-4" aria-label="Pages">

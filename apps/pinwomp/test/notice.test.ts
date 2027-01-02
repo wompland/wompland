@@ -26,7 +26,7 @@ describe('the notice after a change', () => {
   it('says what was done', async () => {
     const list = await (await follow(await addPin())).text();
     assert.match(list, /<title>Your pin is saved\. Your pins/);
-    assert.match(list, /role="status">\s*Your pin is saved/);
+    assert.match(list, /role="status">(\s|<[^>]*>)*Your pin is saved/);
     const pin = `/pins/${await ada.idOf('one')}`;
     for (const [path, fields, notice] of [
       [`${pin}/read`, {}, /The pin is marked as read/],
