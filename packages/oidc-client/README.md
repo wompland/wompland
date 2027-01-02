@@ -359,3 +359,20 @@ secret. With that, they could sign in as anyone. Do this instead:
 
 A `SESSION_SECRET` in the settings is not in the file. Replace it too when someone else may
 have the settings.
+
+## In the tests of a womp
+
+`headerSignIn` stands in for `OidcClient`, so the tests need no AuthWomp. It believes the headers of
+a request:
+
+```ts
+import { headerSignIn } from '@wompland/oidc-client/testing';
+
+const app = createApp({ signIn: headerSignIn });
+await app.request('/', { headers: { 'x-person': '1 ada' } });
+await app.request('/api/lists', {
+  headers: { authorization: 'Bearer opmlwomp.lists.read for 1 from riverwomp' },
+});
+```
+
+Its comment lists everything a request can say. Use it only in tests: anyone could name themselves.

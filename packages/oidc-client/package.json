@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Sign people in to a womp with AuthWomp, the WompLand OpenID Connect provider.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/header-sign-in.ts"
   },
   "scripts": {
     "test": "node --test",
