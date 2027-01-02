@@ -1,9 +1,10 @@
 import { log } from '@wompland/telemetry';
 
+import { notice } from '@wompland/pages';
 import { ListsError } from '../opml-lists.ts';
 import { RiverError } from '../rivers.ts';
 import type { Html } from '../ui/layout.ts';
-import { listsProblemText, notice, riverProblemText } from '../ui/notices.ts';
+import { listsProblemText, riverProblemText } from '../ui/notices.ts';
 
 export interface FollowProblem {
   notice: Html;

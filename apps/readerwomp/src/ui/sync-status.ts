@@ -1,3 +1,4 @@
+import { notice } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { SyncState } from '../db/syncs.ts';
@@ -7,7 +8,7 @@ import type { Subscriptions } from '../posts.ts';
 import { DAY_MS, HOUR_MS, MINUTE_MS } from '../time.ts';
 import { count, countFeeds } from './counts.ts';
 import type { Html } from './layout.ts';
-import { listsProblemText, notice, riverProblemText } from './notices.ts';
+import { listsProblemText, riverProblemText } from './notices.ts';
 
 export interface SyncStatusProps {
   state: SyncState;

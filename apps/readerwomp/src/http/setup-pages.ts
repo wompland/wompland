@@ -1,7 +1,8 @@
+import { notice } from '@wompland/pages';
 import { html } from 'hono/html';
 
 import type { Connection } from '../setup.ts';
-import { listsProblemText, notice } from '../ui/notices.ts';
+import { listsProblemText } from '../ui/notices.ts';
 import {
   chooseListPage,
   connectProblemPage,
