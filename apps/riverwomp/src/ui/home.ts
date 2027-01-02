@@ -7,7 +7,7 @@ export function homePage(userAgent: string): Html {
   return homeLayout(
     { title: 'A river-of-news feed reader' },
     html`<h1 class="text-h2 md:text-h1 mb-4 font-bold tracking-tight">
-        RiverWomp is a river-of-news feed reader
+        RiverWomp is a <span class="whitespace-nowrap">river-of-news</span> feed reader
       </h1>
       <p class="mb-8">
         It reads the feeds in the OPML lists people follow and shows the newest items first, as
