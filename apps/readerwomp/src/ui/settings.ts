@@ -57,7 +57,7 @@ function linkedList(list: ListState, props: SettingsProps): Html {
       river === undefined &&
       html`<p class="mb-5">
         RiverWomp does not follow it yet, so no posts come.
-        <a class="link" href="/setup">Finish setting up</a>
+        <a class="link link-primary" href="/setup">Finish setting up</a>
       </p>`
     }
     <div class="mb-5" id="unlink-hint">
@@ -88,13 +88,15 @@ function sharingThatStays(
   if (!list.private || isHiddenFrom(riverWompUrl, list)) return undefined;
   return html`<p class="mt-2">
     RiverWomp can still read the list after that. You can stop it on
-    <a class="link" href="${listPageUrl(opmlWompUrl, list.id)}">the list’s page in OpmlWomp</a>.
+    <a class="link link-primary" href="${listPageUrl(opmlWompUrl, list.id)}"
+      >the list’s page in OpmlWomp</a
+    >.
   </p>`;
 }
 
 function details({ id, title, url, feedCount }: ListSummary, opmlWompUrl: string): Html {
-  return html`<p class="font-semibold">
-      <a class="link" href="${listPageUrl(opmlWompUrl, id)}">${title}</a>
+  return html`<p class="font-bold">
+      <a class="link link-primary" href="${listPageUrl(opmlWompUrl, id)}">${title}</a>
     </p>
     <p class="text-small mb-5 text-(--muted)">${countFeeds(feedCount)}, at ${url}</p>`;
 }
@@ -109,7 +111,7 @@ function connection({ list, connection, issuer }: SettingsProps): Html | undefin
     <p class="mb-5">${text}</p>
     <div class="flex flex-wrap items-center gap-6">
       <a class="btn btn-primary" href="/auth/connect?return_to=%2Fsettings">${button}</a>
-      <a class="link" href="${issuer}/account">Your AuthWomp account</a>
+      <a class="link link-primary" href="${issuer}/account">Your AuthWomp account</a>
     </div>
   </section>`;
 }

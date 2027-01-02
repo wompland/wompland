@@ -107,7 +107,7 @@ function passwordList(passwords: AppPassword[], calendar: Calendar): Html {
             </div>
             <form method="post" action="/settings/app-passwords/${password.id}/revoke">
               <button
-                class="btn btn-sm btn-outline"
+                class="link text-small py-1"
                 type="submit"
                 id="revoke-${password.id}"
                 aria-labelledby="revoke-${password.id} app-password-${password.id}"
