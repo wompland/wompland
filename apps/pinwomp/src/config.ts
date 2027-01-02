@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
-import { loadOidcConfig, type OidcSettings } from '@wompland/oidc-client';
+import type { OidcSettings } from '@wompland/oidc-client';
+import { originIn, portIn, signInUnlessOpen } from '@wompland/settings';
 
 import manifest from '../package.json' with { type: 'json' };
 
@@ -20,40 +21,13 @@ export interface Config {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
-    port: port(env.PORT || '8796'),
+    port: portIn(env, 8796),
     host: env.HOST ?? '0.0.0.0',
     dbPath: resolve(env.PINWOMP_DB || 'data/pinwomp.db'),
-    signIn: loadSignIn(env),
-    publicOrigin: publicOrigin(env.APP_URL),
+    signIn: signInUnlessOpen(env, { variable: 'PINWOMP_OPEN', lets: 'use the pins' }),
+    publicOrigin: originIn(env, 'APP_URL'),
     telemetry: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
     userAgent: `PinWomp/${manifest.version} (+https://pin.wompland.com)`,
     allowPrivateNetworks: env.ALLOW_PRIVATE_NETWORKS === 'true',
   };
-}
-
-function port(text: string): number {
-  const value = Number(text);
-  if (!Number.isInteger(value) || value < 0 || value > 65_535) {
-    throw new Error(`PORT must be a port number, got "${text}"`);
-  }
-  return value;
-}
-
-function publicOrigin(text: string | undefined): string | undefined {
-  if (!text) return undefined;
-  const url = URL.parse(text);
-  if (url === null || !/^https?:$/.test(url.protocol)) {
-    throw new Error(`APP_URL must be an http(s) URL, got "${text}"`);
-  }
-  return url.origin;
-}
-
-function loadSignIn(env: NodeJS.ProcessEnv): OidcSettings | undefined {
-  if (Object.entries(env).some(([key, value]) => key.startsWith('OIDC_') && value)) {
-    return loadOidcConfig(env);
-  }
-  if (env.PINWOMP_OPEN === '1') return undefined;
-  throw new Error(
-    'Set the OIDC_* sign-in variables, or PINWOMP_OPEN=1 to let anyone use the pins, for local use.',
-  );
 }
