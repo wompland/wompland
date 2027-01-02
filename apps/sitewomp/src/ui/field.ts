@@ -25,7 +25,10 @@ export function field({ id, label, value, hint, error }: FieldProps): Html {
       aria-describedby="${id}-hint"
       ${error === undefined ? '' : html`aria-invalid="true"`}
     />
-    <p id="${id}-hint" class="text-small ${error === undefined ? 'text-(--muted)' : 'text-error'}">
+    <p
+      id="${id}-hint"
+      class="${error === undefined ? 'text-label text-(--muted)' : 'text-small text-error'}"
+    >
       ${error ?? hint}
     </p>
   </div>`;

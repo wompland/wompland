@@ -31,7 +31,10 @@ export function newSitePage({ name, repository, errors }: NewSiteProps): Html {
           hint: 'It becomes the first part of the site’s address, and cannot change later.',
           error: errors.name,
         })}
-        <button class="btn btn-primary" type="submit">Add site</button>
+        <div class="flex gap-2">
+          <button class="btn btn-primary" type="submit">Add site</button>
+          <a class="btn btn-ghost" href="/">Cancel</a>
+        </div>
       </form>`,
   );
 }

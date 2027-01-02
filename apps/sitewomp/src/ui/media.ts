@@ -72,7 +72,8 @@ export function mediaPage(shown: ShownSite, props: MediaPageProps): Html {
           ${
             found.length === 0
               ? html`<p class="py-6 text-(--muted)">
-                  Nothing here matches. <a class="link" href="${path}">Show all files</a>
+                  Nothing here matches.
+                  <a class="link link-primary" href="${path}">Show all files</a>
                 </p>`
               : html`<ul class="grid grid-cols-2 gap-5 sm:grid-cols-3 xl:grid-cols-4">
                   ${found.map((file) => tile(path, file))}
@@ -183,8 +184,8 @@ export function mediaFilePage(shown: ShownSite, props: MediaFilePageProps): Html
   const markdown = preview === undefined ? `[${fileNameOf(name)}](${target})` : `![](${target})`;
   return siteLayout(
     { shown, place: 'media', title: name },
-    html`<p class="mb-3"><a class="link text-small" href="${path}">← Media</a></p>
-      <h1 class="text-h3 md:text-h2 mb-6 font-bold tracking-tight">${name}</h1>
+    html`<p class="mb-3"><a class="link text-small" href="${path}">Media</a></p>
+      <h1 class="text-h2 md:text-h1 mb-6 font-bold tracking-tight">${name}</h1>
       <div class="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
         ${
           preview === undefined

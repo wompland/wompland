@@ -50,7 +50,7 @@ function row(host: string, actions: Html): Html {
     class="border-base-content flex flex-wrap items-center justify-between gap-3 border-b-2 py-3"
   >
     <span>${host}</span>
-    <span class="flex flex-wrap items-center gap-3">${actions}</span>
+    <span class="ml-auto flex flex-wrap items-center gap-x-5">${actions}</span>
   </li>`;
 }
 
@@ -65,7 +65,7 @@ function domainButton(
 ): Html {
   return html`<form method="post" action="/sites/${name}/${action}">
     <input type="hidden" name="domain" value="${domain}" />
-    <button class="btn btn-sm btn-outline border-base-content" type="submit">
+    <button class="link text-small py-1" type="submit">
       ${LABELS[action]}<span class="sr-only"> ${shownName}</span>
     </button>
   </form>`;

@@ -140,7 +140,7 @@ function collectionSection(
   return html`<section class="mb-10">
     <div class="mb-3 flex items-center justify-between gap-3">
       <h2 class="text-h3 font-bold">
-        <a class="hover:underline" href="${path}">${collectionLabel(name, collection)}</a>
+        <a class="link link-primary" href="${path}">${collectionLabel(name, collection)}</a>
         <span class="text-small font-normal text-(--muted)">${entries.length}</span>
       </h2>
       <a class="btn btn-sm btn-outline border-base-content" href="${path}/new"

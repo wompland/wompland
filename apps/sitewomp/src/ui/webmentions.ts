@@ -115,7 +115,7 @@ function row(shown: ShownSite, props: ShownWebmentions, webmention: Webmention):
     <span class="mt-1 text-(--muted)">${icon(ICONS[kind])}</span>
     <div class="min-w-0 flex-1">
       <p>
-        ${author.url === '' ? html`<b>${author.name}</b>` : outside(author.url, author.name, 'font-bold')}
+        ${author.url === '' ? html`<b>${author.name}</b>` : outside(author.url, author.name, 'link-primary font-bold')}
         ${KIND_VERBS[kind]}
         <a class="link" href="${URL.parse(permalink, shown.address)?.href ?? shown.address}"
           >${permalink}</a
@@ -132,17 +132,17 @@ function row(shown: ShownSite, props: ShownWebmentions, webmention: Webmention):
             </p>`
           : ''
       }
-      <div class="mt-3 flex flex-wrap gap-2">${actions(shown, view, webmention)}</div>
+      <div class="mt-2 flex flex-wrap justify-end gap-x-5">${actions(shown, view, webmention)}</div>
     </div>
   </li>`;
 }
 
 function actions(shown: ShownSite, view: WebmentionView, webmention: Webmention): Html {
   const { id, permalink, source } = webmention;
-  const does = (action: string, label: string, style = 'btn-outline', sent = {}) =>
-    button(shown, `${id}/${action}?view=${view}`, label, `btn-sm ${style}`, sent);
-  if (view === 'shown') return does('take-down', 'Take off the site', 'btn-outline', { permalink });
-  const approve = does('approve', 'Approve', 'btn-primary', { version: versionOf(webmention) });
+  const does = (action: string, label: string, sent = {}) =>
+    rowAction(shown, `${id}/${action}?view=${view}`, label, sent);
+  if (view === 'shown') return does('take-down', 'Take off the site', { permalink });
+  const approve = does('approve', 'Approve', { version: versionOf(webmention) });
   if (view === 'rejected') return approve;
   return html`${approve} ${does('reject', 'Reject')} ${does('block', `Block ${domainOf(source)}`)}`;
 }
@@ -178,9 +178,8 @@ function receiving(shown: ShownSite, { endpoint, blockedDomains }: ShownWebmenti
               <ul class="mb-4">
                 ${blockedDomains.map(
                   (domain) =>
-                    html`<li class="flex items-center gap-3 py-1">
-                      ${domain}
-                      ${button(shown, 'unblock', 'Unblock', 'btn-xs btn-outline', { domain })}
+                    html`<li class="flex items-center justify-between gap-5 py-1">
+                      ${domain} ${rowAction(shown, 'unblock', 'Unblock', { domain })}
                     </li>`,
                 )}
               </ul>`
@@ -197,7 +196,20 @@ function outside(address: string, label: string, style: string): Html {
   >`;
 }
 
-function button(
+function button(shown: ShownSite, action: string, label: string, style: string): Html {
+  return form(shown, action, label, `btn border-base-content ${style}`);
+}
+
+function rowAction(
+  shown: ShownSite,
+  action: string,
+  label: string,
+  sent: Record<string, string>,
+): Html {
+  return form(shown, action, label, 'link text-small py-1', sent);
+}
+
+function form(
   { site }: ShownSite,
   action: string,
   label: string,
@@ -208,6 +220,6 @@ function button(
     ${Object.entries(sent).map(
       ([name, value]) => html`<input type="hidden" name="${name}" value="${value}" />`,
     )}
-    <button class="btn border-base-content ${style}" type="submit">${label}</button>
+    <button class="${style}" type="submit">${label}</button>
   </form>`;
 }

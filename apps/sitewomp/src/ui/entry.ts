@@ -121,7 +121,7 @@ export function entryPage(shown: ShownSite, entry: ShownEntry): Html {
         <div class="min-w-0 xl:row-span-2">
           <p class="mb-4 flex items-center gap-3">
             <a class="link text-small" href="${listPath}"
-              >← ${collectionLabel(entry.name, collection)}</a
+              >${collectionLabel(entry.name, collection)}</a
             >
             ${saved && statusBadge(saved.status)}
             ${
@@ -156,7 +156,9 @@ export function entryPage(shown: ShownSite, entry: ShownEntry): Html {
 export function notSavedPage(site: Site, texts: string[]): Html {
   return pageLayout(
     'Not saved',
-    html`<p class="mb-3"><a class="link" href="${sitePath(site.name)}">← ${site.name}</a></p>
+    html`<p class="mb-3">
+        <a class="link text-small" href="${sitePath(site.name)}">${site.name}</a>
+      </p>
       ${pageHeading('Not saved')}
       ${notice(
         'The files of the site cannot be read now, or its wompland.json changed and does not have this collection. Copy your text before you leave this page.',
