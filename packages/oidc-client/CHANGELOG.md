@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/wompland/wompland/compare/oidc-client-v0.15.0...oidc-client-v0.15.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **oidc-client:** ask who is signed in at every page load ([#296](https://github.com/wompland/wompland/issues/296)) ([e1ecd94](https://github.com/wompland/wompland/commit/e1ecd943d04f2ca09eb7c319117dc1920dcffb8e))
+
 ## [0.15.0](https://github.com/wompland/wompland/compare/oidc-client-v0.14.0...oidc-client-v0.15.0) (2026-12-25)
 
 

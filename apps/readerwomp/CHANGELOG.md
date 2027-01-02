@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/wompland/wompland/compare/readerwomp-v1.6.0...readerwomp-v1.6.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **oidc-client:** ask who is signed in at every page load ([#296](https://github.com/wompland/wompland/issues/296)) ([e1ecd94](https://github.com/wompland/wompland/commit/e1ecd943d04f2ca09eb7c319117dc1920dcffb8e))
+
 ## [1.6.0](https://github.com/wompland/wompland/compare/readerwomp-v1.5.2...readerwomp-v1.6.0) (2027-01-02)
 
 

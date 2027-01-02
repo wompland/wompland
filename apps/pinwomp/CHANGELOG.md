@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/wompland/wompland/compare/pinwomp-v1.2.0...pinwomp-v1.2.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **oidc-client:** ask who is signed in at every page load ([#296](https://github.com/wompland/wompland/issues/296)) ([e1ecd94](https://github.com/wompland/wompland/commit/e1ecd943d04f2ca09eb7c319117dc1920dcffb8e))
+
 ## [1.2.0](https://github.com/wompland/wompland/compare/pinwomp-v1.1.0...pinwomp-v1.2.0) (2027-01-02)
 
 
